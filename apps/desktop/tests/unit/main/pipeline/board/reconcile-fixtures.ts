@@ -26,7 +26,7 @@ export function entry(): Extract<RepositoryEntry, { status: 'ready' }> {
       reviewCycleCap: 5,
       ticketPrefix: '#',
       displayVocabulary: VOCABULARY,
-      concurrency: { sharedFiles: [], overlapThreshold: 2 },
+      concurrency: { sharedFiles: [], overlapThreshold: 2, stacking: true },
     sessionRequiredPaths: ['CLAUDE.md', '.claude/**'],
       checkDispositions: {},
       overrides: [],

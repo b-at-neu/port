@@ -72,8 +72,9 @@ export function ticketEventOf(event: StageEvent, mode: StageMode): StateEvent | 
   const stage = stageOfMode(mode)
   switch (event.kind) {
     case 'claim':
+      return event.stackedOn === undefined ? { kind: 'claim', stage } : { kind: 'claim', stage, stackedOn: event.stackedOn }
     case 'rollback':
-      return { kind: event.kind, stage }
+      return { kind: 'rollback', stage }
     case 'resumed-turn':
       return mode === 'impl' ? { kind: 'resumed-turn', stage: 'implement' } : null
     case 'adopt':
@@ -109,6 +110,7 @@ interface Next {
   readonly stage: Stage
   readonly status: Status
   readonly pr?: Ticket['pr']
+  readonly stackedOn?: number | null
 }
 
 const queued = (at: string, reason: 'new' | 'changes-requested' | 'retry' = 'new'): Status => ({ kind: 'queued', reason, since: at })
@@ -186,8 +188,11 @@ function settles(ticket: Ticket, event: Extract<StateEvent, { kind: 'handback' }
 function stageEventNext(ticket: Ticket, event: Exclude<StateEvent, { kind: 'track' | 'gate' | 'merged' | 'operator' }>, at: string): Next | TableResult {
   const { status } = ticket
   switch (event.kind) {
-    case 'claim':
-      return status.kind === 'queued' && ticket.stage === event.stage ? { stage: event.stage, status: { kind: 'running', runId: null } } : MOVED
+    case 'claim': {
+      if (status.kind !== 'queued' || ticket.stage !== event.stage) return MOVED
+      const running: Next = { stage: event.stage, status: { kind: 'running', runId: null } }
+      return event.stage === 'implement' && event.stackedOn !== undefined ? { ...running, stackedOn: event.stackedOn } : running
+    }
     case 'rollback':
     case 'error-reset':
       return ticket.stage === event.stage && (status.kind === 'running' || (status.kind === 'blocked' && event.stage === 'implement')) ? { stage: event.stage, status: queued(at, 'retry') } : MOVED
@@ -252,5 +257,5 @@ export function applyEvent(ticket: Ticket | null, event: TicketEvent, ctx: Table
   }
   const next = stageEventNext(ticket, event, ctx.at)
   if ('ok' in next) return next
-  return commit(ticket, { ...ticket, stage: next.stage, status: next.status, pr: next.pr === undefined ? ticket.pr : next.pr }, event, ctx)
+  return commit(ticket, { ...ticket, stage: next.stage, status: next.status, pr: next.pr === undefined ? ticket.pr : next.pr, stackedOn: next.stackedOn === undefined ? ticket.stackedOn : next.stackedOn }, event, ctx)
 }

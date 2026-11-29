@@ -55,7 +55,7 @@ interface LooseConfig {
   readonly reviewCycleCap?: unknown
   readonly ticketPrefix?: unknown
   readonly commands?: { readonly worktrees?: unknown; readonly budget?: unknown }
-  readonly concurrency?: { readonly sharedFiles?: unknown; readonly overlapThreshold?: unknown }
+  readonly concurrency?: { readonly sharedFiles?: unknown; readonly overlapThreshold?: unknown; readonly stacking?: unknown }
   readonly sessionRequiredPaths?: unknown
 }
 
@@ -141,6 +141,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     sharedFiles: resolveField(cfg.concurrency?.sharedFiles, '/concurrency/sharedFiles', violatedPaths, CONFIG_DEFAULTS.concurrency.sharedFiles),
     overlapThreshold: resolveField(cfg.concurrency?.overlapThreshold, '/concurrency/overlapThreshold', violatedPaths, CONFIG_DEFAULTS.concurrency.overlapThreshold),
   }
+  const stacking = resolveField(cfg.concurrency?.stacking, '/concurrency/stacking', violatedPaths, CONFIG_DEFAULTS.concurrency.stacking)
   const sessionRequiredPaths = resolveField(cfg.sessionRequiredPaths, '/sessionRequiredPaths', violatedPaths, CONFIG_DEFAULTS.sessionRequiredPaths)
 
   // Folds a root CLAUDE.md's port-overrides block over the port-resolved values above — never a second, hand-rolled resolution.
@@ -165,7 +166,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     appOnly,
     displayVocabulary,
     commands,
-    concurrency: effective.concurrency,
+    concurrency: { ...effective.concurrency, stacking },
     sessionRequiredPaths: effective.sessionRequiredPaths,
     checkDispositions: effective.checkDispositions,
     overrides: effective.applied,

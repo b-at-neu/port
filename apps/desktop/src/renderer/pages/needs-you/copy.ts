@@ -162,6 +162,13 @@ function halfLabelledCopy(item: Extract<NeedsYouItem, { readonly kind: 'half-lab
   }
 }
 
+/** `#52 and #60`, or `#52, #60 and #61`. */
+function joinBlockers(numbers: readonly number[]): string {
+  const tags = numbers.map((n) => `#${String(n)}`)
+  const last = tags.at(-1) ?? ''
+  return tags.length === 1 ? last : `${tags.slice(0, -1).join(', ')} and ${last}`
+}
+
 export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): string {
   const label = labelOf(item)
   switch (item.kind) {
@@ -186,6 +193,8 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
           return `${label} can't be reviewed: its branch conflicts with the base branch. Refresh it.`
         case 'contended': {
           const paths = item.held.contention?.paths.length ?? 0
+          const blockers = item.held.contention?.blockers ?? []
+          if (blockers.length > 1) return `${label} waits on ${joinBlockers(blockers)}: it shares ${String(paths)} file${paths === 1 ? '' : 's'} with them`
           return `${label} waits on #${String(item.held.contention?.blocker ?? 0)}: both change ${String(paths)} file${paths === 1 ? '' : 's'}`
         }
         default: {

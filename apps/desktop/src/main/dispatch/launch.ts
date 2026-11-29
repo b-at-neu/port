@@ -153,10 +153,9 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
     }
     let stackBase: string | null = null
     if (candidate.agent === 'impl') {
-      const ticket = ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: candidate.number })
-      const base = ticket?.stackedOn == null ? null : ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: ticket.stackedOn })
+      const base = candidate.stackedOn === null ? null : ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: candidate.stackedOn })
       const basePr = base?.pr?.number
-      const stacked = stackBaseOf({ number: candidate.number, ticket, base, resolved: basePr === undefined ? undefined : resolvedByNumber.get(basePr), unavailable: basePr !== undefined && pass.unavailable.includes(basePr), integration: entry.config.branches.integration })
+      const stacked = stackBaseOf({ number: candidate.number, ticket: { stackedOn: candidate.stackedOn }, base, resolved: basePr === undefined ? undefined : resolvedByNumber.get(basePr), unavailable: basePr !== undefined && pass.unavailable.includes(basePr), integration: entry.config.branches.integration })
       if (stacked.kind === 'missing') {
         await launchFailed(ctx, entry, candidate, 'stack-base', stacked.message, false)
         continue

@@ -88,7 +88,7 @@ describe('planTick — trigger-stage items: actionable vs held', () => {
     const repo = readyRepo([item({ sessionRequired: true })])
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: false })
     expect(report.held).toEqual([])
-    expect(report.actionable).toEqual([{ number: 1, kind: 'issue', stage: 'plan', mode: 'fresh', agent: 'plan', unchecked: false, cycle: null }])
+    expect(report.actionable).toEqual([{ number: 1, kind: 'issue', stage: 'plan', mode: 'fresh', agent: 'plan', unchecked: false, stackedOn: null, cycle: null }])
   })
 
   it('holdSessionRequired: false still holds an other-operator item — the session-required rung is the only one it skips', () => {
@@ -100,7 +100,7 @@ describe('planTick — trigger-stage items: actionable vs held', () => {
   it('an ordinary owned trigger item is actionable with its routed agent', () => {
     const repo = readyRepo([item()])
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
-    expect(report.actionable).toEqual([{ number: 1, kind: 'issue', stage: 'plan', mode: 'fresh', agent: 'plan', unchecked: false, cycle: null }])
+    expect(report.actionable).toEqual([{ number: 1, kind: 'issue', stage: 'plan', mode: 'fresh', agent: 'plan', unchecked: false, stackedOn: null, cycle: null }])
     expect(report.held).toEqual([])
   })
 
@@ -111,8 +111,8 @@ describe('planTick — trigger-stage items: actionable vs held', () => {
     ])
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
     expect(report.actionable).toEqual([
-      { number: 3, kind: 'pull-request', stage: 'revise', mode: 'revise', agent: 'revise', unchecked: false, cycle: null },
-      { number: 2, kind: 'issue', stage: 'implement', mode: 'implement', agent: 'impl', unchecked: false, cycle: null },
+      { number: 3, kind: 'pull-request', stage: 'revise', mode: 'revise', agent: 'revise', unchecked: false, stackedOn: null, cycle: null },
+      { number: 2, kind: 'issue', stage: 'implement', mode: 'implement', agent: 'impl', unchecked: false, stackedOn: null, cycle: null },
     ])
   })
 
@@ -144,14 +144,14 @@ describe('planTick — file-contention gate (#106)', () => {
   it('a plan with no files fence dispatches unchecked, never held', () => {
     const repo = readyRepo([inProgressItem(), candidateItem({ claimedFiles: null })])
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
-    expect(report.actionable).toEqual([{ number: 52, kind: 'issue', stage: 'implement', mode: 'implement', agent: 'impl', unchecked: true, cycle: null }])
+    expect(report.actionable).toEqual([{ number: 52, kind: 'issue', stage: 'implement', mode: 'implement', agent: 'impl', unchecked: true, stackedOn: null, cycle: null }])
     expect(report.held).toEqual([])
   })
 
   it('below the overlap threshold dispatches freely', () => {
     const repo = readyRepo([inProgressItem(), candidateItem()])
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
-    expect(report.actionable).toEqual([{ number: 52, kind: 'issue', stage: 'implement', mode: 'implement', agent: 'impl', unchecked: false, cycle: null }])
+    expect(report.actionable).toEqual([{ number: 52, kind: 'issue', stage: 'implement', mode: 'implement', agent: 'impl', unchecked: false, stackedOn: null, cycle: null }])
     expect(report.held).toEqual([])
   })
 
@@ -166,7 +166,7 @@ describe('planTick — file-contention gate (#106)', () => {
         stage: 'implement',
         mode: 'implement',
         reason: 'contended',
-        contention: { blocker: 67, blockerStage: 'Implementing', depth: 2, paths: ['src/lib/auth.ts', 'src/lib/session.ts'] },
+        contention: { blocker: 67, blockers: [67], blockerStage: 'Implementing', depth: 2, paths: ['src/lib/auth.ts', 'src/lib/session.ts'] },
         escalation: null,
       },
     ])
@@ -174,10 +174,10 @@ describe('planTick — file-contention gate (#106)', () => {
 
   it('a sharedFiles path never contributes to a hold', () => {
     const repo = readyRepo([inProgressItem({ claimedFiles: ['src/lib/registry.ts'] }), candidateItem({ claimedFiles: ['src/lib/registry.ts'] })], {
-      concurrency: { sharedFiles: ['src/lib/registry.ts'], overlapThreshold: 1 },
+      concurrency: { sharedFiles: ['src/lib/registry.ts'], overlapThreshold: 1, stacking: false },
     })
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
-    expect(report.actionable).toEqual([{ number: 52, kind: 'issue', stage: 'implement', mode: 'implement', agent: 'impl', unchecked: false, cycle: null }])
+    expect(report.actionable).toEqual([{ number: 52, kind: 'issue', stage: 'implement', mode: 'implement', agent: 'impl', unchecked: false, stackedOn: null, cycle: null }])
     expect(report.held).toEqual([])
   })
 
@@ -196,15 +196,42 @@ describe('planTick — file-contention gate (#106)', () => {
         stage: 'implement',
         mode: 'implement',
         reason: 'contended',
-        contention: { blocker: 67, blockerStage: 'Waiting for review', depth: 2, paths: ['src/lib/auth.ts', 'src/lib/session.ts'] },
+        contention: { blocker: 67, blockers: [67], blockerStage: 'Waiting for review', depth: 2, paths: ['src/lib/auth.ts', 'src/lib/session.ts'] },
         escalation: null,
       },
     ])
   })
 
+  describe('stacking', () => {
+    const BOTH = ['src/lib/auth.ts', 'src/lib/session.ts']
+    const pullRequestItem = item({ kind: 'pull-request', number: 900, state: 'OPEN', ticket: null })
+    const prOpenedItem = (status: Parameters<typeof ticketAt>[1] = queuedAt()) => item({ number: 67, ticket: ticketAt('review', status, { ticket: 67 }), claimedFiles: BOTH })
+    const plan = (repo: ReturnType<typeof readyRepo>) =>
+      planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
+
+    it('a candidate contending with an issue that has an open pull request is actionable, stacked on it', () => {
+      const report = plan(readyRepo([prOpenedItem(), pullRequestItem, candidateItem({ claimedFiles: BOTH })]))
+      expect(report.held).toEqual([])
+      expect(report.actionable.map((a) => ({ number: a.number, stackedOn: a.stackedOn }))).toEqual([{ number: 52, stackedOn: 67 }])
+    })
+
+    it('a candidate contending with an escalated issue is held', () => {
+      const report = plan(readyRepo([prOpenedItem({ kind: 'waiting-on-you', gate: 'escalation', detail: '' }), pullRequestItem, candidateItem({ claimedFiles: BOTH })]))
+      expect(report.actionable).toEqual([])
+      expect(report.held.map((h) => h.contention?.blockers)).toEqual([[67]])
+    })
+
+    it('stacking off holds the same candidate as before', () => {
+      const repo = readyRepo([prOpenedItem(), pullRequestItem, candidateItem({ claimedFiles: BOTH })], { concurrency: { sharedFiles: [], overlapThreshold: 2, stacking: false } })
+      const report = plan(repo)
+      expect(report.actionable).toEqual([])
+      expect(report.held.map((h) => h.contention?.blockers)).toEqual([[67]])
+    })
+  })
+
   it('fewest-conflicts-first: a later survivor is held once an earlier one dispatches', () => {
     const repo = readyRepo([candidateItem({ number: 10, claimedFiles: ['a.ts'] }), candidateItem({ number: 11, claimedFiles: ['a.ts', 'b.ts'] })], {
-      concurrency: { sharedFiles: [], overlapThreshold: 1 },
+      concurrency: { sharedFiles: [], overlapThreshold: 1, stacking: false },
     })
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
     expect(report.actionable.map((a) => a.number)).toEqual([10])
@@ -236,7 +263,7 @@ describe('planTick — forceDispatch override (#465)', () => {
     const forceDispatch = createForceDispatch()
     forceDispatch.set(REPO, 52)
     const forced = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true, forceDispatch })
-    expect(forced.actionable).toEqual([{ number: 52, kind: 'issue', stage: 'implement', mode: 'implement', agent: 'impl', unchecked: false, cycle: null }])
+    expect(forced.actionable).toEqual([{ number: 52, kind: 'issue', stage: 'implement', mode: 'implement', agent: 'impl', unchecked: false, stackedOn: null, cycle: null }])
     expect(forced.held).toEqual([])
   })
 

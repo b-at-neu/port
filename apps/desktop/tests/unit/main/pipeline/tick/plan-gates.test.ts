@@ -31,13 +31,13 @@ const reviewItem = (overrides: Partial<ReconciledItem> = {}): ReconciledItem =>
 
 const REVISE = { number: 204, kind: 'pull-request', stage: 'revise' } as const
 const REVIEW = { number: 157, kind: 'pull-request', stage: 'review' } as const
-const dispatchReview = (count: number) => ({ ...REVIEW, mode: 'review', agent: 'review', unchecked: false, cycle: { count, cap: 5 } })
+const dispatchReview = (count: number) => ({ ...REVIEW, mode: 'review', agent: 'review', unchecked: false, stackedOn: null, cycle: { count, cap: 5 } })
 const held = (base: typeof REVISE | typeof REVIEW, reason: string, escalation: unknown = null) => ({ ...base, reason, contention: null, escalation })
 
 describe('planTick — cycle-cap and zero-diff gates (#108)', () => {
   it('a revise candidate below the cap is actionable, carrying its cycle count', () => {
     const report = plan(readyRepo([reviseItem({ reviews: reviewsOf(1), reviewCycleCount: 1 })]))
-    expect(report.actionable).toEqual([{ ...REVISE, mode: 'revise', agent: 'revise', unchecked: false, cycle: { count: 1, cap: 5 } }])
+    expect(report.actionable).toEqual([{ ...REVISE, mode: 'revise', agent: 'revise', unchecked: false, stackedOn: null, cycle: { count: 1, cap: 5 } }])
     expect(report.held).toEqual([])
   })
 
@@ -55,7 +55,7 @@ describe('planTick — cycle-cap and zero-diff gates (#108)', () => {
 
   it('a revise candidate at cap with one grant comment dispatches, cap folded into cycle', () => {
     const report = plan(readyRepo([reviseItem({ reviews: reviewsOf(5), comments: [GRANT], reviewCycleCount: 5 })]))
-    expect(report.actionable).toEqual([{ ...REVISE, mode: 'revise', agent: 'revise', unchecked: false, cycle: { count: 5, cap: 6 } }])
+    expect(report.actionable).toEqual([{ ...REVISE, mode: 'revise', agent: 'revise', unchecked: false, stackedOn: null, cycle: { count: 5, cap: 6 } }])
     expect(report.held).toEqual([])
   })
 
@@ -67,7 +67,7 @@ describe('planTick — cycle-cap and zero-diff gates (#108)', () => {
 
   it('a lone refreshBranch PR at the cap is actionable, never held on the cycle cap', () => {
     const report = plan(readyRepo([reviseItem({ ticket: prTicket(204, 'refresh', queuedAt()), reviewCycleCount: 5 })]))
-    expect(report.actionable).toEqual([{ number: 204, kind: 'pull-request', stage: 'refresh', mode: 'refresh', agent: 'revise', unchecked: false, cycle: null }])
+    expect(report.actionable).toEqual([{ number: 204, kind: 'pull-request', stage: 'refresh', mode: 'refresh', agent: 'revise', unchecked: false, stackedOn: null, cycle: null }])
     expect(report.held).toEqual([])
   })
 

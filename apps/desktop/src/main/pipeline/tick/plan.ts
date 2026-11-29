@@ -68,12 +68,14 @@ function cycleOf(item: ReconciledItem, cap: number): { readonly count: number; r
 
 /** Tickets holding the repository's working slot: an implementation running, or a pull request open. One entry per ticket, read off its issue half. */
 function occupiedSetOf(items: readonly ReconciledItem[]): readonly OccupiedEntry[] {
+  const openPullRequests = new Set(items.filter((item) => item.kind === 'pull-request' && item.state === 'OPEN').map((item) => item.number))
   const occupied: OccupiedEntry[] = []
   for (const item of items) {
     const { ticket } = item
     if (item.kind !== 'issue' || ticket === null) continue
     if (!((ticket.stage === 'implement' && ticket.status.kind === 'running') || ticket.pr !== null)) continue
-    occupied.push({ item: item.number, label: stageNameOf(ticket), paths: item.claimedFiles ?? [] })
+    const stackable = ticket.pr !== null && openPullRequests.has(ticket.pr.number) && stageRowOf(ticket).needsYou !== 'needs-human'
+    occupied.push({ item: item.number, label: stageNameOf(ticket), paths: item.claimedFiles ?? [], stackedOn: ticket.stackedOn, stackable })
   }
   return occupied
 }
@@ -81,6 +83,7 @@ function occupiedSetOf(items: readonly ReconciledItem[]): readonly OccupiedEntry
 interface Concurrency {
   readonly sharedFiles: readonly string[]
   readonly overlapThreshold: number
+  readonly stacking: boolean
 }
 
 interface TriggerParams {
@@ -176,7 +179,7 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
     const mode = stageModeOf(ticketViewOf(item.ticket))
 
     if (agent !== 'impl' || item.claimedFiles === null) {
-      ungated.push({ ...entry, mode, agent, unchecked: agent === 'impl' && item.claimedFiles === null, cycle })
+      ungated.push({ ...entry, mode, agent, unchecked: agent === 'impl' && item.claimedFiles === null, stackedOn: null, cycle })
       continue
     }
 
@@ -194,17 +197,17 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
   }
 
   // Always `null` cycle: every structured candidate is an impl candidate over an issue.
-  const forcedActionable: TickActionable[] = [...forcedNumbers].map((number) => ({ number, ...metaOf(number, 'forceDispatch'), agent: 'impl', unchecked: false, cycle: null }))
+  const forcedActionable: TickActionable[] = [...forcedNumbers].map((number) => ({ number, ...metaOf(number, 'forceDispatch'), agent: 'impl', unchecked: false, stackedOn: null, cycle: null }))
 
-  const gated = gateCandidates(gateInput, occupiedSet, concurrency.sharedFiles, concurrency.overlapThreshold)
-  const gatedActionable: TickActionable[] = gated.dispatch.map((number) => ({ number, ...metaOf(number, 'gateCandidates dispatched'), agent: 'impl', unchecked: false, cycle: null }))
+  const gated = gateCandidates(gateInput, occupiedSet, concurrency.sharedFiles, concurrency.overlapThreshold, concurrency.stacking)
+  const gatedActionable: TickActionable[] = gated.dispatch.map((d) => ({ number: d.item, ...metaOf(d.item, 'gateCandidates dispatched'), agent: 'impl', unchecked: false, stackedOn: d.stackedOn, cycle: null }))
 
   for (const h of gated.held) {
     held.push({
       number: h.item,
       ...metaOf(h.item, 'gateCandidates held'),
       reason: 'contended',
-      contention: { blocker: h.blocker, blockerStage: h.blockerLabel, depth: h.depth, paths: h.contendedPaths },
+      contention: { blocker: h.blocker, blockers: h.blockers, blockerStage: h.blockerLabel, depth: h.depth, paths: h.contendedPaths },
       escalation: null,
     })
   }

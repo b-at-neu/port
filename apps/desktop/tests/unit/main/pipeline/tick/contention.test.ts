@@ -1,7 +1,7 @@
 // Runs parseFilesBlock/gateCandidates over the case table.
 import { describe, expect, it } from 'vitest'
 import { gateCandidates, parseFilesBlock } from '@/utils/pipeline/contention'
-import type { ClaimedItem, OccupiedEntry } from '@/utils/pipeline/contention'
+import type { ClaimedItem, GateDispatch, OccupiedEntry } from '@/utils/pipeline/contention'
 import cases from './cases/contention.cases.json'
 
 interface ParseFilesBlockCase {
@@ -19,8 +19,9 @@ interface GateCandidatesCase {
     readonly occupiedSet: readonly OccupiedEntry[]
     readonly sharedFiles: readonly string[]
     readonly threshold: number
+    readonly stacking: boolean
   }
-  readonly expected: { readonly dispatch: readonly number[]; readonly heldItems: readonly number[] }
+  readonly expected: { readonly dispatch: readonly GateDispatch[]; readonly held: readonly { readonly item: number; readonly blockers: readonly number[] }[] }
 }
 
 type Case = ParseFilesBlockCase | GateCandidatesCase
@@ -33,6 +34,7 @@ describe('contention — shared case table', () => {
     expect(table.some((c) => c.name.includes('at threshold'))).toBe(true)
     expect(table.some((c) => c.name.includes('sharedFiles'))).toBe(true)
     expect(table.some((c) => c.name.includes('fewest-conflicts-first'))).toBe(true)
+    expect(table.some((c) => c.name.includes('separate chains'))).toBe(true)
   })
 
   for (const row of table) {
@@ -41,9 +43,9 @@ describe('contention — shared case table', () => {
         expect(parseFilesBlock(row.input)).toEqual(row.expected)
         return
       }
-      const { candidates, occupiedSet, sharedFiles, threshold } = row.input
-      const result = gateCandidates(candidates, occupiedSet, sharedFiles, threshold)
-      expect({ dispatch: result.dispatch, heldItems: result.held.map((h) => h.item) }).toEqual(row.expected)
+      const { candidates, occupiedSet, sharedFiles, threshold, stacking } = row.input
+      const result = gateCandidates(candidates, occupiedSet, sharedFiles, threshold, stacking)
+      expect({ dispatch: result.dispatch, held: result.held.map((h) => ({ item: h.item, blockers: h.blockers })) }).toEqual(row.expected)
     })
   }
 })

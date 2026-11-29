@@ -22,7 +22,8 @@ export function modeOfStage(agent: StageAgent, stage: Stage): StageMode {
 export type StagePlanFile = { readonly kind: 'read'; readonly body: string } | { readonly kind: 'missing'; readonly detail: string | null } | { readonly kind: 'empty' }
 
 export type StageEvent =
-  | { readonly kind: 'claim' }
+  /** `stackedOn` is written onto an implement claim: the ticket it stacks on, or `null` to start from the integration branch. */
+  | { readonly kind: 'claim'; readonly stackedOn?: number | null }
   | { readonly kind: 'rollback' }
   | { readonly kind: 'resumed-turn' }
   /** A hand-back the finished work already implies, read from GitHub rather than from a session. */
@@ -49,7 +50,7 @@ export type RunEvent = { readonly kind: 'run-start'; readonly run: Run } | { rea
 
 /** One typed change to a ticket's own state; the transition table turns it into a new ticket and a history row. */
 export type StateEvent =
-  | { readonly kind: 'claim'; readonly stage: Stage }
+  | { readonly kind: 'claim'; readonly stage: Stage; readonly stackedOn?: number | null }
   | { readonly kind: 'rollback'; readonly stage: Stage }
   | { readonly kind: 'error-reset'; readonly stage: Stage }
   | { readonly kind: 'blocked'; readonly stage: 'implement' }
