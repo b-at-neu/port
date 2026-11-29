@@ -4,18 +4,23 @@ import { createHashHistory, createRootRoute, createRoute, createRouter, redirect
 import { ROUTE_IDS, auditSearchFromRaw, backlogSearchFromRaw, boardSearchFromRaw, historySearchFromRaw, needsYouSearchFromRaw, releasesSearchFromRaw, repoSearchFromRaw, searchSearchFromRaw, sessionSearchFromRaw, settingsSearchFromRaw, transcriptSearchFromRaw } from '@/renderer/app/routes'
 import type { AuditSearch, BacklogSearch, BoardSearch, HistorySearch, NeedsYouSearch, ReleasesSearch, RepoSearch, SearchSearch, SessionSearch, SettingsSearch, TranscriptSearch } from '@/types/router'
 import { bindRouter } from '@/renderer/app/navigation'
-import { SettingsScreen } from '@/renderer/settings/screen'
-import { BacklogScreen } from '@/renderer/backlog/screen'
-import { ReleasesScreen } from '@/renderer/releases/screen'
-import { NeedsYouScreen } from '@/renderer/needs-you/screen'
-import { SetupScreen } from '@/renderer/setup/screen'
-import { BoardScreen } from '@/renderer/board/screen'
-import { RepoScreen } from '@/renderer/repositories/repo-screen'
+import { SettingsScreen } from '@/renderer/pages/settings/screen'
+import { BacklogScreen } from '@/renderer/pages/backlog/screen'
+import { ReleasesScreen } from '@/renderer/pages/releases/screen'
+import { NeedsYouScreen } from '@/renderer/pages/needs-you/screen'
+import { SetupScreen } from '@/renderer/pages/setup/screen'
+import { BoardScreen } from '@/renderer/pages/board/screen'
+import { RepoScreen } from '@/renderer/pages/repositories/repo-screen'
+import { RepositoriesTab } from '@/renderer/pages/repositories/list-tab'
 import { SessionScreen } from '@/renderer/session/screen'
-import { HistoryScreen } from '@/renderer/history/screen'
-import { TranscriptScreen } from '@/renderer/transcript/screen'
-import { SearchScreen } from '@/renderer/search/screen'
+import { HistoryScreen } from '@/renderer/pages/history/screen'
+import { TranscriptScreen } from '@/renderer/pages/transcript/screen'
+import { SearchScreen } from '@/renderer/pages/search/screen'
 import { ShellLayout } from '@/renderer/app/layout'
+
+function SettingsRouteScreen() {
+  return <SettingsScreen repositoriesTab={<RepositoriesTab />} />
+}
 
 const rootRoute = createRootRoute({ component: ShellLayout })
 
@@ -84,7 +89,7 @@ const sessionRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: ROUTE_IDS.settings,
-  component: SettingsScreen,
+  component: SettingsRouteScreen,
   validateSearch: (search: Record<string, unknown>): SettingsSearch => settingsSearchFromRaw(search),
 })
 const backlogRoute = createRoute({

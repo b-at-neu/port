@@ -1,8 +1,8 @@
 import type { DispatchCommand, DispatchControlResult } from '@/types/dispatch'
 import type { ActionToast, ToastButton } from '@/types/toast'
 import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
-import { haltHeadingCopy, haltItemLine } from '@/renderer/board/copy'
-import { pauseAbortedCopy, pauseReportNote, runStateResultNote } from '@/renderer/board/run-state'
+import { haltHeadingCopy, haltItemLine } from '@/renderer/pipeline/copy'
+import { pauseAbortedCopy, pauseReportNote, runStateResultNote } from '@/renderer/app/run-state-copy'
 
 export const PENDING: Record<DispatchCommand, string> = {
   run: 'Starting the pipeline…',

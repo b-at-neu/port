@@ -12,9 +12,9 @@ import {
   NO_TICKET_TAG_TITLE,
   OPERATOR_JOINED_TAG_LABEL,
   OPERATOR_JOINED_TAG_TITLE,
-} from '@/renderer/board/copy'
+} from '@/renderer/pipeline/copy'
 import { prSuffixOf } from '@/utils/tickets/ticket'
-import { isDispatchedRow, phaseLabelFor, phaseToneFor } from '@/renderer/board/row-model'
+import { isDispatchedRow, phaseLabelFor, phaseToneFor } from '@/renderer/pipeline/row-model'
 import { NextActionLink } from '@/renderer/components/next-action-link'
 import { PhaseBar } from '@/renderer/components/phase-bar'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'

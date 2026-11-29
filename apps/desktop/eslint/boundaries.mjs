@@ -60,6 +60,20 @@ const layerRestriction = (dir) => ({
   ...(dir === 'features' ? { paths: [{ name: 'electron', message: 'Only main/app/ and main/platform/ reach Electron.' }] } : {}),
 })
 
+/** Every `src/renderer/pages/<name>` folder; each may import shared renderer code but never a sibling page. */
+export const PAGES = ['backlog', 'board', 'history', 'needs-you', 'releases', 'repositories', 'search', 'settings', 'setup', 'transcript']
+
+const pageRestriction = (page) => ({
+  id: `page-${page}`,
+  files: [`src/renderer/pages/${page}/**`],
+  patterns: [
+    {
+      regex: `^@/renderer/pages/(?:${PAGES.filter((other) => other !== page).join('|')})(?:/.*)?$`,
+      message: `pages/${page}/ imports no other page — move what is shared to pipeline/, actions/, components/ or lib/, or compose the pages in app/.`,
+    },
+  ],
+})
+
 const GH_WRITE_NAME = '^ghWrite$'
 const GITHUB_HTTP_NAME = '^github(?:Http|Conditional|Public)$'
 
@@ -168,6 +182,18 @@ export const RESTRICTIONS = [
     globals: TIMERS.map((name) => ({ name, message: 'Main holds exactly one clock — only main/pipeline/board/watcher.ts names a timer.' })),
   },
   { id: 'renderer', files: ['src/renderer/**'], paths: RENDERER_PATHS, syntax: RENDERER_SYNTAX },
+  {
+    id: 'renderer-pipeline',
+    files: ['src/renderer/pipeline/**'],
+    paths: [{ name: 'react', message: 'renderer/pipeline/ is pure view-model code — no React.' }],
+    patterns: [{ regex: '^@/renderer/(?:pages|components|app)(?:/.*)?$', message: 'renderer/pipeline/ imports no page, component or app code — they import it.' }],
+  },
+  {
+    id: 'renderer-shared',
+    files: ['src/renderer/components/**', 'src/renderer/lib/**'],
+    patterns: [{ regex: '^@/renderer/pages(?:/.*)?$', message: 'components/ and lib/ import no page — a page imports them.' }],
+  },
+  ...PAGES.map(pageRestriction),
   // `types/ipc.ts` is the one place the renderer's types reach `main/`: a type-only read of the router's inferred action map.
   { id: 'pure', files: ['src/renderer/**', 'src/utils/**', 'src/types/**'], except: ['src/types/ipc.ts'], patterns: [NO_MAIN, NODE_BUILTIN] },
   {

@@ -7,7 +7,7 @@ import type { ToastButton } from '@/types/toast'
 import { UNDO_LABEL } from '@/renderer/lib/copy'
 import { ipcQueryOptions } from '@/renderer/data/query'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
-import { undoCommandFor } from '@/renderer/board/run-state'
+import { undoCommandFor } from '@/renderer/pipeline/run-state'
 import { PENDING, pauseConfirm, runStateToast } from '@/renderer/app/run-state-toast'
 
 interface CallContext {

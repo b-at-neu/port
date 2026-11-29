@@ -25,7 +25,7 @@ export function isParentImport(file, spec) {
 
 export const CASES = [
   { file: '/repo/apps/desktop/src/shared/hosting/types.ts', spec: '../repos', flagged: true },
-  { file: '/repo/apps/desktop/src/renderer/local/inspect.ts', spec: './shape', flagged: false },
+  { file: '/repo/apps/desktop/src/renderer/pipeline/denials/inspect.ts', spec: './shape', flagged: false },
   { file: '/repo/apps/desktop/src/shared/ipc.ts', spec: '@/repos', flagged: false },
   { file: '/repo/apps/desktop/src/shared/labels/defaults.ts', spec: '../../../../../plugins/port/data/labels.json', flagged: false },
   { file: '/repo/apps/desktop/tests/unit/main/sessions/reader.test.ts', spec: '../../../../src/main/sessions/reader', flagged: true },

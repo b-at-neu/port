@@ -1,6 +1,6 @@
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
-import { openReviewDialog } from '@/renderer/gate/controller'
-import { resultCopy } from '@/renderer/gate/copy'
+import { openReviewDialog } from '@/renderer/actions/gate/controller'
+import { resultCopy } from '@/renderer/actions/gate/copy'
 import type { GatePreflight } from '@/types/gate'
 import type { ActionInput } from '@/types/ipc'
 import type { ActionToast } from '@/types/toast'
