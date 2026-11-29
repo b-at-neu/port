@@ -5,12 +5,12 @@ import { History, PanelLeftClose, PanelLeftOpen, Plus, Settings } from 'lucide-r
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { ScrollArea } from '@/renderer/components/ui/scroll-area'
 import { Separator } from '@/renderer/components/ui/separator'
-import { useNeedsYouItems } from '@/renderer/needs-you/use-items'
-import { repoNeedsYou } from '@/renderer/board/needs-you'
+import { useNeedsYouItems } from '@/renderer/pages/needs-you/use-items'
+import { repoNeedsYou } from '@/renderer/pipeline/needs-you'
 import { useIpcQuery } from '@/renderer/data/query'
 import { IconButton } from '@/renderer/components/icon-button'
 import { PhaseDot } from '@/renderer/components/phase-dot'
-import { NEEDS_YOU_TONE } from '@/renderer/lib/phase-tone'
+import { NEEDS_YOU_TONE } from '@/renderer/pipeline/phase-model'
 import { PortMark } from '@/renderer/components/port-mark'
 import { SidebarRepos } from '@/renderer/app/sidebar-repos'
 import { SidebarFooter } from '@/renderer/app/sidebar-footer'
@@ -18,14 +18,11 @@ import { REPO_SCREENS, activeRepoScreen, railRepoOf } from '@/renderer/app/repo-
 import { isRepoScreenRoute, setSidebarCollapsed, shellPrefs } from '@/renderer/app/prefs'
 import { useSidebarSelection } from '@/renderer/app/sidebar-selection'
 import { ROUTE_IDS } from '@/renderer/app/routes'
-import { UpdateNotice, UpdateRailButton } from '@/renderer/update/notice'
-import type { RepoId, RepositoryEntry } from '@/utils/repos'
+import { UpdateNotice, UpdateRailButton } from '@/renderer/app/update/notice'
+import { isReadyRepo } from '@/utils/repos'
+import type { RepoId } from '@/utils/repos'
 
 const RAIL_LINK_CLASS = 'relative flex size-8 items-center justify-center rounded-md hover:bg-accent outline-none focus-visible:ring-2 focus-visible:ring-ring'
-
-function isReady(entry: RepositoryEntry): entry is Extract<RepositoryEntry, { status: 'ready' }> {
-  return 'config' in entry
-}
 
 /** The repository the rail's four icons point at, and its display name. */
 function useRailRepo(): { readonly repoId: RepoId; readonly name: string } | null {
@@ -33,7 +30,7 @@ function useRailRepo(): { readonly repoId: RepoId; readonly name: string } | nul
   const sessions = useIpcQuery('session.list')
   const location = useLocation()
   const selection = useSidebarSelection()
-  const ready = repos.data?.ok === true ? repos.data.repositories.filter(isReady) : []
+  const ready = repos.data?.ok === true ? repos.data.repositories.filter(isReadyRepo) : []
   const searchRepo = (location.search as { readonly repo?: RepoId | null }).repo ?? null
   const openSession = selection?.kind === 'session' ? (sessions.data ?? []).find((session) => session.sessionKey === selection.sessionKey) : undefined
   const repoId = railRepoOf({

@@ -5,7 +5,7 @@ import { refreshAfterWrite } from '@/main/features/board'
 import { readyEntryOf } from '@/main/pipeline/context'
 import { applyItemDecision } from '@/main/pipeline/operator/decide'
 import { MAX_REVISE_NOTE_CHARS, OPERATOR_DECISIONS, UNBLOCK_ROUTES } from '@/types/actions'
-import { isLiveStageSession } from '@/utils/stage/live'
+import { isRunningSession } from '@/utils/stage/live'
 
 const SUBJECT = "'item:decide'"
 
@@ -45,7 +45,7 @@ export const itemDecide = defineAction({
   input,
   run: async (ctx, request) => {
     const entry = await readyEntryOf(ctx, SUBJECT, request.repoId, (message) => `${SUBJECT} could not list repositories: ${message}`)
-    const liveStage = ctx.live.hostedStore.list().some((s) => s.repoId === request.repoId && s.stage?.number === request.number && isLiveStageSession(s))
+    const liveStage = ctx.live.hostedStore.list().some((s) => s.repoId === request.repoId && s.stage?.number === request.number && isRunningSession(s.phase))
     const result = await applyItemDecision(ctx, {
       request,
       snapshot: ctx.live.watcher.snapshot(),

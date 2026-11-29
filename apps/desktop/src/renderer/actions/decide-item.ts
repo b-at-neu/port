@@ -1,5 +1,5 @@
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
-import { decisionResultCopy } from '@/renderer/decision/copy'
+import { decisionResultCopy } from '@/renderer/actions/decision/copy'
 import type { OperatorDecision, UnblockRoute } from '@/types/actions'
 import type { ActionInput } from '@/types/ipc'
 import type { ActionToast } from '@/types/toast'

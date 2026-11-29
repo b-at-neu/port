@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+import { sizeText, usageCell, usageFootnote } from '@/renderer/pages/settings/usage-model'
+
+describe('sizeText', () => {
+  it('prefixes a truncated walk with over, never presenting an undercount as exact', () => {
+    expect(sizeText({ ok: true, bytes: 4.1 * 1024 ** 3, truncated: true })).toBe('over 4.1 GB')
+  })
+
+  it('reads a failed read as Couldn’t read, never 0', () => {
+    expect(sizeText({ ok: false, message: 'EACCES' })).not.toBe('0 B')
+  })
+})
+
+describe('usageCell', () => {
+  it('joins cost and tokens', () => {
+    expect(usageCell({ costUsd: 1.23, totalTokens: 450_000, sessions: 3 })).toBe('$1.23 · 450k tokens')
+  })
+
+  it('reads an all-null period as a dash, never $0.00', () => {
+    expect(usageCell({ costUsd: null, totalTokens: null, sessions: 0 })).toBe('—')
+  })
+})
+
+describe('usageFootnote', () => {
+  it('names the date the ledger starts counting from', () => {
+    expect(usageFootnote(new Date(2026, 9, 24, 12).toISOString())).toContain('Oct 24')
+  })
+
+  it('omits the date with no records', () => {
+    expect(usageFootnote(null)).not.toContain('Oct')
+  })
+})
