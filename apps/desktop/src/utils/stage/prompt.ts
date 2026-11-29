@@ -54,7 +54,7 @@ export function withStageInstructions(firstMessage: string, systemPrompt: string
 export interface ParsedStagePrompt {
   readonly stage: StageAgent | 'refresh'
   readonly kind: PipelineItemKind
-  /** The matched key text, `#12` or `ENG-12`. */
+  /** The matched key text, as the dispatch header wrote it. */
   readonly key: string
   readonly number: number
   readonly instructions: string | null

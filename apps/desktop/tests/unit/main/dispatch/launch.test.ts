@@ -94,19 +94,24 @@ describe('promptFor', () => {
     [{ kind: 'pull-request', stage: 'review', mode: 'review', agent: 'review' }, `Review stage for pull request #52. ${INSTRUCTION}`],
     [{ kind: 'pull-request', stage: 'revise', mode: 'revise', agent: 'revise' }, `Revision stage for pull request #52. ${INSTRUCTION}`],
   ] as const)('names the stage and the item for %j', (overrides, expected) => {
-    expect(promptFor(actionableOf(overrides))).toBe(expected)
+    expect(promptFor(actionableOf(overrides), '#')).toBe(expected)
   })
 
-  it('fills every placeholder, with the number twice', () => {
-    const prompt = promptFor(actionableOf())
+  it('names an issue by its prefixed key and a pull request by its #N', () => {
+    expect(promptFor(actionableOf(), 'ENG')).toBe(`Implementation stage for issue ENG-52. ${INSTRUCTION.replace('#52', 'ENG-52')}`)
+    expect(promptFor(actionableOf({ kind: 'pull-request', stage: 'review', mode: 'review', agent: 'review' }), 'ENG')).toBe(`Review stage for pull request #52. ${INSTRUCTION}`)
+  })
+
+  it('fills every placeholder, with the key twice', () => {
+    const prompt = promptFor(actionableOf(), '#')
     expect(prompt).not.toMatch(/<[A-Za-z]+>/)
     expect(prompt.split('#52')).toHaveLength(3)
-    expect(DISPATCH_PROMPT.split('<n>')).toHaveLength(3)
+    expect(DISPATCH_PROMPT.split('<key>')).toHaveLength(3)
   })
 
-  it('names the refresh stage for a refresh candidate, with the number twice', () => {
-    const prompt = promptFor(actionableOf({ kind: 'pull-request', agent: 'revise', stage: 'refresh', mode: 'refresh' }))
+  it('names the refresh stage for a refresh candidate, with the key twice', () => {
+    const prompt = promptFor(actionableOf({ kind: 'pull-request', agent: 'revise', stage: 'refresh', mode: 'refresh' }), '#')
     expect(prompt).toBe('Refresh stage for pull request #52. Run your pipeline stage for pull request #52 in refresh mode.')
-    expect(REFRESH_PROMPT.split('<n>')).toHaveLength(3)
+    expect(REFRESH_PROMPT.split('<key>')).toHaveLength(3)
   })
 })

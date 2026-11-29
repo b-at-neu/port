@@ -56,7 +56,7 @@ describe('worktrees.report', () => {
     read.mockResolvedValue(report)
     const result = await callAction(createTestContext({ repositories: [READY_ENTRY] }), 'worktrees.report', { id: REPO_ID })
     expect(result).toBe(report)
-    expect(read.mock.calls[0]?.[1]).toEqual({ repoRoot: '/repo', repo: 'acme/widgets', integration: 'dev' })
+    expect(read.mock.calls[0]?.[1]).toEqual({ repoRoot: '/repo', repo: 'acme/widgets', integration: 'dev', ticketPrefix: '#' })
   })
 })
 

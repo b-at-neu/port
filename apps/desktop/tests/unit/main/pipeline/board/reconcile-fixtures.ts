@@ -24,6 +24,7 @@ export function entry(): Extract<RepositoryEntry, { status: 'ready' }> {
       models: { plan: 'opus', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' },
       modules: { approvalGate: true, release: true, scope: true },
       reviewCycleCap: 5,
+      ticketPrefix: '#',
       displayVocabulary: VOCABULARY,
       concurrency: { sharedFiles: [], overlapThreshold: 2 },
     sessionRequiredPaths: ['CLAUDE.md', '.claude/**'],

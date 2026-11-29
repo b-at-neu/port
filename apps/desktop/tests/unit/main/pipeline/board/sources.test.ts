@@ -68,8 +68,8 @@ describe('refreshGithub — Decision 4', () => {
 describe('refreshWorktrees / refreshDenials — Decision 4', () => {
   it('a failing worktree read keeps the previous good entries', async () => {
     const cache = createSourceCache()
-    await refreshWorktrees({ ...createFakePlatform(), git: okGit() }, cache, { repoId: REPO_1, repoRoot: '/repo' })
-    const outcome = await refreshWorktrees({ ...createFakePlatform(), git: failGit() }, cache, { repoId: REPO_1, repoRoot: '/repo' })
+    await refreshWorktrees({ ...createFakePlatform(), git: okGit() }, cache, { repoId: REPO_1, repoRoot: '/repo', ticketPrefix: '#' })
+    const outcome = await refreshWorktrees({ ...createFakePlatform(), git: failGit() }, cache, { repoId: REPO_1, repoRoot: '/repo', ticketPrefix: '#' })
     expect(outcome.ok).toBe(false)
     expect(cache.worktrees.get(REPO_1)?.ok).toBe(true)
   })
@@ -107,8 +107,8 @@ describe('refreshSessions', () => {
     let calls = 0
     await refreshSessions(ctx, cache, {
       repos: [
-        { id: REPO_1, root: '/repo-1' },
-        { id: REPO_2, root: '/repo-2' },
+        { id: REPO_1, root: '/repo-1', ticketPrefix: '#' },
+        { id: REPO_2, root: '/repo-2', ticketPrefix: '#' },
       ],
       reader: () => {
         calls += 1
@@ -118,7 +118,7 @@ describe('refreshSessions', () => {
     expect(calls).toBe(1)
     expect(cache.sessions?.ok).toBe(true)
 
-    const outcome = await refreshSessions(ctx, cache, { repos: [{ id: REPO_1, root: '/repo-1' }], reader: () => Promise.resolve({ ok: false, kind: 'sdk-failed', message: 'boom' }) })
+    const outcome = await refreshSessions(ctx, cache, { repos: [{ id: REPO_1, root: '/repo-1', ticketPrefix: '#' }], reader: () => Promise.resolve({ ok: false, kind: 'sdk-failed', message: 'boom' }) })
     expect(outcome.ok).toBe(false)
     expect(cache.sessions?.ok).toBe(true)
   })

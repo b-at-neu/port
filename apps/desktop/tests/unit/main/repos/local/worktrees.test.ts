@@ -35,7 +35,7 @@ function routedGit(router: Router, calls: string[][]): GitRunner {
 }
 
 function read(router: Router, calls: string[][] = []) {
-  return readWorktrees({ git: routedGit(router, calls), clock: createFakeClock(), pathOps: createPathOps('posix', { home: '/home/u' }) }, '/repo')
+  return readWorktrees({ git: routedGit(router, calls), clock: createFakeClock(), pathOps: createPathOps('posix', { home: '/home/u' }) }, '/repo', '#')
 }
 
 function stanzas(...entries: readonly (readonly string[])[]): CommandResult {

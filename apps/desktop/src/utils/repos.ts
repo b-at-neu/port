@@ -59,7 +59,7 @@ export interface ResolvedRepoConfig {
     readonly scope: boolean
   }
   readonly reviewCycleCap: number
-  /** The prefix of a ticket key without its separator: `#` gives `#729`, any other gives `ENG-123`. Never overridable from `CLAUDE.md`. */
+  /** The prefix of a ticket key without its separator: `#` renders as `#<n>`, any other as `<prefix>-<n>`. Never overridable from `CLAUDE.md`. */
   readonly ticketPrefix: string
   /** `appOnly` in `.claude/port.config.json`: the terminal cockpit refuses the repository. Absent reads as `false`; `inspectRepository` always sets it. */
   readonly appOnly?: boolean

@@ -35,7 +35,7 @@ function blockedIssue(overrides: Parameters<typeof reconciledItem>[0] = {}) {
 }
 
 function derive(item: ReturnType<typeof reconciledItem>, blocked: boolean, sessions: Parameters<typeof blockedOnOf>[0]['sessions'] = []) {
-  const ticket = ticketIndex([item]).tickets[0]
+  const ticket = ticketIndex([item], '#').tickets[0]
   if (ticket === undefined) throw new Error('no ticket')
   return blockedOnOf({ ticket, blocked, sessions, repoId: REPO })
 }

@@ -22,9 +22,14 @@ const CASES: readonly Case[] = [
 
 describe('the dispatcher prompt and the stage prompt parser', () => {
   it.each(CASES)('parse what promptFor produces for the $ticketStage stage', ({ ticketStage, agent, kind, stage }) => {
-    const header = promptFor({ stage: ticketStage, number: 467, agent, kind })
+    const header = promptFor({ stage: ticketStage, number: 467, agent, kind }, '#')
     const system = composeStageSystemPrompt({ context: [['stage', agent]], instructions: 'body', source: '/plugin' })
-    expect(parseStagePrompt(header)).toMatchObject({ stage, kind, number: 467, instructions: null })
-    expect(parseStagePrompt(withStageInstructions(header, system))).toEqual({ stage, kind, number: 467, instructions: 'body', source: '/plugin' })
+    expect(parseStagePrompt(header)).toMatchObject({ stage, kind, key: '#467', number: 467, instructions: null })
+    expect(parseStagePrompt(withStageInstructions(header, system))).toEqual({ stage, kind, key: '#467', number: 467, instructions: 'body', source: '/plugin' })
+  })
+
+  it('parses an issue prompt under a custom prefix', () => {
+    const header = promptFor({ stage: 'implement', number: 467, agent: 'impl', kind: 'issue' }, 'ENG')
+    expect(parseStagePrompt(header)).toMatchObject({ stage: 'impl', kind: 'issue', key: 'ENG-467', number: 467 })
   })
 })

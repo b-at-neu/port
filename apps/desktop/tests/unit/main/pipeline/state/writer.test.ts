@@ -70,7 +70,7 @@ async function rig(options: RigOptions = {}) {
     incidents,
     ticket,
     audits,
-    event: (req: EventWriteRequest = eventRequest()) => writeEvent(ctx, { request: req, repoRoot: '/repo', auditDir }),
+    event: (req: EventWriteRequest = eventRequest()) => writeEvent(ctx, { request: req, repoRoot: '/repo', ticketPrefix: '#', auditDir }),
     mirror: (ref: { kind: 'issue' | 'pull-request'; number: number }, action: string) => mirrorItem(ctx, { entry: readyEntry({ id: REPO }), ref, action, auditDir }),
   }
 }

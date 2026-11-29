@@ -49,24 +49,24 @@ describe('budgetRoute', () => {
 
 describe('budgetLiveSets', () => {
   it('a started record is live', () => {
-    const { live } = budgetLiveSets([record({ state: 'started' })])
+    const { live } = budgetLiveSets([record({ state: 'started' })], '#')
     expect(live).toContain('impl #52')
   })
 
   it('an ended record whose outcome is completed, not covered by a live record, is completed', () => {
-    const { completed, live } = budgetLiveSets([record({ state: 'ended', outcome: { kind: 'completed', detail: null, costUsd: 1, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: null } })])
+    const { completed, live } = budgetLiveSets([record({ state: 'ended', outcome: { kind: 'completed', detail: null, costUsd: 1, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: null } })], '#')
     expect(completed).toEqual(['impl #52'])
     expect(live).not.toContain('impl #52')
   })
 
   it('a failed record is in neither set', () => {
-    const { completed, live } = budgetLiveSets([record({ state: 'failed', detail: 'boom' })])
+    const { completed, live } = budgetLiveSets([record({ state: 'failed', detail: 'boom' })], '#')
     expect(live).not.toContain('impl #52')
     expect(completed).not.toContain('impl #52')
   })
 
   it('an ended record that crashed or errored closes as lost, not completed', () => {
-    const { completed, live } = budgetLiveSets([record({ state: 'ended', outcome: { kind: 'error', detail: 'boom', costUsd: 1, resetsAt: null, worktree: 'kept', operatorJoined: false, handback: null } })])
+    const { completed, live } = budgetLiveSets([record({ state: 'ended', outcome: { kind: 'error', detail: 'boom', costUsd: 1, resetsAt: null, worktree: 'kept', operatorJoined: false, handback: null } })], '#')
     expect(live).not.toContain('impl #52')
     expect(completed).not.toContain('impl #52')
   })
@@ -76,7 +76,7 @@ describe('budgetLiveSets', () => {
       record({ sessionKey: 's1' as SessionKey, state: 'ended', outcome: { kind: 'completed', detail: null, costUsd: 1, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: null } }),
       record({ sessionKey: 's2' as SessionKey, state: 'started' }),
     ]
-    const { live, completed } = budgetLiveSets(records)
+    const { live, completed } = budgetLiveSets(records, '#')
     expect(live).toContain('impl #52')
     expect(completed).not.toContain('impl #52')
   })

@@ -109,6 +109,7 @@ function repoState(items: readonly ReconciledItem[], overrides: Partial<Extract<
     approvalGate: true,
     concurrency: { sharedFiles: [], overlapThreshold: 2 },
     reviewCycleCap: 5,
+    ticketPrefix: '#',
     ...overrides,
   }
 }

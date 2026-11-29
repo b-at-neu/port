@@ -58,8 +58,8 @@ describe('resumeStage', () => {
     expect(deps.resume).toHaveBeenCalledTimes(1)
     const request = deps.resume.mock.calls[0]?.[0]
     expect(request?.entry).toMatchObject({ id: 's1', claudeSessionId: 'claude-session-1', worktree: { path: '/tmp/wt' } })
-    expect(request?.root).toEqual({ path: ENTRY.path, sessionRequiredPaths: ENTRY.config.sessionRequiredPaths })
-    expect(request?.prompt).toBe(RESUME_PROMPT.replace('<n>', '300'))
+    expect(request?.root).toEqual({ path: ENTRY.path, sessionRequiredPaths: ENTRY.config.sessionRequiredPaths, ticketPrefix: '#' })
+    expect(request?.prompt).toBe(RESUME_PROMPT.replace('<key>', '#300'))
   })
 
   it('reports at-capacity when no slot is free', async () => {

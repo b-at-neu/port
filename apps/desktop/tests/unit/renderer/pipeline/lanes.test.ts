@@ -13,7 +13,7 @@ const RUNNING: Status = { kind: 'running', runId: null }
 
 function row(repoId: string, number: number, stage: Stage, status: Status): BoardItemRow {
   const item = reconciledItem({ repoId: repoId as RepoId, repo: repoId, number, ticket: ticketAt(stage, status, { ticket: number }) })
-  return { item, ticket: ticketIndex([item]).tickets[0] as Ticket, blockedOn: null } as unknown as BoardItemRow
+  return { item, ticket: ticketIndex([item], '#').tickets[0] as Ticket, blockedOn: null } as unknown as BoardItemRow
 }
 
 const A = 'repo-a' as RepoId

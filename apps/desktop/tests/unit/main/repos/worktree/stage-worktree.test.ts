@@ -37,7 +37,7 @@ function forEachRef(branch: string, tip: string, worktreePath = ''): CommandResu
 type Case = CreateStageWorktreeParams & { readonly git: GitRunner; readonly fs: PlatformFs }
 
 function params(overrides: Partial<CreateStageWorktreeParams> & { readonly git: GitRunner }): Promise<Case> {
-  return Promise.resolve({ root: '/repo', fs: createFakeFs(), agent: 'impl', number: 467, integration: 'dev', stackBase: null, target: { kind: 'issue', title: 'Stage worktrees use the issue branch' }, liveWorktrees: new Set(), random: () => 'abcdef0123', ...overrides })
+  return Promise.resolve({ root: '/repo', fs: createFakeFs(), agent: 'impl', number: 467, integration: 'dev', stackBase: null, ticketPrefix: '#', target: { kind: 'issue', title: 'Stage worktrees use the issue branch' }, liveWorktrees: new Set(), random: () => 'abcdef0123', ...overrides })
 }
 
 const create = (p: Case) => createStageWorktree({ git: p.git, fs: p.fs }, p)
@@ -125,6 +125,22 @@ describe('createStageWorktree — start point and branch per stage', () => {
     expect(argvOf(calls, 'check-ref-format')).toEqual([['check-ref-format', '--branch', '467-stage-worktrees-use-the-issue-branch']])
     expect(argvOf(calls, 'rev-parse', '--verify')[0]).toEqual(['rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'])
     expect(argvOf(calls, 'worktree')).toEqual([['worktree', 'add', '-b', '467-stage-worktrees-use-the-issue-branch', path, START_SHA]])
+  })
+
+  it('impl under the ENG prefix: an ENG-<N>-<slug> branch and an impl-ENG-<N> folder', async () => {
+    const { git, calls } = recorder(withStart())
+    const p = await params({ git, ticketPrefix: 'ENG' })
+    const result = await create(p)
+    const path = join(p.root, '.claude', 'worktrees', 'impl-ENG-467')
+    expect(result).toMatchObject({ ok: true, path, branch: 'ENG-467-stage-worktrees-use-the-issue-branch' })
+    expect(argvOf(calls, 'ls-remote')).toEqual([['ls-remote', '--heads', 'origin', 'refs/heads/ENG-467-*']])
+  })
+
+  it('a pull request agent keeps the bare number under the ENG prefix', async () => {
+    const { git } = recorder(withStart())
+    const p = await params({ git, agent: 'review', number: 500, ticketPrefix: 'ENG', target: { kind: 'pr', headRefName: 'ENG-12-thing' } })
+    const result = await create(p)
+    expect(result).toMatchObject({ ok: true, path: join(p.root, '.claude', 'worktrees', 'review-500') })
   })
 
   it('impl with exactly one remote match: adopts that name and starts at it', async () => {

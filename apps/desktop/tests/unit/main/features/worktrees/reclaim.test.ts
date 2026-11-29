@@ -16,7 +16,7 @@ const finished = (n: number, overrides: Partial<FakeWorktree> = {}): FakeWorktre
 async function reclaim(repoOptions: FakeRepoOptions, ghOptions: FakeGithubOptions, scope: { issue?: number | null; force?: ForcedReclaim | null } = {}) {
   const repo = createFakeRepo(repoOptions)
   const gh = createFakeGithub(ghOptions)
-  const result = await runReclaim({ ...repo.ctx, tracker: trackerOver(gh.github) }, { repoRoot: MAIN, repo: 'acme/widgets', integration: 'dev', issue: scope.issue ?? null, force: scope.force ?? null })
+  const result = await runReclaim({ ...repo.ctx, tracker: trackerOver(gh.github) }, { repoRoot: MAIN, repo: 'acme/widgets', integration: 'dev', ticketPrefix: '#', issue: scope.issue ?? null, force: scope.force ?? null })
   return { result, repo }
 }
 
@@ -82,7 +82,7 @@ describe('runReclaim — every reclaimable worktree', () => {
     const repo = createFakeRepo()
     const result = await runReclaim(
       { ...repo.ctx, tracker: trackerOver(createFakeGithub().github), git: () => Promise.resolve({ ok: false, kind: 'cwd-missing', cwd: MAIN }) },
-      { repoRoot: MAIN, repo: 'acme/widgets', integration: 'dev', issue: null, force: null },
+      { repoRoot: MAIN, repo: 'acme/widgets', integration: 'dev', ticketPrefix: '#', issue: null, force: null },
     )
     expect(result).toMatchObject({ ok: false, kind: 'cwd-missing', call: ['reclaim'] })
   })

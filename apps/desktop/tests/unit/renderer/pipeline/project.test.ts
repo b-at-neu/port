@@ -83,6 +83,7 @@ function readyRepo(overrides: Partial<Extract<RepositoryState, { ok: true }>> = 
     approvalGate: true,
     concurrency: { sharedFiles: [], overlapThreshold: 2 },
     reviewCycleCap: 5,
+    ticketPrefix: '#',
     ...overrides,
   }
 }

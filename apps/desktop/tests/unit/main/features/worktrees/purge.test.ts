@@ -12,7 +12,7 @@ const STALE = `${WORKTREES}/impl-29-stale`
 
 async function purge(options: FakeRepoOptions, path: string) {
   const repo = createFakeRepo(options)
-  const result = await runPurge(repo.ctx, { repoRoot: MAIN, path })
+  const result = await runPurge(repo.ctx, { repoRoot: MAIN, ticketPrefix: '#', path })
   return { result, repo }
 }
 
@@ -40,7 +40,7 @@ describe('runPurge', () => {
     const independent = `${WORKTREES}/clone`
     const repo = createFakeRepo({ orphanDirs: [independent] })
     repo.nodes.set(`${independent}/.git`, { kind: 'directory', text: '', modifiedAt: 't' })
-    const result = await runPurge(repo.ctx, { repoRoot: MAIN, path: independent })
+    const result = await runPurge(repo.ctx, { repoRoot: MAIN, ticketPrefix: '#', path: independent })
     expect(result).toMatchObject({ ok: true, outcome: 'refused' })
     expect(repo.nodes.has(independent)).toBe(true)
   })
@@ -60,7 +60,7 @@ describe('runPurge', () => {
     const repo = createFakeRepo({ orphanDirs: [STALE] })
     const result = await runPurge(
       { ...repo.ctx, git: () => Promise.resolve({ ok: false, kind: 'nonzero', code: 128, stdout: '', stderr: 'fatal: not a git repository' }) },
-      { repoRoot: MAIN, path: STALE },
+      { repoRoot: MAIN, ticketPrefix: '#', path: STALE },
     )
     expect(result).toMatchObject({ ok: false, kind: 'not-a-repository', call: ['purge', '--orphan', STALE] })
     expect(repo.nodes.has(STALE)).toBe(true)
