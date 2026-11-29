@@ -2,8 +2,8 @@ import type { ReconciledItem } from '@/types/state'
 
 /** What a ticket is called everywhere: its issue, with any linked open pull request as secondary text, or a bare pull request that closes nothing. */
 export type TicketRef =
-  | { readonly kind: 'issue'; readonly number: number; readonly title: string; readonly url: string; readonly pullRequest: { readonly number: number; readonly url: string } | null }
-  | { readonly kind: 'unlinked-pr'; readonly number: number; readonly title: string; readonly url: string }
+  | { readonly kind: 'issue'; readonly key: string; readonly number: number; readonly title: string; readonly url: string; readonly pullRequest: { readonly number: number; readonly url: string } | null }
+  | { readonly kind: 'unlinked-pr'; readonly key: string; readonly number: number; readonly title: string; readonly url: string }
 
 export interface Ticket {
   readonly ref: TicketRef

@@ -32,6 +32,10 @@ Any draft 2020-12 validator works; the fixtures carry no tool-specific content. 
 | `invalid.legacy-label-key.json` | A legacy label key under `labels` is rejected |
 | `invalid.unknown-state-key.json` | An unknown key under `states` is rejected |
 | `invalid.bad-app-only.json` | `appOnly` must be a boolean |
+| `valid.ticket-prefix.json` | A `ticketPrefix` such as `ENG` validates |
+| `invalid.bad-ticket-prefix.json` | A `ticketPrefix` carrying a separator is rejected |
+
+**Ticket prefix.** `ticketPrefix` is stored without a separator: `#` gives `#729`, any other prefix gives prefix-dash-number (`ENG-123`). It is never overridable from `CLAUDE.md`.
 
 **Labels and states.** Two override maps rename the seven app labels: `labels` for `port` and `needsYou`, `states` for the five states. The casing is used verbatim and matching is case-insensitive. `appOnly` marks a repository the terminal cockpit must refuse. See `plugins/port/docs/STATE.md`.
 

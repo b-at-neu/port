@@ -9,7 +9,7 @@ import type { HostedSessionSnapshot, SessionMarks } from '@/types/hosting'
 import { orderSessions } from '@/utils/shell/session-order'
 import type { TicketIndex } from '@/types/ticket'
 import { repoNeedsYou } from '@/renderer/pipeline/needs-you'
-import { ticketIndex, ticketLabel } from '@/utils/tickets/ticket'
+import { ticketIndex, ticketLabel, ticketLabelFor } from '@/utils/tickets/ticket'
 import type { PhaseTone, PillStatus } from '@/types/components'
 import type { PipelineRow, PipelineSessionRow, RunStateDisplay, SidebarModel } from '@/types/shell'
 import { agentStage, agentStageName, stageNameOf, ticketViewOfItem } from '@/utils/pipeline/stages'
@@ -58,11 +58,10 @@ function ticketNumberOf(stage: NonNullable<HostedSessionSnapshot['stage']>, inde
 }
 
 /** A live stage session's own row. A permission prompt or a `QUESTIONS FOR HUMAN:`/`BLOCKED:` hand-back means the operator is needed, whatever phase it is in. `repoId` is passed in rather than read off `session` — this is only ever called once `session.repoId` has already been narrowed to match it. */
-function stageRowFor(repoId: RepoId, session: HostedSessionSnapshot, index: TicketIndex): PipelineSessionRow {
+function stageRowFor(repoId: RepoId, session: HostedSessionSnapshot, index: TicketIndex, prefix: string): PipelineSessionRow {
   const stage = session.stage
   if (stage === null) throw new Error('stageRowFor called with a non-stage snapshot')
-  const ticket = index.byNumber.get(stage.number)
-  const label = session.title ?? (ticket !== undefined ? ticketLabel(ticket.ref) : `#${String(stage.number)}`)
+  const label = session.title ?? ticketLabelFor(index, prefix, stage.number, 'issue')
   const tone = runningTone(phaseTone({ view: { stage: agentStage(stage.agent), status: { kind: 'running' } }, active: true, waitingOnYou: false, operatorNeeded: operatorNeeded(session) }))
   const phaseName = agentStageName(stage.agent)
   return { key: session.sessionKey, repoId, number: ticketNumberOf(stage, index), label, tone, statusText: statusTextOf(tone, phaseName), phaseName, sessionKey: session.sessionKey, transcript: null }
@@ -134,9 +133,10 @@ function repoRows(
 
   return repos.map((entry): PipelineRow => {
     const repoState = snapshot?.state.repositories.find((r) => r.repoId === entry.id)
-    const index = ticketIndex(repoState !== undefined && repoState.ok ? repoState.items : [])
+    const prefix = repoState !== undefined && repoState.ok ? repoState.ticketPrefix : '#'
+    const index = ticketIndex(repoState !== undefined && repoState.ok ? repoState.items : [], prefix)
     const stageSessions = sessions.filter((s) => isRunningSession(s.phase) && s.stage !== null && s.repoId === entry.id)
-    const stageRows = stageSessions.filter(isRunning).map((s) => stageRowFor(entry.id, s, index))
+    const stageRows = stageSessions.filter(isRunning).map((s) => stageRowFor(entry.id, s, index, prefix))
     const ownSessions = userSessions.filter((session) => session.repoId === entry.id)
     if (!isReadyRepo(entry)) return { ready: false, repoId: entry.id, name: entry.displayName, sessions: stageRows, userSessions: ownSessions }
 

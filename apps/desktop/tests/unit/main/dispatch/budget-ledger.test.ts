@@ -92,7 +92,11 @@ describe('verdict', () => {
 
 describe('parseDescriptionList', () => {
   it('splits well-formed entries from invalid ones', () => {
-    expect(parseDescriptionList('impl #52, bogus ,review #9,')).toEqual({ descriptions: ['impl #52', 'review #9'], invalid: ['bogus'] })
+    expect(parseDescriptionList('impl #52, bogus ,review #9,', '#')).toEqual({ descriptions: ['impl #52', 'review #9'], invalid: ['bogus'] })
+  })
+
+  it('reads an issue under a custom prefix, with a pull request staying #N', () => {
+    expect(parseDescriptionList('impl ENG-52, review #9, impl #52', 'ENG')).toEqual({ descriptions: ['impl ENG-52', 'review #9'], invalid: ['impl #52'] })
   })
 })
 
@@ -100,18 +104,18 @@ describe('closeRows', () => {
   const NOW = Date.parse('2026-09-05T14:02:00.000Z')
 
   it('keeps a live row open and closes the rest as lost', () => {
-    const result = closeRows([session(), session({ issue: 7, dispatchNumber: 7, stage: 'plan' })], ['impl #52'], NOW)
+    const result = closeRows([session(), session({ issue: 7, dispatchNumber: 7, stage: 'plan' })], ['impl #52'], NOW, '#')
     expect(result.stillOpen).toHaveLength(1)
     expect(result.closed).toEqual([session({ issue: 7, dispatchNumber: 7, stage: 'plan', state: 'pending', seconds: 120, outcome: 'lost' })])
   })
 
   it('closes a row named completed as completed', () => {
-    const result = closeRows([session()], [], NOW, ['impl #52'])
+    const result = closeRows([session()], [], NOW, '#', ['impl #52'])
     expect(result.closed[0]).toMatchObject({ outcome: 'completed', state: 'pending', seconds: 120 })
   })
 
   it('times an unparseable start as zero but still closes it', () => {
-    expect(closeRows([session({ startedAt: 'nope' })], [], NOW).closed[0]).toMatchObject({ seconds: 0, outcome: 'lost' })
+    expect(closeRows([session({ startedAt: 'nope' })], [], NOW, '#').closed[0]).toMatchObject({ seconds: 0, outcome: 'lost' })
   })
 })
 
@@ -166,8 +170,10 @@ describe('ceilingSecondsFrom', () => {
 
 describe('issueFromPrBody / sessionLogName', () => {
   it('reads Closes #N from the first line only', () => {
-    expect(issueFromPrBody('Closes #52\n\nbody')).toBe(52)
-    expect(issueFromPrBody('intro\nCloses #52')).toBeNull()
+    expect(issueFromPrBody('Closes #52\n\nbody', '#')).toBe(52)
+    expect(issueFromPrBody('intro\nCloses #52', '#')).toBeNull()
+    expect(issueFromPrBody('Closes ENG-52\n\nbody', 'ENG')).toBe(52)
+    expect(issueFromPrBody('Closes #52', 'ENG')).toBeNull()
   })
 
   it('names the session log, and refuses a malformed session', () => {

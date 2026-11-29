@@ -1,4 +1,5 @@
 // Pure: the budget ledger, session-log and verdict logic, and the ledger's own shapes shared with its GitHub store and the gate.
+import { descriptionOf, keyPattern, parseDescription, patternFlags } from '@/utils/tickets/key'
 
 /** One line of a ticket's `## Pipeline Cost` comment. */
 export interface LedgerRow {
@@ -94,13 +95,13 @@ export function renderLedger(rows: readonly LedgerRow[], ceilingSeconds: number 
   return [...header, ...body, '', tail].join('\n')
 }
 
-/** An entry that does not match `"<stage> #<n>"` comes back in `invalid`, treated as not live. */
-export function parseDescriptionList(raw: string): { readonly descriptions: readonly string[]; readonly invalid: readonly string[] } {
+/** An entry that does not match `"<stage> <key>"` comes back in `invalid`, treated as not live. */
+export function parseDescriptionList(raw: string, prefix: string): { readonly descriptions: readonly string[]; readonly invalid: readonly string[] } {
   const entries = raw
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
-  const wellFormed = (e: string): boolean => /^[a-z]+ #\d+$/.test(e)
+  const wellFormed = (e: string): boolean => parseDescription(prefix, e) !== null
   return { descriptions: entries.filter(wellFormed), invalid: entries.filter((e) => !wellFormed(e)) }
 }
 
@@ -109,11 +110,12 @@ export function closeRows(
   openRows: readonly SessionRow[],
   liveDescriptions: readonly string[],
   nowMs: number,
+  prefix: string,
   completedDescriptions: readonly string[] = [],
 ): { readonly stillOpen: readonly SessionRow[]; readonly closed: readonly SessionRow[] } {
   const live = new Set(liveDescriptions)
   const done = new Set(completedDescriptions)
-  const desc = (row: SessionRow): string => `${row.stage} #${String(row.dispatchNumber)}`
+  const desc = (row: SessionRow): string => descriptionOf(prefix, row.stage, row.dispatchNumber)
   return {
     stillOpen: openRows.filter((row) => live.has(desc(row))),
     closed: openRows
@@ -122,9 +124,9 @@ export function closeRows(
   }
 }
 
-/** The `Closes #N` grammar a pull-request body carries. */
-export function issueFromPrBody(body: string): number | null {
-  const m = /^Closes #(\d+)$/.exec(body.split('\n')[0]?.trim() ?? '')
+/** The `Closes <key>` grammar a pull-request body carries. */
+export function issueFromPrBody(body: string, prefix: string): number | null {
+  const m = new RegExp(`^Closes ${keyPattern(prefix)}$`, patternFlags(prefix)).exec(body.split('\n')[0]?.trim() ?? '')
   return m?.[1] === undefined ? null : Number(m[1])
 }
 

@@ -29,7 +29,7 @@ describe('compose and parse', () => {
   it('round-trips the header, source and multi-paragraph instructions through the saved system prompt', () => {
     const prompt = system({ context: [['stage', 'impl'], ['mode', 'implement']], instructions: 'You are the agent.\n\nSecond paragraph.', source: SOURCE })
     expect(prompt.startsWith(`${STAGE_SYSTEM_PREAMBLE}\n\n<port-stage-context>\nstage: impl\nmode: implement\n</port-stage-context>`)).toBe(true)
-    expect(parseStagePrompt(withStageInstructions(IMPL_HEADER, prompt))).toEqual({ stage: 'impl', kind: 'issue', number: 12, instructions: 'You are the agent.\n\nSecond paragraph.', source: SOURCE })
+    expect(parseStagePrompt(withStageInstructions(IMPL_HEADER, prompt))).toEqual({ stage: 'impl', kind: 'issue', key: '#12', number: 12, instructions: 'You are the agent.\n\nSecond paragraph.', source: SOURCE })
   })
 
   it('leaves a first message that already carries its instructions alone', () => {
@@ -42,13 +42,13 @@ describe('compose and parse', () => {
   })
 
   it('parses a bare dispatch one-liner with no instructions', () => {
-    expect(parseStagePrompt(IMPL_HEADER)).toEqual({ stage: 'impl', kind: 'issue', number: 12, instructions: null, source: null })
+    expect(parseStagePrompt(IMPL_HEADER)).toEqual({ stage: 'impl', kind: 'issue', key: '#12', number: 12, instructions: null, source: null })
   })
 
   it('reads a truncated text with no closing tag to its end', () => {
     const full = withStageInstructions(IMPL_HEADER, system({ context: [['stage', 'impl']], instructions: 'one two three', source: '/p' }))
     const cut = full.slice(0, full.indexOf('three') + 3)
-    expect(parseStagePrompt(cut)).toEqual({ stage: 'impl', kind: 'issue', number: 12, instructions: 'one two thr', source: '/p' })
+    expect(parseStagePrompt(cut)).toEqual({ stage: 'impl', kind: 'issue', key: '#12', number: 12, instructions: 'one two thr', source: '/p' })
   })
 
   it('does not match text that merely mentions a stage', () => {

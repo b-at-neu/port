@@ -30,11 +30,11 @@ function splitBody(body: string): { readonly ticketMarkdown: string; readonly pl
   return { ticketMarkdown: body.slice(0, idx).trimEnd(), planMarkdown: body.slice(idx) }
 }
 
-function toGatePreflight(fetch: Extract<GatePreflightFetch, { readonly ok: true }>, ticket: Ticket | null): GatePreflight | null {
+function toGatePreflight(fetch: Extract<GatePreflightFetch, { readonly ok: true }>, ticket: Ticket | null, ticketPrefix: string): GatePreflight | null {
   const { item } = fetch
   if (item === null) return null
   const { ticketMarkdown, planMarkdown } = splitBody(item.body)
-  const reason = item.kind === 'issue' ? sessionRequiredMarkerAt(item.body, 'issue') : null
+  const reason = item.kind === 'issue' ? sessionRequiredMarkerAt(item.body, 'issue', ticketPrefix) : null
   return {
     number: item.number,
     title: item.title,
@@ -75,7 +75,7 @@ export async function gatePreflight(ctx: OperatorContext, params: GatePreflightP
 
   if (!seeded(ctx, entry)) return { kind: 'failed', message: UNSEEDED_MESSAGE, ownership }
   const ticket = liveTicketFor(ctx, entry, fetch.item)
-  const preflight = toGatePreflight(fetch, ticket)
+  const preflight = toGatePreflight(fetch, ticket, entry.config.ticketPrefix)
   const verdict = classifyGate({ item: toClassifyItem(fetch.item, fetch.viewer, ticket) })
   if (preflight === null) return { kind: 'unresolved', ownership }
   return { kind: 'resolved', preflight, verdict, ownership }

@@ -35,7 +35,7 @@ function row(overrides: { readonly repoId?: string; readonly number?: number; re
   })
   return {
     item,
-    ticket: ticketIndex([item]).tickets[0] as Ticket,
+    ticket: ticketIndex([item], '#').tickets[0] as Ticket,
     displayStatus: { status: 'waiting', staleGithub: false, githubAgeMs: null },
     liveStage: null,
     actions: NO_ACTIONS,

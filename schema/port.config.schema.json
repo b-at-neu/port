@@ -319,6 +319,13 @@
       "minimum": 1,
       "maximum": 9007199254740991
     },
+    "ticketPrefix": {
+      "default": "#",
+      "description": "The prefix of a ticket key, stored without a separator. `#` gives `#729`; any other prefix gives prefix-dash-number (`ENG` gives `ENG-123`). Not overridable from `CLAUDE.md`.",
+      "examples": ["ENG"],
+      "type": "string",
+      "pattern": "^(#|[A-Za-z][A-Za-z0-9]*)$"
+    },
     "budget": {
       "type": "object",
       "properties": {

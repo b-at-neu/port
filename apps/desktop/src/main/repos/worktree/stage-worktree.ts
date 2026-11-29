@@ -4,6 +4,7 @@ import type { CreateStageWorktreeParams, CreateStageWorktreeResult, ReleaseBranc
 import type { Platform } from '@/main/platform'
 import { pathOps as ops } from '@/main/platform/paths'
 import { defaultRandom, ensureIgnored, hex6 } from '@/main/repos/worktree/worktree'
+import { keyToken, ticketKey } from '@/utils/tickets/key'
 
 const SLUG_LIMIT = 40
 const SWEEP_MARKER = 'port.sessionBranchSweep'
@@ -31,8 +32,13 @@ type PlanResult = { readonly ok: true; readonly plan: StartPlan } | { readonly o
 
 const failed = (message: string): { readonly ok: false; readonly message: string } => ({ ok: false, message })
 
-async function remoteBranchesFor(git: GitRunner, root: string, number: number): Promise<readonly string[] | null> {
-  const listed = await git(['ls-remote', '--heads', 'origin', `refs/heads/${String(number)}-*`], root)
+/** The branch- and folder-safe token of the ticket a stage works on: a pull request for review and revise, an issue otherwise. */
+function tokenOf(params: Pick<CreateStageWorktreeParams, 'ticketPrefix' | 'agent' | 'number'>): string {
+  return keyToken(params.ticketPrefix, params.agent === 'review' || params.agent === 'revise' ? 'pull-request' : 'issue', params.number)
+}
+
+async function remoteBranchesFor(git: GitRunner, root: string, token: string): Promise<readonly string[] | null> {
+  const listed = await git(['ls-remote', '--heads', 'origin', `refs/heads/${token}-*`], root)
   if (!listed.ok) return null
   const names: string[] = []
   for (const line of listed.stdout.split('\n')) {
@@ -54,12 +60,13 @@ async function planStart(git: GitRunner, params: CreateStageWorktreeParams): Pro
     return { ok: true, plan: { branch: agent === 'revise' ? head : null, start: remote(head), baseLabel: agent === 'revise' ? head : `origin/${head}` } }
   }
 
-  const matches = await remoteBranchesFor(git, root, number)
-  if (matches === null) return failed(`Couldn't list the remote branches for #${String(number)}. Check the network and the remote, then retry.`)
+  const token = tokenOf(params)
+  const matches = await remoteBranchesFor(git, root, token)
+  if (matches === null) return failed(`Couldn't list the remote branches for ${ticketKey(params.ticketPrefix, number)}. Check the network and the remote, then retry.`)
   if (matches.length === 1 && matches[0] !== undefined) return { ok: true, plan: { branch: matches[0], start: remote(matches[0]), baseLabel: matches[0] } }
 
   const title = target.kind === 'issue' ? target.title : ''
-  const name = `${String(number)}-${branchSlug(title)}`
+  const name = `${token}-${branchSlug(title)}`
   const valid = await git(['check-ref-format', '--branch', name], root)
   if (!valid.ok) return failed(`"${name}" is not a valid branch name.`)
   const start = matches.includes(name) ? remote(name) : remote(params.stackBase ?? integration)
@@ -69,9 +76,9 @@ async function planStart(git: GitRunner, params: CreateStageWorktreeParams): Pro
 type BranchCheck = { readonly ok: true; readonly exists: boolean; readonly reclaimed: string | null } | { readonly ok: false; readonly message: string; readonly leftover?: true }
 
 /** A folder name narrows the candidates for ownership; it is not proof, so the clean and published checks still gate the removal. */
-function isOwnStageWorktree(root: string, number: number, path: string): boolean {
+function isOwnStageWorktree(root: string, token: string, path: string): boolean {
   if (!ops.samePath(ops.dirname(path), ops.join(root, '.claude', 'worktrees'))) return false
-  return new RegExp(`^(plan|impl|review|revise)-${String(number)}(-[0-9a-f]{6})?$`).test(ops.basename(path))
+  return new RegExp(`^(plan|impl|review|revise)-${token}(-[0-9a-f]{6})?$`).test(ops.basename(path))
 }
 
 type PublishedCheck = { readonly ok: true } | { readonly ok: false; readonly message: string }
@@ -97,10 +104,10 @@ async function checkPublished(git: GitRunner, root: string, branch: string, tip:
 /** Removes a leftover worktree holding `branch` only when it is port's own, not live, clean and fully published; any doubt refuses. */
 async function reclaimWorktree(ctx: Pick<Platform, 'git' | 'fs'>, params: CreateStageWorktreeParams, branch: string, tip: string, path: string): Promise<PublishedCheck> {
   const { git } = ctx
-  const { root, number, liveWorktrees } = params
+  const { root, liveWorktrees } = params
   const prefix = `Branch ${branch} is checked out in ${path}`
 
-  if (!isOwnStageWorktree(root, number, path)) return failed(`${prefix}, which port didn't create. Finish or remove that worktree, then retry.`)
+  if (!isOwnStageWorktree(root, tokenOf(params), path)) return failed(`${prefix}, which port didn't create. Finish or remove that worktree, then retry.`)
   for (const live of liveWorktrees) {
     if (ops.samePath(live, path)) return failed(`${prefix}, where a stage session is still open. Stop that session, then retry.`)
   }
@@ -165,7 +172,7 @@ export async function createStageWorktree(ctx: Pick<Platform, 'git' | 'fs'>, par
     if (!local.ok) return local
   }
 
-  const base = `${params.agent}-${String(params.number)}`
+  const base = `${params.agent}-${tokenOf(params)}`
   const folder = (await ctx.fs.exists(ops.join(root, '.claude', 'worktrees', base))) ? `${base}-${hex6(random)}` : base
   const path = ops.join(root, '.claude', 'worktrees', folder)
 

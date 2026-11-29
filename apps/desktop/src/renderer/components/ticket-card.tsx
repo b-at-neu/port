@@ -73,8 +73,7 @@ export function TicketCard({ row, ungated, rowProps }: TicketCardProps) {
     >
       <div className="flex items-center gap-2">
         <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
-          {ref.kind === 'issue' ? '#' : 'PR#'}
-          {ref.number}
+          {ref.key}
         </span>
         {prSuffix !== null ? <span className="shrink-0 tabular-nums text-muted-foreground">{prSuffix}</span> : null}
         {ref.kind === 'unlinked-pr' ? (

@@ -163,7 +163,7 @@ async function attemptWrite(ctx: StateWriteContext, params: WriteEventParams, wr
     return log(githubSide, { kind: 'precondition-failed', conflict: { kind: 'precondition-failed', expected: assignees.expected, observed: assignees.observed, readAt: read.fetchedAt } })
   }
 
-  const event = request.event.kind === 'gate' && request.event.issue === null ? { ...request.event, issue: issueNumberOfBranch(item.headRefName) } : request.event
+  const event = request.event.kind === 'gate' && request.event.issue === null ? { ...request.event, issue: issueNumberOfBranch(item.headRefName, params.ticketPrefix) } : request.event
   const moved = await store.apply(request.repoId, target, event, request.expectedRev)
   if (!moved.ok) {
     if (moved.reason === 'persist-failed') return log(githubSide, { kind: 'state-unsaved', message: moved.message })

@@ -126,6 +126,7 @@ export function readyEntry(id: string, path: string, repo: string): Extract<Repo
       models: { plan: 'opus', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' },
       modules: { approvalGate: true, release: true, scope: true },
       reviewCycleCap: 5,
+      ticketPrefix: '#',
       displayVocabulary: resolveDisplayVocabulary({}),
     },
     diagnostics: [],

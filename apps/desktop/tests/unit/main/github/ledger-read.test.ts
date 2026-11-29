@@ -12,7 +12,7 @@ describe('issueForPr', () => {
   ]
   it.each(cases)('$name', async ({ reply, expected }) => {
     const { transport, requests } = recordingTransport(() => reply)
-    expect(await issueForPr(githubCtx(transport), { repo: 'acme/widgets', pr: 213 })).toEqual(expected)
+    expect(await issueForPr(githubCtx(transport), { repo: 'acme/widgets', ticketPrefix: '#', pr: 213 })).toEqual(expected)
     expect(requests[0]).toMatchObject({ method: 'GET', path: 'repos/acme/widgets/pulls/213' })
   })
 })

@@ -74,8 +74,8 @@ describe('readSessionState', () => {
     await makeSession(claudeHome, 'project-b', SESSION_PLAIN)
 
     const repos: readonly RepoRef[] = [
-      { id: pathOps.pathKey(repoARoot) as unknown as RepoRef['id'], root: repoARoot },
-      { id: pathOps.pathKey(repoBRoot) as unknown as RepoRef['id'], root: repoBRoot },
+      { id: pathOps.pathKey(repoARoot) as unknown as RepoRef['id'], root: repoARoot, ticketPrefix: '#' },
+      { id: pathOps.pathKey(repoBRoot) as unknown as RepoRef['id'], root: repoBRoot, ticketPrefix: '#' },
     ]
 
     const result = await readSessionState(ctxOf(claudeHome), {
@@ -110,7 +110,7 @@ describe('readSessionState', () => {
 
     await makeSession(claudeHome, 'project-x', SESSION_UNATTRIBUTED)
 
-    const repos: readonly RepoRef[] = [{ id: pathOps.pathKey(repoRoot) as unknown as RepoRef['id'], root: repoRoot }]
+    const repos: readonly RepoRef[] = [{ id: pathOps.pathKey(repoRoot) as unknown as RepoRef['id'], root: repoRoot, ticketPrefix: '#' }]
     const result = await readSessionState(ctxOf(claudeHome), {
       repos,
       reader: () => Promise.resolve({ ok: true, sessions: [rawSession({ sessionId: SESSION_UNATTRIBUTED, cwd: unregisteredCwd })] }),
@@ -130,7 +130,7 @@ describe('readSessionState', () => {
     // — the index builds fine, but the ladder still finds nothing for it.
     await makeSession(claudeHome, 'project-other', SESSION_UNATTRIBUTED)
     const result = await readSessionState(ctxOf(claudeHome), {
-      repos: [{ id: pathOps.pathKey(repoRoot) as unknown as RepoRef['id'], root: repoRoot }],
+      repos: [{ id: pathOps.pathKey(repoRoot) as unknown as RepoRef['id'], root: repoRoot, ticketPrefix: '#' }],
       reader: () => Promise.resolve({ ok: true, sessions: [rawSession({ sessionId: SESSION_GHOST, cwd: repoRoot })] }),
     })
 
@@ -150,7 +150,7 @@ describe('readSessionState', () => {
     ])
 
     const result = await readSessionState(ctxOf(claudeHome), {
-      repos: [{ id: pathOps.pathKey(repoRoot) as unknown as RepoRef['id'], root: repoRoot }],
+      repos: [{ id: pathOps.pathKey(repoRoot) as unknown as RepoRef['id'], root: repoRoot, ticketPrefix: '#' }],
       reader: () => Promise.resolve({ ok: true, sessions: [rawSession({ sessionId: SESSION_WITH_AGENTS, cwd: repoRoot })] }),
     })
 
@@ -180,7 +180,7 @@ describe('readSessionState', () => {
 
     const sessionLastModified = '2020-01-01T00:00:00.000Z'
     const result = await readSessionState(ctxOf(claudeHome), {
-      repos: [{ id: pathOps.pathKey(repoRoot) as unknown as RepoRef['id'], root: repoRoot }],
+      repos: [{ id: pathOps.pathKey(repoRoot) as unknown as RepoRef['id'], root: repoRoot, ticketPrefix: '#' }],
       reader: () =>
         Promise.resolve({ ok: true, sessions: [rawSession({ sessionId: SESSION_WITH_AGENTS, cwd: repoRoot, lastModified: sessionLastModified })] }),
     })
@@ -258,6 +258,7 @@ describe.skipIf(!hasRealProjects)('readSessionState — live', () => {
       const repos: readonly RepoRef[] = candidateRepoRoots().map((root) => ({
         id: pathOps.pathKey(root) as unknown as RepoRef['id'],
         root,
+        ticketPrefix: '#',
       }))
       const result = await readSessionState(ctxOf(REAL_CLAUDE_HOME), { repos, reader: createSdkSessionReader() })
 

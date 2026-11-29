@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { RepoId } from '@/utils/repos'
 import type { ReconciledItem } from '@/types/state'
-import { bareTicketLabel, prSuffixOf, ticketAssignedTo, ticketIndex, ticketLabel, ticketLabelFor } from '@/utils/tickets/ticket'
+import { bareTicketLabel, prSuffixOf, ticketAssignedTo, ticketIndex as indexUnder, ticketLabel, ticketLabelFor } from '@/utils/tickets/ticket'
 import { ticketOf } from '../../../support/tickets'
 
 const TRACKED = { ticket: ticketOf() }
+
+const ticketIndex = (items: readonly ReconciledItem[]) => indexUnder(items, '#')
 
 function issue(number: number, overrides: Partial<ReconciledItem> = {}): ReconciledItem {
   return { repoId: 'repo-a' as RepoId, repo: 'o/a', kind: 'issue', number, title: `issue ${String(number)}`, url: `https://github.com/o/a/issues/${String(number)}`, ticket: null, linked: null, ...overrides } as unknown as ReconciledItem
@@ -20,7 +22,7 @@ describe('ticketIndex', () => {
     expect(index.tickets).toHaveLength(1)
     const ticket = index.byNumber.get(537)
     expect(ticket).toBe(index.byNumber.get(464))
-    expect(ticket?.ref).toEqual({ kind: 'issue', number: 464, title: 'issue 464', url: 'https://github.com/o/a/issues/464', pullRequest: { number: 537, url: 'https://github.com/o/a/pull/537' } })
+    expect(ticket?.ref).toEqual({ kind: 'issue', key: '#464', number: 464, title: 'issue 464', url: 'https://github.com/o/a/issues/464', pullRequest: { number: 537, url: 'https://github.com/o/a/pull/537' } })
     expect(ticket?.issue?.number).toBe(464)
     expect(ticket?.pullRequest?.number).toBe(537)
   })
@@ -34,7 +36,7 @@ describe('ticketIndex', () => {
 
   it('keys a pull request with no linked issue as an unlinked-pr ticket of its own', () => {
     const [ticket] = ticketIndex([pullRequest(35)]).tickets
-    expect(ticket?.ref).toEqual({ kind: 'unlinked-pr', number: 35, title: 'pr 35', url: 'https://github.com/o/a/pull/35' })
+    expect(ticket?.ref).toEqual({ kind: 'unlinked-pr', key: 'PR#35', number: 35, title: 'pr 35', url: 'https://github.com/o/a/pull/35' })
     expect(ticket?.issue).toBeNull()
   })
 
@@ -115,13 +117,33 @@ describe('ticketLabel / prSuffixOf / ticketLabelFor', () => {
   })
 
   it('resolves a pull request number to its issue ticket, and falls back to a bare number outside the sweep', () => {
-    expect(ticketLabelFor(index, 537, 'pull-request')).toBe('#464 issue 464')
-    expect(ticketLabelFor(index, 999, 'issue')).toBe('#999')
-    expect(ticketLabelFor(index, 998, 'pull-request')).toBe('PR#998')
+    expect(ticketLabelFor(index, '#', 537, 'pull-request')).toBe('#464 issue 464')
+    expect(ticketLabelFor(index, '#', 999, 'issue')).toBe('#999')
+    expect(ticketLabelFor(index, '#', 998, 'pull-request')).toBe('PR#998')
   })
 
   it('labels a bare number `#n` for an issue and `PR#n` for a pull request', () => {
-    expect(bareTicketLabel(52, 'issue')).toBe('#52')
-    expect(bareTicketLabel(47, 'pull-request')).toBe('PR#47')
+    expect(bareTicketLabel('#', 52, 'issue')).toBe('#52')
+    expect(bareTicketLabel('#', 47, 'pull-request')).toBe('PR#47')
+  })
+})
+
+describe('a custom ticketPrefix', () => {
+  const index = indexUnder([issue(464, { linked: 537 }), pullRequest(537, { linked: 464 }), pullRequest(35)], 'ENG')
+
+  it('keys an issue ticket `ENG-n` and keeps a pull request `PR#n`', () => {
+    const linked = index.byNumber.get(464)
+    const bare = index.byNumber.get(35)
+    expect(linked?.ref).toMatchObject({ key: 'ENG-464', number: 464 })
+    expect(linked !== undefined && ticketLabel(linked.ref)).toBe('ENG-464 issue 464')
+    expect(linked !== undefined && prSuffixOf(linked.ref)).toBe('(PR#537)')
+    expect(bare?.ref).toMatchObject({ key: 'PR#35' })
+  })
+
+  it('labels bare numbers with the prefix for an issue and never for a pull request', () => {
+    expect(ticketLabelFor(index, 'ENG', 537, 'pull-request')).toBe('ENG-464 issue 464')
+    expect(ticketLabelFor(index, 'ENG', 999, 'issue')).toBe('ENG-999')
+    expect(ticketLabelFor(index, 'ENG', 998, 'pull-request')).toBe('PR#998')
+    expect(bareTicketLabel('ENG', 52, 'issue')).toBe('ENG-52')
   })
 })

@@ -122,6 +122,7 @@ async function closeAndFlush(ctx: BudgetContext, entry: ReadyEntry, live: readon
     log.rows.filter((r) => r.state === 'open'),
     live,
     nowMs,
+    entry.config.ticketPrefix,
     completed,
   )
   const flush = await flushPending(ctx, entry, [...log.rows.filter((r) => r.state !== 'open'), ...closed], ceiling.ceilingSeconds)
@@ -158,7 +159,7 @@ async function check(ctx: BudgetContext, entry: ReadyEntry, candidate: Pick<Tick
 
   let issue = candidate.number
   if (candidate.kind !== 'issue') {
-    const resolved = await issueForPr(ctx, { repo: entry.config.repo, pr: candidate.number })
+    const resolved = await issueForPr(ctx, { repo: entry.config.repo, ticketPrefix: entry.config.ticketPrefix, pr: candidate.number })
     if (!resolved.ok) return failed(resolved.why)
     issue = resolved.issue
   }

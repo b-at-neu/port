@@ -10,6 +10,7 @@ import type { Ticket } from '@/utils/pipeline/ticket'
 import { reviewDispatchFacts } from '@/utils/pipeline/gates'
 import type { ReviewDispatchFacts } from '@/utils/pipeline/gates'
 import { KIND_PROMPT_NAMES, STAGE_PROMPT_NAMES } from '@/utils/stage/prompt'
+import { itemKey } from '@/utils/tickets/key'
 import { ticketIndex, ticketLabelFor } from '@/utils/tickets/ticket'
 import { budgetRoute, escalateOverBudget } from '@/main/dispatch/budget'
 import { budgetCheck } from '@/main/dispatch/budget-gate'
@@ -22,14 +23,14 @@ import { createRaiser, launchFailedIntent } from '@/main/pipeline/incidents/rais
 const NOTE_LIMIT = 20
 
 /** The text the stage session's first message opens with; port has already moved the label, so no agent step names one. */
-export const DISPATCH_PROMPT = '<Stage> stage for <kind> #<n>. Run your pipeline stage for #<n>. port has already moved its label. Follow your Pre-flight, Work, and Handoff steps exactly.'
-export const REFRESH_PROMPT = 'Refresh stage for pull request #<n>. Run your pipeline stage for pull request #<n> in refresh mode.'
+export const DISPATCH_PROMPT = '<Stage> stage for <kind> <key>. Run your pipeline stage for <key>. port has already moved its label. Follow your Pre-flight, Work, and Handoff steps exactly.'
+export const REFRESH_PROMPT = 'Refresh stage for pull request <key>. Run your pipeline stage for pull request <key> in refresh mode.'
 
 /** A `StageLaunchRequest.prompt` is filled from this, never re-derived at the launcher. */
-export function promptFor(actionable: Pick<TickActionable, 'stage' | 'number' | 'agent' | 'kind'>): string {
-  const n = String(actionable.number)
-  if (actionable.stage === 'refresh') return REFRESH_PROMPT.replaceAll('<n>', n)
-  return DISPATCH_PROMPT.replaceAll('<Stage>', STAGE_PROMPT_NAMES[actionable.agent]).replaceAll('<kind>', KIND_PROMPT_NAMES[actionable.kind]).replaceAll('<n>', n)
+export function promptFor(actionable: Pick<TickActionable, 'stage' | 'number' | 'agent' | 'kind'>, prefix: string): string {
+  const key = itemKey(prefix, actionable.kind, actionable.number)
+  if (actionable.stage === 'refresh') return REFRESH_PROMPT.replaceAll('<key>', key)
+  return DISPATCH_PROMPT.replaceAll('<Stage>', STAGE_PROMPT_NAMES[actionable.agent]).replaceAll('<kind>', KIND_PROMPT_NAMES[actionable.kind]).replaceAll('<key>', key)
 }
 
 /** The re-read survivor test: the ticket is still queued at the candidate's stage and the viewer is still an assignee. A missing ticket launches nothing this tick. */
@@ -126,7 +127,8 @@ export async function budgetGated(ctx: DispatchContext, pass: LaunchPass): Promi
 export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated: readonly TickActionable[], isStopped: () => boolean): Promise<number> {
   const { entry, resolvedByNumber, viewer } = pass
   const { hostedStore, stageLauncher } = ctx.live
-  const index = ticketIndex(pass.items)
+  const { ticketPrefix } = entry.config
+  const index = ticketIndex(pass.items, ticketPrefix)
   let waiting = 0
   const limit = (await hostedStore.capacity()).limit
   for (const candidate of gated) {
@@ -172,8 +174,8 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
         kind: candidate.kind,
         mode: candidate.mode,
         model: entry.config.models[candidate.agent],
-        prompt: promptFor(candidate),
-        title: ticketLabelFor(index, candidate.number, candidate.kind),
+        prompt: promptFor(candidate, ticketPrefix),
+        title: ticketLabelFor(index, ticketPrefix, candidate.number, candidate.kind),
         target: targetOf(candidate.kind, resolvedByNumber.get(candidate.number)),
         review,
         stackBase,

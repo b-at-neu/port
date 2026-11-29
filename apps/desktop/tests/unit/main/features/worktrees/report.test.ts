@@ -17,7 +17,7 @@ const OPEN = `${WORKTREES}/impl-41`
 async function report(repoOptions: FakeRepoOptions, ghOptions: FakeGithubOptions = {}) {
   const repo = createFakeRepo(repoOptions)
   const gh = createFakeGithub(ghOptions)
-  const result = await readWorktreeReport({ ...repo.ctx, tracker: trackerOver(gh.github) }, { repoRoot: MAIN, repo: 'acme/widgets', integration: 'dev' })
+  const result = await readWorktreeReport({ ...repo.ctx, tracker: trackerOver(gh.github) }, { repoRoot: MAIN, repo: 'acme/widgets', integration: 'dev', ticketPrefix: '#' })
   return { result, repo, gh }
 }
 
@@ -146,7 +146,7 @@ describe('readWorktreeReport', () => {
 
   it('maps a failed worktree list straight through', async () => {
     const repo = createFakeRepo()
-    const params = { repoRoot: MAIN, repo: 'acme/widgets', integration: 'dev' }
+    const params = { repoRoot: MAIN, repo: 'acme/widgets', integration: 'dev', ticketPrefix: '#' }
     const base = { ...repo.ctx, tracker: trackerOver(createFakeGithub().github) }
     const failing = { ...base, git: () => Promise.resolve({ ok: false, kind: 'nonzero', code: 128, stdout: '', stderr: 'fatal: not a git repository' } as const) }
     const result = await readWorktreeReport(failing, params)

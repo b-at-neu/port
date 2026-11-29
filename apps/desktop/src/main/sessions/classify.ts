@@ -4,6 +4,7 @@ import type { RepoId } from '@/utils/repos'
 import { ACTIVE_WITHIN_MS, IDLE_WITHIN_MS } from '@/types/sessions'
 import type { Activity, PortStageAgent, RoleEvidence, SessionRole } from '@/types/sessions'
 import type { LocalRepoRef } from '@/types/github'
+import { keyPattern, patternFlags, tokenPattern } from '@/utils/tickets/key'
 
 /** The four stage agents, named by the basenames under `apps/desktop/stage-prompts/agents/`. */
 export const PORT_STAGE_AGENTS: readonly PortStageAgent[] = ['plan-agent', 'impl-agent', 'review-agent', 'revise-agent']
@@ -11,19 +12,21 @@ export const PORT_STAGE_AGENTS: readonly PortStageAgent[] = ['plan-agent', 'impl
 interface Attribution {
   readonly repoId: RepoId | null
   readonly worktreePath: string | null
+  /** The attributed repository's prefix; `#` when the session attributes to none. */
+  readonly ticketPrefix: string
 }
 
 /** `pathOps.contains`/`samePath` only — never `startsWith`, which would
  *  match a sibling directory sharing a name prefix (`port` vs `portfolio`). */
 export function attributeSession(repos: readonly LocalRepoRef[], cwd: string | null): Attribution {
-  if (cwd === null) return { repoId: null, worktreePath: null }
+  if (cwd === null) return { repoId: null, worktreePath: null, ticketPrefix: '#' }
   for (const repo of repos) {
     if (!pathOps.samePath(repo.root, cwd) && !pathOps.contains(repo.root, cwd)) continue
     const worktreesRoot = pathOps.join(repo.root, '.claude', 'worktrees')
     const worktreePath = pathOps.samePath(worktreesRoot, cwd) || pathOps.contains(worktreesRoot, cwd) ? cwd : null
-    return { repoId: repo.id, worktreePath }
+    return { repoId: repo.id, worktreePath, ticketPrefix: repo.ticketPrefix }
   }
-  return { repoId: null, worktreePath: null }
+  return { repoId: null, worktreePath: null, ticketPrefix: '#' }
 }
 
 function basenameOf(path: string): string {
@@ -38,7 +41,6 @@ function isUnderClaudeWorktrees(path: string): boolean {
   return len >= 3 && segments[len - 2] === 'worktrees' && segments[len - 3] === '.claude'
 }
 
-const IMPL_WORKTREE_DIRNAME = /^impl-(\d+)$/
 const FIRST_PROMPT_COMMAND = /^\/[A-Za-z0-9_-]+:(pipeline|implement)(?![\w-])/
 
 interface RoleInput {
@@ -53,9 +55,9 @@ interface RoleVerdict {
 }
 
 /** First hit wins, structural evidence before heuristic: worktree name, then a port stage agent type, then the first-prompt command, else `other`. */
-export function sessionRole(session: RoleInput, agentTypes: readonly string[]): RoleVerdict {
+export function sessionRole(session: RoleInput, agentTypes: readonly string[], prefix: string): RoleVerdict {
   if (session.cwd !== null) {
-    const match = IMPL_WORKTREE_DIRNAME.exec(basenameOf(session.cwd))
+    const match = new RegExp(`^impl-${tokenPattern(prefix)}$`, patternFlags(prefix)).exec(basenameOf(session.cwd))
     if (match?.[1] !== undefined && isUnderClaudeWorktrees(session.cwd)) {
       return { role: 'implement', evidence: 'worktree-name', itemNumber: Number(match[1]) }
     }
@@ -82,10 +84,10 @@ export function stageOf(agentType: string): PortStageAgent | null {
   return (PORT_STAGE_AGENTS as readonly string[]).includes(bare) ? (bare as PortStageAgent) : null
 }
 
-/** First `#N` match, `#0` excluded — the stage word itself is never parsed, only the number. */
-export function itemNumberOf(description: string | null): number | null {
+/** First key match, `#0` excluded — the stage word itself is never parsed, only the number. */
+export function itemNumberOf(description: string | null, prefix: string): number | null {
   if (description === null) return null
-  const match = /#(\d+)\b/.exec(description)
+  const match = new RegExp(`${keyPattern(prefix)}\\b`, patternFlags(prefix)).exec(description)
   const raw = match?.[1]
   if (raw === undefined) return null
   const parsed = Number(raw)

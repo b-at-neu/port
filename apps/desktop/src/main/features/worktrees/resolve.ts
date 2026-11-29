@@ -26,7 +26,7 @@ function requireContainedPath(value: string, root: string, channel: string, fiel
 
 export async function readWorktreesReport(ctx: WorktreesContext, request: { readonly id: RepoId }): Promise<WorktreesReport> {
   const entry = await readyEntryOf(ctx, "'worktrees:report'", request.id, unlistable("'worktrees:report'"))
-  return readWorktreeReport(ctx, { repoRoot: entry.path, repo: entry.config.repo, integration: entry.config.branches.integration })
+  return readWorktreeReport(ctx, { repoRoot: entry.path, repo: entry.config.repo, integration: entry.config.branches.integration, ticketPrefix: entry.config.ticketPrefix })
 }
 
 // `force` is `null` or one path inside the repository, never combined with `issue`; an audit
@@ -43,6 +43,7 @@ export async function reclaimWorktrees(
     repoRoot: entry.path,
     repo: entry.config.repo,
     integration: entry.config.branches.integration,
+    ticketPrefix: entry.config.ticketPrefix,
     issue: request.issue,
     force,
   })
@@ -78,7 +79,7 @@ export async function purgeWorktree(ctx: WorktreesContext, request: { readonly i
   const entry = await readyEntryOf(ctx, "'worktrees:purge'", request.id, unlistable("'worktrees:purge'"))
   const path = requireContainedPath(request.path, entry.path, 'worktrees:purge', 'path')
 
-  const result = await runPurge(ctx, { repoRoot: entry.path, path })
+  const result = await runPurge(ctx, { repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, path })
 
   const base = { at: ctx.clock.now().toISOString(), repo: entry.config.repo, repoId: request.id, action: 'worktree-purge' as const, path: pathOps.basename(path) }
   const auditEntry: PurgeAuditEntry = result.ok

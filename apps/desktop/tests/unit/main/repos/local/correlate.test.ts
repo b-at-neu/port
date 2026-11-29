@@ -24,7 +24,34 @@ describe('correlate — shared case table', () => {
 
   for (const row of table) {
     it(row.name, () => {
-      expect(correlate(row.input)).toEqual(row.expect)
+      expect(correlate(row.input, '#')).toEqual(row.expect)
     })
   }
+})
+
+describe('correlate — a custom prefix', () => {
+  const blank: CorrelationInput = { upstreamMergeRef: null, branch: null, dirBasename: null, headSubject: null }
+
+  it.each([
+    [{ upstreamMergeRef: 'refs/heads/ENG-42-fix' }, { number: 42, rung: 'upstream-branch' }],
+    [{ branch: 'ENG-42-fix' }, { number: 42, rung: 'branch-name' }],
+    [{ branch: 'eng-42-fix' }, { number: 42, rung: 'branch-name' }],
+    [{ dirBasename: 'impl-ENG-42' }, { number: 42, rung: 'directory-basename' }],
+    [{ headSubject: 'ENG-42 add the thing' }, { number: 42, rung: 'head-subject' }],
+  ] as const)('matches %j', (patch, expected) => {
+    expect(correlate({ ...blank, ...patch }, 'ENG')).toEqual(expected)
+  })
+
+  it.each([
+    { branch: '42-fix' },
+    { dirBasename: 'impl-42' },
+    { headSubject: '#42 add the thing' },
+    { branch: 'ENG-0-fix' },
+  ])('does not match %j', (patch) => {
+    expect(correlate({ ...blank, ...patch }, 'ENG')).toBeNull()
+  })
+
+  it('does not read ENG-N under the # prefix', () => {
+    expect(correlate({ ...blank, branch: 'ENG-42-fix', headSubject: 'ENG-42 thing' }, '#')).toBeNull()
+  })
 })

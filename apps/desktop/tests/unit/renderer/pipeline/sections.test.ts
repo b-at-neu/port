@@ -45,7 +45,7 @@ function row(overrides: {
   })
   return {
     item,
-    ticket: ticketIndex([item]).tickets[0] as Ticket,
+    ticket: ticketIndex([item], '#').tickets[0] as Ticket,
     displayStatus: { status: at?.status.kind === 'running' ? 'in-flight' : 'waiting', staleGithub: false, githubAgeMs: null },
     liveStage: null,
     actions: NO_ACTIONS,

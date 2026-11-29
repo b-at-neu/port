@@ -177,6 +177,8 @@ export type RepositoryState =
       readonly concurrency: { readonly sharedFiles: readonly string[]; readonly overlapThreshold: number }
       /** `entry.config.reviewCycleCap`, copied the same way `approvalGate` is, so `decisionsFor` never needs a second config read. */
       readonly reviewCycleCap: number
+      /** `entry.config.ticketPrefix`, copied the same way, so every ticket key is built from the state it is shown with. */
+      readonly ticketPrefix: string
     }
   | {
       readonly ok: false

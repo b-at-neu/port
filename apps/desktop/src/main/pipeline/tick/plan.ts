@@ -14,6 +14,7 @@ import { zeroDiffChecksOf } from '@/utils/pipeline/checks'
 import { cycleGrantCount, zeroDiffGate } from '@/utils/pipeline/gates'
 import { stageNameOf, stageRowOf, ticketViewOf } from '@/utils/pipeline/stages'
 import type { Run, Stage } from '@/utils/pipeline/ticket'
+import { parseDescription } from '@/utils/tickets/key'
 import { stageModeOf } from '@/utils/stage/prompt'
 import type { StageMode } from '@/utils/stage/prompt'
 import { observationsOf } from '@/main/pipeline/tick/observe'
@@ -251,11 +252,11 @@ export function planTick(params: PlanTickParams): TickReport {
     now: now(),
     integrationChecks: repository.integrationChecks,
   })
-  const claims = claimsOf({ items: repository.items, repoId: repository.repoId, runsOf: params.runsOf ?? (() => []), startedTasks, readAt, holdSessionRequired, stageLiveness })
+  const claims = claimsOf({ items: repository.items, repoId: repository.repoId, ticketPrefix: repository.ticketPrefix, runsOf: params.runsOf ?? (() => []), startedTasks, readAt, holdSessionRequired, stageLiveness })
   const claimAdoptions = adoptionsOf({ items: repository.items, claims, viewer: repository.viewer })
   const adopted = new Set(claimAdoptions.map((adoption) => adoption.number))
 
-  const liveNumbers = new Set(startedTasks.map((description) => Number(description.split('#')[1])).filter((n) => !Number.isNaN(n)))
+  const liveNumbers = new Set(startedTasks.map((description) => parseDescription(repository.ticketPrefix, description)?.number).filter((n): n is number => n !== undefined))
   const { observations: repairObservations, reports: labelRepairs } = repairsOf({
     items: repository.items,
     endedStages,

@@ -98,7 +98,7 @@ async function inspectEntry(entry: WorktreeEntry, isOutside: boolean, facts: Fac
 export async function inspectWorktrees(ctx: ReclaimContext, params: InspectParams): Promise<Inspection> {
   const git = longpathsGit(ctx.git)
 
-  const read = await readWorktrees({ git, clock: ctx.clock, pathOps }, params.repoRoot)
+  const read = await readWorktrees({ git, clock: ctx.clock, pathOps }, params.repoRoot, params.ticketPrefix)
   if (!read.ok) return { ok: false, kind: read.kind, message: read.message }
   const mainPath = read.mainPath
 

@@ -19,6 +19,7 @@ export interface GitHubRepoRef {
 export interface LocalRepoRef {
   readonly id: RepoId
   readonly root: string
+  readonly ticketPrefix: string
 }
 
 /** Per-repo ETags keyed by request shape. `forget` bumps the repo's generation, so a `store` from a request that began before it is dropped. */

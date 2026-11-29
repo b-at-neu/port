@@ -147,24 +147,25 @@ describe('settlingDescriptions', () => {
 
   it('counts an ended session with no classified outcome inside the grace as settling', () => {
     const ended = record({ state: 'ended', endedAt: '2026-01-01T00:09:00.000Z' })
-    expect(settlingDescriptions([ended], none, now)).toEqual(['impl #52'])
+    expect(settlingDescriptions('#', [ended], none, now)).toEqual(['impl #52'])
+    expect(settlingDescriptions('ENG', [ended], none, now)).toEqual(['impl ENG-52'])
   })
 
   it('stops counting it once the grace has passed, so a launcher that never reports is bounded', () => {
     const ended = record({ state: 'ended', endedAt: new Date(now.getTime() - SETTLE_GRACE_MS - 1).toISOString() })
-    expect(settlingDescriptions([ended], none, now)).toEqual([])
+    expect(settlingDescriptions('#', [ended], none, now)).toEqual([])
   })
 
   it('never counts a session whose outcome was classified, a live one or a failed launch', () => {
     const classified = record({ state: 'ended', endedAt: '2026-01-01T00:09:30.000Z', outcome: { kind: 'completed', detail: null, costUsd: null, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: null } })
     const live = record({ number: 53 })
     const failed = record({ number: 54, state: 'failed', sessionKey: null })
-    expect(settlingDescriptions([classified, live, failed], none, now)).toEqual([])
+    expect(settlingDescriptions('#', [classified, live, failed], none, now)).toEqual([])
   })
 
   it('counts a ticket whose hand-back write is still pending, however old its record is', () => {
     const classified = record({ state: 'ended', endedAt: '2026-01-01T00:01:00.000Z', outcome: { kind: 'completed', detail: null, costUsd: null, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: null } })
-    expect(settlingDescriptions([classified], new Set([52]), now)).toEqual(['impl #52'])
+    expect(settlingDescriptions('#', [classified], new Set([52]), now)).toEqual(['impl #52'])
   })
 })
 

@@ -34,11 +34,17 @@ describe('issueNumberOfBranch', () => {
     ['751-one-way-display-mirror', 751],
     ['7-x', 7],
   ])('%s → %i', (branch, number) => {
-    expect(issueNumberOfBranch(branch)).toBe(number)
+    expect(issueNumberOfBranch(branch, '#')).toBe(number)
   })
 
-  it.each([null, '', 'main', 'feature-12-thing', 'v2-x', '12'])('%s names no ticket', (branch) => {
-    expect(issueNumberOfBranch(branch)).toBeNull()
+  it.each([null, '', 'main', 'feature-12-thing', 'v2-x', '12', 'ENG-12-thing'])('%s names no ticket', (branch) => {
+    expect(issueNumberOfBranch(branch, '#')).toBeNull()
+  })
+
+  it('reads the key token under a custom prefix', () => {
+    expect(issueNumberOfBranch('ENG-751-one-way-display-mirror', 'ENG')).toBe(751)
+    expect(issueNumberOfBranch('eng-7-x', 'ENG')).toBe(7)
+    expect(issueNumberOfBranch('751-one-way-display-mirror', 'ENG')).toBeNull()
   })
 })
 

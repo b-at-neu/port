@@ -93,7 +93,7 @@ export async function applyStageClaim(ctx: StateWriteContext, params: ApplyStage
   const event = ticketEventOf({ kind: 'claim' }, modeOfStage(candidate.agent, candidate.stage))
   if (event === null) return { kind: 'applied' }
   const ticket = ctx.stores.pipelineState.ticket(entry.id, { kind: candidate.kind, number: candidate.number })
-  const outcome = await writeEvent(ctx, { request: requestFor(entry, candidate, event, ticket, resolved, null), repoRoot: entry.path, auditDir: params.auditDir })
+  const outcome = await writeEvent(ctx, { request: requestFor(entry, candidate, event, ticket, resolved, null), repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, auditDir: params.auditDir })
   return stateMoved(outcome) ? { kind: 'applied' } : refusalOf(outcome)
 }
 
@@ -133,6 +133,6 @@ export async function applyStageTransition(ctx: StateWriteContext, params: Apply
 
   const landed = landedOn(ticketEvent)
   const incident = params.snapshot === undefined || landed === null ? null : stageHandbackIntent({ key: landed, action: actionOf(ticketEvent) }, record.agent, record.number, params.snapshot.item, params.snapshot.at)
-  const outcome = await writeEvent(ctx, { request: requestFor(entry, record, ticketEvent, ticket, resolved, incident), repoRoot: entry.path, auditDir: params.auditDir })
+  const outcome = await writeEvent(ctx, { request: requestFor(entry, record, ticketEvent, ticket, resolved, incident), repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, auditDir: params.auditDir })
   return stateMoved(outcome) ? { kind: 'applied' } : refusalOf(outcome)
 }

@@ -56,7 +56,7 @@ export async function runReclaim(ctx: ReclaimContext, params: RunReclaimParams):
         continue
       }
     }
-    const result = await removeWorktree(removal, inspection.mainPath, { path, head })
+    const result = await removeWorktree(removal, inspection.mainPath, { path, head }, params.ticketPrefix)
     if (!result.removed) {
       outcomes.set(path, { outcome: 'failed', error: result.error, branchDeleted: null })
       continue

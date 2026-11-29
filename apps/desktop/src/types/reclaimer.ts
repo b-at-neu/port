@@ -165,6 +165,7 @@ export interface ReadWorktreeReportParams {
   readonly repo: string
   /** The effective integration branch, not the checked-out config's. */
   readonly integration: string
+  readonly ticketPrefix: string
 }
 
 export interface RunReclaimParams extends ReadWorktreeReportParams {
@@ -176,5 +177,6 @@ export interface RunReclaimParams extends ReadWorktreeReportParams {
 
 export interface RunPurgeParams {
   readonly repoRoot: string
+  readonly ticketPrefix: string
   readonly path: string
 }

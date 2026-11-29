@@ -4,6 +4,7 @@ import type { InterruptedStage, StageDenial } from '@/types/stage'
 import type { RunChange, StageLabelResult } from '@/types/stage-labels'
 import type { EndedStage, TickActionable } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
+import { descriptionOf } from '@/utils/tickets/key'
 
 /** The cockpit's own tick floor — a slow label swap must never look like "nothing sent yet" and double-dispatch the same candidate within one tick's worth of time. */
 export const REDISPATCH_FLOOR_MS = 270_000
@@ -100,12 +101,12 @@ export function selectDispatches(params: SelectDispatchesParams): readonly TickA
 }
 
 /** The `${agent} #${number}` descriptions of sessions that ended but whose hand-back is still being classified or written: an ended record with no outcome inside the grace, or a number whose write is pending. A settling session is live — its hand-back is about to land. */
-export function settlingDescriptions(records: readonly StageRecord[], pendingNumbers: ReadonlySet<number>, now: Date): readonly string[] {
+export function settlingDescriptions(prefix: string, records: readonly StageRecord[], pendingNumbers: ReadonlySet<number>, now: Date): readonly string[] {
   const out: string[] = []
   for (const record of records) {
     const endedAt = record.endedAt === null ? Number.NaN : Date.parse(record.endedAt)
     const classifying = record.state === 'ended' && record.outcome === null && !Number.isNaN(endedAt) && now.getTime() - endedAt < SETTLE_GRACE_MS
-    if (classifying || (record.state !== 'failed' && pendingNumbers.has(record.number))) out.push(`${record.agent} #${String(record.number)}`)
+    if (classifying || (record.state !== 'failed' && pendingNumbers.has(record.number))) out.push(descriptionOf(prefix, record.agent, record.number))
   }
   return out
 }
@@ -123,14 +124,14 @@ export function endedStagesOf(records: readonly StageRecord[], resultFor: (sessi
   return [...newestByNumber.values()]
 }
 
-export function liveStagesOf(records: readonly StageRecord[]): readonly string[] {
-  return records.filter((r) => r.state === 'started').map((r) => `${r.agent} #${String(r.number)}`)
+export function liveStagesOf(records: readonly StageRecord[], prefix: string): readonly string[] {
+  return records.filter((r) => r.state === 'started').map((r) => descriptionOf(prefix, r.agent, r.number))
 }
 
 /** `null` unless this app owns the repository — a cockpit that is not dispatching has no liveness to report. */
-export function stageLivenessOf(state: RepoDispatcherState | undefined, records: readonly StageRecord[], pendingNumbers: ReadonlySet<number>, interrupted: readonly InterruptedStage[], now: Date): { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null {
+export function stageLivenessOf(prefix: string, state: RepoDispatcherState | undefined, records: readonly StageRecord[], pendingNumbers: ReadonlySet<number>, interrupted: readonly InterruptedStage[], now: Date): { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null {
   if (state === undefined || state.owner !== 'app') return null
-  return { live: [...liveStagesOf(records), ...settlingDescriptions(records, pendingNumbers, now)], interrupted: interrupted.map((i) => `${i.agent} #${String(i.number)}`) }
+  return { live: [...liveStagesOf(records, prefix), ...settlingDescriptions(prefix, records, pendingNumbers, now)], interrupted: interrupted.map((i) => descriptionOf(prefix, i.agent, i.number)) }
 }
 
 export function liveStageSessionsOf(repoIds: readonly RepoId[], recordsOf: (repoId: RepoId) => readonly StageRecord[], nameOf: (repoId: RepoId) => string): readonly StageSessionSummary[] {

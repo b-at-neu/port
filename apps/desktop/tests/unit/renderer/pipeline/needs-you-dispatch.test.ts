@@ -36,6 +36,7 @@ function repoWith(items: readonly ReconciledItem[]): Extract<RepositoryState, { 
     approvalGate: true,
     concurrency: { sharedFiles: [], overlapThreshold: 2 },
     reviewCycleCap: 5,
+    ticketPrefix: '#',
   }
 }
 

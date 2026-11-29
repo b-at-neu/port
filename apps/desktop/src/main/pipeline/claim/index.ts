@@ -79,6 +79,6 @@ export async function claimApply(ctx: OperatorContext, params: ClaimApplyParams)
     planGate: params.planGate,
   })
 
-  const outcome = await writeEvent(ctx, { request, repoRoot: entry.path, auditDir: params.auditDir })
+  const outcome = await writeEvent(ctx, { request, repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, auditDir: params.auditDir })
   return { kind: 'write', outcome }
 }

@@ -138,6 +138,7 @@ export interface StageLauncherHandle extends StageLauncher {
 export interface ResolvedStageRoot {
   readonly path: string
   readonly sessionRequiredPaths: readonly string[]
+  readonly ticketPrefix: string
 }
 
 /** A hand-back the last boot found unwritten, ready for the dispatcher to settle again. */

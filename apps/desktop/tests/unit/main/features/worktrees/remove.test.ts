@@ -53,38 +53,38 @@ const candidate = { path: TARGET, head: 'aaa' }
 describe('removeWorktree', () => {
   it('is done when git removed the directory, without touching the filesystem', async () => {
     const { ctx, calls, removed } = scenario({ relistHead: null, dirExists: false })
-    expect(await removeWorktree(ctx, '/repo', candidate)).toEqual({ removed: true, error: null, cause: null })
+    expect(await removeWorktree(ctx, '/repo', candidate, '#')).toEqual({ removed: true, error: null, cause: null })
     expect(calls[0]).toEqual(['worktree', 'remove', '--force', TARGET])
     expect(removed).toEqual([])
   })
 
   it('falls back to the filesystem when git deregistered the worktree but left the directory', async () => {
     const { ctx, removed } = scenario({ relistHead: null, dirExists: true })
-    expect(await removeWorktree(ctx, '/repo', candidate)).toEqual({ removed: true, error: null, cause: null })
+    expect(await removeWorktree(ctx, '/repo', candidate, '#')).toEqual({ removed: true, error: null, cause: null })
     expect(removed).toEqual([TARGET])
   })
 
   it('falls back when git refused and HEAD is where it was classified', async () => {
     const { ctx, removed } = scenario({ relistHead: 'aaa', dirExists: true, remove: nonzero('fatal: cannot remove') })
-    expect((await removeWorktree(ctx, '/repo', candidate)).removed).toBe(true)
+    expect((await removeWorktree(ctx, '/repo', candidate, '#')).removed).toBe(true)
     expect(removed).toEqual([TARGET])
   })
 
   it('aborts, deleting nothing, when HEAD moved while it was being removed', async () => {
     const { ctx, removed } = scenario({ relistHead: 'bbb', dirExists: true })
-    expect(await removeWorktree(ctx, '/repo', candidate)).toEqual({ removed: false, error: 'HEAD moved while it was being removed; not deleted.', cause: null })
+    expect(await removeWorktree(ctx, '/repo', candidate, '#')).toEqual({ removed: false, error: 'HEAD moved while it was being removed; not deleted.', cause: null })
     expect(removed).toEqual([])
   })
 
   it('keeps the directory when the worktree list cannot be re-read', async () => {
     const { ctx, removed } = scenario({ relistHead: 'aaa', dirExists: true, relistFails: true })
-    expect(await removeWorktree(ctx, '/repo', candidate)).toEqual({ removed: false, error: "couldn't re-read the worktree list after removal; not deleted.", cause: null })
+    expect(await removeWorktree(ctx, '/repo', candidate, '#')).toEqual({ removed: false, error: "couldn't re-read the worktree list after removal; not deleted.", cause: null })
     expect(removed).toEqual([])
   })
 
   it('classifies a filesystem failure by its errno', async () => {
     const { ctx } = scenario({ relistHead: null, dirExists: true, removal: { ok: false, code: 'ENAMETOOLONG', message: 'too long' } })
-    expect(await removeWorktree(ctx, '/repo', candidate)).toEqual({ removed: false, error: 'too long', cause: 'long-path' })
+    expect(await removeWorktree(ctx, '/repo', candidate, '#')).toEqual({ removed: false, error: 'too long', cause: 'long-path' })
   })
 })
 

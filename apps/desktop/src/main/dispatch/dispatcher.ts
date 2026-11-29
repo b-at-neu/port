@@ -29,6 +29,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
   const runs = ctx.stores.runs
   const repoStates = new Map<RepoId, RepoDispatcherState>()
   const repoNames = new Map<RepoId, string>()
+  const repoPrefixes = new Map<RepoId, string>()
   const raise = createRaiser(ctx.stores.incidentLog.record, (repoId) => repoNames.get(repoId))
   const inFlight = new Set<RepoId>()
   const pending = new Map<RepoId, ReadyEntry>()
@@ -116,6 +117,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
   /** Reads its tick and viewer when the pass starts, never from the snapshot that requested it; releases the in-flight mark itself. */
   async function passRepo(entry: ReadyEntry): Promise<void> {
     repoNames.set(entry.id, entry.config.repo)
+    repoPrefixes.set(entry.id, entry.config.ticketPrefix)
     const tick = lastSnapshot?.tick.find((t) => t.repoId === entry.id)
     const viewer = snapshotRepoState(entry.id)?.viewer ?? null
     try {
@@ -149,7 +151,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
           }
         }
         if (state.budgetReset) {
-          const sets = budgetLiveSets(records)
+          const sets = budgetLiveSets(records, entry.config.ticketPrefix)
           const sweepResult = await budgetSweep(ctx, entry, sets)
           state.budget = { line: sweepResult.line, problem: sweepResult.problem, notes: state.budget?.notes ?? [], costUsd: sumCostUsd(records) }
         }
@@ -243,10 +245,13 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     return statusOf(repoStates, (repoId) => runs.denials(repoId), (repoId) => runs.list(repoId))
   }
   function liveStages(repoId: RepoId): readonly string[] {
-    return liveStagesOf(runs.records(repoId))
+    return liveStagesOf(runs.records(repoId), prefixOf(repoId))
+  }
+  function prefixOf(repoId: RepoId): string {
+    return repoPrefixes.get(repoId) ?? '#'
   }
   function stageLiveness(repoId: RepoId): { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null {
-    return stageLivenessOf(stateFor(repoId), runs.records(repoId), handoff.pendingNumbers(repoId), runs.list(repoId), ctx.clock.now())
+    return stageLivenessOf(prefixOf(repoId), stateFor(repoId), runs.records(repoId), handoff.pendingNumbers(repoId), runs.list(repoId), ctx.clock.now())
   }
   function endedStages(repoId: RepoId): readonly EndedStage[] {
     return endedStagesOf(runs.records(repoId), (sessionKey) => handoff.resultFor(sessionKey))

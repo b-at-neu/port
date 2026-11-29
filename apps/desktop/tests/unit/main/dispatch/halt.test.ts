@@ -35,6 +35,7 @@ function entry(): ReadyEntry {
       models: { plan: 'opus', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' },
       modules: { approvalGate: true, release: true, scope: true },
       reviewCycleCap: 5,
+      ticketPrefix: '#',
       displayVocabulary: VOCABULARY,
     },
     diagnostics: [],
@@ -108,6 +109,7 @@ function repoState(items: readonly ReconciledItem[], overrides: Partial<Extract<
     approvalGate: true,
     concurrency: { sharedFiles: [], overlapThreshold: 2 },
     reviewCycleCap: 5,
+    ticketPrefix: '#',
     ...overrides,
   }
 }

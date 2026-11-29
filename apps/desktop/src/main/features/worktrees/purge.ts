@@ -11,7 +11,7 @@ export async function runPurge(ctx: Pick<ReclaimContext, 'git' | 'fs' | 'clock'>
   const call = ['purge', '--orphan', params.path]
   const pathBasename = pathOps.basename(params.path)
 
-  const read = await readWorktrees({ git: longpathsGit(ctx.git), clock: ctx.clock, pathOps }, params.repoRoot)
+  const read = await readWorktrees({ git: longpathsGit(ctx.git), clock: ctx.clock, pathOps }, params.repoRoot, params.ticketPrefix)
   if (!read.ok) return { ok: false, kind: read.kind, message: read.message, readAt, call }
 
   const linked = read.entries.filter((entry) => !entry.isMain).map((entry) => ({ path: entry.path, isOutside: !entry.insideMain }))
