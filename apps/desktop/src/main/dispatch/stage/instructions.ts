@@ -117,6 +117,7 @@ export function buildStageContext(request: StageLaunchRequest, pluginRoot: strin
     ['branches.integration', config.branches.integration],
     ['branches.production', config.branches.production ?? 'null'],
   ]
+  if (request.stackBase !== null) context.push(['stack.base', request.stackBase])
   for (const [key, enabled] of Object.entries(config.modules)) context.push([`modules.${key}`, String(enabled)])
   context.push(['sessionRequiredPaths', JSON.stringify(config.sessionRequiredPaths)], ['reviewCycleCap', String(config.reviewCycleCap)])
   if (request.review !== null) context.push(['review.cycle', String(request.review.cycle)], ['review.selfAuthored', String(request.review.selfAuthored)])

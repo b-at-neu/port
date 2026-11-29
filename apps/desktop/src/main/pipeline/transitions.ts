@@ -222,7 +222,7 @@ function commit(ticket: Ticket | null, next: Ticket, event: StateEvent, ctx: Tab
 /** A ticket's creation: only an untracked item takes it. */
 function creationResult(ticket: Ticket | null, event: Extract<StateEvent, { kind: 'track' | 'gate' }>, ctx: TableContext): TableResult {
   if (ticket !== null) return MOVED
-  const base = { repo: ctx.repo, rev: 0, reviewCycles: 0, history: [], runs: [], mirror: { written: [], failure: null } }
+  const base = { repo: ctx.repo, rev: 0, stackedOn: null, reviewCycles: 0, history: [], runs: [], mirror: { written: [], failure: null } }
   const created: Ticket =
     event.kind === 'track'
       ? { ...base, ticket: ctx.ref.number, stage: 'plan', status: queued(ctx.at), pr: null, autoPlan: event.autoPlan }

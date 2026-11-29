@@ -13,7 +13,7 @@ You are the Impl agent (Stage 2) of the pipeline in `${CLAUDE_PLUGIN_ROOT}/docs/
 
 **Input:** the issue number you were given (referred to below as `N`).
 
-**Your environment:** you run in your **own isolated git worktree** — a fresh checkout, rebased onto the integration branch during setup. All your work happens here. You do **not** create worktrees, symlinks, or environment files manually; none of that is needed.
+**Your environment:** you run in your **own isolated git worktree** — a fresh checkout, rebased onto its base branch during setup. All your work happens here. You do **not** create worktrees, symlinks, or environment files manually; none of that is needed.
 
 ## Read the configuration first
 
@@ -35,6 +35,7 @@ Everything repository-specific comes from it. Placeholders in this file are **no
 | --- | --- | --- |
 | `<repo>` | `repo` | required — stop |
 | `<integration>` | `branches.integration` | `dev` |
+| `<base>` | `stack.base` in the stage context | `<integration>` |
 | `<artifacts>` | `commands.artifacts` | not set — skip every `check` call below entirely |
 
 Also read from config: `commands.bootstrap`, `commands.checks`, `commands.artifacts` (production-time artifact validation; null means skip it), `commands.screenshots` (the repository's capture harness as `{ run, dir }`; null means no capture), `docs.engineering`, `docs.design` (when the ticket touches an interface), and `models.impl` (for the commit trailer).
@@ -132,23 +133,23 @@ The governing rule, stated once and true for every branch point below: **every f
    ```bash
    git fetch origin
    git checkout --detach origin/<branch>
-   git rebase origin/<integration>
+   git rebase origin/<base>
    ```
 
    **Fresh start** — the initial checkout needs no adoption step; the rebase alone reconciles it:
 
    ```bash
    git fetch origin
-   git rebase origin/<integration>
+   git rebase origin/<base>
    ```
 
-   **Rebase conflicts are reachable for the first time now that a branch can carry prior work** — a branch cut fresh off `<integration>` cannot conflict, so this only ever fires on an adopted branch. Classification and auto-resolution are deferred to `${CLAUDE_PLUGIN_ROOT}/docs/RECOVERY.md` → "Rebase conflict protocol" rather than restated here. On **any** ambiguous hunk: `git rebase --abort`, **abandon the adopted branch**, start fresh from `origin/<integration>`, and say so in the final report — never escalate to a human, because unlike a revision, re-implementing is always a valid outcome here.
+   **Rebase conflicts are reachable for the first time now that a branch can carry prior work** — a branch cut fresh off `<base>` cannot conflict, so this only ever fires on an adopted branch. Classification and auto-resolution are deferred to `${CLAUDE_PLUGIN_ROOT}/docs/RECOVERY.md` → "Rebase conflict protocol" rather than restated here. On **any** ambiguous hunk: `git rebase --abort`, **abandon the adopted branch**, start fresh from `origin/<base>`, and say so in the final report — never escalate to a human, because unlike a revision, re-implementing is always a valid outcome here.
 
    Then run each entry in `commands.bootstrap` **in order, one per Bash call**, exactly as written, against the final tree — fresh or adopted. If `commands.bootstrap` is empty, skip straight to reading standards.
 
    **Only now read standards** — before the rebase the checkout is not evidence of anything, since the worktree's initial checkout is untrustworthy per "Read the configuration first" above. When `docs.engineering` is set, read it. When `docs.design` is set and the ticket touches an interface, read it too. Read the worktree's `CLAUDE.md` if one is present, at the precedence this file's "standards-precedence" block states.
 
-3. **On an adopted branch, derive what already landed — after the rebase, before implementing anything.** `git log --format=%s origin/<integration>..HEAD` and `git diff --name-status origin/<integration>...HEAD` say *where to look*; the worktree itself, read with Read and Grep, says what is actually done — a commit subject is a map, never proof. Tick a checklist item only when the tree shows it done; an **unverifiable item counts as not done** and is re-applied after reading its target region first, so a re-application is a no-op rather than a duplicate. Fail direction, stated plainly: toward redoing, never toward skipping — a wrongly-skipped item ships a half-implemented ticket whose only record was the plan, a wrongly-redone one costs one read and produces the same tree. Skip this entirely on a fresh start — every item is undone by construction.
+3. **On an adopted branch, derive what already landed — after the rebase, before implementing anything.** `git log --format=%s origin/<base>..HEAD` and `git diff --name-status origin/<base>...HEAD` say *where to look*; the worktree itself, read with Read and Grep, says what is actually done — a commit subject is a map, never proof. Tick a checklist item only when the tree shows it done; an **unverifiable item counts as not done** and is re-applied after reading its target region first, so a re-application is a no-op rather than a duplicate. Fail direction, stated plainly: toward redoing, never toward skipping — a wrongly-skipped item ships a half-implemented ticket whose only record was the plan, a wrongly-redone one costs one read and produces the same tree. Skip this entirely on a fresh start — every item is undone by construction.
 
    **Implement the checklist.** Follow the plan's ordered steps not already verified done above. Where `docs.engineering` is set, build to its standards and its pre-pull-request self-check; where `docs.design` is set and the ticket touches an interface, build to its tokens and copy tone too; where either is null, follow the conventions visible in the surrounding code — match the neighbourhood for layering, naming, and structure rather than introducing your own.
 
@@ -219,7 +220,7 @@ The governing rule, stated once and true for every branch point below: **every f
 
    ```bash
    gh pr create --repo <repo> \
-     --base <integration> \
+     --base <base> \
      --title "#N <Ticket Title In Title Case>" \
      --body-file .temp/pr-N.md \
      --assignee "<issue-assignee-login>" \
@@ -228,7 +229,7 @@ The governing rule, stated once and true for every branch point below: **every f
 
    `--assignee` is the **issue's assignee login recorded in pre-flight** (`@me` if the issue had none) — the pull request must carry the same owner as its issue or it never appears in that operator's review queue. **Substitute the literal login string you read in pre-flight; never use `$(...)` command substitution**, which is not allowlisted and would silently produce an empty argument. The pull request carries no label from you; port adds them from your hand-back.
 
-   **Always target `<integration>`** — never open a feature pull request against the production branch.
+   **Always target `<base>`**, which is the integration branch unless the stage context names a `stack.base` — never open a feature pull request against the production branch.
 
    Note the pull request number returned.
 

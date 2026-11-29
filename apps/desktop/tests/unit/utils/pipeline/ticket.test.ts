@@ -32,6 +32,14 @@ describe('ticketSchema', () => {
   })
 
   const base = ticketOf()
+
+  it('reads a record written before stackedOn existed as unstacked', () => {
+    const stored: Partial<typeof base> = { ...base }
+    delete stored.stackedOn
+    const parsed = ticketSchema.safeParse(stored)
+    expect(parsed.success && parsed.data.stackedOn).toBeNull()
+  })
+
   it.each([
     ['an unknown status kind', { ...base, status: { kind: 'sleeping' } }],
     ['an unknown queue reason', { ...base, status: { kind: 'queued', reason: 'later', since: NOW } }],
@@ -39,6 +47,7 @@ describe('ticketSchema', () => {
     ['a negative rev', { ...base, rev: -1 }],
     ['a fractional ticket number', { ...base, ticket: 1.5 }],
     ['a zero pull request number', { ...base, pr: { number: 0, approvedAt: null } }],
+    ['a zero stackedOn', { ...base, stackedOn: 0 }],
     ['a non-ISO timestamp', { ...base, status: { kind: 'queued', reason: 'new', since: 'yesterday' } }],
     ['an unknown mirror outcome kind', { ...base, mirror: { written: [], failure: { at: NOW, outcome: { kind: 'bogus' } } } }],
   ])('rejects %s', (_name, value) => {

@@ -37,7 +37,7 @@ function forEachRef(branch: string, tip: string, worktreePath = ''): CommandResu
 type Case = CreateStageWorktreeParams & { readonly git: GitRunner; readonly fs: PlatformFs }
 
 function params(overrides: Partial<CreateStageWorktreeParams> & { readonly git: GitRunner }): Promise<Case> {
-  return Promise.resolve({ root: '/repo', fs: createFakeFs(), agent: 'impl', number: 467, integration: 'dev', target: { kind: 'issue', title: 'Stage worktrees use the issue branch' }, liveWorktrees: new Set(), random: () => 'abcdef0123', ...overrides })
+  return Promise.resolve({ root: '/repo', fs: createFakeFs(), agent: 'impl', number: 467, integration: 'dev', stackBase: null, target: { kind: 'issue', title: 'Stage worktrees use the issue branch' }, liveWorktrees: new Set(), random: () => 'abcdef0123', ...overrides })
 }
 
 const create = (p: Case) => createStageWorktree({ git: p.git, fs: p.fs }, p)
@@ -133,6 +133,20 @@ describe('createStageWorktree — start point and branch per stage', () => {
     expect(result).toMatchObject({ ok: true, branch: '467-earlier-attempt' })
     expect(argvOf(calls, 'rev-parse', '--verify')[0]).toEqual(['rev-parse', '--verify', 'refs/remotes/origin/467-earlier-attempt^{commit}'])
     expect(argvOf(calls, 'check-ref-format')).toEqual([])
+  })
+
+  it('impl with a stack base and no remote match: a fresh branch from the base head', async () => {
+    const { git, calls } = recorder(withStart())
+    const result = await create(await params({ git, stackBase: '52-base' }))
+    expect(result).toMatchObject({ ok: true, branch: '467-stage-worktrees-use-the-issue-branch' })
+    expect(argvOf(calls, 'rev-parse', '--verify')[0]).toEqual(['rev-parse', '--verify', 'refs/remotes/origin/52-base^{commit}'])
+  })
+
+  it('impl with a stack base and one remote match: adopts the match and starts at it', async () => {
+    const { git, calls } = recorder(withStart((args) => (args[0] === 'ls-remote' ? ok('1111\trefs/heads/467-earlier-attempt\n') : undefined)))
+    const result = await create(await params({ git, stackBase: '52-base' }))
+    expect(result).toMatchObject({ ok: true, branch: '467-earlier-attempt' })
+    expect(argvOf(calls, 'rev-parse', '--verify')[0]).toEqual(['rev-parse', '--verify', 'refs/remotes/origin/467-earlier-attempt^{commit}'])
   })
 
   it('impl with two matches: derives the slug and starts from the integration branch', async () => {

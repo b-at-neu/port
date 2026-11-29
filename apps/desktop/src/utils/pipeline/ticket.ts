@@ -111,6 +111,8 @@ export const ticketSchema = z.object({
   repo: repoId,
   ticket: z.int().positive(),
   pr: z.object({ number: z.int().positive(), approvedAt: timestamp.nullable() }).nullable(),
+  /** The ticket whose pull request this one's impl branches from and targets. */
+  stackedOn: z.int().positive().nullable().default(null),
   stage: stageSchema,
   status: statusSchema,
   autoPlan: z.boolean(),

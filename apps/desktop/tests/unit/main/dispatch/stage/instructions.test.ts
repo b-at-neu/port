@@ -157,7 +157,7 @@ function launchRequest(overrides: Partial<StageLaunchRequest> = {}): StageLaunch
     config: { ...ENTRY.config, overrides: [{ path: 'reviewCycleCap', value: 3, reason: 'small team', portDefault: 5, source: 'CLAUDE.md' }] },
     diagnostics: [{ kind: 'override-refused', path: 'commands.checks', line: 'commands.checks = x', reason: 'permission surface' }],
   }
-  return { entry, agent: 'impl', stage: 'implement', number: 52, kind: 'issue', mode: 'implement', model: 'sonnet', prompt: 'Implementation stage for issue #52. Run your pipeline stage for #52. port has already moved its label. Follow your Pre-flight, Work, and Handoff steps exactly.', title: '#52 x', target: { kind: 'issue', title: 'x' }, review: null, ...overrides }
+  return { entry, agent: 'impl', stage: 'implement', number: 52, kind: 'issue', mode: 'implement', model: 'sonnet', prompt: 'Implementation stage for issue #52. Run your pipeline stage for #52. port has already moved its label. Follow your Pre-flight, Work, and Handoff steps exactly.', title: '#52 x', target: { kind: 'issue', title: 'x' }, review: null, stackBase: null, ...overrides }
 }
 
 describe('buildStageContext', () => {
@@ -176,6 +176,13 @@ describe('buildStageContext', () => {
     expect(context).toContainEqual(['docs.design', 'null'])
     expect(context).toContainEqual(['override', 'reviewCycleCap = 3 (small team)'])
     expect(context).toContainEqual(['override-refused', 'commands.checks: permission surface'])
+  })
+
+  it('emits stack.base only for a stacked request', () => {
+    const stacked = buildStageContext(launchRequest({ stackBase: '51-base' }), '/bundle/stage-prompts', pointers)
+    expect(stacked).toContainEqual(['stack.base', '51-base'])
+    const plain = buildStageContext(launchRequest(), '/bundle/stage-prompts', pointers)
+    expect(plain.map(([key]) => key)).not.toContain('stack.base')
   })
 
   it('emits the review facts directly after reviewCycleCap for a review request', () => {

@@ -19,6 +19,7 @@ import type { DispatchContext } from '@/main/dispatch/context'
 import { createStageHandoff } from '@/main/dispatch/handoff'
 import { budgetGated, launchGated, survived } from '@/main/dispatch/launch'
 import { runObservationPass } from '@/main/dispatch/observe'
+import { stackBasePr } from '@/main/dispatch/stack-base'
 import { activeOrIdle, boundRecords, emptyRepoState, endedStagesOf, liveStageSessionsOf, liveStagesOf, ownerOf, selectDispatches, stageLivenessOf, statusOf, syncChanges } from '@/main/dispatch/records'
 import type { RepoDispatcherState } from '@/main/dispatch/records'
 
@@ -188,7 +189,15 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
         return
       }
 
-      const reread = await ctx.tracker.readItemsByNumber({ repo: { owner: entry.config.owner, name: entry.config.name }, numbers: candidates.map((c) => c.number) })
+      const basePrs = candidates.flatMap((c) => {
+        if (c.agent !== 'impl') return []
+        const ticket = ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: c.number })
+        const base = ticket?.stackedOn == null ? null : ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: ticket.stackedOn })
+        const pr = stackBasePr(ticket, base)
+        return pr === null ? [] : [pr]
+      })
+      const numbers = [...new Set([...candidates.map((c) => c.number), ...basePrs])]
+      const reread = await ctx.tracker.readItemsByNumber({ repo: { owner: entry.config.owner, name: entry.config.name }, numbers })
       if (!reread.ok) return // a failed re-read dispatches nothing this pass
 
       const resolvedByNumber = new Map(reread.resolved.map((r) => [r.number, r] as const))
@@ -201,7 +210,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
         return
       }
 
-      const pass = { entry, survivors, resolvedByNumber, state, owner, runState, viewer, items: snapshotRepoState(entry.id)?.items ?? [] }
+      const pass = { entry, survivors, resolvedByNumber, unavailable: reread.unavailable, state, owner, runState, viewer, items: snapshotRepoState(entry.id)?.items ?? [] }
       const gated = entry.config.commands.budget !== null ? await budgetGated(ctx, pass) : survivors
       if (gated.length === 0) {
         report(entry.id, owner, activeOrIdle(recordsOf(entry.id)), runState)

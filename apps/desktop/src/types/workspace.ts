@@ -96,6 +96,8 @@ export interface CreateStageWorktreeParams {
   readonly agent: StageAgent
   readonly number: number
   readonly integration: string
+  /** The head branch of the stacked-on pull request; `null` starts from the integration branch. */
+  readonly stackBase: string | null
   readonly target: StageWorktreeTarget
   /** Worktree paths a live stage session owns; a leftover worktree holding the branch is only reclaimed when it is not among them. */
   readonly liveWorktrees: ReadonlySet<string>
