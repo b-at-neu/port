@@ -6,6 +6,7 @@ import { formatAgo, formatShortClock } from '@/renderer/lib/time'
 import type { DecisionRefusal } from '@/types/actions'
 import type { InterruptedStage } from '@/types/stage'
 import type { HandoffRefusal } from '@/types/tick'
+import { escalationOf } from '@/utils/actions/decide'
 import { agentStageName } from '@/utils/pipeline/stages'
 
 export const GROUP_NAMES: Readonly<Record<NeedsYouGroupKey, string>> = {
@@ -93,10 +94,8 @@ export function labelOf(item: Pick<NeedsYouItem, 'number' | 'ticket'>): string {
 }
 
 /** The reason text behind `needs-human`, or `null` for the fallback copy. */
-function unblockReason(item: NeedsYouItem): string | null {
-  const decision = item.matchedRow?.decisions.unblock
-  if (decision === undefined || !decision.available) return null
-  return 'reason' in decision.context ? decision.context.reason : null
+function unblockReason(item: Extract<NeedsYouItem, { readonly kind: 'needs-human' }>): string | null {
+  return escalationOf(item.row.item.comments).reason
 }
 
 /** The decision behind a `blocked` row: the live session's reason, then the blocker comment's, else `null` for the fallback copy. */
