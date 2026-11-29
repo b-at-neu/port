@@ -306,7 +306,7 @@ export function layerViolations(file, spec) {
 /** Whether the restriction `id` applies to `file`. */
 export const restrictionApplies = (id, file) => applies(RESTRICTIONS.find((r) => r.id === id), file)
 
-const MEMBER_RULES ={ 'gh-write': GH_WRITE_NAME, 'github-http-member': GITHUB_HTTP_NAME }
+const MEMBER_RULES = {'gh-write': GH_WRITE_NAME, 'github-http-member': GITHUB_HTTP_NAME }
 
 /** Whether the member rule `rule` flags a property named `name`. */
 export const memberFlagged = (rule, name) => new RegExp(MEMBER_RULES[rule]).test(name)
