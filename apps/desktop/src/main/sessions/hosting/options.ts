@@ -1,6 +1,9 @@
 // Pure mapping from SessionStartMode to Options. sessionId is deliberately never passed; init stays the single source.
 import type { CanUseTool, HookCallback, Options } from '@/main/platform/sdk'
 import { ISSUE_BODY_GUARD_MESSAGE, LABEL_GUARD_MESSAGE, issueBodyWriteOf, labelWriteOf } from '@/main/sessions/hosting/label-guard'
+import { ESCALATION_BODY_GUARD_MESSAGE, escalationBodyProblem, prCommentBodyFileOf } from '@/main/sessions/hosting/escalation-guard'
+import { readTextFile } from '@/main/platform/files'
+import { pathOps } from '@/main/platform/paths'
 import type { SessionDefaults, SessionStartMode } from '@/types/hosting'
 import type { StageAgentLaunch } from '@/types/stage'
 
@@ -27,13 +30,16 @@ function denyBash(reason: string) {
 }
 
 /** Denies a Bash call that writes a label or an issue body — the repository allowlist's `Bash(gh *)` would otherwise let a stray instruction through. */
-const labelGuardHook: HookCallback = (input) => {
-  if (input.hook_event_name !== 'PreToolUse' || input.tool_name !== 'Bash') return Promise.resolve({})
+const labelGuardHook = (cwd: string): HookCallback => async (input) => {
+  if (input.hook_event_name !== 'PreToolUse' || input.tool_name !== 'Bash') return {}
   const command = typeof input.tool_input === 'object' && input.tool_input !== null && 'command' in input.tool_input ? input.tool_input.command : null
-  if (typeof command !== 'string') return Promise.resolve({})
+  if (typeof command !== 'string') return {}
   if (labelWriteOf(command) !== null) return denyBash(LABEL_GUARD_MESSAGE)
   if (issueBodyWriteOf(command)) return denyBash(ISSUE_BODY_GUARD_MESSAGE)
-  return Promise.resolve({})
+  const bodyFile = prCommentBodyFileOf(command)
+  if (bodyFile === null) return {}
+  const body = await readTextFile(pathOps.resolveFrom(cwd, bodyFile))
+  return body.ok && escalationBodyProblem(body.value) ? denyBash(ESCALATION_BODY_GUARD_MESSAGE) : {}
 }
 
 function stageSettings(stage: NonNullable<BuildSessionOptionsParams['stage']>): NonNullable<Options['settings']> | null {
@@ -44,14 +50,14 @@ function stageSettings(stage: NonNullable<BuildSessionOptionsParams['stage']>): 
   return Object.keys(settings).length > 0 ? settings : null
 }
 
-function stageOptions(stage: NonNullable<BuildSessionOptionsParams['stage']>): Options {
+function stageOptions(stage: NonNullable<BuildSessionOptionsParams['stage']>, cwd: string): Options {
   const settings = stageSettings(stage)
   return {
     agents: { [stage.agent.name]: { ...stage.agent.definition, model: stage.model } },
     agent: stage.agent.name,
     model: stage.model,
     additionalDirectories: [stage.instructionsRoot],
-    hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [labelGuardHook] }] },
+    hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [labelGuardHook(cwd)] }] },
     skills: [...stage.skills],
     ...(settings !== null ? { settings } : {}),
   }
@@ -67,7 +73,7 @@ export function buildSessionOptions(params: BuildSessionOptionsParams): Options 
     permissionMode: params.stage !== null ? 'default' : params.defaults.permissionMode,
     canUseTool: params.canUseTool,
     settingSources: [...SETTING_SOURCES],
-    ...(params.stage !== null ? stageOptions(params.stage) : params.defaults.model !== null ? { model: params.defaults.model } : {}),
+    ...(params.stage !== null ? stageOptions(params.stage, params.cwd) : params.defaults.model !== null ? { model: params.defaults.model } : {}),
   }
 
   switch (params.mode.kind) {

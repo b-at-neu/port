@@ -1,4 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ESCALATION_BODY_GUARD_MESSAGE } from '@/main/sessions/hosting/escalation-guard'
 import { GUARD_ALLOWLIST_MISS_MARKER } from '@/main/sessions/hosting/guard-marker'
 import { ISSUE_BODY_GUARD_MESSAGE, LABEL_GUARD_MESSAGE } from '@/main/sessions/hosting/label-guard'
 import { buildSessionOptions } from '@/main/sessions/hosting/options'
@@ -179,6 +183,45 @@ describe('buildSessionOptions — stage branch (#327)', () => {
     it('ignores a non-Bash tool and an input with no command', async () => {
       expect(await guard().hook({ hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: '/x' }, tool_use_id: 't' } as never, 't', SIGNAL)).toEqual({})
       expect(await guard().hook({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: null, tool_use_id: 't' } as never, 't', SIGNAL)).toEqual({})
+    })
+
+    describe('escalation body', () => {
+      const GROUPED = '## Pipeline Escalation\n8 need a decision\n\n### D1 — the eight suites this PR deletes\n\n`a.ts`, `b.ts`\n'
+      const GOOD = '## Pipeline Escalation\n1 need a decision\n\n### D1 — `a.ts`\nours and theirs\n\n| Option | Keeps | Loses |\n|---|---|---|\n| **A take ours** | x | y |\n| **B take theirs** | y | x |\n\n**Recommendation: A** — ok\n'
+      let dir = ''
+
+      beforeEach(() => {
+        dir = mkdtempSync(join(tmpdir(), 'escalation-hook-'))
+        mkdirSync(join(dir, '.temp'))
+      })
+      afterEach(() => {
+        rmSync(dir, { recursive: true, force: true })
+      })
+
+      function stageGuard() {
+        const hook = buildSessionOptions({ ...BASE, cwd: dir, mode: { kind: 'fresh' }, stage: STAGE }).hooks?.PreToolUse?.[0]?.hooks[0]
+        if (hook === undefined) throw new Error('no PreToolUse hook on the stage session')
+        return hook
+      }
+
+      it('denies a grouped escalation with its own reason', async () => {
+        writeFileSync(join(dir, '.temp', 'conflict-8.md'), GROUPED)
+        const result = await stageGuard()(bashInput('gh pr comment 8 --body-file .temp/conflict-8.md'), 't', SIGNAL)
+        expect(result).toEqual({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: ESCALATION_BODY_GUARD_MESSAGE } })
+      })
+
+      it('lets a readable escalation through', async () => {
+        writeFileSync(join(dir, '.temp', 'conflict-8.md'), GOOD)
+        expect(await stageGuard()(bashInput('gh pr comment 8 --body-file .temp/conflict-8.md'), 't', SIGNAL)).toEqual({})
+      })
+
+      it('fails open when the file is missing', async () => {
+        expect(await stageGuard()(bashInput('gh pr comment 8 --body-file .temp/nope.md'), 't', SIGNAL)).toEqual({})
+      })
+
+      it('never uses the allowlist-miss reason', () => {
+        expect(ESCALATION_BODY_GUARD_MESSAGE).not.toContain(GUARD_ALLOWLIST_MISS_MARKER)
+      })
     })
 
     it('never uses the allowlist-miss reason, so a denial never becomes an Allow item', () => {
