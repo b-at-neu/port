@@ -162,7 +162,7 @@ function halfLabelledCopy(item: Extract<NeedsYouItem, { readonly kind: 'half-lab
   }
 }
 
-/** `#52 and #60`, or `#52, #60 and #61`. */
+/** Ticket numbers as a sentence list: two joined by "and", more by commas then "and". */
 function joinBlockers(numbers: readonly number[]): string {
   const tags = numbers.map((n) => `#${String(n)}`)
   const last = tags.at(-1) ?? ''
