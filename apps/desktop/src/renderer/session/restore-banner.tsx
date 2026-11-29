@@ -1,7 +1,8 @@
 // The restore banner — offered once at boot when `session:restore:list` returns entries.
 import { useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
-import { useIpcMutation, useIpcQuery } from '@/renderer/data/query'
+import { useIpcQuery } from '@/renderer/data/query'
+import { useAction } from '@/renderer/data/use-action'
 import type { RestorableSession } from '@/types/hosting'
 import type { RepositoryEntry } from '@/utils/repos'
 import { folderLabel } from '@/utils/workspace/label'
@@ -22,8 +23,8 @@ function labelFor(repos: readonly RepositoryEntry[] | undefined, entry: Restorab
 export function RestoreBanner() {
   const query = useIpcQuery('session.restoreList')
   const repos = useIpcQuery('repos.list')
-  const restoreOne = useIpcMutation('session.restore')
-  const discard = useIpcMutation('session.restoreDiscard')
+  const restoreOne = useAction('session.restore')
+  const discard = useAction('session.restoreDiscard')
   const [reviewing, setReviewing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -32,7 +33,7 @@ export function RestoreBanner() {
 
   async function resumeOne(entry: RestorableSession): Promise<void> {
     try {
-      const result = await restoreOne.mutateAsync({ restoreId: entry.restoreId })
+      const result = await restoreOne.run({ restoreId: entry.restoreId })
       if (result.ok) {
         adoptSession(result.snapshot)
         selectSession(result.snapshot.sessionKey)
@@ -56,7 +57,7 @@ export function RestoreBanner() {
     let resumed = 0
     for (const entry of candidates) {
       try {
-        const result = await restoreOne.mutateAsync({ restoreId: entry.restoreId })
+        const result = await restoreOne.run({ restoreId: entry.restoreId })
         if (result.ok) {
           resumed += 1
           adoptSession(result.snapshot)
@@ -78,7 +79,7 @@ export function RestoreBanner() {
 
   async function forget(restoreId: string): Promise<void> {
     try {
-      await discard.mutateAsync({ restoreId })
+      await discard.run({ restoreId })
     } catch (error) {
       console.error('Failed to reach the main process forgetting a restorable session', error)
     }
@@ -87,7 +88,7 @@ export function RestoreBanner() {
 
   async function dismiss(): Promise<void> {
     try {
-      await discard.mutateAsync({ restoreId: null })
+      await discard.run({ restoreId: null })
     } catch (error) {
       console.error('Failed to reach the main process dismissing the restore banner', error)
     }

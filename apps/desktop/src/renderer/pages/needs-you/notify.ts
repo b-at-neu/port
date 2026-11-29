@@ -1,7 +1,6 @@
 // Sends one OS notification per read that brought new items into Needs you. Main owns the focus rule.
 import type { QueryClient } from '@tanstack/react-query'
-import { perform } from '@/renderer/actions/perform'
-import { invoke } from '@/renderer/data/invoke'
+import { perform } from '@/renderer/data/perform'
 import { ipcQueryOptions, observeIpcQuery } from '@/renderer/data/query'
 import { dismissedKeys, visibleNeedsYouItems } from '@/renderer/pages/needs-you/dismissed'
 import { diffNeedsYou, displayNamesOf, needsYouNotification, readableRepoIds } from '@/renderer/pages/needs-you/notify-model'
@@ -61,7 +60,7 @@ export function connectNeedsYouNotifications(client: QueryClient): () => void {
   const notifier = createNeedsYouNotifier({
     storage: window.localStorage,
     send: async (request) => {
-      await perform({ name: 'notify.needsYou', input: request }, { invoke, client })
+      await perform({ name: 'notify.needsYou', input: request }, { client })
     },
     dismissed: dismissedKeys,
     now: () => new Date(),

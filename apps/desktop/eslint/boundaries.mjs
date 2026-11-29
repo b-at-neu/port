@@ -74,6 +74,7 @@ const pageRestriction = (page) => ({
   ],
 })
 
+const INVOKE_MESSAGE = 'Only renderer/data/ calls invoke — read with useIpcQuery, write with useAction or useActionMutation.'
 const GH_WRITE_NAME = '^ghWrite$'
 const GITHUB_HTTP_NAME = '^github(?:Http|Conditional|Public)$'
 
@@ -194,6 +195,16 @@ export const RESTRICTIONS = [
     patterns: [{ regex: '^@/renderer/pages(?:/.*)?$', message: 'components/, lib/ and actions/ import no page — a page imports them.' }],
   },
   ...PAGES.map(pageRestriction),
+  {
+    id: 'invoke',
+    files: ['src/renderer/**'],
+    except: ['src/renderer/data/**'],
+    paths: [{ name: '@/renderer/data/invoke', message: INVOKE_MESSAGE }],
+    syntax: [
+      { selector: "MemberExpression[object.object.name='window'][object.property.name='port'][property.name='invoke']", message: INVOKE_MESSAGE },
+      { selector: "VariableDeclarator[init.object.name='window'][init.property.name='port'] > ObjectPattern > Property[key.name='invoke']", message: INVOKE_MESSAGE },
+    ],
+  },
   // `types/ipc.ts` is the one place the renderer's types reach `main/`: a type-only read of the router's inferred action map.
   { id: 'pure', files: ['src/renderer/**', 'src/utils/**', 'src/types/**'], except: ['src/types/ipc.ts'], patterns: [NO_MAIN, NODE_BUILTIN] },
   {
@@ -292,6 +303,9 @@ export function layerViolations(file, spec) {
   return RESTRICTIONS.filter((r) => r.id.startsWith('layer-') && applies(r, file) && (r.patterns ?? []).some((p) => new RegExp(p.regex).test(spec))).map((r) => r.id)
 }
 
+/** Whether the restriction `id` applies to `file`. */
+export const restrictionApplies = (id, file) => applies(RESTRICTIONS.find((r) => r.id === id), file)
+
 const MEMBER_RULES = { 'gh-write': GH_WRITE_NAME, 'github-http-member': GITHUB_HTTP_NAME }
 
 /** Whether the member rule `rule` flags a property named `name`. */
@@ -318,6 +332,14 @@ export const LAYER_CASES = [
   { file: 'src/main/features/x.ts', spec: '@/main/platform', allowed: true },
   { file: 'src/main/app/x.ts', spec: '@/main/worker/client', allowed: true },
   { file: 'src/main/index.ts', spec: '@/main/app/router', allowed: true },
+]
+
+export const INVOKE_CASES = [
+  { file: 'src/renderer/data/query.ts', restricted: false },
+  { file: 'src/renderer/data/perform.ts', restricted: false },
+  { file: 'src/renderer/pages/board/page.tsx', restricted: true },
+  { file: 'src/renderer/actions/use-action-mutation.ts', restricted: true },
+  { file: 'src/main/features/session/actions/invoke.ts', restricted: false },
 ]
 
 export const MEMBER_CASES = [

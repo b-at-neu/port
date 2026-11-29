@@ -135,6 +135,7 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
   - `features` imports every layer except `worker`; from `app` only `define`, `schemas` and `context`, and from `platform` only `paths`, `json-store` and the index type.
 - Renderer screens in `renderer/pages/<page>/`; shared pieces in `renderer/components/` and `renderer/data/`.
 - Code shared by both processes is pure and lives in `utils/`. `types/` holds only types with no runtime schema.
+- Only `renderer/data/` calls `invoke`; everything else reads through `useIpcQuery` and writes through `useAction` or `useActionMutation`. The `invoke` rule enforces it.
 - Cross-folder imports use `@/<top-level>/…`, never `../`.
 - `src` imports nothing from `scripts/` or `plugins/`. The renderer imports nothing from `main/`, and no page imports another page.
 
@@ -160,7 +161,9 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
 
 - Table-driven tests for pure decisions; scenario tests through an in-memory AppContext for flows, asserting final state.
 - Never pin UI copy, assert mock call order, or read source text.
-- Add a test only when adding or changing a decision. Guideline: test lines about 10% of source lines; branch coverage gates the pure pipeline modules.
+- Add a test only when adding or changing a decision.
+- `vitest.config.mts`'s `GATED` list holds each pure pipeline module to 90% branches per file in CI; overall coverage is reported, not gated. Test lines stay at about 10–12% of source lines.
+- Measure the ratio with `git diff --shortstat 4b825dc642cb6eb9a060e54bf8d69288fbee4904 HEAD -- <paths>` (that hash is the empty tree), over `apps/desktop/src/*.ts` and `*.tsx` against `apps/desktop/tests/unit` and `tests/support`.
 
 ### Checks
 

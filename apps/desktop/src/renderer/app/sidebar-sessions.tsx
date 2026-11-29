@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import type { HostedSessionSnapshot, SessionMarks } from '@/types/hosting'
 import { sessionTitle } from '@/utils/hosting/label'
 import { folderLabel } from '@/utils/workspace/label'
-import { useIpcMutation } from '@/renderer/data/query'
+import { useAction } from '@/renderer/data/use-action'
 import { isUserSessionSelected } from '@/renderer/app/sidebar-selection'
 import { dotFor } from '@/renderer/app/session-row-model'
 import { useRenaming, setRenaming } from '@/renderer/app/stores'
@@ -18,7 +18,7 @@ import type { SidebarSelection } from '@/types/shell'
 export function LiveSessionEntry({ session, marks, selected, meta }: { readonly session: HostedSessionSnapshot; readonly marks: SessionMarks | undefined; readonly selected: boolean; readonly meta?: string }) {
   const navigate = useNavigate()
   const renaming = useRenaming()
-  const rename = useIpcMutation('session.rename')
+  const rename = useAction('session.rename')
   const [draft, setDraft] = useState(() => sessionTitle(session))
   const dot = dotFor(session)
   const isRenaming = renaming === session.sessionKey
@@ -28,7 +28,7 @@ export function LiveSessionEntry({ session, marks, selected, meta }: { readonly 
     setRenaming(null)
     if (title === '' || title === sessionTitle(session)) return
     try {
-      const result = await rename.mutateAsync({ sessionKey: session.sessionKey, title })
+      const result = await rename.run({ sessionKey: session.sessionKey, title })
       if (!result.ok) toast.error(`Couldn't rename the session: ${result.kind === 'rename-failed' ? result.message : result.kind}`)
     } catch {
       toast.error("Couldn't rename the session: couldn't reach the main process.")

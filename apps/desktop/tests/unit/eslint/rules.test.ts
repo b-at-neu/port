@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LAYER_CASES, MEMBER_CASES, layerViolations, memberFlagged } from '../../../eslint/boundaries.mjs'
+import { INVOKE_CASES, LAYER_CASES, MEMBER_CASES, layerViolations, memberFlagged, restrictionApplies } from '../../../eslint/boundaries.mjs'
 import { CASES, isParentImport } from '../../../eslint/no-parent-import.mjs'
 import { COLOUR_PATTERNS, CSS_COLOUR_PATTERNS } from '../../../eslint/no-raw-colour.mjs'
 
@@ -18,6 +18,12 @@ describe('main layer rules', () => {
 describe('main member rules', () => {
   it.each(MEMBER_CASES)('$rule on .$name is flagged: $flagged', ({ name, rule, flagged }) => {
     expect(memberFlagged(rule, name)).toBe(flagged)
+  })
+})
+
+describe('renderer invoke rule', () => {
+  it.each(INVOKE_CASES)('$file is restricted: $restricted', ({ file, restricted }) => {
+    expect(restrictionApplies('invoke', file)).toBe(restricted)
   })
 })
 

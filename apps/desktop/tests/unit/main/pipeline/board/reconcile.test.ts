@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { reconcileRepository } from '@/main/pipeline/board/reconcile'
+import type { ItemsByNumberFetch, ResolvedItem } from '@/types/github'
 import type { PipelineView } from '@/types/pipeline-state'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import { NOW, queuedAt, ticketAt } from '../../../../support/tickets'
@@ -316,6 +317,65 @@ describe('reconcileRepository — updatedAt', () => {
     const state = reconcile([item({ updatedAt: '2026-01-05T00:00:00Z' })])
     if (!state.ok) throw new Error('unreachable')
     expect(state.items[0]?.updatedAt).toBe('2026-01-05T00:00:00Z')
+  })
+})
+
+describe('reconcileRepository — orphans', () => {
+  const FETCHED_AT = '2026-01-02T00:00:00Z'
+  const resolvedItem = (number: number, overrides: Partial<ResolvedItem> = {}): ResolvedItem => ({
+    number,
+    kind: 'issue',
+    state: 'OPEN',
+    mergedAt: null,
+    closedAt: null,
+    title: 't',
+    url: 'u',
+    labels: [],
+    assignees: [],
+    headRefName: null,
+    author: null,
+    ...overrides,
+  })
+
+  function orphansOf(itemsByNumberFetch: ItemsByNumberFetch | null) {
+    const state = reconcileRepository({
+      entry: entry(),
+      pipelineFetch: fetchOf([item()]),
+      itemsByNumberFetch,
+      repoSessions: sessionsOf({ agents: [agent({ itemNumber: 500 })] }),
+      worktrees: worktreesOf([worktreeEntry({ correlation: { number: 501, rung: 'branch-name' } })]),
+      denials: denialsOf(),
+    })
+    if (!state.ok) throw new Error('unreachable')
+    return state
+  }
+
+  it('resolves each orphan from the re-check, naming the source that found the number', () => {
+    const state = orphansOf({
+      ok: true,
+      resolved: [resolvedItem(500, { mergedAt: '2026-01-01T00:00:00Z', kind: 'pull-request' }), resolvedItem(501, { state: 'CLOSED' })],
+      unavailable: [],
+      fetchedAt: FETCHED_AT,
+    })
+    expect(state.orphans).toEqual([
+      { number: 501, kind: 'issue', from: 'worktree', reason: 'item-closed' },
+      { number: 500, kind: 'pull-request', from: 'agent', reason: 'item-merged' },
+    ])
+    expect(state.freshness.itemStates).toEqual({ at: FETCHED_AT })
+  })
+
+  it('an open unlabelled item and an unresolvable number each get their own reason', () => {
+    const state = orphansOf({ ok: true, resolved: [resolvedItem(500)], unavailable: [501], fetchedAt: FETCHED_AT })
+    expect(state.orphans.map((o) => [o.number, o.reason])).toEqual([
+      [501, 'number-not-found'],
+      [500, 'item-open-unlabelled'],
+    ])
+  })
+
+  it('a failed re-check is recheck-unavailable, never number-not-found', () => {
+    const state = orphansOf({ ok: false, kind: 'network', message: 'offline', fetchedAt: FETCHED_AT })
+    expect(state.orphans.map((o) => o.reason)).toEqual(['recheck-unavailable', 'recheck-unavailable'])
+    expect(state.freshness.itemStates).toEqual({ unavailable: 'offline' })
   })
 })
 

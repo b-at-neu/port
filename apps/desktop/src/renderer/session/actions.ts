@@ -4,9 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { openSession } from '@/renderer/app/navigation'
 import { ipcQueryOptions } from '@/renderer/data/query'
-import { invoke } from '@/renderer/data/invoke'
 import { forgetTranscript } from '@/renderer/data/transcript'
-import { perform } from '@/renderer/actions/perform'
+import { perform } from '@/renderer/data/perform'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import type { RepoId } from '@/utils/repos'
 import type { HostedSessionSnapshot, SessionKey, SessionMarks, SessionStartResult, WorktreeChoice } from '@/types/hosting'
@@ -132,7 +131,7 @@ export function useDismissSession() {
 /** History's Resume and Fork. */
 export async function startFromTranscript(repoId: RepoId, sessionId: string, kind: 'resume' | 'fork'): Promise<void> {
   if (queryClient === null) return
-  const result = await perform({ name: 'session.start', input: { target: { kind: 'transcript' }, mode: { kind, sessionId } } }, { invoke, client: queryClient })
+  const result = await perform({ name: 'session.start', input: { target: { kind: 'transcript' }, mode: { kind, sessionId } } }, { client: queryClient })
   if (result === 'unreachable') return
   if (!result.ok && result.kind === 'folder-missing') {
     toast(folderMissingToast(result.path))
