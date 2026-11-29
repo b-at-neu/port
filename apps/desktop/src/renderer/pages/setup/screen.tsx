@@ -1,6 +1,7 @@
 // The Set up port checklist — three steps, each reusing `setupModel`'s own
 // display state. Checks never re-run on their own; every re-check is a button.
-import { useState } from 'react'import { useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
