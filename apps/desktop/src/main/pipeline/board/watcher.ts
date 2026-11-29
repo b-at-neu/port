@@ -238,7 +238,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
   async function readRepoSource(entry: Extract<RepositoryEntry, { status: 'ready' }>, kind: 'github' | 'worktrees' | 'denials'): Promise<void> {
     let outcome: RefreshOutcome
     if (kind === 'worktrees') {
-      outcome = await ctx.live.engine.refreshWorktrees({ repoId: entry.id, repoRoot: entry.path })
+      outcome = await ctx.live.engine.refreshWorktrees({ repoId: entry.id, repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix })
     } else if (kind === 'denials') {
       outcome = await ctx.live.engine.refreshDenials({ repoId: entry.id, repoRoot: entry.path })
     } else {
@@ -271,7 +271,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     if (inFlight.has(key)) return
     inFlight.add(key)
     try {
-      const outcome = await ctx.live.engine.refreshSessions({ repos: readyEntries.map((entry) => ({ id: entry.id, root: entry.path })) })
+      const outcome = await ctx.live.engine.refreshSessions({ repos: readyEntries.map((entry) => ({ id: entry.id, root: entry.path, ticketPrefix: entry.config.ticketPrefix })) })
       sessionsHealth = outcome.ok ? afterSuccess(sessionsHealth, 'sessions', now()) : afterFailure(sessionsHealth, 'sessions', now(), outcome.error ?? 'unknown error')
     } finally {
       inFlight.delete(key)

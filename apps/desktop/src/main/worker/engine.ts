@@ -24,7 +24,7 @@ export function createInProcessEngine(ctx: EngineContext, reader: SessionReader 
 
   return {
     refreshSessions: ({ repos }) => refreshSessions(ctx, cache, { repos, reader }),
-    refreshWorktrees: ({ repoId, repoRoot }) => refreshWorktrees(ctx, cache, { repoId, repoRoot }),
+    refreshWorktrees: ({ repoId, repoRoot, ticketPrefix }) => refreshWorktrees(ctx, cache, { repoId, repoRoot, ticketPrefix }),
     refreshDenials: ({ repoId, repoRoot }) => refreshDenials(ctx, cache, { repoId, repoRoot }),
     refreshGithub: ({ repoId, repo, vocabulary, integration, tracked }) => {
       const worktrees = cache.worktrees.get(repoId)

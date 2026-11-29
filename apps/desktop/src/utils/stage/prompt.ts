@@ -54,13 +54,15 @@ export function withStageInstructions(firstMessage: string, systemPrompt: string
 export interface ParsedStagePrompt {
   readonly stage: StageAgent | 'refresh'
   readonly kind: PipelineItemKind
+  /** The matched key text, `#12` or `ENG-12`. */
+  readonly key: string
   readonly number: number
   readonly instructions: string | null
   readonly source: string | null
 }
 
-const STAGE_HEADER = /^(Plan|Implementation|Review|Revision) stage for (issue|pull request) #(\d+)\./
-const REFRESH_HEADER = /^Refresh stage for pull request #(\d+)\./
+const STAGE_HEADER = /^(Plan|Implementation|Review|Revision) stage for (issue|pull request) ((?:#|[A-Za-z][A-Za-z0-9]*-)(\d+))\./
+const REFRESH_HEADER = /^Refresh stage for pull request ((?:#|[A-Za-z][A-Za-z0-9]*-)(\d+))\./
 const INSTRUCTIONS_OPEN = /^<port-stage-instructions source="([^"\n]*)">\n/m
 
 const STAGE_BY_NAME: Readonly<Record<string, StageAgent>> = { Plan: 'plan', Implementation: 'impl', Review: 'review', Revision: 'revise' }
@@ -74,11 +76,12 @@ export function parseStagePrompt(text: string): ParsedStagePrompt | null {
   const stage = refresh !== null ? 'refresh' : STAGE_BY_NAME[staged?.[1] ?? '']
   if (stage === undefined) return null
   const kind: PipelineItemKind = refresh !== null || staged?.[2] === 'pull request' ? 'pull-request' : 'issue'
-  const number = Number(refresh !== null ? refresh[1] : staged?.[3])
+  const key = (refresh !== null ? refresh[1] : staged?.[3]) ?? ''
+  const number = Number(refresh !== null ? refresh[2] : staged?.[4])
 
   const open = INSTRUCTIONS_OPEN.exec(text)
-  if (open === null) return { stage, kind, number, instructions: null, source: null }
+  if (open === null) return { stage, kind, key, number, instructions: null, source: null }
   const rest = text.slice(open.index + open[0].length)
   const close = rest.lastIndexOf(`\n${INSTRUCTIONS_CLOSE}`)
-  return { stage, kind, number, instructions: close === -1 ? rest : rest.slice(0, close), source: open[1] ?? null }
+  return { stage, kind, key, number, instructions: close === -1 ? rest : rest.slice(0, close), source: open[1] ?? null }
 }

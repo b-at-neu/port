@@ -252,6 +252,7 @@ export interface PostCommentParams {
 export interface WriteEventParams {
   readonly request: EventWriteRequest
   readonly repoRoot: string
+  readonly ticketPrefix: string
   readonly auditDir: string
 }
 

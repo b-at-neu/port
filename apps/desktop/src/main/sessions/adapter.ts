@@ -15,6 +15,7 @@ async function readAgents(
   fs: Platform['fs'],
   sessionId: string,
   repoId: AgentRecord['repoId'],
+  ticketPrefix: string,
   subagentsDir: string,
   now: Date,
   sessionLastModified: string,
@@ -55,7 +56,7 @@ async function readAgents(
       stage: stageOf(parsed.value.agentType),
       model: parsed.value.model,
       description: parsed.value.description,
-      itemNumber: itemNumberOf(parsed.value.description),
+      itemNumber: itemNumberOf(parsed.value.description, ticketPrefix),
       worktreePath: parsed.value.worktreePath,
       worktreeBranch: parsed.value.worktreeBranch,
       spawnDepth: parsed.value.spawnDepth,
@@ -105,7 +106,7 @@ export async function readSessionState(ctx: Pick<Platform, 'fs' | 'clock' | 'cla
     const agentTypes: string[] = []
     if (attribution.repoId !== null) {
       const subagentsDir = pathOps.join(sessionDir, 'subagents')
-      const read = await readAgents(ctx.fs, raw.sessionId, attribution.repoId, subagentsDir, now(), raw.lastModified)
+      const read = await readAgents(ctx.fs, raw.sessionId, attribution.repoId, attribution.ticketPrefix, subagentsDir, now(), raw.lastModified)
       for (const agent of read.agents) {
         agents.push(agent)
         agentIds.push(agent.agentId)
@@ -114,7 +115,7 @@ export async function readSessionState(ctx: Pick<Platform, 'fs' | 'clock' | 'cla
       unreadable.push(...read.unreadable)
     }
 
-    const roleVerdict = sessionRole({ cwd: raw.cwd, firstPrompt: raw.firstPrompt }, agentTypes)
+    const roleVerdict = sessionRole({ cwd: raw.cwd, firstPrompt: raw.firstPrompt }, agentTypes, attribution.ticketPrefix)
     const { idleMs, activity } = activityOf(raw.lastModified, now())
 
     sessions.push({

@@ -53,6 +53,7 @@ interface LooseConfig {
     readonly scope?: unknown
   }
   readonly reviewCycleCap?: unknown
+  readonly ticketPrefix?: unknown
   readonly commands?: { readonly worktrees?: unknown; readonly budget?: unknown }
   readonly concurrency?: { readonly sharedFiles?: unknown; readonly overlapThreshold?: unknown }
   readonly sessionRequiredPaths?: unknown
@@ -131,6 +132,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     scope: resolveField(cfg.modules?.scope, '/modules/scope', violatedPaths, CONFIG_DEFAULTS.modules.scope),
   }
   const reviewCycleCap = resolveField(cfg.reviewCycleCap, '/reviewCycleCap', violatedPaths, CONFIG_DEFAULTS.reviewCycleCap)
+  const ticketPrefix = resolveField(cfg.ticketPrefix, '/ticketPrefix', violatedPaths, CONFIG_DEFAULTS.ticketPrefix)
   const commands = {
     worktrees: resolveField(cfg.commands?.worktrees, '/commands/worktrees', violatedPaths, CONFIG_DEFAULTS.commands.worktrees),
     budget: resolveField(cfg.commands?.budget, '/commands/budget', violatedPaths, CONFIG_DEFAULTS.commands.budget),
@@ -159,6 +161,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     models: effective.models,
     modules: effective.modules,
     reviewCycleCap: effective.reviewCycleCap,
+    ticketPrefix,
     appOnly,
     displayVocabulary,
     commands,

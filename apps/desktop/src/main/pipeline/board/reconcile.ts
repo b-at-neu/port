@@ -133,7 +133,7 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
   const prLinks = new Map<number, number>()
   for (const item of fetchedItems) {
     if (item.kind !== 'pull-request') continue
-    const ref = closingReference(item.body)
+    const ref = closingReference(item.body, entry.config.ticketPrefix)
     if (ref !== null) prLinks.set(item.number, ref)
   }
   const issueLinks = new Map<number, number>()
@@ -164,7 +164,7 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
             ? 'counterpart-merged'
             : 'counterpart-not-open'
 
-    const sessionRequired = sessionRequiredAt(item.body, item.kind)
+    const sessionRequired = sessionRequiredAt(item.body, item.kind, entry.config.ticketPrefix)
     const attachTarget = { number: item.number, linked }
     const agents = attachAgents(attachTarget, repoSessions.agents)
     const sessions = attachSessions(attachTarget, repoSessions.sessions)
@@ -266,5 +266,6 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
     approvalGate: entry.config.modules.approvalGate,
     concurrency: entry.config.concurrency,
     reviewCycleCap: entry.config.reviewCycleCap,
+    ticketPrefix: entry.config.ticketPrefix,
   }
 }

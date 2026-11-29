@@ -42,8 +42,7 @@ export function TicketRow({ row, rowProps, operatorJoined = false }: TicketRowPr
   return (
     <div data-slot="ticket-row" role="button" {...rowProps} onKeyDown={handleKeyDown} className={cn('flex h-9 items-center gap-2 px-4 text-body', rowProps.className)}>
       <span className="min-w-10 shrink-0 font-mono tabular-nums text-muted-foreground">
-        {ref.kind === 'issue' ? '#' : 'PR#'}
-        {ref.number}
+        {ref.key}
       </span>
       <span className="min-w-0 truncate text-foreground">{ref.title}</span>
       {prSuffix !== null ? <span className="shrink-0 tabular-nums text-muted-foreground">{prSuffix}</span> : null}

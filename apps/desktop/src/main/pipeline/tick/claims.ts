@@ -5,12 +5,14 @@ import type { TickClaim } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import type { Run } from '@/utils/pipeline/ticket'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
+import { descriptionOf } from '@/utils/tickets/key'
 import { unmatchedClaimOf } from '@/main/pipeline/runs'
 import { actsOn } from '@/main/pipeline/tick/holds'
 
 interface ClaimsOfParams {
   readonly items: readonly ReconciledItem[]
   readonly repoId: RepoId
+  readonly ticketPrefix: string
   readonly runsOf: (repoId: RepoId, kind: PipelineItemKind, number: number) => readonly Run[]
   readonly startedTasks: readonly string[]
   readonly readAt: string | null
@@ -18,7 +20,7 @@ interface ClaimsOfParams {
   readonly stageLiveness: { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null
 }
 
-export function claimsOf({ items, repoId, runsOf, startedTasks, readAt, holdSessionRequired, stageLiveness }: ClaimsOfParams): readonly TickClaim[] {
+export function claimsOf({ items, repoId, ticketPrefix, runsOf, startedTasks, readAt, holdSessionRequired, stageLiveness }: ClaimsOfParams): readonly TickClaim[] {
   const claims: TickClaim[] = []
   for (const item of items) {
     if (!actsOn(item) || item.ticket.status.kind !== 'running') continue
@@ -31,7 +33,7 @@ export function claimsOf({ items, repoId, runsOf, startedTasks, readAt, holdSess
     }
 
     const agent = STAGE_TABLE[stage].running.agent
-    const description = agent !== null ? `${agent} #${String(item.number)}` : null
+    const description = agent !== null ? descriptionOf(ticketPrefix, agent, item.number) : null
 
     if (stageLiveness !== null) {
       if (description !== null && stageLiveness.live.includes(description)) {

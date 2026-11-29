@@ -106,7 +106,7 @@ function parseRawEntries(stdout: string, pathOps: PathOps): readonly RawEntry[] 
 }
 
 /** Local facts only — no `gh`, no item state, no removal decision. */
-export async function readWorktrees(ctx: Pick<Platform, 'git' | 'clock'> & { readonly pathOps?: PathOps }, repoRoot: string): Promise<WorktreesRead> {
+export async function readWorktrees(ctx: Pick<Platform, 'git' | 'clock'> & { readonly pathOps?: PathOps }, repoRoot: string, ticketPrefix: string): Promise<WorktreesRead> {
   const { git } = ctx
   const pathOps = ctx.pathOps ?? hostPathOps
   const readAt = ctx.clock.now().toISOString()
@@ -149,7 +149,7 @@ export async function readWorktrees(ctx: Pick<Platform, 'git' | 'clock'> & { rea
     const dirBasename = pathOps.basename(raw.path)
     const upstreamMergeRef = raw.branch !== null ? (upstreamMap.get(raw.branch) ?? null) : null
     const headSubject = raw.head !== null && subjectsAvailable ? (subjectMap.get(raw.head) ?? null) : null
-    const correlation = correlate({ upstreamMergeRef, branch: raw.branch, dirBasename, headSubject })
+    const correlation = correlate({ upstreamMergeRef, branch: raw.branch, dirBasename, headSubject }, ticketPrefix)
 
     return {
       path: raw.path,

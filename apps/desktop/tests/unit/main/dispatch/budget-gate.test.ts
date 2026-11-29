@@ -31,6 +31,7 @@ function entry(): ReadyEntry {
       models: { plan: 'opus', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' },
       modules: { approvalGate: true, release: true, scope: true },
       reviewCycleCap: 3,
+      ticketPrefix: '#',
       displayVocabulary: resolveDisplayVocabulary({}),
       commands: { worktrees: null, budget: 'node scripts/budget.mjs' },
       concurrency: { sharedFiles: [], overlapThreshold: 2 },

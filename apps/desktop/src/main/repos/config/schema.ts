@@ -9,6 +9,7 @@ export const CONFIG_DEFAULTS = {
   models: { plan: 'opus', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' },
   modules: { approvalGate: true, release: true, scope: true },
   reviewCycleCap: 5,
+  ticketPrefix: '#',
   commands: { worktrees: null, budget: null, tracker: null },
   concurrency: { sharedFiles: [] as readonly string[], overlapThreshold: 2 },
   /** The port's own seed for a `sessionRequiredPaths +=` override — nothing else in the app consumes the resolved list. */
@@ -240,6 +241,15 @@ export const configSchema = z
       .min(1)
       .default(CONFIG_DEFAULTS.reviewCycleCap)
       .meta({ description: 'How many review cycles may run before the pipeline stops and asks for a human. Counted from the review comments on the pull request.' }),
+    ticketPrefix: z
+      .string()
+      .regex(/^(#|[A-Za-z][A-Za-z0-9]*)$/)
+      .default(CONFIG_DEFAULTS.ticketPrefix)
+      .meta({
+        description:
+          'The prefix of a ticket key, stored without a separator. `#` gives `#729`; any other prefix gives prefix-dash-number (`ENG` gives `ENG-123`). Not overridable from `CLAUDE.md`.',
+        examples: ['ENG'],
+      }),
     budget: rest.budget.optional(),
     concurrency: rest.concurrency.optional(),
     sessionRequiredPaths: z

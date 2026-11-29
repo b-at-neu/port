@@ -55,8 +55,8 @@ interface RefreshRepoParams {
   readonly repoRoot: string
 }
 
-export async function refreshWorktrees(ctx: Pick<Platform, 'git' | 'clock'>, cache: SourceCache, params: RefreshRepoParams): Promise<RefreshOutcome> {
-  const read = await readWorktrees(ctx, params.repoRoot)
+export async function refreshWorktrees(ctx: Pick<Platform, 'git' | 'clock'>, cache: SourceCache, params: RefreshRepoParams & { readonly ticketPrefix: string }): Promise<RefreshOutcome> {
+  const read = await readWorktrees(ctx, params.repoRoot, params.ticketPrefix)
   const previous = cache.worktrees.get(params.repoId) ?? null
   cache.worktrees.set(params.repoId, projectOk(previous, read))
   return read.ok ? { ok: true, at: read.readAt } : { ok: false, at: read.readAt, error: read.message }

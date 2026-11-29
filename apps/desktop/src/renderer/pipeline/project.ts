@@ -147,7 +147,7 @@ export function projectBoard(params: ProjectBoardParams): BoardProjection {
   const rows: BoardItemRow[] = []
   for (const repo of readyRepos) {
     const health = healthByRepo.get(repo.repoId)
-    for (const ticket of ticketIndex(repo.items).tickets) {
+    for (const ticket of ticketIndex(repo.items, repo.ticketPrefix).tickets) {
       if (ticket.pullRequest === null && ticket.issue?.linkReason === 'counterpart-merged') continue
       if (repo.viewer !== null && !ticketAssignedTo(ticket, repo.viewer)) continue
       const item = ticket.primary

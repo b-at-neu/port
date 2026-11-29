@@ -96,8 +96,7 @@ export function ItemPane({ row, report, owner, onClose }: ItemPaneProps) {
         </div>
         <div className="flex flex-wrap items-center gap-2 text-small text-muted-foreground">
           <span>
-            {ticket.ref.kind === 'issue' ? '#' : 'PR#'}
-            {ticket.ref.number}
+            {ticket.ref.key}
             {prSuffix !== null ? ` ${prSuffix}` : ''}
           </span>
           <span>{item.repo}</span>

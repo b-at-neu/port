@@ -14,6 +14,7 @@ import type { StateWriteContext } from '@/main/pipeline/context'
 import { escalateToHuman } from '@/main/pipeline/operator/escalate'
 import { budgetIntent } from '@/main/pipeline/incidents/raise'
 import { escalationRepeats } from '@/utils/pipeline/gates'
+import { descriptionOf } from '@/utils/tickets/key'
 
 /** One session log per dispatcher — sharing one log with the cockpit would close rows this
  *  app's own agents are still working through. */
@@ -36,14 +37,14 @@ export function budgetRoute(verdict: BudgetVerdict, priorHolds: number): { reado
 }
 
 /** `live`: descriptions of every `started` record. `completed`: every `ended` record whose own hand-back `outcome.kind === 'completed'`, not already in `live` — a `failed` record, and an `ended` record that crashed/errored/hit the usage limit, are in neither set, closing as lost rather than completed. */
-export function budgetLiveSets(records: readonly StageRecord[]): { readonly live: readonly string[]; readonly completed: readonly string[] } {
-  const live = [...new Set(records.filter((r) => r.state === 'started').map((r) => `${r.agent} #${String(r.number)}`))]
+export function budgetLiveSets(records: readonly StageRecord[], prefix: string): { readonly live: readonly string[]; readonly completed: readonly string[] } {
+  const live = [...new Set(records.filter((r) => r.state === 'started').map((r) => descriptionOf(prefix, r.agent, r.number)))]
   const liveSet = new Set(live)
   const completed = [
     ...new Set(
       records
         .filter((r) => r.state === 'ended' && r.outcome?.kind === 'completed')
-        .map((r) => `${r.agent} #${String(r.number)}`)
+        .map((r) => descriptionOf(prefix, r.agent, r.number))
         .filter((d) => !liveSet.has(d)),
     ),
   ]

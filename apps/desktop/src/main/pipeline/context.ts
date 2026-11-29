@@ -22,6 +22,10 @@ interface RepoRoot {
   readonly repoRoot: string
 }
 
+interface WorktreesParams extends RepoRoot {
+  readonly ticketPrefix: string
+}
+
 interface RepoIdParams {
   readonly repoId: RepoId
 }
@@ -44,7 +48,7 @@ type SearchParams = Pick<RunSearchParams, 'scan' | 'indexDir' | 'query' | 'scope
 /** Every method returns a Promise and takes only structured-cloneable data, so the same shape runs in-process or across a worker boundary. */
 export interface StateEngine {
   refreshSessions(params: ReposParams): Promise<RefreshOutcome>
-  refreshWorktrees(params: RepoRoot): Promise<RefreshOutcome>
+  refreshWorktrees(params: WorktreesParams): Promise<RefreshOutcome>
   refreshDenials(params: RepoRoot): Promise<RefreshOutcome>
   refreshGithub(params: GithubParams): Promise<RefreshOutcome>
   precheckGithub(params: Pick<GithubParams, 'repoId' | 'repo'>): Promise<GithubPrecheckOutcome>

@@ -6,10 +6,16 @@ import { releaseStageBranch } from '@/main/repos/worktree/stage-worktree'
 import { removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
 import type { RecoverContext } from '@/main/dispatch/context'
 import type { ResolvedStageRoot, StageResumeResult, StageRestartResult } from '@/types/stage'
+import type { PipelineItemKind } from '@/types/github'
 import type { RepoId } from '@/utils/repos'
+import { itemKey } from '@/utils/tickets/key'
 
 /** Sent after a resumed session's `init`. */
-export const RESUME_PROMPT = 'You were interrupted. Continue your pipeline stage for #<n> from where you stopped.'
+export const RESUME_PROMPT = 'You were interrupted. Continue your pipeline stage for <key> from where you stopped.'
+
+export function resumePromptOf(prefix: string, kind: PipelineItemKind, number: number): string {
+  return RESUME_PROMPT.replace('<key>', itemKey(prefix, kind, number))
+}
 
 function freeSlotsOf(limit: number, open: number): number {
   return Math.max(0, limit - open)
@@ -19,7 +25,7 @@ async function readyRootOf(ctx: Pick<RecoverContext, 'repos'>, repoId: RepoId): 
   const list = await ctx.repos.list()
   if (!list.ok) return null
   const entry = list.repositories.find((e) => e.id === repoId)
-  return entry !== undefined && 'config' in entry ? { path: entry.path, sessionRequiredPaths: entry.config.sessionRequiredPaths } : null
+  return entry !== undefined && 'config' in entry ? { path: entry.path, sessionRequiredPaths: entry.config.sessionRequiredPaths, ticketPrefix: entry.config.ticketPrefix } : null
 }
 
 /** The kept worktree, resumed through the launcher and sent `RESUME_PROMPT`. The launcher opens the run again in place. */
@@ -35,7 +41,7 @@ export async function resumeStage(ctx: RecoverContext, id: string): Promise<Stag
   const root = await readyRootOf(ctx, entry.repoId)
   if (root === null) return { kind: 'start-failed', message: `repository ${entry.repoId} is no longer configured` }
 
-  const result = await ctx.live.stageLauncher.resume({ entry, root, prompt: RESUME_PROMPT.replace('<n>', String(entry.number)) })
+  const result = await ctx.live.stageLauncher.resume({ entry, root, prompt: resumePromptOf(root.ticketPrefix, entry.kind, entry.number) })
   if (result.ok) return { kind: 'ok', sessionKey: result.sessionKey }
   if (result.kind === 'at-capacity') return { kind: 'at-capacity', limit: result.limit }
   return { kind: 'start-failed', message: result.message }

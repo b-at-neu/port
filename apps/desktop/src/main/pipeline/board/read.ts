@@ -60,10 +60,10 @@ export async function readPipelineState(ctx: BoardReadContext & Pick<Platform, '
   const cache = createSourceCache()
   const readyEntries = params.repositories.filter(isReady)
 
-  await refreshSessions(ctx, cache, { repos: readyEntries.map((entry) => ({ id: entry.id, root: entry.path })), reader: params.sessionReader })
+  await refreshSessions(ctx, cache, { repos: readyEntries.map((entry) => ({ id: entry.id, root: entry.path, ticketPrefix: entry.config.ticketPrefix })), reader: params.sessionReader })
 
   for (const entry of readyEntries) {
-    await refreshWorktrees(ctx, cache, { repoId: entry.id, repoRoot: entry.path })
+    await refreshWorktrees(ctx, cache, { repoId: entry.id, repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix })
     await refreshDenials(ctx, cache, { repoId: entry.id, repoRoot: entry.path })
 
     const worktrees = cache.worktrees.get(entry.id)

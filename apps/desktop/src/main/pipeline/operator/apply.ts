@@ -84,6 +84,7 @@ export function writeMove(ctx: StateWriteContext, p: MoveWrite): Promise<WriteOu
       action: p.action ?? p.move.kind,
     },
     repoRoot: p.entry.path,
+    ticketPrefix: p.entry.config.ticketPrefix,
     auditDir: p.auditDir,
   })
 }
@@ -105,6 +106,7 @@ function writeGate(ctx: StateWriteContext, entry: ReadyEntry, request: ItemActio
       action: 'gate',
     },
     repoRoot: entry.path,
+    ticketPrefix: entry.config.ticketPrefix,
     auditDir,
   })
 }

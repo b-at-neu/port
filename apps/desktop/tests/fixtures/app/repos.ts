@@ -20,6 +20,7 @@ const WIDGETS_CONFIG: ResolvedRepoConfig = {
   models: CONFIG_DEFAULTS.models,
   modules: CONFIG_DEFAULTS.modules,
   reviewCycleCap: CONFIG_DEFAULTS.reviewCycleCap,
+  ticketPrefix: CONFIG_DEFAULTS.ticketPrefix,
   displayVocabulary: WIDGETS_VOCABULARY,
   // A real commands.worktrees, not CONFIG_DEFAULTS' own null, so the Worktrees tab has an Inspect button.
   commands: { ...CONFIG_DEFAULTS.commands, worktrees: 'node plugins/port/bin/worktrees.mjs' },
@@ -46,6 +47,7 @@ const GADGETS_CONFIG: ResolvedRepoConfig = {
   models: CONFIG_DEFAULTS.models,
   modules: CONFIG_DEFAULTS.modules,
   reviewCycleCap: CONFIG_DEFAULTS.reviewCycleCap,
+  ticketPrefix: CONFIG_DEFAULTS.ticketPrefix,
   displayVocabulary: GADGETS_VOCABULARY,
   commands: { ...CONFIG_DEFAULTS.commands, worktrees: 'node plugins/port/bin/worktrees.mjs' },
   concurrency: CONFIG_DEFAULTS.concurrency,

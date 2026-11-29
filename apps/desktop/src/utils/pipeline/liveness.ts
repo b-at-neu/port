@@ -1,8 +1,5 @@
 // Pure: the liveness diff against the dispatch log.
 
-/** The dispatch-log `description` recorded for an in-flight item. */
-export const descriptionOf = (stage: string, number: number): string => `${stage} #${number}`
-
 export function isLive(description: string, liveDescriptions: string[]): boolean {
   return liveDescriptions.includes(description)
 }

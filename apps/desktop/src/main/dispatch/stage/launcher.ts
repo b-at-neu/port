@@ -10,7 +10,7 @@ import type { RepoId } from '@/utils/repos'
 import type { StageResumeRequest } from '@/types/stage'
 import type { Run } from '@/utils/pipeline/ticket'
 import type { StageLaunchContext } from '@/main/dispatch/context'
-import { RESUME_PROMPT } from '@/main/dispatch/stage/recover'
+import { resumePromptOf } from '@/main/dispatch/stage/recover'
 import { loadStageLaunch } from '@/main/dispatch/stage/instructions'
 import { pathOps } from '@/main/platform/paths'
 import { readStagePrompt, stagePromptsDir } from '@/main/sessions/hosting/stage-prompt-store'
@@ -102,7 +102,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
     const startResult = await ctx.live.hostedStore.start({
       repoId: entry.repoId,
       mode: { kind: 'resume', sessionId: entry.claudeSessionId },
-      initialTitle: stageTitle(entry.title ?? bareTicketLabel(entry.number, entry.kind)),
+      initialTitle: stageTitle(entry.title ?? bareTicketLabel(root.ticketPrefix, entry.number, entry.kind)),
       workspace: {
         folder: entry.worktree.path,
         root: root.path,
@@ -139,7 +139,8 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
   async function resumeInterrupted(request: StageLaunchRequest): Promise<StageLaunchResult | null> {
     const entry = runs.list(request.entry.id).find((e) => e.repoId === request.entry.id && e.number === request.number && e.agent === request.agent && e.claudeSessionId !== null && (e.resetsAt === null || Date.parse(e.resetsAt) <= ctx.clock.now().getTime()))
     if (entry === undefined || !(await ctx.fs.exists(entry.worktree.path))) return null
-    const result = await resume({ entry, root: { path: request.entry.path, sessionRequiredPaths: request.entry.config.sessionRequiredPaths }, prompt: RESUME_PROMPT.replace('<n>', String(entry.number)) })
+    const { ticketPrefix } = request.entry.config
+    const result = await resume({ entry, root: { path: request.entry.path, sessionRequiredPaths: request.entry.config.sessionRequiredPaths, ticketPrefix }, prompt: resumePromptOf(ticketPrefix, entry.kind, entry.number) })
     return result.ok ? result : null
   }
 
@@ -159,7 +160,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
       if (snapshot.phase !== 'ended' && snapshot.workspace.worktree !== null) liveWorktrees.add(snapshot.workspace.worktree.path)
     }
 
-    const wt = await createStageWorktree(ctx, { root, agent: request.agent, number: request.number, integration: request.entry.config.branches.integration, stackBase: request.stackBase, target: request.target, liveWorktrees })
+    const wt = await createStageWorktree(ctx, { root, agent: request.agent, number: request.number, integration: request.entry.config.branches.integration, stackBase: request.stackBase, ticketPrefix: request.entry.config.ticketPrefix, target: request.target, liveWorktrees })
     if (!wt.ok) return { ok: false, kind: 'failed', message: `Couldn't create the stage worktree: ${wt.message}`, cause: wt.leftover === true ? 'leftover-worktree' : 'worktree' }
 
     const reclaimed = wt.reclaimed

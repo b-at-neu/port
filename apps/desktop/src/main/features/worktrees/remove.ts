@@ -25,11 +25,11 @@ export async function unlockWorktree(ctx: RemoveContext, mainPath: string, path:
 }
 
 /** `git worktree remove`, then the filesystem when git left the directory behind. A failed re-list keeps the directory. */
-export async function removeWorktree(ctx: RemoveContext, mainPath: string, candidate: { readonly path: string; readonly head: string | null }): Promise<RemovalOutcome> {
+export async function removeWorktree(ctx: RemoveContext, mainPath: string, candidate: { readonly path: string; readonly head: string | null }, ticketPrefix: string): Promise<RemovalOutcome> {
   await ctx.git(['worktree', 'remove', '--force', candidate.path], mainPath)
 
   const dirExists = await ctx.fs.exists(candidate.path)
-  const relist = await readWorktrees({ git: ctx.git, clock: ctx.clock, pathOps }, mainPath)
+  const relist = await readWorktrees({ git: ctx.git, clock: ctx.clock, pathOps }, mainPath, ticketPrefix)
   if (!relist.ok && dirExists) {
     return { removed: false, error: "couldn't re-read the worktree list after removal; not deleted.", cause: null }
   }

@@ -7,6 +7,7 @@ import type { StageLaunchRequest } from '@/types/dispatch'
 import type { StageInstructionsResult, StageLoadedInstructions } from '@/types/stage'
 import type { StageAgent } from '@/types/tick'
 import { KIND_PROMPT_NAMES, composeStageSystemPrompt } from '@/utils/stage/prompt'
+import { itemKey } from '@/utils/tickets/key'
 
 /** Every agent file is told to follow these `PIPELINE.md` sections, so they travel with its body. */
 export const STAGE_PIPELINE_SECTIONS = ['CLAUDE.md overrides', 'Operating rules (all stage agents)', 'Hand-back line'] as const
@@ -109,7 +110,7 @@ export function buildStageContext(request: StageLaunchRequest, pluginRoot: strin
   const { config, diagnostics } = request.entry
   const context: [string, string][] = [
     ['stage', request.agent],
-    ['item', `${KIND_PROMPT_NAMES[request.kind]} #${String(request.number)}`],
+    ['item', `${KIND_PROMPT_NAMES[request.kind]} ${itemKey(config.ticketPrefix, request.kind, request.number)}`],
     ['mode', request.mode],
     [`models.${request.agent}`, request.model],
     ['plugin-root', pluginRoot],
