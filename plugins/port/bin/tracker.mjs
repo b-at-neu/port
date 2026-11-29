@@ -16,7 +16,7 @@ const BLOCK_MUTATION =
 
 class TrackerError extends Error {}
 
-/** Accepts `#123` or `123`; returns the number, or null for anything else. */
+/** Accepts a ticket key with or without the leading hash; returns the number, or null for anything else. */
 export function parseKey(text) {
   const m = /^#?([1-9]\d*)$/.exec(String(text ?? '').trim());
   return m ? Number(m[1]) : null;
