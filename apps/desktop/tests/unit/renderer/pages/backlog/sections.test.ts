@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { RepoId } from '@/utils/repos'
 import type { BacklogEpicGroup, BacklogEpicLayout, BacklogGroupView, BacklogRowView, BacklogWave } from '@/types/backlog'
-import { navigableRows, repoFilterCount, rowKey, toggleHiddenRepo, visibleRepos } from '@/renderer/pages/backlog/sections'
+import { navigableRows, repoFilterCount, toggleHiddenRepo, visibleRepos } from '@/renderer/pages/backlog/sections'
+import { rowKey } from '@/renderer/pipeline/row-key'
 
 const A = 'repo-a' as RepoId
 const B = 'repo-b' as RepoId
