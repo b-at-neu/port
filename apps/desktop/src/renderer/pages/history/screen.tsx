@@ -20,6 +20,7 @@ import type { HistoryView } from '@/renderer/pages/history/model'
 import { agentLabel, sessionLabel } from '@/utils/sessions/label'
 import type { SessionMarks } from '@/types/hosting'
 import type { AgentRecord, SessionRecord } from '@/types/sessions'
+import { isReadyRepo } from '@/utils/repos'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import {
   ALL_ARCHIVED_EMPTY,
@@ -37,10 +38,6 @@ import { ALL_REPOSITORIES, SEARCH_ACTION } from '@/renderer/lib/copy'
 
 type OpenTranscript = (sessionId: string, agentId: string | null, title: string) => void
 
-function isReady(entry: RepositoryEntry): entry is Extract<RepositoryEntry, { status: 'ready' }> {
-  return 'config' in entry
-}
-
 function repoTagFor(repos: readonly RepositoryEntry[] | undefined, repoId: RepoId | null): string {
   if (repoId === null) return ''
   const entry = repos?.find((candidate) => candidate.id === repoId)
@@ -54,7 +51,7 @@ export function HistoryScreen() {
   const scan = useIpcQuery('history.scan')
   const repos = useIpcQuery('repos.list')
   const marks = useSessionMarks()
-  const readyRepos = repos.data?.ok === true ? repos.data.repositories.filter(isReady) : []
+  const readyRepos = repos.data?.ok === true ? repos.data.repositories.filter(isReadyRepo) : []
   const showArchived = search.archived ?? false
   const view = scan.data === undefined ? undefined : historyView(scan.data, { repo: search.repo ?? null, marks: marks.data, showArchived })
   const state = pageState({ data: view, status: scan.status }, (v) => v.kind === 'empty' || v.kind === 'all-archived')

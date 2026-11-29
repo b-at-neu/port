@@ -28,6 +28,7 @@ import { SessionDefaultsSection } from '@/renderer/pages/settings/session-defaul
 import { capacityLine } from '@/renderer/session/rail-model'
 import type { ReposListResponse } from '@/types/ipc'
 import { isReadyRepo } from '@/utils/repos'
+import { isRunningSession } from '@/utils/stage/live'
 import type { RepositoryEntry } from '@/utils/repos'
 
 type ReadyEntry = Extract<RepositoryEntry, { status: 'ready' }>
@@ -40,7 +41,7 @@ function SessionLimitCard() {
   const capacity = useIpcQuery('session.capacity')
   const sessions = useIpcQuery('session.list')
   const setCapacity = useActionMutation('session.capacitySet', { invalidates: ['session.capacity'] })
-  const open = (sessions.data ?? []).filter((s) => s.phase !== 'ended').length
+  const open = (sessions.data ?? []).filter((s) => isRunningSession(s.phase)).length
 
   return (
     <QueryCard title={SESSIONS_TITLE} query={capacity} errorMessage={cardReadError(SESSION_LIMIT_SUBJECT)}>

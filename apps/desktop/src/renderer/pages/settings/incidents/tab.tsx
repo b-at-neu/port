@@ -32,18 +32,15 @@ import {
   SHOW_ALL_ACTION,
   SHOW_INCIDENTS,
 } from '@/renderer/pages/settings/incidents/copy'
-import type { RepoId, RepositoryEntry } from '@/utils/repos'
-
-function isReady(entry: RepositoryEntry): entry is Extract<RepositoryEntry, { status: 'ready' }> {
-  return 'config' in entry
-}
+import { isReadyRepo } from '@/utils/repos'
+import type { RepoId } from '@/utils/repos'
 
 export function IncidentsTab() {
   const [repoId, setRepoId] = useState<RepoId | null>(null)
   const incidents = useIpcQuery('incidents.groups', { repoId })
   const repos = useIpcQuery('repos.list')
   const exportIncidents = useActionMutation('incidents.export', { toast: { result: exportToast } })
-  const readyRepos = repos.data?.ok === true ? repos.data.repositories.filter(isReady) : []
+  const readyRepos = repos.data?.ok === true ? repos.data.repositories.filter(isReadyRepo) : []
   const repoName = readyRepos.find((repo) => repo.id === repoId)?.config.repo ?? repoId ?? ''
   const readAt = incidents.data?.readAt ?? ''
 

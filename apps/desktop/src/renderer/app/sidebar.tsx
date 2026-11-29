@@ -19,13 +19,10 @@ import { isRepoScreenRoute, setSidebarCollapsed, shellPrefs } from '@/renderer/a
 import { useSidebarSelection } from '@/renderer/app/sidebar-selection'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import { UpdateNotice, UpdateRailButton } from '@/renderer/app/update/notice'
-import type { RepoId, RepositoryEntry } from '@/utils/repos'
+import { isReadyRepo } from '@/utils/repos'
+import type { RepoId } from '@/utils/repos'
 
 const RAIL_LINK_CLASS = 'relative flex size-8 items-center justify-center rounded-md hover:bg-accent outline-none focus-visible:ring-2 focus-visible:ring-ring'
-
-function isReady(entry: RepositoryEntry): entry is Extract<RepositoryEntry, { status: 'ready' }> {
-  return 'config' in entry
-}
 
 /** The repository the rail's four icons point at, and its display name. */
 function useRailRepo(): { readonly repoId: RepoId; readonly name: string } | null {
@@ -33,7 +30,7 @@ function useRailRepo(): { readonly repoId: RepoId; readonly name: string } | nul
   const sessions = useIpcQuery('session.list')
   const location = useLocation()
   const selection = useSidebarSelection()
-  const ready = repos.data?.ok === true ? repos.data.repositories.filter(isReady) : []
+  const ready = repos.data?.ok === true ? repos.data.repositories.filter(isReadyRepo) : []
   const searchRepo = (location.search as { readonly repo?: RepoId | null }).repo ?? null
   const openSession = selection?.kind === 'session' ? (sessions.data ?? []).find((session) => session.sessionKey === selection.sessionKey) : undefined
   const repoId = railRepoOf({

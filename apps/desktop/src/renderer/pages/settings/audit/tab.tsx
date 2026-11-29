@@ -31,11 +31,8 @@ import {
   SHOW_ALL_ACTION,
 } from '@/renderer/pages/settings/audit/copy'
 import type { AuditRowView } from '@/types/writes'
-import type { RepoId, RepositoryEntry } from '@/utils/repos'
-
-function isReady(entry: RepositoryEntry): entry is Extract<RepositoryEntry, { status: 'ready' }> {
-  return 'config' in entry
-}
+import { isReadyRepo } from '@/utils/repos'
+import type { RepoId } from '@/utils/repos'
 
 export function AuditTab() {
   const search = useSearch({ from: ROUTE_IDS.settings })
@@ -44,7 +41,7 @@ export function AuditTab() {
   const number = search.number ?? null
   const audit = useIpcQuery('audit.list', { repoId, number })
   const repos = useIpcQuery('repos.list')
-  const readyRepos = repos.data?.ok === true ? repos.data.repositories.filter(isReady) : []
+  const readyRepos = repos.data?.ok === true ? repos.data.repositories.filter(isReadyRepo) : []
   const repoName = readyRepos.find((repo) => repo.id === repoId)?.config.repo ?? repoId ?? ''
   const filtered = repoId !== null
   const readAt = audit.data?.readAt ?? ''

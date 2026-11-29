@@ -28,6 +28,7 @@ import {
   SETUP_UNREACHABLE,
   SKIP_FOR_NOW,
 } from '@/renderer/pages/setup/copy'
+import { isReadyRepo } from '@/utils/repos'
 import type { SetupStep } from '@/types/setup'
 import type { RuntimeProbe } from '@/types/runtime'
 
@@ -86,7 +87,7 @@ export function SetupScreen() {
   async function testSignIn(): Promise<void> {
     setProbeError(false)
     try {
-      const readyRepo = reposQuery.data?.ok === true ? reposQuery.data.repositories.find((entry) => 'config' in entry) : undefined
+      const readyRepo = reposQuery.data?.ok === true ? reposQuery.data.repositories.find(isReadyRepo) : undefined
       setProbe(await probeAction.run({ repoId: readyRepo !== undefined ? readyRepo.id : null }))
     } catch {
       setProbeError(true)

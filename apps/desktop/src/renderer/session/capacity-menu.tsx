@@ -21,6 +21,7 @@ import {
   usageValue,
 } from '@/renderer/session/copy'
 import type { SessionUsage } from '@/utils/hosting/usage'
+import { isRunningSession } from '@/utils/stage/live'
 
 export function CapacityMenu({ usage, onDismiss, showDismiss }: { readonly usage: SessionUsage | null; readonly onDismiss: () => void; readonly showDismiss: boolean }) {
   const sessions = useIpcQuery('session.list')
@@ -28,7 +29,7 @@ export function CapacityMenu({ usage, onDismiss, showDismiss }: { readonly usage
   const setCapacity = useIpcMutation('session.capacitySet')
   const client = useQueryClient()
 
-  const open = (sessions.data ?? []).filter((s) => s.phase !== 'ended').length
+  const open = (sessions.data ?? []).filter((s) => isRunningSession(s.phase)).length
   const limit = capacity.data?.limit ?? 4
   const ceiling = capacity.data?.ceiling ?? 8
   const notice = sessions.data !== undefined ? usageNotice(sessions.data, new Date()) : null

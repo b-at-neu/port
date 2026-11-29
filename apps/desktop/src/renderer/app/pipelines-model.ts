@@ -1,6 +1,8 @@
 // Pure projection onto the sidebar — one group per registered repository, plus the sessions that
 // belong to none.
+import { isReadyRepo } from '@/utils/repos'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
+import { isRunningSession, isTurnActive } from '@/utils/stage/live'
 import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
 import type { HostedSessionSnapshot, SessionMarks } from '@/types/hosting'
@@ -28,7 +30,7 @@ function operatorNeeded(session: HostedSessionSnapshot): boolean {
 }
 
 function isRunning(session: HostedSessionSnapshot): boolean {
-  return (session.phase === 'starting' || session.phase === 'streaming') && !operatorNeeded(session)
+  return isTurnActive(session.phase) && !operatorNeeded(session)
 }
 
 function sessionsFor(repoId: RepoId, index: TicketIndex, needsYouNumbers: ReadonlySet<number>): PipelineSessionRow[] {
@@ -79,7 +81,7 @@ export function displayRunState(snapshot: BoardSnapshot | undefined, repoId: Rep
 
   const tick = snapshot.tick.find((t) => t.repoId === repoId)
   if (tick === undefined || tick.blind !== null || tick.claims.length > 0) return 'draining'
-  const live = sessions.some((s) => s.phase !== 'ended' && s.stage !== null && s.repoId === repoId)
+  const live = sessions.some((s) => isRunningSession(s.phase) && s.stage !== null && s.repoId === repoId)
   return live ? 'draining' : 'stopped'
 }
 
@@ -133,10 +135,10 @@ function repoRows(
   return repos.map((entry): PipelineRow => {
     const repoState = snapshot?.state.repositories.find((r) => r.repoId === entry.id)
     const index = ticketIndex(repoState !== undefined && repoState.ok ? repoState.items : [])
-    const stageSessions = sessions.filter((s) => s.phase !== 'ended' && s.stage !== null && s.repoId === entry.id)
+    const stageSessions = sessions.filter((s) => isRunningSession(s.phase) && s.stage !== null && s.repoId === entry.id)
     const stageRows = stageSessions.filter(isRunning).map((s) => stageRowFor(entry.id, s, index))
     const ownSessions = userSessions.filter((session) => session.repoId === entry.id)
-    if (!('config' in entry)) return { ready: false, repoId: entry.id, name: entry.displayName, sessions: stageRows, userSessions: ownSessions }
+    if (!isReadyRepo(entry)) return { ready: false, repoId: entry.id, name: entry.displayName, sessions: stageRows, userSessions: ownSessions }
 
     const tick = snapshot?.tick.find((t) => t.repoId === entry.id)
     const numbers = needsYouNumbers.get(entry.id) ?? new Set<number>()
