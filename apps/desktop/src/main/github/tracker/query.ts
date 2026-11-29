@@ -5,9 +5,9 @@ import { ASSIGNEE_PAGE_SIZE, ITEM_SWEEP_FIELDS, LABEL_EVENTS_FIELD, repositoryDo
 import type { NumberedQuery } from '@/main/github/query'
 
 const ITEM_LABEL_PAGE_SIZE = 20
-const BLOCKER_PAGE_SIZE = 20
 const REPO_LABEL_PAGE_SIZE = 100
-const DETAIL_BLOCKER_PAGE_SIZE = 10
+// The connection maximum; `blockedBy` and `blocking` have no state filter, so closed links crowd out open ones in a small page.
+const DEPENDENCY_PAGE_SIZE = 100
 const BLOCKER_COMMENT_PAGE_SIZE = 10
 const CLOSING_PULL_REQUEST_PAGE_SIZE = 5
 
@@ -43,7 +43,7 @@ export function buildIssueDetailsQuery(refs: readonly IssueDetailRef[]): Numbere
   const fields = refs.map((ref, idx) => {
     const comments = ref.blockerComments ? ` ${BLOCKER_COMMENTS_FIELD}` : ''
     const closing = ref.closingPullRequests ? ` ${CLOSING_PULL_REQUESTS_FIELD}` : ''
-    return `  d${idx}: issue(number: ${ref.number}) { ${LABEL_EVENTS_FIELD} ${blockedByField(DETAIL_BLOCKER_PAGE_SIZE)}${comments}${closing} }`
+    return `  d${idx}: issue(number: ${ref.number}) { ${LABEL_EVENTS_FIELD} ${blockedByField()}${comments}${closing} }`
   })
   return { document: repositoryDocument(fields), aliases }
 }
@@ -106,12 +106,12 @@ export function buildGatePreflightQuery(number: number): GatePreflightQuery {
 }
 
 /** The one `blockedBy` selection, shared by every read that feeds `toBlockerRead`. */
-export function blockedByField(pageSize: number): string {
-  return `blockedBy(first: ${pageSize}) { totalCount nodes { number title url state } }`
+export function blockedByField(): string {
+  return `blockedBy(first: ${DEPENDENCY_PAGE_SIZE}) { totalCount nodes { number title url state } }`
 }
 
-export function blockingField(pageSize: number): string {
-  return `blocking(first: ${pageSize}) { totalCount nodes { number title url state } }`
+export function blockingField(): string {
+  return `blocking(first: ${DEPENDENCY_PAGE_SIZE}) { totalCount nodes { number title url state } }`
 }
 
 /** The claim dialog's one round trip: the number's identity, labels, assignees, and open
@@ -119,7 +119,7 @@ export function blockingField(pageSize: number): string {
 export function buildClaimPreflightQuery(number: number): ClaimPreflightQuery {
   const labelsField = `labels(first: ${ITEM_LABEL_PAGE_SIZE}) { nodes { name } }`
   const assigneesField = `assignees(first: ${ASSIGNEE_PAGE_SIZE}) { nodes { login } }`
-  const issueFields = `number title url state ${labelsField} ${assigneesField} ${blockedByField(BLOCKER_PAGE_SIZE)}`
+  const issueFields = `number title url state ${labelsField} ${assigneesField} ${blockedByField()}`
 
   const document = [
     'query($owner: String!, $name: String!) {',

@@ -1,19 +1,18 @@
 // Which reasons make Work on ask first — pure, so the dialog and the row tag read one rule.
-import type { BacklogRowView, WorkOnReasons } from '@/types/backlog'
-import type { ClaimBlocker } from '@/types/github'
+import type { BacklogBlockedState, BacklogRowView, WorkOnReasons } from '@/types/backlog'
 
 // An unreadable blocker read counts as not blocked: the claim preflight re-reads and reports it.
-export function openBlockersOf(row: Pick<BacklogRowView, 'blockers'>): readonly ClaimBlocker[] {
-  return row.blockers.ok ? row.blockers.open : []
-}
-
-export function truncationOf(row: Pick<BacklogRowView, 'blockers'>): WorkOnReasons['truncation'] {
+export function blockedStateOf(row: Pick<BacklogRowView, 'blockers'>): BacklogBlockedState {
   const { blockers } = row
-  return blockers.ok && blockers.total > blockers.shown ? { shown: blockers.shown, total: blockers.total } : null
+  if (!blockers.ok) return null
+  const truncation = blockers.total > blockers.shown ? { shown: blockers.shown, total: blockers.total } : null
+  if (blockers.open.length > 0) return { kind: 'blocked', blockers: blockers.open, truncation }
+  return truncation === null ? null : { kind: 'unknown', ...truncation }
 }
 
 export function workOnReasons(row: BacklogRowView): WorkOnReasons | null {
-  const blockers = openBlockersOf(row)
-  if (blockers.length === 0) return null
-  return { blockers, truncation: truncationOf(row) }
+  const state = blockedStateOf(row)
+  if (state === null) return null
+  if (state.kind === 'unknown') return { blockers: [], truncation: { shown: state.shown, total: state.total } }
+  return { blockers: state.blockers, truncation: state.truncation }
 }
