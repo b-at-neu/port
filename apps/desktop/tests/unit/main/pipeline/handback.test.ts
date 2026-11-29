@@ -80,6 +80,14 @@ describe('classifyHandback', () => {
     expect(result).toEqual({ kind: 'interrupted', detail: 'closed', costUsd: null, resetsAt: null, worktree: 'kept', operatorJoined: false, handback: null })
   })
 
+  it.each([
+    { name: 'an error result with no text names only its subtype', params: { lastResult: { subtype: 'error_max_turns', isError: true, text: null, at: 'now' } }, expected: { kind: 'error', detail: 'error_max_turns' } },
+    { name: 'a success result with no text is completed', params: { lastResult: { subtype: 'success', isError: false, text: null, at: 'now' } }, expected: { kind: 'completed', detail: null } },
+    { name: 'an ended phase with no end record has no detail', params: { phase: 'ended' }, expected: { kind: 'interrupted', detail: null } },
+  ] as const)('classifies $name', ({ params, expected }) => {
+    expect(classifyHandback({ ...BASE, ...params })).toMatchObject(expected)
+  })
+
   it('sets operatorJoined true when operatorJoinedAt is non-null', () => {
     const result = classifyHandback({ ...BASE, lastResult: { subtype: 'success', isError: false, text: 'done', at: 'now' }, operatorJoinedAt: '2026-01-01T00:05:00.000Z' })
     expect(result?.operatorJoined).toBe(true)

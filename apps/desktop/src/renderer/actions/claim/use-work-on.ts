@@ -1,7 +1,7 @@
 // Work on's claim flow: preflight, an optional take-over question, then the write, reported as one toast per row.
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { useAction } from '@/renderer/actions/use-action'
+import { useAction } from '@/renderer/data/use-action'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { runInBackground } from '@/renderer/lib/background-action'
 import { CLAIM_LEAVE_IT, CLAIM_TAKE_OVER, claimingCopy, takingOverCopy } from '@/renderer/actions/claim/copy'

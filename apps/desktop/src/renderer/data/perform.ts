@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { ActionInput, ActionName, ActionOutput, QueryName } from '@/types/ipc'
 import type { ActionToast } from '@/types/toast'
-import type { invoke } from '@/renderer/data/invoke'
+import { invoke as defaultInvoke } from '@/renderer/data/invoke'
 import { runInBackground, showActionToast, UNREACHABLE } from '@/renderer/lib/background-action'
 
 export interface ActionToastSpec<N extends ActionName> {
@@ -19,14 +19,14 @@ export interface PerformSpec<N extends ActionName> {
 }
 
 export interface PerformDeps {
-  readonly invoke: typeof invoke
   readonly client: QueryClient
+  readonly invoke?: typeof defaultInvoke
 }
 
 /** Runs one operator write. A typed `{ ok: false }` reply comes back as data; only a rejected invoke is `'unreachable'`. Every settle invalidates, because state is unknown after a failed invoke. */
 export async function perform<N extends ActionName>(spec: PerformSpec<N>, deps: PerformDeps): Promise<ActionOutput<N> | 'unreachable'> {
   const { name, input, toast, invalidates = [] } = spec
-  const run = () => deps.invoke(name, input)
+  const run = () => (deps.invoke ?? defaultInvoke)(name, input)
   let result: ActionOutput<N> | 'unreachable'
   if (toast?.pending !== undefined) {
     const pending = typeof toast.pending === 'function' ? toast.pending(input) : toast.pending

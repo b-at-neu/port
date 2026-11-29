@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() } }))
 
 import { toast } from 'sonner'
-import { perform } from '@/renderer/actions/perform'
-import type { PerformDeps } from '@/renderer/actions/perform'
+import { perform } from '@/renderer/data/perform'
+import type { PerformDeps } from '@/renderer/data/perform'
 import { createQueryClient } from '@/renderer/data/query'
 import type { ActionToast } from '@/types/toast'
 
