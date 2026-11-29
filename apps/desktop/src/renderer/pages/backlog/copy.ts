@@ -106,6 +106,12 @@ export function backlogBlockerLine(blocker: { readonly number: number; readonly 
   return `#${String(blocker.number)} ${blocker.title}`
 }
 
+export const BACKLOG_BLOCKERS_UNKNOWN_LABEL = 'Blockers unknown'
+
+export function backlogBlockersUnknownCopy(shown: number, total: number): string {
+  return `Read ${String(shown)} of ${String(total)} blockers, none open. The other ${String(total - shown)} weren't read and may still be open.`
+}
+
 export function backlogBlockerTruncatedCopy(shown: number, total: number): string {
   return `Showing ${String(shown)} of ${String(total)} blockers.`
 }

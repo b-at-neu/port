@@ -195,10 +195,17 @@ export interface BacklogEpicLayout {
 }
 
 // What Work on must confirm before claiming; `truncation` is set when the blocker page held fewer than exist.
+// Empty `blockers` with a set `truncation` means the blocker state is not fully known.
 export interface WorkOnReasons {
   readonly blockers: readonly ClaimBlocker[]
   readonly truncation: { readonly shown: number; readonly total: number } | null
 }
+
+// `null` is plainly unblocked; `unknown` is a truncated read with no open blocker visible.
+export type BacklogBlockedState =
+  | { readonly kind: 'blocked'; readonly blockers: readonly ClaimBlocker[]; readonly truncation: WorkOnReasons['truncation'] }
+  | { readonly kind: 'unknown'; readonly shown: number; readonly total: number }
+  | null
 
 export type BacklogGroupView =
   | { readonly kind: 'loading'; readonly repoId: RepoId; readonly repo: string }

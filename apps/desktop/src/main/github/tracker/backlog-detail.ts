@@ -3,13 +3,12 @@ import type { GitHubReadContext } from '@/main/github/context'
 import type { BacklogDetailResponse, BacklogLinkList, BacklogParentRead } from '@/types/backlog'
 import { bodyOf, classifyFailure, parseEnvelope } from '@/main/github/envelope'
 import { fieldListOf } from '@/main/github/map'
-import { blockedByField } from '@/main/github/tracker/query'
+import { blockedByField, blockingField } from '@/main/github/tracker/query'
 import { repoGraphqlRequest } from '@/main/github/request'
 import type { ClaimBlocker } from '@/types/github'
 import type { ItemNumberParams } from '@/main/github/tracker/types'
 
 const ASSIGNEE_PAGE_SIZE = 20
-const LINK_PAGE_SIZE = 20
 const LINK_FIELDS = new Set(['blockedBy', 'blocking', 'parent'])
 
 function buildBacklogDetailQuery(number: number): string {
@@ -18,8 +17,8 @@ function buildBacklogDetailQuery(number: number): string {
     'author { login }',
     `assignees(first: ${ASSIGNEE_PAGE_SIZE}) { nodes { login } }`,
     'parent { number title url state }',
-    blockedByField(LINK_PAGE_SIZE),
-    `blocking(first: ${LINK_PAGE_SIZE}) { totalCount nodes { number title url state } }`,
+    blockedByField(),
+    blockingField(),
   ].join(' ')
   return [
     'query($owner: String!, $name: String!) {',

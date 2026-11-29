@@ -64,6 +64,11 @@ describe('tracker point-read documents', () => {
     expect(empty.document).toContain('repository(owner: $owner, name: $name)')
   })
 
+  it('every dependency field asks for the connection maximum', () => {
+    const documents = [buildClaimPreflightQuery(1).document, buildIssueDetailsQuery([{ number: 1, blockerComments: false, closingPullRequests: false }]).document]
+    for (const document of documents) expect(document).toContain('blockedBy(first: 100)')
+  })
+
   it('blockedBy requests totalCount beside its nodes, for truncation reporting', () => {
     expect(extractFragment(buildClaimPreflightQuery(1).document, 'Issue')).toMatch(/blockedBy\(first: \d+\) \{ totalCount nodes/)
   })

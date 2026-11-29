@@ -166,6 +166,13 @@ describe('fetchBacklog', () => {
     expect(result.items[0]?.blockers).toEqual({ ok: true, open: [{ number: 43, title: 'Open one', url: 'u43', state: 'OPEN' }], shown: 2, total: 2 })
   })
 
+  it('finds the one open blocker after sixteen closed ones', async () => {
+    const closed = Array.from({ length: 16 }, (_, idx) => ({ number: 100 + idx, title: `c${String(idx)}`, url: `u${String(idx)}`, state: 'CLOSED' }))
+    const open = { number: 862, title: 'Open one', url: 'u862', state: 'OPEN' }
+    const result = await fetchNodes([issueNode(863, { blockedBy: { totalCount: 17, nodes: [...closed, open] } })])
+    expect(result.items[0]?.blockers).toEqual({ ok: true, open: [open], shown: 17, total: 17 })
+  })
+
   it('reads a missing blockedBy connection as unreadable, never as no blockers', async () => {
     const result = await fetchNodes([issueNode(45, {})])
     expect(result.items[0]?.blockers.ok).toBe(false)
@@ -388,6 +395,17 @@ describe('fetchBacklog children', () => {
     }
     const { result } = await fetchWithChildren([epicNode(41), epicNode(42)], reply)
     expect(result.items.map((item) => item.children.ok)).toEqual([false, true])
+  })
+
+  it('splits 41 epics into two requests, and a failed second request fails only epic 41', async () => {
+    const epics = Array.from({ length: 41 }, (_, idx) => epicNode(idx + 1))
+    const firstBatch = Object.fromEntries(Array.from({ length: 40 }, (_, idx) => [`e${String(idx)}`, { subIssues: { totalCount: 1, nodes: [child(1000 + idx, 'OPEN')] } }]))
+    const list = JSON.stringify({ data: { repository: { issues: { totalCount: 41, nodes: epics } }, viewer: { login: 'octo-dev' } } })
+    const recording = recordingTransport((_request, index) => (index === 0 ? list : index === 1 ? JSON.stringify({ data: { repository: firstBatch } }) : httpFail('network', 502)))
+    const result = await fetchBacklog({ repo: { owner: 'o', name: 'r' }, tracked: new Set<number>(), github: recording.transport })
+    if (!result.ok) throw new Error('expected an ok read')
+    expect(recording.requests).toHaveLength(3)
+    expect(result.items.map((item) => item.children.ok)).toEqual([...Array.from({ length: 40 }, () => true), false])
   })
 
   it('degrades only the child whose blockedBy errored', async () => {

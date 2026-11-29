@@ -8,12 +8,13 @@ import { blockedByField } from '@/main/github/tracker/query'
 import { repoGraphqlRequest } from '@/main/github/request'
 
 const CHILD_PAGE_SIZE = 50
-const CHILD_BLOCKER_PAGE_SIZE = 10
+// 50 children x 100 blockers is about 5,050 nodes per epic; 40 epics stay near 202k of GitHub's 500k node limit.
+const EPIC_BATCH_SIZE = 40
 
 export const EMPTY_CHILDREN: ChildrenRead = { ok: true, children: [], shown: 0, total: 0 }
 
 export function buildChildrenQuery(numbers: readonly number[]): string {
-  const child = `number title state ${blockedByField(CHILD_BLOCKER_PAGE_SIZE)}`
+  const child = `number title state ${blockedByField()}`
   const fields = numbers.map((number, idx) => `  e${String(idx)}: issue(number: ${String(number)}) { subIssues(first: ${String(CHILD_PAGE_SIZE)}) { totalCount nodes { ${child} } } }`)
   return ['query($owner: String!, $name: String!) {', '  repository(owner: $owner, name: $name) {', ...fields, '  }', '}'].join('\n')
 }
@@ -60,11 +61,15 @@ interface ChildrenParams {
   readonly claimed: ReadonlySet<number>
 }
 
-/** A failure is always per epic and typed, never an empty list; the list read around it stays good. */
+/** A failure is always per epic and typed, never an empty list; the list read around it stays good. Epics are read in batches, and a failed batch fails only its own epics. */
 export async function fetchChildren(ctx: GitHubReadContext, params: ChildrenParams): Promise<ReadonlyMap<number, ChildrenRead>> {
-  const { epics } = params
-  if (epics.length === 0) return new Map()
+  const batches: (readonly number[])[] = []
+  for (let start = 0; start < params.epics.length; start += EPIC_BATCH_SIZE) batches.push(params.epics.slice(start, start + EPIC_BATCH_SIZE))
+  const reads = await Promise.all(batches.map((epics) => fetchChildrenBatch(ctx, params, epics)))
+  return new Map(reads.flatMap((read) => [...read]))
+}
 
+async function fetchChildrenBatch(ctx: GitHubReadContext, params: ChildrenParams, epics: readonly number[]): Promise<ReadonlyMap<number, ChildrenRead>> {
   const result = await ctx.githubHttp(repoGraphqlRequest(buildChildrenQuery(epics), params.repo))
   const text = bodyOf(result)
   const parsed = text !== undefined ? parseEnvelope(text) : undefined
