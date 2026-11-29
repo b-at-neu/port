@@ -43,6 +43,34 @@ describe('stages', () => {
     expect(app.stage.launches).toHaveLength(1)
   })
 
+  it('a ticket stacked on another is implemented from the base pull request head', async () => {
+    const fs = await diskWith(
+      ticketOf({ repo: SCENARIO_REPO, ticket: 52, stage: 'review', status: { kind: 'queued', reason: 'new', since: AT }, pr: { number: 8, approvedAt: null } }),
+      ticketOf({ repo: SCENARIO_REPO, ticket: 53, stage: 'implement', status: { kind: 'queued', reason: 'new', since: AT }, stackedOn: 52 }),
+    )
+    const app = await scenarioRig({ fs, items: [...ITEMS, { number: 53, title: 'stacked', labels: ['port'], assignees: ['op'] }] })
+
+    await app.consider(tickReport({ actionable: [actionable(53, 'impl')] }))
+
+    expect(app.stage.launches).toHaveLength(1)
+    expect(app.stage.launches[0]).toMatchObject({ number: 53, stackBase: '52-ticket' })
+  })
+
+  it('a stacked ticket whose base has no pull request is not started, and shows a failed run', async () => {
+    const fs = await diskWith(
+      ticketOf({ repo: SCENARIO_REPO, ticket: 52, stage: 'implement', status: { kind: 'queued', reason: 'new', since: AT } }),
+      ticketOf({ repo: SCENARIO_REPO, ticket: 53, stage: 'implement', status: { kind: 'queued', reason: 'new', since: AT }, stackedOn: 52 }),
+    )
+    const app = await scenarioRig({ fs, items: [...ITEMS, { number: 53, title: 'stacked', labels: ['port'], assignees: ['op'] }] })
+
+    await app.consider(tickReport({ actionable: [actionable(53, 'impl')] }))
+
+    expect(app.stage.launches).toHaveLength(0)
+    expect(app.ticket(53)).toMatchObject({ stage: 'implement', status: { kind: 'queued' } })
+    expect(app.ticket(53)?.runs).toHaveLength(1)
+    expect(app.ticket(53)?.runs[0]?.failure).toContain('stacked on #52')
+  })
+
   it('a hand-back naming a pull request that is not open on the ticket moves nothing', async () => {
     const fs = await diskWith(ticketOf({ repo: SCENARIO_REPO, ticket: 52, stage: 'implement', status: { kind: 'queued', reason: 'new', since: AT } }))
     const app = await scenarioRig({ fs, items: ITEMS })

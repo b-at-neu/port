@@ -43,6 +43,7 @@ export function ticketOf(overrides: Partial<Ticket> = {}): Ticket {
     repo: REPO,
     ticket: 843,
     pr: null,
+    stackedOn: null,
     stage: 'plan',
     status: { kind: 'queued', reason: 'new', since: NOW },
     autoPlan: false,

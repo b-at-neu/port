@@ -13,6 +13,7 @@ import { KIND_PROMPT_NAMES, STAGE_PROMPT_NAMES } from '@/utils/stage/prompt'
 import { ticketIndex, ticketLabelFor } from '@/utils/tickets/ticket'
 import { budgetRoute, escalateOverBudget } from '@/main/dispatch/budget'
 import { budgetCheck } from '@/main/dispatch/budget-gate'
+import { stackBaseOf } from '@/main/dispatch/stack-base'
 import type { DispatchContext } from '@/main/dispatch/context'
 import type { RepoDispatcherState } from '@/main/dispatch/records'
 import { applyStageClaim, applyStageTransition } from '@/main/pipeline/operator/stage'
@@ -55,6 +56,7 @@ export interface LaunchPass {
   readonly entry: ReadyEntry
   readonly survivors: readonly TickActionable[]
   readonly resolvedByNumber: ReadonlyMap<number, ResolvedItem>
+  readonly unavailable: readonly number[]
   readonly state: RepoDispatcherState
   readonly owner: DispatchOwner
   readonly runState: RunState
@@ -147,6 +149,18 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
       }
       review = reviewDispatchFacts({ priorReviews: candidate.cycle.count, author: resolvedByNumber.get(candidate.number)?.author ?? null, viewer })
     }
+    let stackBase: string | null = null
+    if (candidate.agent === 'impl') {
+      const ticket = ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: candidate.number })
+      const base = ticket?.stackedOn == null ? null : ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: ticket.stackedOn })
+      const basePr = base?.pr?.number
+      const stacked = stackBaseOf({ number: candidate.number, ticket, base, resolved: basePr === undefined ? undefined : resolvedByNumber.get(basePr), unavailable: basePr !== undefined && pass.unavailable.includes(basePr), integration: entry.config.branches.integration })
+      if (stacked.kind === 'missing') {
+        await launchFailed(ctx, entry, candidate, 'stack-base', stacked.message, false)
+        continue
+      }
+      if (stacked.kind === 'stacked') stackBase = stacked.branch
+    }
     const claimed = await claim(ctx, entry, candidate, resolvedByNumber.get(candidate.number))
     if (!claimed) continue
     try {
@@ -162,6 +176,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
         title: ticketLabelFor(index, candidate.number, candidate.kind),
         target: targetOf(candidate.kind, resolvedByNumber.get(candidate.number)),
         review,
+        stackBase,
       })
       if (result.ok) {
         if (isStopped()) {

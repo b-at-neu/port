@@ -110,6 +110,7 @@ function ticketOfSeeds(now: Date, issue: ItemSeed | null, pr: ItemSeed | null, m
     repo: WIDGETS_ID,
     ticket: number,
     pr: pr === null ? null : { number: pr.number, approvedAt: null },
+    stackedOn: null,
     stage,
     status,
     autoPlan: false,

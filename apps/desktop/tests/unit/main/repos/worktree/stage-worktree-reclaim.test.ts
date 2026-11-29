@@ -39,7 +39,7 @@ function forEachRef(tip: string, worktreePath: string): CommandResult {
 const ROOT = '/repo'
 
 function params(overrides: Partial<CreateStageWorktreeParams>): CreateStageWorktreeParams {
-  return { root: ROOT, agent: 'impl', number: 467, integration: 'dev', target: { kind: 'issue', title: 'Stage worktrees use the issue branch' }, liveWorktrees: new Set(), random: () => 'abcdef0123', ...overrides }
+  return { root: ROOT, agent: 'impl', number: 467, integration: 'dev', stackBase: null, target: { kind: 'issue', title: 'Stage worktrees use the issue branch' }, liveWorktrees: new Set(), random: () => 'abcdef0123', ...overrides }
 }
 
 interface LeftoverOptions {

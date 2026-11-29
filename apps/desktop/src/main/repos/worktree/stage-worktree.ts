@@ -62,7 +62,7 @@ async function planStart(git: GitRunner, params: CreateStageWorktreeParams): Pro
   const name = `${String(number)}-${branchSlug(title)}`
   const valid = await git(['check-ref-format', '--branch', name], root)
   if (!valid.ok) return failed(`"${name}" is not a valid branch name.`)
-  const start = matches.includes(name) ? remote(name) : remote(integration)
+  const start = matches.includes(name) ? remote(name) : remote(params.stackBase ?? integration)
   return { ok: true, plan: { branch: name, start, baseLabel: name } }
 }
 
