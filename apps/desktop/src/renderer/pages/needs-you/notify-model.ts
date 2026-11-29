@@ -4,6 +4,7 @@ import type { NeedsYouNotification as Notification } from '@/types/settings'
 import type { RepoId } from '@/utils/repos'
 import { dismissKeyOf } from '@/renderer/pages/needs-you/dismiss-key'
 import { needsYouLeadCopy } from '@/renderer/pages/needs-you/copy'
+import { readyRepositories } from '@/renderer/pipeline/repos'
 
 interface NeedsYouDiff {
   readonly baseline: NeedsYouBaseline
@@ -20,7 +21,7 @@ function clip(text: string): string {
 
 /** Repositories this read actually answered for; every other repository's items are unknown, not gone. */
 export function readableRepoIds(snapshot: BoardSnapshot): ReadonlySet<RepoId> {
-  return new Set(snapshot.state.repositories.filter((repo) => repo.ok).map((repo) => repo.repoId))
+  return new Set(readyRepositories(snapshot).map((repo) => repo.repoId))
 }
 
 export function displayNamesOf(snapshot: BoardSnapshot): ReadonlyMap<RepoId, string> {

@@ -1,14 +1,11 @@
 // Pure Backlog section logic — which repositories show, and which rows keyboard navigation can reach.
 import type { RepoId } from '@/utils/repos'
 import { epicBodyEntries } from '@/renderer/pages/backlog/epics'
+import { rowKey } from '@/renderer/pipeline/row-key'
 import type { BacklogEpicGroup, BacklogGroupView, BacklogRowView } from '@/types/backlog'
 
 interface RepoRef {
   readonly id: RepoId
-}
-
-export function rowKey(repoId: RepoId, number: number): string {
-  return `${repoId}:${String(number)}`
 }
 
 export function visibleRepos<T extends RepoRef>(repos: readonly T[], hidden: ReadonlySet<RepoId>): T[] {

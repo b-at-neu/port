@@ -1,5 +1,5 @@
 // The pipeline's strings that more than one page or component reads. A union's copy is an exhaustive record or switch, so a new variant is a compile error rather than a blank row.
-import type { ItemStatus, RepositoryFreshness, RepositoryState } from '@/types/state'
+import type { ItemStatus, RepositoryFreshness } from '@/types/state'
 import type { BlockedOnTag, BoardColumnKey, BoardSnapshot, SourceHealth, SourceKind, TicketSessionLink } from '@/types/board'
 import { SOURCE_KINDS, isDeferred } from '@/types/board'
 import { defaultNameOf } from '@/utils/labels/display'
@@ -10,6 +10,7 @@ import type { Conflict } from '@/types/writes'
 import type { DispatchOwner, HaltItemOutcome, HaltReport } from '@/types/dispatch'
 import type { StageAgent, TickHeld } from '@/types/tick'
 import { worstHealth } from '@/renderer/pipeline/project'
+import { readyRepositories } from '@/renderer/pipeline/repos'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
 import { formatAgoSeconds, formatAgoSince, formatShortTime } from '@/renderer/lib/time'
 import { formatCost } from '@/utils/hosting/usage'
@@ -105,7 +106,7 @@ export function freshnessIndicator(snapshot: BoardSnapshot, now: Date): { readon
     const worst = worstHealth(snapshot.health, kind)
     return worst !== null ? sourceHealthCopy(kind, worst, now) : null
   }).filter((line): line is string => line !== null)
-  const rateLimit = snapshot.state.repositories.find((r): r is Extract<RepositoryState, { readonly ok: true }> => r.ok)?.rateLimit ?? null
+  const rateLimit = readyRepositories(snapshot)[0]?.rateLimit ?? null
   const rateLimitText = rateLimit !== null ? rateLimitCopy(null, rateLimit.remaining, rateLimit.resetAt) : null
 
   return { label, tone, lines: rateLimitText !== null ? [...sourceLines, rateLimitText] : sourceLines }

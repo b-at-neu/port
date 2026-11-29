@@ -10,9 +10,9 @@ import { cn } from '@/renderer/lib/utils'
 import type { RepoId } from '@/utils/repos'
 import type { BoardSnapshot } from '@/types/board'
 import type { BoardView } from '@/types/router'
-import type { RepositoryState } from '@/types/state'
 import { ALL_REPOSITORIES, BOARD_LAYOUT_LABEL, BOARD_TITLE, boardViewLabel } from '@/renderer/pages/board/copy'
 import { REFRESH_LABEL, freshnessIndicator } from '@/renderer/pipeline/copy'
+import { readyRepositories } from '@/renderer/pipeline/repos'
 
 interface BoardHeaderProps {
   readonly snapshot: BoardSnapshot | null
@@ -26,7 +26,7 @@ interface BoardHeaderProps {
 }
 
 export function BoardHeader({ snapshot, now, refreshing, onRefresh, repo, onRepoChange, view, onViewChange }: BoardHeaderProps) {
-  const readyRepos = snapshot !== null ? snapshot.state.repositories.filter((r): r is Extract<RepositoryState, { readonly ok: true }> => r.ok) : []
+  const readyRepos = snapshot !== null ? readyRepositories(snapshot) : []
   const indicator = snapshot !== null ? freshnessIndicator(snapshot, now) : null
 
   return (

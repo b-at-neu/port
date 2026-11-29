@@ -190,8 +190,8 @@ export const RESTRICTIONS = [
   },
   {
     id: 'renderer-shared',
-    files: ['src/renderer/components/**', 'src/renderer/lib/**'],
-    patterns: [{ regex: '^@/renderer/pages(?:/.*)?$', message: 'components/ and lib/ import no page — a page imports them.' }],
+    files: ['src/renderer/components/**', 'src/renderer/lib/**', 'src/renderer/actions/**'],
+    patterns: [{ regex: '^@/renderer/pages(?:/.*)?$', message: 'components/, lib/ and actions/ import no page — a page imports them.' }],
   },
   ...PAGES.map(pageRestriction),
   // `types/ipc.ts` is the one place the renderer's types reach `main/`: a type-only read of the router's inferred action map.

@@ -9,6 +9,7 @@ import { isRunningSession } from '@/utils/stage/live'
 import { failingDispatches } from '@/renderer/pipeline/dispatch-failures'
 import { projectBoard } from '@/renderer/pipeline/project'
 import { readyRepositories } from '@/renderer/pipeline/repos'
+import { rowKey } from '@/renderer/pipeline/row-key'
 import { agentStage, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { needsYouKindOf, waitsOnYou as stagesWaitsOnYou } from '@/utils/pipeline/stages'
 import type { BoardItemRow, BoardSnapshot, NeedsYouItem } from '@/types/board'
@@ -24,10 +25,6 @@ const HELD_KINDS: ReadonlySet<TickHeld['reason']> = new Set(['conflicting', 'con
 
 // The budget gate's other note kinds are routine; only these two ever need the operator.
 const BUDGET_KINDS: ReadonlySet<BudgetNote['kind']> = new Set(['escalated', 'escalation-failed'])
-
-function rowKey(repoId: RepoId, number: number): string {
-  return `${repoId}:${String(number)}`
-}
 
 function compareByRepoThenNumber(a: NeedsYouItem, b: NeedsYouItem, displayNameOf: ReadonlyMap<RepoId, string>): number {
   const nameA = a.repoId !== null ? (displayNameOf.get(a.repoId) ?? '') : ''
