@@ -2,6 +2,7 @@ import type { Tracker } from '@/types/tracker'
 import { createEtagCache } from '@/main/github/conditional'
 import type { GitHubTrackerContext } from '@/main/github/context'
 import { applyLabels, postComment, postIssueBody } from '@/main/github/writes/apply'
+import { writeLedger } from '@/main/github/writes/ledger-comment'
 import { readBoardIssues } from '@/main/github/tracker/board'
 import { fetchBacklog } from '@/main/github/tracker/backlog'
 import { fetchBacklogDetail } from '@/main/github/tracker/backlog-detail'
@@ -23,6 +24,7 @@ export function createGithubTracker(ctx: GitHubTrackerContext): Tracker {
     listBacklog: (params) => fetchBacklog(ctx, params),
     readTicket: (params) => fetchBacklogDetail(ctx, params),
     readLedger: (params) => readLedger(ctx, params),
+    writeLedger: (params) => writeLedger(ctx, { repo: `${params.owner}/${params.name}`, issue: params.issue, ref: params.ref, body: params.body, scratchDir: params.scratchDir }),
     precheck: (params) => precheckIssues(ctx, { cache, ...params }),
     forget: (repoId) => {
       cache.forget(repoId)

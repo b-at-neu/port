@@ -4,9 +4,8 @@ import { pathOps } from '@/main/platform/paths'
 import { readAtDefaultRef } from '@/main/repos/config/harness'
 import { CONFIG_PATH } from '@/main/repos/config/paths'
 import { BUDGET_SESSION } from '@/main/dispatch/budget'
-import type { GitHubReadContext, LedgerWriteContext, TrackerContext } from '@/main/github/context'
+import type { GitHubReadContext, TrackerContext } from '@/main/github/context'
 import { issueForPr } from '@/main/github/ledger-read'
-import { writeLedger } from '@/main/github/writes/ledger-comment'
 import {
   allowLine,
   ceilingSecondsFrom,
@@ -21,14 +20,14 @@ import {
   sessionLogName,
   sessionTotals,
   verdict,
-} from '@/main/github/budget-ledger'
-import type { SessionRow, TicketTotal } from '@/main/github/budget-ledger'
+} from '@/utils/tickets/budget-ledger'
+import type { SessionRow, TicketTotal } from '@/utils/tickets/budget-ledger'
 import type { LedgerRow } from '@/types/tracker'
 import type { ReadyEntry } from '@/types/actions'
 import type { BudgetCheckResult, BudgetGateFailure, BudgetReportResult, BudgetResetResult, BudgetSweepResult } from '@/types/dispatch'
 import type { TickActionable } from '@/types/tick'
 
-export type BudgetContext = Pick<Platform, 'git' | 'fs' | 'clock' | 'paths'> & GitHubReadContext & LedgerWriteContext & TrackerContext
+export type BudgetContext = Pick<Platform, 'git' | 'fs' | 'clock' | 'paths'> & GitHubReadContext & TrackerContext
 
 type Ceiling = { readonly ok: true; readonly ceilingSeconds: number | null } | BudgetGateFailure
 type SessionLog = { readonly ok: true; readonly rows: readonly SessionRow[] } | BudgetGateFailure
@@ -50,7 +49,7 @@ async function appendToLedger(ctx: BudgetContext, entry: ReadyEntry, issue: numb
   const existing = await ctx.tracker.readLedger({ owner: entry.config.owner, name: entry.config.name, issue })
   if (!existing.ok) return null
   const rows = [...existing.rows, row]
-  const written = await writeLedger(ctx, { repo: entry.config.repo, issue, ref: existing.ref, body: renderLedger(rows, ceilingSeconds), scratchDir: ctx.paths.temp })
+  const written = await ctx.tracker.writeLedger({ owner: entry.config.owner, name: entry.config.name, issue, ref: existing.ref, body: renderLedger(rows, ceilingSeconds), scratchDir: ctx.paths.temp })
   return written.ok ? rows : null
 }
 

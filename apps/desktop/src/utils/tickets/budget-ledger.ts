@@ -23,8 +23,6 @@ export interface TicketTotal {
 
 export type CeilingResult = { readonly ok: true; readonly ceilingSeconds: number | null } | { readonly ok: false; readonly offending: string }
 
-export type LedgerWrite = { readonly ok: true } | { readonly ok: false; readonly error: string }
-
 export type IssueForPr = { readonly ok: true; readonly issue: number } | { readonly ok: false; readonly why: string }
 
 /** `allow`/`exceeded` only: `hold` is a caller-level state for an unreadable ledger, never a computed one. */
