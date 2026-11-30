@@ -129,7 +129,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.restoreDiscard': () => ({ ok: true }),
 
     'gh.status': () => ({ kind: 'signed-in', checkedAt: now.toISOString(), account: 'octo-operator', scopes: ['repo', 'read:org', 'workflow'] }),
-    'linear.status': () => (scenario === 'empty' ? { source: null, refusal: { kind: 'missing', message: 'No Linear API key. Add one in port, or set LINEAR_API_KEY.' } } : { source: 'stored', refusal: null }),
+    'linear.status': () => (scenario === 'failing' ? { source: null, refusal: { kind: 'missing', message: 'No Linear API key. Add one in port, or set LINEAR_API_KEY.' } } : { source: 'stored', refusal: null }),
     'linear.save': () => ({ ok: true, viewer: { name: 'Octo Operator', organization: 'Octo' } }),
     'linear.clear': () => ({ ok: true }),
     'linear.setup': (request) => ({ ok: true, result: fixtureLinearSetupFor(request.teamKey ?? 'ENG') }),
