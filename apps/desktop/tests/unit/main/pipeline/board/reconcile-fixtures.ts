@@ -51,6 +51,9 @@ export function item(overrides: Partial<PipelineItem> = {}): PipelineItem {
     matchedKeys: ['port'],
     labelEvents: [],
     headRefOid: null,
+    baseRefName: null,
+    headRefName: null,
+    stackBase: null,
     mergeable: null,
     reviews: null,
     comments: null,
@@ -75,6 +78,7 @@ export function fetchOf(items: readonly PipelineItem[]): PipelineFetch {
     rateLimit: { cost: 1, remaining: 4999, resetAt: '2026-01-01T00:00:00Z', limit: 5000 },
     viewer: 'op',
     integrationChecks: {},
+    deleteBranchOnMerge: null,
     fetchedAt: '2026-01-01T00:00:00Z',
   }
 }

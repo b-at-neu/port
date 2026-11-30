@@ -55,6 +55,8 @@ export function problemLabel(problem: RepoProblem): string {
   }
 }
 
+export const STACKING_DELETE_BRANCH_WARNING = 'Stacking is on, but this repository keeps head branches after a merge. Turn on “Automatically delete head branches” in GitHub’s settings — otherwise a stacked pull request isn’t retargeted when the one below it merges.'
+
 export function diagnosticCopy(diagnostic: RepoDiagnostic): string {
   switch (diagnostic.kind) {
     case 'permissions-missing':

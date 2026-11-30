@@ -13,7 +13,7 @@ import { sourceHealthCopy, rateLimitCopy } from '@/renderer/pipeline/copy'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import type { VocabularyVerdict } from '@/utils/labels/vocabulary'
 import { overviewHealth } from '@/renderer/pages/repositories/health-model'
-import { diagnosticCopy, labelSourceCopy, moduleFlagCopy, NOT_READ_YET, overrideLineCopy, problemCopy, REPO_INVOKE_ERROR, summaryParts, verdictCopy, vocabularyProblemCopy } from '@/renderer/pages/repositories/copy'
+import { diagnosticCopy, labelSourceCopy, moduleFlagCopy, NOT_READ_YET, overrideLineCopy, problemCopy, REPO_INVOKE_ERROR, STACKING_DELETE_BRANCH_WARNING, summaryParts, verdictCopy, vocabularyProblemCopy } from '@/renderer/pages/repositories/copy'
 
 const VERDICT_STATUS: Readonly<Record<VocabularyVerdict, PillStatus>> = {
   verified: 'success',
@@ -136,7 +136,7 @@ export function OverviewTab({ entry, repoId }: { readonly entry: RepositoryEntry
         </div>
       ) : null}
 
-      {entry.diagnostics.length > 0 ? (
+      {entry.diagnostics.length > 0 || health.stackingWarning ? (
         <div className="flex flex-col gap-1">
           <h3 className="text-small font-medium text-foreground">Warnings</h3>
           {entry.diagnostics.map((diagnostic, index) => (
@@ -144,6 +144,7 @@ export function OverviewTab({ entry, repoId }: { readonly entry: RepositoryEntry
               {diagnosticCopy(diagnostic)}
             </p>
           ))}
+          {health.stackingWarning ? <p className="text-small text-attention-dot">{STACKING_DELETE_BRANCH_WARNING}</p> : null}
         </div>
       ) : null}
     </div>

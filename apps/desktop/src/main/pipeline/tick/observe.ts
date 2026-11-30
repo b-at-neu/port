@@ -5,6 +5,7 @@ import type { RefreshMemo, RerunMemo } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import type { Stage } from '@/utils/pipeline/ticket'
 import { actsOn } from '@/main/pipeline/tick/holds'
+import { stackRefreshOf } from '@/main/pipeline/tick/stack'
 import type { TrackedReconciled } from '@/main/pipeline/tick/holds'
 import type { ReconciledItem } from '@/types/state'
 import type { TickClaim, TickHeld, TickObservation } from '@/types/tick'
@@ -99,7 +100,7 @@ interface RefreshCandidate {
   readonly itemKind: ReconciledItem['kind']
   readonly from: Stage
   readonly headRefOid: string
-  readonly cause: 'conflict' | 'integration-green'
+  readonly cause: 'conflict' | 'integration-green' | 'stack-base'
 }
 
 function refreshCandidatesOf(held: readonly TickHeld[], items: readonly ReconciledItem[], viewer: string, dispositions: Readonly<Record<string, Disposition>>): readonly RefreshCandidate[] {
@@ -119,6 +120,13 @@ function refreshCandidatesOf(held: readonly TickHeld[], items: readonly Reconcil
     const reverify = approvedReverify({ verdict, mergeable: item.mergeable })
     if (reverify.action !== 'refresh-in-place') continue
     candidates.push({ number: item.number, itemKind: item.kind, from: 'merge', headRefOid: item.headRefOid, cause: 'conflict' })
+  }
+
+  for (const item of items) {
+    if (!actsOn(item) || !eligible(item, viewer) || item.headRefOid === null) continue
+    if (candidates.some((candidate) => candidate.number === item.number)) continue
+    if (stackRefreshOf(item).kind !== 'refresh') continue
+    candidates.push({ number: item.number, itemKind: item.kind, from: item.ticket.stage, headRefOid: item.headRefOid, cause: 'stack-base' })
   }
 
   return candidates
@@ -170,11 +178,23 @@ function withdrawApprovalObservations(items: readonly ReconciledItem[], viewer: 
   return out
 }
 
+/** The newest base head a stacked pull request has caught up to, written as it moves. */
+function stackBaseObservations(items: readonly ReconciledItem[], viewer: string): readonly TickObservation[] {
+  const out: TickObservation[] = []
+  for (const item of items) {
+    if (!eligible(item, viewer)) continue
+    const decision = stackRefreshOf(item)
+    if (decision.kind === 'record') out.push({ kind: 'stack-base', number: item.number, itemKind: item.kind, oid: decision.oid })
+  }
+  return out
+}
+
 /** Every pull request reading `MERGEABLE` clears its refresh memo, so a later conflict refreshes
- *  again rather than reading as a same-SHA repeat of a resolved one. */
+ *  again rather than reading as a same-SHA repeat of a resolved one. A stale stacked one reads
+ *  `MERGEABLE` too, and clearing its memo would let a refresh that pushes nothing loop. */
 function clearResolvedRefreshMemos(items: readonly ReconciledItem[], repoId: RepoId, refreshMemo: RefreshMemo): void {
   for (const item of items) {
-    if (item.kind !== 'pull-request' || item.mergeable !== 'MERGEABLE') continue
+    if (item.kind !== 'pull-request' || item.mergeable !== 'MERGEABLE' || stackRefreshOf(item).kind === 'refresh') continue
     if (refreshMemo.get(repoId, item.number) !== undefined) refreshMemo.clear(repoId, item.number)
   }
 }
@@ -191,5 +211,6 @@ export function observationsOf(params: ObservationsOfParams): readonly TickObser
     ...escalationObservations(held, itemByNumber, viewer),
     ...refreshObservations(held, items, viewer, repoId, refreshMemo, checkDispositions),
     ...withdrawApprovalObservations(items, viewer, checkDispositions),
+    ...stackBaseObservations(items, viewer),
   ]
 }

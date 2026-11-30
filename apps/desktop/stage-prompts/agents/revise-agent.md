@@ -221,6 +221,16 @@ Entered **instead of** the Work steps above when your prompt says "refresh mode"
    ```bash
    git fetch origin
    git checkout --detach origin/<headRefName>
+   ```
+
+   When the stage context carries `stack.upstream`, check it, then rebase past it so commits that arrived through a squash or rebase merge drop out instead of conflicting. Otherwise, or when the check fails, use the plain rebase:
+
+   ```bash
+   git merge-base --is-ancestor <stack.upstream> HEAD
+   git rebase --onto origin/<baseRefName> <stack.upstream>
+   ```
+
+   ```bash
    git rebase origin/<baseRefName>
    ```
 

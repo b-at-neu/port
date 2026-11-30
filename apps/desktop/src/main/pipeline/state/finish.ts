@@ -23,14 +23,25 @@ const retryKey = (entry: ReadyEntry, ticket: Ticket): string => `${entry.id}:${S
 
 const mirror = (ctx: StateWriteContext, entry: ReadyEntry, ref: TicketRef, action: string, auditDir: string): Promise<WriteOutcome> => mirrorItem(ctx, { entry, ref, action, auditDir })
 
-/** Marks each merged pull request the store holds done and shows it on both halves, then prunes `closed`; a closed but unmerged item is pruned untouched. */
+/** The tickets stacked on a merged one: each moves down to whatever the merged ticket was itself stacked on. */
+export function restacksAfter(tickets: readonly Ticket[], merged: Pick<Ticket, 'ticket' | 'stackedOn'>): readonly Ticket[] {
+  return tickets.filter((ticket) => ticket.stackedOn === merged.ticket && ticket.ticket !== merged.ticket)
+}
+
+/** Marks each merged pull request the store holds done and shows it on both halves, restacks what sat on it, then prunes `closed`; a closed but unmerged item is pruned untouched. */
 export async function finishPipelineState(ctx: StateWriteContext, entry: ReadyEntry, finished: FinishedItems, auditDir: string): Promise<void> {
   const store = ctx.stores.pipelineState
   for (const number of finished.merged) {
     const ref: TicketRef = { kind: 'pull-request', number }
-    if (store.ticket(entry.id, ref) === null) continue
+    const before = store.ticket(entry.id, ref)
+    if (before === null) continue
     const merged = await store.apply(entry.id, ref, { kind: 'merged' }, null)
     if (merged.ok) await mirror(ctx, entry, ref, 'mirror-merged', auditDir)
+    for (const upper of restacksAfter(store.tickets(entry.id) ?? [], before)) {
+      const upperRef = refOf(upper)
+      const restacked = await store.apply(entry.id, upperRef, { kind: 'restacked', stackedOn: before.stackedOn }, null)
+      if (restacked.ok) await mirror(ctx, entry, upperRef, 'mirror-restacked', auditDir)
+    }
   }
   await store.prune(entry.id, finished.closed)
 }

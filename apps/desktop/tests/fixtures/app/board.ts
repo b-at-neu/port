@@ -111,6 +111,7 @@ function ticketOfSeeds(now: Date, issue: ItemSeed | null, pr: ItemSeed | null, m
     ticket: number,
     pr: pr === null ? null : { number: pr.number, approvedAt: null },
     stackedOn: pr?.stackedOn ?? issue?.stackedOn ?? null,
+    stackBaseOid: null,
     stage,
     status,
     autoPlan: false,
@@ -163,6 +164,9 @@ function pipelineItemsFor(now: Date, vocabulary: DisplayVocabulary, seeds: reado
       matchedKeys,
       labelEvents: [],
       headRefOid: isPr ? `fixture-sha-${String(seed.number)}` : null,
+      baseRefName: null,
+      headRefName: null,
+      stackBase: null,
       mergeable: isPr ? (seed.mergeable ?? 'MERGEABLE') : null,
       reviews: isPr ? Array.from({ length: seed.reviewCount ?? 0 }, (_, index) => ({ body: '## Code Review\n', submittedAt: offsetMinutes(now, -(index + 1) * 10), commitOid: null })) : null,
       comments: isPr ? (seed.comments ?? []).map((c) => ({ body: c.body, createdAt: offsetMinutes(now, c.offsetMinutes) })) : null,
@@ -199,6 +203,7 @@ function readyRepositoryState(now: Date, scenario: FixtureScenario): RepositoryS
     rateLimit: { cost: 1, remaining: 4999, resetAt: offsetMinutes(now, 60), limit: 5000 },
     viewer: VIEWER,
     integrationChecks: {},
+    deleteBranchOnMerge: null,
     fetchedAt: now.toISOString(),
   }
 
@@ -323,6 +328,7 @@ export function gadgetsRepositoryState(now: Date): RepositoryState {
     rateLimit: { cost: 1, remaining: 4987, resetAt: offsetMinutes(now, 60), limit: 5000 },
     viewer: VIEWER,
     integrationChecks: {},
+    deleteBranchOnMerge: null,
     fetchedAt: now.toISOString(),
   }
 

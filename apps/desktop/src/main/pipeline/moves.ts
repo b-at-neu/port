@@ -22,7 +22,7 @@ function reasonOf(detail: string): QueueReason {
 }
 
 /** A pull request stage a refresh may interrupt: a review or revision waiting its turn, or an approved merge. */
-function refreshable(ticket: Ticket): boolean {
+export function refreshable(ticket: Ticket): boolean {
   if (ticket.pr === null) return false
   const { stage, status } = ticket
   if (stage === 'review' || stage === 'revise') return status.kind === 'queued'

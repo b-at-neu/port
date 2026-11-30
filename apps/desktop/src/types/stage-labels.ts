@@ -57,6 +57,10 @@ export type StateEvent =
   | { readonly kind: 'resumed-turn'; readonly stage: 'implement' }
   | { readonly kind: 'handback'; readonly stage: Stage; readonly token: string; readonly arg: string | null; readonly pr: number | null; readonly via: 'session' | 'adopt' }
   | { readonly kind: 'merged' }
+  /** The newest base head the board saw inside the pull request's history; bookkeeping, so no history row. */
+  | { readonly kind: 'stack-base'; readonly oid: string }
+  /** The ticket below merged: `stackedOn` becomes the merged ticket's own base, or `null`. The stage doesn't move. */
+  | { readonly kind: 'restacked'; readonly stackedOn: number | null }
   /** An operator's typed move; `moves.ts` says what it makes of the ticket. */
   | { readonly kind: 'operator'; readonly move: OperatorMove; readonly actor: string | null }
   /** The claim of an untracked issue: it enters the pipeline queued for planning. */

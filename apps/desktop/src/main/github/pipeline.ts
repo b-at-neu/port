@@ -28,6 +28,8 @@ export async function fetchBoardPulls(ctx: GitHubReadContext, params: FetchBoard
   // A missing branch or an errored alias is `null` (unreadable), never an empty record, and never fails the board.
   const errored = (sweep.first.errors ?? []).some((error) => error.path?.[1] === 'integrationHistory')
   const integrationChecks = errored ? null : toIntegrationChecks(sweep.first.repository.integrationHistory)
+  const deleteErrored = (sweep.first.errors ?? []).some((error) => error.path?.[1] === 'deleteBranchOnMerge')
+  const deleteBranchOnMerge = deleteErrored || typeof sweep.first.repository.deleteBranchOnMerge !== 'boolean' ? null : sweep.first.repository.deleteBranchOnMerge
 
   let swept: readonly PipelineItem[] = mapPipelineItems(sweep.nodes, 'pull-request', vocabulary, `${repo.owner}/${repo.name}`)
   let read: readonly PipelineItem[] = []
@@ -48,8 +50,8 @@ export async function fetchBoardPulls(ctx: GitHubReadContext, params: FetchBoard
   const detailed = await readDetailChunks(github, repo, rateLimit, {
     kind: 'pull-request',
     items: [...swept, ...read],
-    perField: new Set(),
-    build: (chunk) => buildPullDetailsQuery(chunk.map((item) => ({ number: item.number, rollup: item.matchedKeys.includes('approved') || item.matchedKeys.includes('reviewing') }))),
+    perField: new Set(['baseRef']),
+    build: (chunk) => buildPullDetailsQuery(chunk.map((item) => ({ number: item.number, rollup: item.matchedKeys.includes('approved') || item.matchedKeys.includes('reviewing'), head: item.headRefName }))),
   })
   if (!detailed.ok) return detailed
 
@@ -64,5 +66,6 @@ export async function fetchBoardPulls(ctx: GitHubReadContext, params: FetchBoard
     truncated: sweep.truncated,
     rateLimit: detailed.rateLimit,
     integrationChecks,
+    deleteBranchOnMerge,
   }
 }
