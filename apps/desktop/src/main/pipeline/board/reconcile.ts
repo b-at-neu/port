@@ -90,7 +90,7 @@ function statusOf(
 
 /** A Linear issue has no closing-pull-request list, so its closers are the open heads whose branch names it; unread heads leave them `null`. */
 function closersOf(item: PipelineItem, prefix: string, linear: boolean, openHeads: readonly OpenHead[] | null): PipelineItem {
-  if (!linear ||item.kind !== 'issue' || item.closingPullRequests !== null || openHeads === null) return item
+  if (!linear || item.kind !== 'issue' || item.closingPullRequests !== null || openHeads === null) return item
   const closingPullRequests = openHeads.filter((head) => branchTicket(prefix, head.headRefName) === item.number).map((head) => ({ number: head.number, state: 'OPEN' as const, headRefName: head.headRefName }))
   return { ...item, closingPullRequests }
 }
