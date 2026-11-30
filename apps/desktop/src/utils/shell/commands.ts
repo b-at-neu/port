@@ -26,4 +26,4 @@ export type AppCommand =
   | { readonly kind: AppCommandSpec['kind'] }
   | { readonly kind: 'check-for-updates' }
   | { readonly kind: 'open-session'; readonly sessionKey: SessionKey }
-  | { readonly kind: 'open-needs-you'; readonly focus: string | null }
+  | { readonly kind: 'open-needs-you'; readonly focus: string | null; readonly repo: string | null }

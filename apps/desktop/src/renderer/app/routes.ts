@@ -91,13 +91,13 @@ export function needsYouSearchFromRaw(search: Readonly<Record<string, unknown>>)
   return { focus: typeof focus === 'string' && focus !== '' ? focus : null, repo: typeof repo === 'string' && repo !== '' ? (repo as RepoId) : null }
 }
 
-/** `repo` scopes Backlog to one repository; absent or invalid means every repository. */
+/** `repo` scopes Backlog to one repository; the parse is syntactic, and the route guard resolves a missing or unknown repo. */
 export function backlogSearchFromRaw(search: Readonly<Record<string, unknown>>): BacklogSearch {
   const { repo } = search
   return { repo: typeof repo === 'string' && repo !== '' ? (repo as RepoId) : null }
 }
 
-/** `repo` scopes Releases to one repository; absent or invalid means every repository. */
+/** `repo` scopes Releases to one repository; the parse is syntactic, and the route guard resolves a missing or unknown repo. */
 export function releasesSearchFromRaw(search: Readonly<Record<string, unknown>>): ReleasesSearch {
   const { repo } = search
   return { repo: typeof repo === 'string' && repo !== '' ? (repo as RepoId) : null }

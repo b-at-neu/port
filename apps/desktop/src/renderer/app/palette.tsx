@@ -13,6 +13,7 @@ import { useRunState } from '@/renderer/app/run-state'
 import { displayRunState } from '@/renderer/app/pipelines-model'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import { setSidebarCollapsed } from '@/renderer/app/prefs'
+import { useCurrentRepo } from '@/renderer/app/use-current-repo'
 
 export function CommandPalette() {
   const { open } = usePaletteState()
@@ -22,6 +23,7 @@ export function CommandPalette() {
   const repos = useIpcQuery('repos.list')
   const [, setThemePreference] = useThemePreference()
   const runState = useRunState()
+  const current = useCurrentRepo()
 
   const needsYouCount = useNeedsYouItems().length
   const readyRepos = repos.data?.ok === true ? repos.data.repositories.filter(isReadyRepo) : []
@@ -32,6 +34,11 @@ export function CommandPalette() {
     closePalette()
   }
 
+  function goScreen(to: typeof ROUTE_IDS.board | typeof ROUTE_IDS.needsYou | typeof ROUTE_IDS.backlog | typeof ROUTE_IDS.releases): void {
+    void navigate({ to, search: { repo: current?.repoId ?? null } })
+    closePalette()
+  }
+
   return (
     <>
       <CommandDialog open={open} onOpenChange={setPaletteOpen}>
@@ -39,12 +46,12 @@ export function CommandPalette() {
         <CommandList>
           <CommandEmpty>No matching commands.</CommandEmpty>
           <CommandGroup heading="Go to">
-            <CommandItem onSelect={() => go(ROUTE_IDS.needsYou)}>
+            <CommandItem onSelect={() => goScreen(ROUTE_IDS.needsYou)}>
               Needs you{needsYouCount > 0 ? ` (${String(needsYouCount)})` : ''}
             </CommandItem>
-            <CommandItem onSelect={() => go(ROUTE_IDS.board)}>Board</CommandItem>
-            <CommandItem onSelect={() => go(ROUTE_IDS.backlog)}>Backlog</CommandItem>
-            <CommandItem onSelect={() => go(ROUTE_IDS.releases)}>Releases</CommandItem>
+            <CommandItem onSelect={() => goScreen(ROUTE_IDS.board)}>Board</CommandItem>
+            <CommandItem onSelect={() => goScreen(ROUTE_IDS.backlog)}>Backlog</CommandItem>
+            <CommandItem onSelect={() => goScreen(ROUTE_IDS.releases)}>Releases</CommandItem>
             <CommandItem
               onSelect={() => {
                 void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } })

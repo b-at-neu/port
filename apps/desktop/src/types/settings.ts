@@ -26,6 +26,8 @@ export interface NeedsYouNotification {
   readonly title: string
   readonly body: string
   readonly focus: string | null
+  /** The single item's repository; `null` for the aggregate notification. */
+  readonly repo: string | null
 }
 
 /** One connection's line in the Connections tab and the status popover. */

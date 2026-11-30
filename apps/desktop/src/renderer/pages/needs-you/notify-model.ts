@@ -56,6 +56,6 @@ function titleOf(item: NeedsYouItem, displayNames: ReadonlyMap<RepoId, string>):
 export function needsYouNotification(fresh: readonly NeedsYouItem[], displayNames: ReadonlyMap<RepoId, string>): NeedsYouNotification | null {
   const [only, ...rest] = fresh
   if (only === undefined) return null
-  if (rest.length > 0) return { title: 'port', body: `${String(fresh.length)} new items need you`, focus: null }
-  return { title: clip(titleOf(only, displayNames) || 'port'), body: clip(needsYouLeadCopy(only)), focus: dismissKeyOf(only) }
+  if (rest.length > 0) return { title: 'port', body: `${String(fresh.length)} new items need you`, focus: null, repo: null }
+  return { title: clip(titleOf(only, displayNames) || 'port'), body: clip(needsYouLeadCopy(only)), focus: dismissKeyOf(only), repo: only.repoId }
 }
