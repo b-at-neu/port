@@ -446,6 +446,22 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
         denials: [],
         interrupted: attention ? interruptedStages(now) : [],
       },
+      ...(attention
+        ? [
+            {
+              repoId: GADGETS_ID,
+              owner: 'app' as const,
+              state: { kind: 'linear-setup-failed' as const, team: 'GAD', problems: ['No state called Revising on team GAD.', 'No label called Needs you on team GAD or in the workspace.'] },
+              runState: 'dispatching' as const,
+              ownedSince: now.toISOString(),
+              unreadableMessage: null,
+              budget: null,
+              observed: [],
+              denials: [],
+              interrupted: [],
+            },
+          ]
+        : []),
     ],
     autoPlan: [],
   }

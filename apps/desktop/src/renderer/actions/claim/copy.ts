@@ -53,6 +53,10 @@ export function dispatchLine(repo: string, status: RepoDispatchStatus | undefine
       return `All ${String(state.limit)} session slots are busy. Planning starts when one frees up.`
     case 'budget-unavailable':
       return `The budget gate can't run (${state.message}), so nothing dispatches until it can.`
+    case 'linear-setup-failed':
+      return `Linear team ${state.team} isn't set up for port, so planning won't start until it is.`
+    case 'linear-setup-unavailable':
+      return `port couldn't check Linear team ${state.team} (${state.message}), so planning won't start until it can.`
   }
 }
 

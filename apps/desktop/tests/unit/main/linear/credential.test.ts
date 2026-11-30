@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { linearKeyStatus, resolveLinearKey } from '@/main/linear/credential'
 import { saveLinearKey } from '@/main/features/linear/resolve'
+import { createLinearSetupGate } from '@/main/linear/setup-gate'
 import { createFakeFs, fakeCipher } from '../../../support/fake-platform'
 import { createSecretStore } from '@/main/platform/secrets'
 import type { SecretBackend } from '@/types/linear'
@@ -50,7 +51,7 @@ describe('saveLinearKey', () => {
       requests.push(request)
       return Promise.reject(new Error('unexpected request'))
     }
-    expect(await saveLinearKey({ secrets, env: {}, linearHttp }, 'KEY')).toMatchObject({ ok: false, kind })
+    expect(await saveLinearKey({ secrets, env: {}, linearHttp, linearSetup: createLinearSetupGate({ secrets, env: {}, linearHttp, clock: { now: () => new Date() } }) }, 'KEY')).toMatchObject({ ok: false, kind })
     expect(requests).toEqual([])
   })
 })

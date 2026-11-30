@@ -182,6 +182,16 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
         if (repoState !== undefined) await runObservationPass(ctx, entry, observable, repoState, state)
       }
 
+      const setup = await ctx.linearSetup.verdict(entry.config)
+      if (setup?.kind === 'failed') {
+        report(entry.id, owner, { kind: 'linear-setup-failed', team: setup.team, problems: setup.problems.map((problem) => problem.message) }, runState)
+        return
+      }
+      if (setup?.kind === 'unavailable') {
+        report(entry.id, owner, { kind: 'linear-setup-unavailable', team: setup.team, message: setup.message }, runState)
+        return
+      }
+
       const dispatchable = dispatchableFrom(tick, runState)
       const liveNumbers = new Set(records.filter((r) => r.state === 'started').map((r) => r.number))
       const notAlreadyLive = dispatchable.filter((c) => !liveNumbers.has(c.number))

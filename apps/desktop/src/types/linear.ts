@@ -1,3 +1,5 @@
+import type { ResolvedRepoConfig } from '@/utils/repos'
+
 export type LinearFailureKind = 'unauthenticated' | 'forbidden' | 'rate-limited' | 'unparseable' | 'graphql' | 'network' | 'timeout' | 'output-too-large'
 
 export interface RateLimitInfo {
@@ -29,6 +31,40 @@ export interface SecretCipher {
   /** Returns base64. */
   encrypt(text: string): string
   decrypt(base64: string): string
+}
+
+/** What a setup check needs from a repository's config. */
+export type LinearSetupSubject = Pick<ResolvedRepoConfig, 'tracker' | 'ticketPrefix' | 'displayVocabulary'>
+
+export type LinearSetupProblem = { readonly team: string; readonly message: string } & (
+  | { readonly kind: 'key' }
+  | { readonly kind: 'team-not-found' }
+  | { readonly kind: 'state-missing'; readonly name: string }
+  | { readonly kind: 'state-duplicated'; readonly name: string; readonly count: number }
+  | { readonly kind: 'state-wrong-type'; readonly name: string; readonly type: string }
+  | { readonly kind: 'label-missing'; readonly name: string }
+  | { readonly kind: 'label-is-group'; readonly name: string }
+)
+
+export type LinearSetupWarning = { readonly message: string } & (
+  | { readonly kind: 'git-automation'; readonly event: 'draft' | 'start' | 'review' | 'mergeable'; readonly state: string }
+  | { readonly kind: 'git-automation-unknown' }
+)
+
+export type LinearSetupResult = { readonly team: string; readonly checkedAt: string } & (
+  | { readonly kind: 'passed'; readonly warnings: readonly LinearSetupWarning[] }
+  | { readonly kind: 'failed'; readonly problems: readonly LinearSetupProblem[]; readonly warnings: readonly LinearSetupWarning[] }
+  | { readonly kind: 'unavailable'; readonly message: string }
+)
+
+export interface LinearSetupGate {
+  /** `null` means the repository doesn't use Linear. */
+  verdict(subject: LinearSetupSubject): Promise<LinearSetupResult | null>
+  /** Always checks, then records the result. */
+  run(subject: LinearSetupSubject): Promise<LinearSetupResult>
+  invalidate(): void
+  /** Reports a Linear call's failure; an auth or schema failure invalidates every cached result. */
+  failed(kind: string): void
 }
 
 export type SecretRefusalKind = 'plaintext-backend' | 'unknown-backend' | 'encryption-unavailable' | 'store-unreadable' | 'undecryptable' | 'io'
