@@ -59,8 +59,8 @@ export type StateEvent =
   | { readonly kind: 'merged' }
   /** The newest base head the board saw inside the pull request's history; bookkeeping, so no history row. */
   | { readonly kind: 'stack-base'; readonly oid: string }
-  /** The ticket below merged: `stackedOn` becomes the merged ticket's own base, or `null`. The stage doesn't move. */
-  | { readonly kind: 'restacked'; readonly stackedOn: number | null }
+  /** The ticket below merged or closed: `stackedOn` becomes its own base, or `null`. A close also records `dropOid`, the closed tip the next refresh drops. The stage doesn't move. */
+  | { readonly kind: 'restacked'; readonly stackedOn: number | null; readonly dropOid?: string | null }
   /** An operator's typed move; `moves.ts` says what it makes of the ticket. */
   | { readonly kind: 'operator'; readonly move: OperatorMove; readonly actor: string | null }
   /** The claim of an untracked issue: it enters the pipeline queued for planning. */

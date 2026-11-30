@@ -13,6 +13,7 @@ export interface FakeItem {
   readonly assignees?: readonly string[]
   readonly headRefName?: string
   readonly headRefOid?: string
+  readonly baseRefName?: string
 }
 
 interface HeldItem {
@@ -25,6 +26,7 @@ interface HeldItem {
   assignees: string[]
   readonly headRefName: string
   readonly headRefOid: string
+  base: string | null
   comments: string[]
 }
 
@@ -43,6 +45,8 @@ export interface FakeGitHub {
   readonly assignees: (number: number) => readonly string[]
   readonly comments: (number: number) => readonly string[]
   readonly body: (number: number) => string
+  /** The branch a pull request targets: its seeded `baseRefName`, or what the last `gh pr edit --base` set. */
+  readonly base: (number: number) => string | null
   /** Makes the next transport read fail with `message`, once. */
   readonly failNextRead: (message: string) => void
   /** Makes every comment write fail with `stderr`. */
@@ -77,7 +81,7 @@ export function createFakeGitHub({ viewer = 'viewer', items, routes }: { readonl
   const held = new Map<number, HeldItem>(
     items.map((item) => {
       const kind = item.kind ?? 'issue'
-      return [item.number, { number: item.number, kind, title: item.title ?? `item ${String(item.number)}`, state: item.state ?? 'OPEN', body: item.body ?? '', labels: [...(item.labels ?? [])], assignees: [...(item.assignees ?? [])], headRefName: item.headRefName ?? (kind === 'pull-request' ? `${String(item.number)}-branch` : ''), headRefOid: item.headRefOid ?? 'abc123', comments: [] }]
+      return [item.number, { number: item.number, kind, title: item.title ?? `item ${String(item.number)}`, state: item.state ?? 'OPEN', body: item.body ?? '', labels: [...(item.labels ?? [])], assignees: [...(item.assignees ?? [])], headRefName: item.headRefName ?? (kind === 'pull-request' ? `${String(item.number)}-branch` : ''), headRefOid: item.headRefOid ?? 'abc123', base: item.baseRefName ?? null, comments: [] }]
     }),
   )
   let readFailure: string | null = null
@@ -129,6 +133,8 @@ export function createFakeGitHub({ viewer = 'viewer', items, routes }: { readonl
       item.comments.push(readFileSync(values('--body-file')[0] ?? '', 'utf8'))
     } else if (verb === 'edit' && flags.includes('--body-file')) {
       item.body = readFileSync(values('--body-file')[0] ?? '', 'utf8')
+    } else if (verb === 'edit' && flags.includes('--base')) {
+      item.base = values('--base')[0] ?? null
     } else if (verb === 'edit') {
       item.labels = [...item.labels.filter((name) => !values('--remove-label').includes(name)), ...values('--add-label').filter((name) => !item.labels.includes(name))]
       item.assignees = [...item.assignees.filter((login) => !values('--remove-assignee').includes(login)), ...values('--add-assignee')]
@@ -145,6 +151,7 @@ export function createFakeGitHub({ viewer = 'viewer', items, routes }: { readonl
     assignees: (number) => need(number).assignees,
     comments: (number) => need(number).comments,
     body: (number) => need(number).body,
+    base: (number) => need(number).base,
     failNextRead: (message) => {
       readFailure = message
     },

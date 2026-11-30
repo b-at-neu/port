@@ -45,6 +45,7 @@ export function ticketOf(overrides: Partial<Ticket> = {}): Ticket {
     pr: null,
     stackedOn: null,
     stackBaseOid: null,
+    stackDropOid: null,
     stage: 'plan',
     status: { kind: 'queued', reason: 'new', since: NOW },
     autoPlan: false,

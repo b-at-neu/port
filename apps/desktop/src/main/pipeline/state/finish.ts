@@ -1,7 +1,11 @@
 // The mirror writes that follow no transition: the terminal state of a merged pull request, and the per-poll retry of a failed mirror.
+import { retargetPullRequest } from '@/main/github/writes/retarget'
 import type { StateWriteContext } from '@/main/pipeline/context'
+import { closeOrder, retargetsAfterClose } from '@/main/pipeline/state/retarget'
 import { mirrorItem } from '@/main/pipeline/state/writer'
+import { readOwnership } from '@/main/repos/ownership'
 import type { ReadyEntry } from '@/types/actions'
+import type { ClosedPull } from '@/types/github'
 import type { TicketRef } from '@/types/pipeline-state'
 import type { WriteOutcome } from '@/types/writes'
 import type { Ticket } from '@/utils/pipeline/ticket'
@@ -12,6 +16,7 @@ const RETRY_BACKOFF_MS = 5 * 60 * 1000
 interface FinishedItems {
   readonly closed: readonly number[]
   readonly merged: readonly number[]
+  readonly closedPulls: readonly ClosedPull[]
 }
 
 /** The half that names a ticket in an audit entry: its pull request when it has one. */
@@ -28,7 +33,36 @@ export function restacksAfter(tickets: readonly Ticket[], merged: Pick<Ticket, '
   return tickets.filter((ticket) => ticket.stackedOn === merged.ticket && ticket.ticket !== merged.ticket)
 }
 
-/** Marks each merged pull request the store holds done and shows it on both halves, restacks what sat on it, then prunes `closed`; a closed but unmerged item is pruned untouched. */
+/** Moves each ticket stacked on a pull request that closed unmerged onto its base, in the app's own repositories only. Returns the closed numbers that must outlive this poll's prune, because a base write failed and the next poll retries it. */
+async function retargetAfterClose(ctx: StateWriteContext, entry: ReadyEntry, finished: FinishedItems, auditDir: string): Promise<ReadonlySet<number>> {
+  const keep = new Set<number>()
+  const store = ctx.stores.pipelineState
+  const closed = finished.closed.filter((number) => !finished.merged.includes(number)).flatMap((number) => store.ticket(entry.id, { kind: 'pull-request', number }) ?? [])
+  if (closed.length === 0) return keep
+  const ownership = await readOwnership(ctx, { repoRoot: entry.path, repo: entry.config.repo })
+  if (ownership.kind !== 'app') return keep
+
+  const closedPrs = new Set(finished.closed)
+  for (const lower of closeOrder(store.tickets(entry.id) ?? [], closed)) {
+    if (lower.pr === null) continue
+    const pull = finished.closedPulls.find((candidate) => candidate.number === lower.pr?.number)
+    for (const move of retargetsAfterClose(store.tickets(entry.id) ?? [], lower, pull, entry.config.branches.integration, closedPrs)) {
+      if (move.base !== null && move.upper.pr !== null) {
+        const wrote = await retargetPullRequest(ctx, { repo: entry.config.repo, repoId: entry.id, auditDir }, { number: move.upper.pr.number, base: move.base, closed: lower.pr.number })
+        if (wrote.kind === 'write-failed') {
+          keep.add(lower.pr.number)
+          continue
+        }
+      }
+      const upperRef = refOf(move.upper)
+      const restacked = await store.apply(entry.id, upperRef, { kind: 'restacked', stackedOn: move.stackedOn, dropOid: move.dropOid }, null)
+      if (restacked.ok) await mirror(ctx, entry, upperRef, 'mirror-restacked', auditDir)
+    }
+  }
+  return keep
+}
+
+/** Marks each merged pull request the store holds done and shows it on both halves, restacks what sat on it, moves what sat on a pull request closed unmerged onto its base, then prunes `closed` except what that move still has to retry. */
 export async function finishPipelineState(ctx: StateWriteContext, entry: ReadyEntry, finished: FinishedItems, auditDir: string): Promise<void> {
   const store = ctx.stores.pipelineState
   for (const number of finished.merged) {
@@ -43,7 +77,8 @@ export async function finishPipelineState(ctx: StateWriteContext, entry: ReadyEn
       if (restacked.ok) await mirror(ctx, entry, upperRef, 'mirror-restacked', auditDir)
     }
   }
-  await store.prune(entry.id, finished.closed)
+  const keep = await retargetAfterClose(ctx, entry, finished, auditDir)
+  await store.prune(entry.id, finished.closed.filter((number) => !keep.has(number)))
 }
 
 /** Retries each failed ticket at most once per backoff window, so a failure that persists neither floods the audit log nor re-reads the item on every poll. */

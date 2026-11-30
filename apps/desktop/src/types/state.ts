@@ -1,5 +1,5 @@
 import type { AgentRecord, SessionRecord } from '@/types/sessions'
-import type { PipelineFetch, ItemsByNumberFetch } from '@/types/github'
+import type { ClosedPull, PipelineFetch, ItemsByNumberFetch } from '@/types/github'
 import type { WorktreesRead } from '@/types/local'
 import type { BoardSnapshot, SourceKind } from '@/types/board'
 
@@ -230,6 +230,8 @@ export interface RefreshOutcome {
   readonly closed?: readonly number[]
   /** GitHub-only — the pull requests among the tracked items that merged. */
   readonly merged?: readonly number[]
+  /** GitHub-only — the pull requests among the tracked items that closed unmerged. */
+  readonly closedPulls?: readonly ClosedPull[]
   /** GitHub-only — so a `rate-limited` failure can defer to `resetAt` rather than double the interval like any other failure. */
   readonly failureKind?: PipelineFailureKind | null
 }

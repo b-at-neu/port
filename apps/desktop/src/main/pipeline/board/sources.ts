@@ -46,7 +46,7 @@ export async function refreshGithub(ctx: BoardReadContext, cache: SourceCache, p
   }
 
   return fetch.ok
-    ? { ok: true, at: fetch.fetchedAt, rateLimit: fetch.rateLimit, closed: fetch.closed, merged: fetch.merged }
+    ? { ok: true, at: fetch.fetchedAt, rateLimit: fetch.rateLimit, closed: fetch.closed, merged: fetch.merged, closedPulls: fetch.closedPulls }
     : { ok: false, at: fetch.fetchedAt, error: fetch.message, failureKind: fetch.kind }
 }
 

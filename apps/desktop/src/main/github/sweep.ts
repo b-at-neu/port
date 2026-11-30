@@ -2,7 +2,7 @@
 // one-surface sweep, and the chunked by-number and detail reads.
 import type { GitHubTransport } from '@/types/platform'
 import type { DisplayVocabulary } from '@/utils/labels/display'
-import type { AliasInfo, GitHubRepoRef, GraphQLErrorEntry, ItemDetail, PipelineFailureKind, PipelineItem, PipelineItemKind, RateLimitInfo, SweepAlias, SweepPage, TruncatedSet, UnavailableAlias } from '@/types/github'
+import type { AliasInfo, ClosedPull, GitHubRepoRef, GraphQLErrorEntry, ItemDetail, PipelineFailureKind, PipelineItem, PipelineItemKind, RateLimitInfo, SweepAlias, SweepPage, TruncatedSet, UnavailableAlias } from '@/types/github'
 import type { TrackedRef } from '@/types/pipeline-state'
 import { bodyOf, classifyFailure, collectUnavailable, parseEnvelope } from '@/main/github/envelope'
 import { mapTrackedItem } from '@/main/github/map'
@@ -153,6 +153,7 @@ export interface TrackedRead {
   readonly items: readonly PipelineItem[]
   readonly closed: readonly number[]
   readonly merged: readonly number[]
+  readonly closedPulls: readonly ClosedPull[]
   readonly rateLimit: RateLimitInfo
 }
 
@@ -169,6 +170,7 @@ export async function readTrackedChunks(
   const items: PipelineItem[] = []
   const closed: number[] = []
   const merged: number[] = []
+  const closedPulls: ClosedPull[] = []
   let total = rateLimit
   for (let start = 0; start < refs.length; start += DETAIL_CHUNK_SIZE) {
     const chunk = refs.slice(start, start + DETAIL_CHUNK_SIZE)
@@ -191,10 +193,12 @@ export async function readTrackedChunks(
         continue
       }
       closed.push(alias.number)
-      if (item.kind === 'pull-request' && item.mergedAt !== null) merged.push(alias.number)
+      if (item.kind !== 'pull-request') continue
+      if (item.mergedAt !== null) merged.push(alias.number)
+      else closedPulls.push({ number: alias.number, baseRefName: item.baseRefName, headRefOid: item.headRefOid })
     }
   }
-  return { ok: true, items, closed, merged, rateLimit: total }
+  return { ok: true, items, closed, merged, closedPulls, rateLimit: total }
 }
 
 export interface DetailRead {

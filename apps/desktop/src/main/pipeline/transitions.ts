@@ -112,6 +112,7 @@ interface Next {
   readonly pr?: Ticket['pr']
   readonly stackedOn?: number | null
   readonly stackBaseOid?: null
+  readonly stackDropOid?: null
 }
 
 const queued = (at: string, reason: 'new' | 'changes-requested' | 'retry' = 'new'): Status => ({ kind: 'queued', reason, since: at })
@@ -171,7 +172,7 @@ function handbackNext(ticket: Ticket, event: Extract<StateEvent, { kind: 'handba
     case 'revise:escalated':
       return { stage: 'revise', status: waiting('escalation') }
     case 'refresh:refreshed': {
-      const caughtUp = ticket.stackedOn === null ? ({ stackBaseOid: null } as const) : {}
+      const caughtUp = ticket.stackedOn === null ? ({ stackBaseOid: null, stackDropOid: null } as const) : ({ stackDropOid: null } as const)
       if (event.arg === 'resolved') return { stage: 'review', status: queued(at), pr: unapproved, ...caughtUp }
       if (event.arg !== 'clean') return UNKNOWN
       return pr !== null && pr.approvedAt !== null ? { stage: 'merge', status: waiting('merge'), ...caughtUp } : { stage: 'review', status: queued(at), ...caughtUp }
@@ -234,7 +235,7 @@ function commit(ticket: Ticket | null, next: Ticket, event: StateEvent, ctx: Tab
 /** A ticket's creation: only an untracked item takes it. */
 function creationResult(ticket: Ticket | null, event: Extract<StateEvent, { kind: 'track' | 'gate' }>, ctx: TableContext): TableResult {
   if (ticket !== null) return MOVED
-  const base = { repo: ctx.repo, rev: 0, stackedOn: null, stackBaseOid: null, reviewCycles: 0, history: [], runs: [], mirror: { written: [], failure: null } }
+  const base = { repo: ctx.repo, rev: 0, stackedOn: null, stackBaseOid: null, stackDropOid: null, reviewCycles: 0, history: [], runs: [], mirror: { written: [], failure: null } }
   const created: Ticket =
     event.kind === 'track'
       ? { ...base, ticket: ctx.ref.number, stage: 'plan', status: queued(ctx.at), pr: null, autoPlan: event.autoPlan }
@@ -266,9 +267,11 @@ export function applyEvent(ticket: Ticket | null, event: TicketEvent, ctx: Table
     return ticket.stackBaseOid === event.oid ? { ok: true, ticket, changed: false } : { ok: true, changed: true, ticket: { ...ticket, rev: ticket.rev + 1, stackBaseOid: event.oid } }
   }
   if (event.kind === 'restacked') {
-    return ticket.stackedOn === event.stackedOn ? { ok: true, ticket, changed: false } : commit(ticket, { ...ticket, stackedOn: event.stackedOn }, event, ctx)
+    const dropOid = event.dropOid === undefined ? ticket.stackDropOid : event.dropOid
+    if (ticket.stackedOn === event.stackedOn && ticket.stackDropOid === dropOid) return { ok: true, ticket, changed: false }
+    return commit(ticket, { ...ticket, stackedOn: event.stackedOn, stackDropOid: dropOid }, event, ctx)
   }
   const next = stageEventNext(ticket, event, ctx.at)
   if ('ok' in next) return next
-  return commit(ticket, { ...ticket, stage: next.stage, status: next.status, pr: next.pr === undefined ? ticket.pr : next.pr, stackedOn: next.stackedOn === undefined ? ticket.stackedOn : next.stackedOn, stackBaseOid: next.stackBaseOid === undefined ? ticket.stackBaseOid : next.stackBaseOid }, event, ctx)
+  return commit(ticket, { ...ticket, stage: next.stage, status: next.status, pr: next.pr === undefined ? ticket.pr : next.pr, stackedOn: next.stackedOn === undefined ? ticket.stackedOn : next.stackedOn, stackBaseOid: next.stackBaseOid === undefined ? ticket.stackBaseOid : next.stackBaseOid, stackDropOid: next.stackDropOid === undefined ? ticket.stackDropOid : next.stackDropOid }, event, ctx)
 }

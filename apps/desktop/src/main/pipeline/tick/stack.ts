@@ -15,7 +15,9 @@ const NONE: StackDecision = { kind: 'none' }
 export function stackRefreshOf(item: ReconciledItem): StackDecision {
   if (item.kind !== 'pull-request' || item.headRefOid === null || !actsOn(item)) return NONE
   const { ticket, stackBase } = item
-  if (stackBase === null || (ticket.stackedOn === null && ticket.stackBaseOid === null)) return NONE
+  if (stackBase === null) return NONE
+  if (ticket.stackDropOid !== null) return refreshable(ticket) ? { kind: 'refresh', upstream: ticket.stackDropOid } : NONE
+  if (ticket.stackedOn === null && ticket.stackBaseOid === null) return NONE
   if (stackBase.status === 'AHEAD' || stackBase.status === 'IDENTICAL') {
     return ticket.stackedOn !== null && stackBase.oid !== ticket.stackBaseOid ? { kind: 'record', oid: stackBase.oid } : NONE
   }

@@ -189,6 +189,7 @@ export function ticketOfKeys(params: TicketOfKeysParams): { readonly ticket: Tic
     autoPlan: issueKeys.includes('autoPlan') || (pr?.keys.includes('autoPlan') ?? false),
     stackedOn: null,
     stackBaseOid: null,
+    stackDropOid: null,
     reviewCycles: params.reviewCycles,
     runs: [],
     history: params.history.slice(-HISTORY_CAP),

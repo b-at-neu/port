@@ -165,6 +165,21 @@ describe('stack bookkeeping', () => {
     expect(ok(moved.ticket, { kind: 'restacked', stackedOn: null })).toMatchObject({ changed: false })
   })
 
+  it('restacked with a dropOid sets both fields once, and the same values change nothing', () => {
+    const ticket = at('review', queued(), { stackedOn: 2, ...pr() })
+    const moved = ok(ticket, { kind: 'restacked', stackedOn: 1, dropOid: 'mid-tip' })
+    expect(moved.ticket).toMatchObject({ stackedOn: 1, stackDropOid: 'mid-tip' })
+    expect(moved.ticket.history).toHaveLength(1)
+    expect(ok(moved.ticket, { kind: 'restacked', stackedOn: 1, dropOid: 'mid-tip' })).toMatchObject({ changed: false })
+  })
+
+  it('a refresh clears the pending drop when it lands and keeps it when it escalates', () => {
+    const pending = { stackedOn: 1, stackBaseOid: 'tip', stackDropOid: 'mid-tip', ...pr() }
+    expect(ok(at('refresh', running, pending), handback('refresh', 'refreshed', 'clean')).ticket.stackDropOid).toBeNull()
+    expect(ok(at('refresh', running, pending), handback('refresh', 'refreshed', 'resolved')).ticket.stackDropOid).toBeNull()
+    expect(ok(at('refresh', running, pending), handback('refresh', 'escalated')).ticket.stackDropOid).toBe('mid-tip')
+  })
+
   it('a clean refresh clears the recorded oid only once the ticket is no longer stacked', () => {
     const refreshed = handback('refresh', 'refreshed', 'clean')
     expect(ok(at('refresh', running, { stackedOn: null, stackBaseOid: 'tip', ...pr() }), refreshed).ticket.stackBaseOid).toBeNull()

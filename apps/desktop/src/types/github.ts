@@ -201,6 +201,13 @@ export type PipelineFailureKind =
   | 'no-data'
   | 'repo-not-found'
 
+/** A tracked pull request that closed without merging, with the facts a stack above it needs to move off it. */
+export interface ClosedPull {
+  readonly number: number
+  readonly baseRefName: string | null
+  readonly headRefOid: string | null
+}
+
 /** Fails closed on the answer, open on reporting: no path returns `items: []` for a request that did not succeed. A partial response is `ok: true` with missing aliases named in `unavailable`. */
 export type PipelineFetch =
   | {
@@ -210,6 +217,8 @@ export type PipelineFetch =
       readonly closed: readonly number[]
       /** The pull requests among `closed` that merged — empty on the label path. */
       readonly merged: readonly number[]
+      /** The pull requests among `closed` that closed unmerged — empty on the label path. */
+      readonly closedPulls: readonly ClosedPull[]
       readonly queried: readonly QueriedLabel[]
       readonly vocabulary: VocabularyReport
       readonly unavailable: readonly UnavailableAlias[]
@@ -251,6 +260,8 @@ export type BoardPullsFetch =
   | (BoardHalf & {
       /** The pull requests among `closed` that merged. */
       readonly merged: readonly number[]
+      /** The pull requests among `closed` that closed unmerged. */
+      readonly closedPulls: readonly ClosedPull[]
       readonly integrationChecks: IntegrationChecks | null
       readonly deleteBranchOnMerge: boolean | null
     })

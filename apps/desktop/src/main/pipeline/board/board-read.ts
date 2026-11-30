@@ -50,6 +50,7 @@ export function mergeBoard(params: MergeBoardParams): PipelineFetch {
     items: [...issues.swept, ...pulls.swept, ...byRefOrder(tracked, [...issues.read, ...pulls.read])],
     closed: (tracked ?? []).map((ref) => ref.number).filter((number) => closedNumbers.has(number)),
     merged: pulls.merged,
+    closedPulls: pulls.closedPulls,
     queried: queriedLabelsOf(vocabulary),
     vocabulary: verifyVocabulary(vocabulary, issues.repoLabels),
     unavailable: [...issues.unavailable, ...pulls.unavailable],

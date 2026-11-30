@@ -162,7 +162,8 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
       }
       if (stacked.kind === 'stacked') stackBase = stacked.branch
     }
-    const stackUpstream = candidate.stage === 'refresh' ? (ctx.stores.pipelineState.ticket(entry.id, { kind: 'pull-request', number: candidate.number })?.stackBaseOid ?? null) : null
+    const refreshed = candidate.stage === 'refresh' ? ctx.stores.pipelineState.ticket(entry.id, { kind: 'pull-request', number: candidate.number }) : null
+    const stackUpstream = refreshed?.stackDropOid ?? refreshed?.stackBaseOid ?? null
     const claimed = await claim(ctx, entry, candidate, resolvedByNumber.get(candidate.number))
     if (!claimed) continue
     try {
