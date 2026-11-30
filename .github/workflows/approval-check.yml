@@ -1,8 +1,8 @@
 # Installed by /port:init when modules.approvalGate is enabled. This file existing is what
-# turns the gate on. `claude` only marks a pull request the pipeline owns, and the
+# turns the gate on. `port` only marks a pull request the pipeline owns, and the
 # pipeline puts it on every pull request it opens.
 #
-# A pull request into dev that carries `claude` merges only once it carries
+# A pull request into dev that carries `port` merges only once it carries
 # `approved` and none of the blocking labels below: a person is needed, or the pull
 # request is mid-pipeline. Everything else (human, dependency bot) gets a skipped check run,
 # which GitHub counts as satisfied. Label names match case-insensitively.
@@ -11,9 +11,9 @@
 # no check run at all, which leaves a required check pending forever — strictly worse than
 # a failing one, because nothing surfaces why.
 #
-# Deliberately FAIL-OPEN: a pipeline pull request without `claude` looks the same in CI
+# Deliberately FAIL-OPEN: a pipeline pull request without `port` looks the same in CI
 # as a human one, so it loses its gate. Nothing here can close that, so the mitigations live
-# upstream. The pipeline writes `claude` in the same write that gives a new pull
+# upstream. The pipeline writes `port` in the same write that gives a new pull
 # request its first stage, so the gate is live on that `labeled` event. The port app rewrites
 # it on every later write and reports a write that failed under Label problems. The terminal
 # cockpit's ungated sweep reports a tracked pull request that is missing it.
@@ -41,7 +41,7 @@ permissions:
 jobs:
   run-approval-check:
     runs-on: ubuntu-latest
-    if: contains(github.event.pull_request.labels.*.name, 'claude')
+    if: contains(github.event.pull_request.labels.*.name, 'port')
     timeout-minutes: 5
     steps:
       - name: Check pipeline labels
@@ -52,14 +52,11 @@ jobs:
           set -uo pipefail
 
           # One label per line. Any of these means a person is needed or the pull request is mid-pipeline.
-          BLOCKING_LABELS="planning
-          in progress
+          BLOCKING_LABELS="needs you
+          planning
+          implementing
           reviewing
-          revising
-          refreshing
-          plan review
-          blocked
-          needs human"
+          revising"
 
           if ! gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels \
               --jq '.labels[].name' > "$RUNNER_TEMP/labels.txt"; then
@@ -83,7 +80,7 @@ jobs:
           EOF
 
           if ! grep -Fixq "approved" "$RUNNER_TEMP/labels.txt"; then
-            echo "::error::Missing 'approved'. This PR carries 'claude', so it is a pipeline PR and merges once the pipeline marks it 'approved'. If it is not a pipeline PR, remove 'claude' and this check will skip."
+            echo "::error::Missing 'approved'. This PR carries 'port', so it is a pipeline PR and merges once the pipeline marks it 'approved'. If it is not a pipeline PR, remove 'port' and this check will skip."
             FAILED=1
           fi
 
