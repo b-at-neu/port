@@ -6,15 +6,17 @@ import { inspectRepository } from '@/main/repos/inspect'
 const ROOT = '/work/demo'
 
 function ctxWith(config: unknown): Pick<Platform, 'git' | 'fs'> {
-  const git = async (args: readonly string[]): Promise<CommandResult> => {
-    if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') return { ok: true, stdout: `${ROOT}\n`, stderr: '' }
-    if (args[0] === 'rev-parse') return { ok: true, stdout: 'abc\n', stderr: '' }
-    if (args[0] === 'show' && args[1] === 'refs/remotes/origin/HEAD:.claude/port.config.json') {
-      return { ok: true, stdout: JSON.stringify(config), stderr: '' }
+  const git = (args: readonly string[]): Promise<CommandResult> => {
+    if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') {
+      return Promise.resolve({ ok: true, stdout: `${ROOT}\n`, stderr: '' })
     }
-    return { ok: false, kind: 'nonzero', code: 128, stdout: '', stderr: 'path does not exist' }
+    if (args[0] === 'rev-parse') return Promise.resolve({ ok: true, stdout: 'abc\n', stderr: '' })
+    if (args[0] === 'show' && args[1] === 'refs/remotes/origin/HEAD:.claude/port.config.json') {
+      return Promise.resolve({ ok: true, stdout: JSON.stringify(config), stderr: '' })
+    }
+    return Promise.resolve({ ok: false, kind: 'nonzero', code: 128, stdout: '', stderr: 'path does not exist' })
   }
-  const fs = { stat: async () => ({ ok: true, value: { kind: 'directory' } }) }
+  const fs = { stat: () => Promise.resolve({ ok: true, value: { kind: 'directory' } }) }
   return { git, fs } as unknown as Pick<Platform, 'git' | 'fs'>
 }
 
