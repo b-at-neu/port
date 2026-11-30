@@ -13,6 +13,7 @@ import { autoPlanStatusOf } from '@/main/pipeline/tick/auto-plan'
 import { isReady } from '@/main/pipeline/board/read'
 import { afterFailure, afterSuccess, budgetedIntervalMs, deferredUntil, dueSources, githubSweepGapMs, nextDueAt } from '@/main/pipeline/board/schedule'
 import { createGithubPrecheck } from '@/main/pipeline/board/precheck'
+import { precheckRepo, refreshBoard, repoRefOf } from '@/main/pipeline/board/issue-half'
 import type { WatcherContext } from '@/main/pipeline/context'
 import { finishPipelineState, retryMirrors } from '@/main/pipeline/state/finish'
 
@@ -30,11 +31,6 @@ interface WatcherSinks {
   readonly setTimer?: TimerFactory
 }
 
-function repoRefOf(entry: Extract<RepositoryEntry, { status: 'ready' }>): { readonly owner: string; readonly name: string } {
-  const [owner, name] = entry.config.repo.split('/')
-  return { owner: owner ?? '', name: name ?? '' }
-}
-
 function isForced(request: RefreshRequest | undefined, kind: SourceKind, repoId?: RepoId): boolean {
   if (request === undefined) return false
   if (request.source !== undefined && request.source !== kind) return false
@@ -46,7 +42,15 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
   const now = ctx.clock.now
   const setTimer = sinks.setTimer ?? defaultSetTimer
   // `ctx.live` is read at call time only: the watcher is built before the services it reads exist.
-  const precheck = createGithubPrecheck({ engine: { precheckGithub: (target) => ctx.live.engine.precheckGithub(target) }, now })
+  const precheck = createGithubPrecheck({
+    engine: {
+      precheckGithub: async (target) => {
+        const entry = repositories.filter(isReady).find((candidate) => candidate.id === target.repoId)
+        return entry === undefined ? ctx.live.engine.precheckGithub(target) : precheckRepo(ctx, entry, target)
+      },
+    },
+    now,
+  })
   const store = ctx.stores.pipelineState
   const mirrorRetries = new Map<string, number>()
   const githubCost = new Map<RepoId, number>()
@@ -243,7 +247,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
       outcome = await ctx.live.engine.refreshDenials({ repoId: entry.id, repoRoot: entry.path })
     } else {
       const startedAt = now().toISOString()
-      outcome = await ctx.live.engine.refreshGithub({ repoId: entry.id, repo: repoRefOf(entry), vocabulary: entry.config.displayVocabulary, integration: entry.config.branches.integration, tracked: store.tracked(entry.id), openHeads: entry.config.tracker === 'linear' })
+      outcome = await refreshBoard(ctx, entry, store.tracked(entry.id))
       precheck.settled(entry.id, startedAt, outcome.ok)
       if (outcome.closed !== undefined && outcome.closed.length > 0) await finishPipelineState(ctx, entry, { closed: outcome.closed, merged: outcome.merged ?? [], closedPulls: outcome.closedPulls ?? [] }, ctx.paths.userData)
     }

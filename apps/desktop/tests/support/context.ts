@@ -153,6 +153,7 @@ export function scriptedEngine(overrides: Partial<StateEngine> = {}): StateEngin
     refreshWorktrees: () => Promise.resolve(OK_REFRESH),
     refreshDenials: () => Promise.resolve(OK_REFRESH),
     refreshGithub: () => Promise.resolve(OK_REFRESH),
+    recordItemStates: () => Promise.resolve(),
     precheckGithub: () => Promise.resolve({ ok: true, changed: false, at: OK_REFRESH.at }),
     project: () => Promise.resolve(EMPTY_PROJECTION),
     scanSessions: unscripted('scanSessions'),

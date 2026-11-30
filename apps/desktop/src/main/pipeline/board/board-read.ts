@@ -18,6 +18,8 @@ interface ReadBoardParams {
   readonly tracked?: readonly TrackedRef[] | null
   /** Read the open pull request heads too: a Linear repository derives its tickets' closers from them. */
   readonly openHeads: boolean
+  /** The issue half when the caller already read it; absent reads it through the tracker. */
+  readonly issues?: BoardIssuesFetch
 }
 
 interface MergeBoardParams {
@@ -70,7 +72,7 @@ export async function readBoard(ctx: BoardReadContext, params: ReadBoardParams):
   const fetchedAt = ctx.clock.now().toISOString()
   const tracked = params.tracked ?? null
   const [issues, pulls] = await Promise.all([
-    ctx.tracker.readBoardIssues({ repo: params.repo, vocabulary: params.vocabulary, tracked: tracked?.filter((ref) => ref.kind === 'issue') ?? null }),
+    params.issues ?? ctx.tracker.readBoardIssues({ repo: params.repo, vocabulary: params.vocabulary, tracked: tracked?.filter((ref) => ref.kind === 'issue') ?? null }),
     fetchBoardPulls(ctx, { repo: params.repo, vocabulary: params.vocabulary, integration: params.integration, tracked: tracked?.filter((ref) => ref.kind === 'pull-request') ?? null, openHeads: params.openHeads }),
   ])
   return mergeBoard({ issues, pulls, tracked, vocabulary: params.vocabulary, fetchedAt })

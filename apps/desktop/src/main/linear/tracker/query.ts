@@ -13,7 +13,88 @@ export const ISSUES_BY_NUMBER = `query IssuesByNumber($key: String!, $numbers: [
   }
 }`
 
-export const TEAM_CATALOGUE = `query TeamCatalogue($key: String!, $port: String!, $needsYou: String!) {
+const BOARD_FIELDS = `${ISSUE_FIELDS}
+    comments(last: 20) { nodes { body createdAt url } }`
+
+const RELATION_FIELDS = `inverseRelations(first: 50) { nodes { type issue { number title url state { type } } } pageInfo { hasNextPage } }
+    relations(first: 50) { nodes { type relatedIssue { number title url state { type } } } pageInfo { hasNextPage } }`
+
+/** One page of the label-path board sweep; the filter is built per repository from its vocabulary. */
+export const BOARD_SWEEP = `query BoardSweep($filter: IssueFilter!, $after: String) {
+  issues(filter: $filter, first: 50, after: $after) {
+    nodes { ${BOARD_FIELDS} }
+    pageInfo { hasNextPage endCursor }
+  }
+}`
+
+export const BOARD_BY_NUMBER = `query BoardByNumber($key: String!, $numbers: [Float!]) {
+  issues(filter: { team: { key: { eq: $key } }, number: { in: $numbers } }, first: 50) {
+    nodes { ${BOARD_FIELDS} }
+    pageInfo { hasNextPage }
+  }
+}`
+
+export const BOARD_LABELS = `query BoardLabels($key: String!, $filter: IssueLabelFilter!) {
+  teams(filter: { key: { eq: $key } }, first: 2) {
+    nodes { states(first: 250) { nodes { name } pageInfo { hasNextPage } } }
+  }
+  issueLabels(filter: $filter, first: 250) {
+    nodes { name isGroup }
+    pageInfo { hasNextPage }
+  }
+}`
+
+export const BACKLOG = `query Backlog($key: String!) {
+  issues(filter: { team: { key: { eq: $key } }, state: { type: { nin: ["completed", "canceled"] } } }, first: 100, orderBy: createdAt) {
+    nodes {
+      id number title url createdAt
+      labels(first: 20) { nodes { name color } pageInfo { hasNextPage } }
+      assignee { displayName isMe }
+      children(first: 50) { nodes { number } pageInfo { hasNextPage } }
+      parent { number title state { type } }
+      ${RELATION_FIELDS}
+    }
+    pageInfo { hasNextPage }
+  }
+}`
+
+export const CHILDREN = `query Children($ids: [ID!]) {
+  issues(filter: { parent: { id: { in: $ids } } }, first: 250) {
+    nodes {
+      number title state { type } parent { id }
+      inverseRelations(first: 50) { nodes { type issue { number title url state { type } } } pageInfo { hasNextPage } }
+    }
+    pageInfo { hasNextPage }
+  }
+}`
+
+export const TICKET = `query Ticket($key: String!, $number: Float!) {
+  issues(filter: { team: { key: { eq: $key } }, number: { eq: $number } }, first: 2) {
+    nodes {
+      id number title url description createdAt updatedAt
+      state { type }
+      creator { displayName isMe }
+      assignee { displayName isMe }
+      parent { number title url state { type } }
+      ${RELATION_FIELDS}
+    }
+  }
+}`
+
+export const LEDGER_COMMENTS = `query LedgerComments($key: String!, $number: Float!) {
+  issues(filter: { team: { key: { eq: $key } }, number: { eq: $number } }, first: 2) {
+    nodes {
+      id
+      comments(first: 250) { nodes { id body user { isMe } } pageInfo { hasNextPage } }
+    }
+  }
+}`
+
+export const COMMENT_UPDATE = `mutation CommentUpdate($id: String!, $input: CommentUpdateInput!) {
+  commentUpdate(id: $id, input: $input) { success }
+}`
+
+export const TEAM_CATALOGUE =`query TeamCatalogue($key: String!, $port: String!, $needsYou: String!) {
   viewer { id }
   teams(filter: { key: { eq: $key } }, first: 2) {
     nodes { id states(first: 250) { nodes { id name type position } pageInfo { hasNextPage } } }
@@ -55,7 +136,75 @@ const nodeSchema = z.object({
 
 export const issuesSchema = z.object({ issues: z.object({ nodes: z.array(nodeSchema), pageInfo: z.object({ hasNextPage: z.boolean() }) }) })
 
-export const catalogueSchema = z.object({
+const hasNext = z.object({ hasNextPage: z.boolean() })
+const stateType = z.object({ type: z.string() })
+const person = z.object({ displayName: z.string(), isMe: z.boolean() })
+const linkIssue = z.object({ number: z.number(), title: z.string(), url: z.string(), state: stateType })
+
+function connection<T extends z.ZodType>(node: T) {
+  return z.object({ nodes: z.array(node), pageInfo: hasNext })
+}
+
+const relationsSchema = {
+  inverseRelations: connection(z.object({ type: z.string(), issue: linkIssue })),
+  relations: connection(z.object({ type: z.string(), relatedIssue: linkIssue })),
+}
+
+const boardNodeSchema = nodeSchema.extend({ comments: z.object({ nodes: z.array(z.object({ body: z.string(), createdAt: z.string(), url: z.string() })) }) })
+
+const backlogNodeSchema = z.object({
+  id: z.string(),
+  number: z.number(),
+  title: z.string(),
+  url: z.string(),
+  createdAt: z.string(),
+  labels: connection(z.object({ name: z.string(), color: z.string().nullable() })),
+  assignee: person.nullable(),
+  children: connection(z.object({ number: z.number() })),
+  parent: z.object({ number: z.number(), title: z.string(), state: stateType }).nullable(),
+  ...relationsSchema,
+})
+
+const childNodeSchema = z.object({
+  number: z.number(),
+  title: z.string(),
+  state: stateType,
+  parent: z.object({ id: z.string() }).nullable(),
+  inverseRelations: relationsSchema.inverseRelations,
+})
+
+const ticketNodeSchema = z.object({
+  id: z.string(),
+  number: z.number(),
+  title: z.string(),
+  url: z.string(),
+  description: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  state: stateType,
+  creator: person.nullable(),
+  assignee: person.nullable(),
+  parent: z.object({ number: z.number(), title: z.string(), url: z.string(), state: stateType }).nullable(),
+  ...relationsSchema,
+})
+
+export const boardSweepSchema = z.object({ issues: z.object({ nodes: z.array(boardNodeSchema), pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }) }) })
+export const boardByNumberSchema = z.object({ issues: z.object({ nodes: z.array(boardNodeSchema), pageInfo: hasNext }) })
+export const boardLabelsSchema = z.object({
+  teams: z.object({ nodes: z.array(z.object({ states: connection(z.object({ name: z.string() })) })) }),
+  issueLabels: connection(z.object({ name: z.string(), isGroup: z.boolean() })),
+})
+export const backlogSchema = z.object({ issues: connection(backlogNodeSchema) })
+export const childrenSchema = z.object({ issues: connection(childNodeSchema) })
+export const ticketSchema = z.object({ issues: z.object({ nodes: z.array(ticketNodeSchema) }) })
+export const ledgerCommentsSchema = z.object({
+  issues: z.object({
+    nodes: z.array(z.object({ id: z.string(), comments: connection(z.object({ id: z.string(), body: z.string(), user: z.object({ isMe: z.boolean() }).nullable() })) })),
+  }),
+})
+export const commentUpdateSchema = z.object({ commentUpdate: z.object({ success: z.boolean() }) })
+
+export const catalogueSchema =z.object({
   viewer: z.object({ id: z.string() }),
   teams: z.object({
     nodes: z.array(z.object({ id: z.string(), states: z.object({ nodes: z.array(z.object({ id: z.string(), name: z.string(), type: z.string(), position: z.number() })), pageInfo: z.object({ hasNextPage: z.boolean() }) }) })),
@@ -80,4 +229,9 @@ export const issueUpdateSchema = z.object({
 export const commentCreateSchema = z.object({ commentCreate: z.object({ success: z.boolean(), comment: z.object({ url: z.string() }).nullable() }) })
 
 export type LinearIssueNode = z.infer<typeof nodeSchema>
+export type LinearBoardNode = z.infer<typeof boardNodeSchema>
+export type LinearBacklogNode = z.infer<typeof backlogNodeSchema>
+export type LinearChildNode = z.infer<typeof childNodeSchema>
+export type LinearTicketNode = z.infer<typeof ticketNodeSchema>
+export type LinearPerson = z.infer<typeof person>
 export type TeamCatalogueRead = z.infer<typeof catalogueSchema>

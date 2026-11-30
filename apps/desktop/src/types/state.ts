@@ -229,6 +229,8 @@ export interface RefreshOutcome {
   readonly rateLimit?: RateLimitInfo | null
   /** GitHub-only — tracked items the read found closed, merged or gone. */
   readonly closed?: readonly ItemRef[]
+  /** GitHub-only — set only when the issue half was handed in: the orphan issue numbers the caller must re-read and record, since the worker cannot reach that tracker. */
+  readonly orphans?: readonly number[]
   /** GitHub-only — the pull requests among the tracked items that merged. */
   readonly merged?: readonly number[]
   /** GitHub-only — the pull requests among the tracked items that closed unmerged. */
