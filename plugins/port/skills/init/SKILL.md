@@ -97,10 +97,11 @@ Set `docs.engineering` to a path only if that file **exists and says something r
 
 **Validation is mandatory, not conditional. Never write a config that does not validate.** Check it against the schema at the `$schema` URL the config template carries, with a validator if one is available; if none is, walk the schema by hand and confirm every field's type and shape. A config that fails validation is a config every consumer misreads.
 
-**Two branch-model coherence rules, both hard stops, neither expressible by the schema alone:**
+**Three coherence rules, all hard stops:**
 
 - **Null `production` requires an explicit `modules.release: false`.** The schema rejects a null `production` paired with `release: true` or with `modules` omitted (`release` defaults to true), so single-branch mode always writes both together.
 - **A string `production` must differ from `integration` after defaults are resolved.** `integration ?? "dev"` compared against `production ?? "main"` — the schema cannot compare sibling values, so this is caught here or nowhere. On a match: "`branches.integration` and `branches.production` both resolve to `<name>`. Set `production` to null for single-branch mode, or name a distinct production branch — two identical values read as a mistake at every use site." Stop; do not write.
+- **A `tracker` of `linear` needs `ticketPrefix` set to its team key:** an uppercase letter, then up to six uppercase letters or digits (`ENG`). On a mismatch, name the field and the value and give the reason: "must be set to the Linear team key (for example ENG) when tracker is linear", or "`<value>` is not a Linear team key: use 1–7 uppercase letters or digits, starting with a letter (for example ENG)". Any `tracker` other than `github` or `linear` is refused the same way: "must be one of: github, linear". Stop; do not write.
 
 Get `commands.checks` right in particular: its items are **objects** with a required `run` and an optional `fix` —
 

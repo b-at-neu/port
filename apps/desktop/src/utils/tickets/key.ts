@@ -2,6 +2,9 @@
 
 export type ItemKind = 'issue' | 'pull-request'
 
+/** The issue trackers a repository's tickets can live on. */
+export type TrackerVendor = 'github' | 'linear'
+
 const DEFAULT_PREFIX = '#'
 const PR_AGENTS: readonly string[] = ['review', 'revise']
 

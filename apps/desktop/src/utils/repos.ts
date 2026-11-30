@@ -1,6 +1,7 @@
 // The types every process shares for the repo registry — the renderer never manipulates a path, only displays what main resolved and hands `id` back verbatim. Types only: inspection and persistence live in src/main/repos/.
 import type { DisplayVocabulary } from '@/utils/labels/display'
 import type { AppliedOverride, OverrideValue } from '@/utils/pipeline/overrides'
+import type { TrackerVendor } from '@/utils/tickets/key'
 export type { AppliedOverride, OverrideValue }
 
 declare const repoIdBrand: unique symbol
@@ -63,6 +64,8 @@ export interface ResolvedRepoConfig {
   readonly ticketPrefix: string
   /** `appOnly` in `.claude/port.config.json`: the terminal cockpit refuses the repository. Absent reads as `false`; `inspectRepository` always sets it. */
   readonly appOnly?: boolean
+  /** `tracker` in `.claude/port.config.json`: where the repository's tickets live. Absent reads as `github`; `inspectRepository` always sets it. */
+  readonly tracker?: TrackerVendor
   /** The seven labels the app shows and reads, resolved from `labels`/`states` and the `CLAUDE.md` overrides. */
   readonly displayVocabulary: DisplayVocabulary
   /** `worktrees` is the full `commands.worktrees` prefix, `null` meaning the repository has not installed the reclamation script. `budget` is an on/off switch for this app, which reads it as such and never runs it: `null` means nothing measures or bounds ticket cost. */
