@@ -19,6 +19,9 @@ import { createStageLauncher } from '@/main/dispatch/stage/launcher'
 import { createInterruptedSweeper } from '@/main/dispatch/stage/sweep'
 import type { StateEngine } from '@/main/pipeline/context'
 import { createGithubTracker } from '@/main/github/tracker'
+import { createViewerReader } from '@/main/github/viewer'
+import { createRoutedTracker } from '@/main/app/tracker'
+import { createLinearTracker } from '@/main/linear/tracker'
 import type { Tracker } from '@/types/tracker'
 import { createLinearSetupGate } from '@/main/linear/setup-gate'
 import { createPlatform, type Platform } from '@/main/platform'
@@ -111,8 +114,12 @@ export function createAppContext(restart: RestartSeams): AppContext {
     },
   })
   const repos = createRepos(platform)
-  const tracker = createGithubTracker(platform)
   const linearSetup = createLinearSetupGate(platform)
+  const tracker = createRoutedTracker(platform, {
+    github: createGithubTracker(platform),
+    linear: createLinearTracker({ ...platform, linearSetup, githubViewer: createViewerReader(platform) }),
+    repos,
+  })
 
   const recents = createRecentsStore(platform, { dir: userData })
 

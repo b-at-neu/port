@@ -1,5 +1,5 @@
 import type { BacklogDetailResponse, BacklogResponse } from '@/types/backlog'
-import type { BoardHalf, BoardHalfFailure, ClaimPreflightFetch, GatePreflightFetch, GitHubRepoRef, ItemsByNumberFetch, ItemStatesRead, PipelineItemKind } from '@/types/github'
+import type { BoardHalf, BoardHalfFailure, ClaimPreflightFetch, GatePreflightFetch, GitHubRepoRef, ItemsByNumberFetch, ItemStatesRead, PipelineFailureKind, PipelineItemKind } from '@/types/github'
 import type { TrackedRef } from '@/types/pipeline-state'
 import type { GithubPrecheckOutcome } from '@/types/state'
 import type { ApplyLabelsParams, PostCommentParams, WriteOutcome } from '@/types/writes'
@@ -12,6 +12,9 @@ export interface ItemRef {
   readonly kind: PipelineItemKind
   readonly number: number
 }
+
+/** The signed-in GitHub login, the one identity every assignee comparison uses. */
+export type ViewerLoginRead = { readonly ok: true; readonly login: string } | { readonly ok: false; readonly kind: PipelineFailureKind; readonly message: string }
 
 /** One line of a ticket's `## Pipeline Cost` comment. */
 export interface LedgerRow {
@@ -61,7 +64,10 @@ export interface TrackerPrecheckParams {
   readonly repo: GitHubRepoRef
 }
 
-export type MirrorIssueParams = Omit<ApplyLabelsParams, 'kind'>
+export type MirrorIssueParams = Omit<ApplyLabelsParams, 'kind'> & {
+  /** The ticket is finished: a tracker with workflow states moves the issue to its terminal one. */
+  readonly done: boolean
+}
 
 /** Where issues and pull requests share one number space, a by-number read may resolve to the other kind; `resolved[].kind` is always the item's own. */
 export interface Tracker {

@@ -72,8 +72,9 @@ function readOwner(ctx: StateWriteContext, mc: MirrorContext): Promise<Ownership
   return readOwnership(ctx, { repoRoot: mc.repoRoot, repo: mc.repo })
 }
 
-function labelsCall(ctx: StateWriteContext, mc: MirrorContext, ref: TicketRef, action: string, diff: { readonly addNames: readonly string[]; readonly removeNames: readonly string[] }, assignees: { readonly add: readonly string[]; readonly remove: readonly string[] }, observed: ObservedItem): Promise<WriteOutcome> {
+function labelsCall(ctx: StateWriteContext, mc: MirrorContext, ref: TicketRef, action: string, diff: { readonly addNames: readonly string[]; readonly removeNames: readonly string[] }, assignees: { readonly add: readonly string[]; readonly remove: readonly string[] }, observed: ObservedItem, done: boolean): Promise<WriteOutcome> {
   const params = {
+    done,
     repo: mc.repo,
     repoId: mc.repoId,
     number: ref.number,
@@ -118,7 +119,7 @@ async function raiseIncident(ctx: StateWriteContext, request: EventWriteRequest,
 /** Writes what the ticket shows onto one half, from a read the caller already holds. */
 function mirrorHalf(ctx: StateWriteContext, mc: MirrorContext, ticket: Ticket, half: TicketRef, action: string, observed: ObservedItem, assignees: { readonly add: readonly string[]; readonly remove: readonly string[] }): Promise<WriteOutcome> {
   const names = mirrorNamesOf(displayOf(ticket), mc.mirror.labels)
-  return labelsCall(ctx, mc, half, action, mirrorDiff(names.desired, names.all, observed.labels), assignees, observed)
+  return labelsCall(ctx, mc, half, action, mirrorDiff(names.desired, names.all, observed.labels), assignees, observed, ticket.status.kind === 'done')
 }
 
 /** Never changes the write's own outcome: a failure here is recorded on the ticket and retried by the poll. */
@@ -128,7 +129,7 @@ async function mirrorCounterpart(ctx: StateWriteContext, mc: MirrorContext, tick
   const names = mirrorNamesOf(displayOf(ticket), mc.mirror.labels)
   const diff = mirrorDiff(names.desired, names.all, observed.labels)
   if (diff.addNames.length === 0 && diff.removeNames.length === 0) return []
-  return [await labelsCall(ctx, mc, counterpart, action, diff, { add: [], remove: [] }, observed)]
+  return [await labelsCall(ctx, mc, counterpart, action, diff, { add: [], remove: [] }, observed, ticket.status.kind === 'done')]
 }
 
 async function attemptWrite(ctx: StateWriteContext, params: WriteEventParams, writeId: string, seen: WriteFacts): Promise<WriteOutcome> {
