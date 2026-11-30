@@ -6,6 +6,8 @@ import { RouterProvider } from '@tanstack/react-router'
 import { TooltipProvider } from '@/renderer/components/ui/tooltip'
 import { router } from '@/renderer/app/router'
 import { ROUTE_IDS } from '@/renderer/app/routes'
+import { bindRepoScopeQueryClient } from '@/renderer/app/repo-scope'
+import type { RepoId } from '@/utils/repos'
 import { createQueryClient, ipcQueryOptions } from '@/renderer/data/query'
 import { connectQueryCache } from '@/renderer/data/subscriptions'
 import { connectItemActionPruning } from '@/renderer/pages/board/screen'
@@ -33,6 +35,7 @@ connectItemActionPruning(queryClient)
 connectNeedsYouNotifications(queryClient)
 connectPermissionTitle(queryClient)
 setSessionsQueryClient(queryClient)
+bindRepoScopeQueryClient(queryClient)
 initSidebarCollapsed(shellPrefs().sidebarCollapsed)
 if (app) {
   createRoot(app).render(
@@ -53,7 +56,7 @@ const actionDeps: KeyboardDeps = {
   liveSessionKeys,
   currentSessionKey: () => sessionKeyOf(router.state.location),
   selectSession,
-  openNeedsYou: (focus) => void router.navigate({ to: ROUTE_IDS.needsYou, search: { focus } }),
+  openNeedsYou: (focus, repo) => void router.navigate({ to: ROUTE_IDS.needsYou, search: { focus, repo: repo as RepoId | null } }),
   toggleSidebar: () => setSidebarCollapsed(toggleSidebarCollapsed()),
   startRename: () => {
     const key = sessionKeyOf(router.state.location)

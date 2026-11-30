@@ -104,7 +104,7 @@ export function runAppCommand(command: AppCommand, deps: KeyboardDeps): void {
     return
   }
   if (command.kind === 'open-needs-you') {
-    deps.openNeedsYou(command.focus)
+    deps.openNeedsYou(command.focus, command.repo)
     return
   }
   if (command.kind === 'check-for-updates') {

@@ -28,15 +28,25 @@ export function activeRepoScreen(pathname: string, searchRepo: RepoId | null | u
 }
 
 /** The first candidate that is a ready repository, else the first ready repository. */
+export function firstReadyRepo(candidates: readonly (string | null)[], readyRepoIds: readonly RepoId[]): RepoId | null {
+  const ready = new Set<string>(readyRepoIds)
+  for (const candidate of candidates) {
+    if (candidate !== null && ready.has(candidate)) return candidate as RepoId
+  }
+  return readyRepoIds[0] ?? null
+}
+
 export function railRepoOf(input: {
   readonly routeRepo: RepoId | null
   readonly openSessionRepo: RepoId | null
   readonly lastRepo: string | null
   readonly readyRepoIds: readonly RepoId[]
 }): RepoId | null {
-  const ready = new Set<string>(input.readyRepoIds)
-  for (const candidate of [input.routeRepo, input.openSessionRepo, input.lastRepo]) {
-    if (candidate !== null && ready.has(candidate)) return candidate as RepoId
-  }
-  return input.readyRepoIds[0] ?? null
+  return firstReadyRepo([input.routeRepo, input.openSessionRepo, input.lastRepo], input.readyRepoIds)
+}
+
+/** The repo a repo screen's URL should be replaced with, or `null` to leave it alone (already ready, or no ready repo to scope to). */
+export function scopeRedirectRepo(requested: string | null, fallbackCandidates: readonly (string | null)[], readyRepoIds: readonly RepoId[]): RepoId | null {
+  if (requested !== null && readyRepoIds.some((id) => id === requested)) return null
+  return firstReadyRepo(fallbackCandidates, readyRepoIds)
 }

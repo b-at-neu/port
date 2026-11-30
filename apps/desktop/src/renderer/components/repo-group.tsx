@@ -114,11 +114,9 @@ interface RepoGroupProps {
 }
 
 function SessionsList({ row, selectedKey, selection, marks }: Pick<RepoGroupProps, 'row' | 'selectedKey' | 'selection' | 'marks'>) {
-  const empty = row.sessions.length === 0 && row.userSessions.length === 0
+  if (row.sessions.length === 0 && row.userSessions.length === 0) return null
   return (
-    <div className="flex flex-col">
-      <div className="h-6 pl-8 pr-2 text-meta font-medium leading-6 text-muted-foreground">Sessions</div>
-      {empty ? <p className="pl-8 pr-2 pb-1 text-meta text-muted-foreground">No sessions open.</p> : null}
+    <div className="flex flex-col gap-0.5 pb-0.5">
       <StageLinks sessions={row.sessions} selectedKey={selectedKey} />
       {row.userSessions.map((session) => (
         <div key={session.sessionKey} className="pl-6">
@@ -140,7 +138,7 @@ export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen
           </span>
           <span className="rounded-full bg-idle-pill px-1.5 py-0.5 text-meta text-idle-pill-foreground">Not ready</span>
         </Link>
-        {row.sessions.length > 0 || row.userSessions.length > 0 ? <SessionsList row={row} selectedKey={selectedKey} selection={selection} marks={marks} /> : null}
+        <SessionsList row={row} selectedKey={selectedKey} selection={selection} marks={marks} />
       </div>
     )
   }
