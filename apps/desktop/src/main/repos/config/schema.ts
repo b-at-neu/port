@@ -11,7 +11,7 @@ export const CONFIG_DEFAULTS = {
   reviewCycleCap: 5,
   ticketPrefix: '#',
   commands: { worktrees: null, budget: null, tracker: null },
-  concurrency: { sharedFiles: [] as readonly string[], overlapThreshold: 2 },
+  concurrency: { sharedFiles: [] as readonly string[], overlapThreshold: 2, stacking: true },
   /** The port's own seed for a `sessionRequiredPaths +=` override — nothing else in the app consumes the resolved list. */
   sessionRequiredPaths: ['CLAUDE.md', '.claude/**'] as readonly string[],
   release: { versionSource: 'tags', versionFiles: [] as readonly string[], versionCommand: null, postPublishHook: null },
@@ -202,6 +202,13 @@ const rest = {
         .meta({
           description:
             "How many non-excused paths one in-flight item must share with a candidate before it holds. Counted per in-flight item, never pooled. `1` restores the pre-#190 behaviour of holding on any shared path.",
+        }),
+      stacking: z
+        .boolean()
+        .default(CONFIG_DEFAULTS.concurrency.stacking)
+        .meta({
+          description:
+            "Whether a contended candidate dispatches on top of the in-flight item it contends with instead of holding. Only when every item it contends with lies on one chain, and the top of that chain has an open pull request and isn't escalated. `false` holds exactly as before stacking existed.",
         }),
     })
     .meta({

@@ -46,7 +46,7 @@ function readyEntry(id: string, path: string, repo: string): Extract<RepositoryE
       name: repo.split('/')[1] ?? '',
       branches: { integration: 'dev', production: 'main' },
       commands: { worktrees: null, budget: null },
-      concurrency: { sharedFiles: [], overlapThreshold: 2 },
+      concurrency: { sharedFiles: [], overlapThreshold: 2, stacking: true },
       sessionRequiredPaths: ['CLAUDE.md', '.claude/**'],
       checkDispositions: {},
       overrides: [],

@@ -358,6 +358,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 9007199254740991
+        },
+        "stacking": {
+          "default": true,
+          "description": "Whether a contended candidate dispatches on top of the in-flight item it contends with instead of holding. Only when every item it contends with lies on one chain, and the top of that chain has an open pull request and isn't escalated. `false` holds exactly as before stacking existed.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false,

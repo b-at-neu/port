@@ -85,7 +85,7 @@ export function repositoryState(
     viewer: 'op',
     integrationChecks: {},
     approvalGate: true,
-    concurrency: { sharedFiles: [], overlapThreshold: 2 },
+    concurrency: { sharedFiles: [], overlapThreshold: 2, stacking: true },
     reviewCycleCap: 5,
     ticketPrefix: '#',
     ...overrides,

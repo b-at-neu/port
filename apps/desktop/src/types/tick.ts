@@ -49,7 +49,9 @@ export type TickEscalation =
 
 /** The file-contention gate's own held detail — populated only for `reason: 'contended'`, `null` for the other reasons. */
 export interface TickContention {
+  /** Every in-flight item the candidate contends with; `blocker` is the one it waits on first. */
   readonly blocker: number
+  readonly blockers: readonly number[]
   readonly blockerStage: string
   readonly depth: number
   readonly paths: readonly string[]
@@ -65,6 +67,8 @@ export interface TickActionable {
   readonly agent: StageAgent
   /** `true` when this candidate's plan carried no ` ```files ` fence at all — it dispatches unchecked rather than held, since holding every pre-contract plan would stall the pipeline harder than the collision the gate prevents. */
   readonly unchecked: boolean
+  /** The ticket this impl candidate stacks on; `null` starts from the integration branch. */
+  readonly stackedOn: number | null
   /** The current review cycle count and cap, populated only for a `revise`/`review` candidate, so a pull request approaching the cap is visible on hover before it ever holds. */
   readonly cycle: { readonly count: number; readonly cap: number } | null
 }

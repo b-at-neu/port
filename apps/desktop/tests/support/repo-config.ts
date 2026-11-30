@@ -10,7 +10,7 @@ export function repoConfig(overrides: Partial<ResolvedRepoConfig> = {}): Resolve
     name: 'a',
     branches: { integration: 'dev', production: 'main' },
     commands: { worktrees: null, budget: null },
-    concurrency: { sharedFiles: [], overlapThreshold: 2 },
+    concurrency: { sharedFiles: [], overlapThreshold: 2, stacking: true },
     sessionRequiredPaths: ['CLAUDE.md', '.claude/**'],
     checkDispositions: {},
     overrides: [],

@@ -68,7 +68,7 @@ export interface ResolvedRepoConfig {
   /** `worktrees` is the full `commands.worktrees` prefix, `null` meaning the repository has not installed the reclamation script. `budget` is an on/off switch for this app, which reads it as such and never runs it: `null` means nothing measures or bounds ticket cost. */
   readonly commands: { readonly worktrees: string | null; readonly budget: string | null }
   /** The file-contention gate's own tuning — `sharedFiles` never contributes to a hold, `overlapThreshold` is how many non-shared paths an in-flight item must share with a candidate before it holds. */
-  readonly concurrency: { readonly sharedFiles: readonly string[]; readonly overlapThreshold: number }
+  readonly concurrency: { readonly sharedFiles: readonly string[]; readonly overlapThreshold: number; readonly stacking: boolean }
   /** The effective `sessionRequiredPaths` list (after `CLAUDE.md` overrides) — a stage session's protected-path policy reads this, never the port-config default. */
   readonly sessionRequiredPaths: readonly string[]
   /** The approval-withdrawal observation's own check dispositions. The approval-gate's own excusal folds in first, then every applied `checks.<name>` `CLAUDE.md` override, a later entry overwriting the same key. */

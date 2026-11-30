@@ -85,6 +85,7 @@ function RepoConfigBlock({ entry }: { readonly entry: ReadyEntry }) {
       <ConfigRow label={CONFIG_ROW_LABEL.approvalGate} value={config.modules.approvalGate ? ON_LABEL : OFF_LABEL} />
       <ConfigRow label={CONFIG_ROW_LABEL.budgetGate} value={config.commands.budget !== null ? ON_LABEL : OFF_LABEL} />
       <ConfigRow label={CONFIG_ROW_LABEL.concurrency} value={String(config.concurrency.overlapThreshold)} />
+      <ConfigRow label={CONFIG_ROW_LABEL.stacking} value={config.concurrency.stacking ? ON_LABEL : OFF_LABEL} />
     </div>
   )
 }

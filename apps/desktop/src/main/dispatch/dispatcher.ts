@@ -193,9 +193,8 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
 
       const basePrs = candidates.flatMap((c) => {
         if (c.agent !== 'impl') return []
-        const ticket = ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: c.number })
-        const base = ticket?.stackedOn == null ? null : ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: ticket.stackedOn })
-        const pr = stackBasePr(ticket, base)
+        const base = c.stackedOn === null ? null : ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: c.stackedOn })
+        const pr = stackBasePr({ stackedOn: c.stackedOn }, base)
         return pr === null ? [] : [pr]
       })
       const numbers = [...new Set([...candidates.map((c) => c.number), ...basePrs])]

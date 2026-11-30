@@ -53,7 +53,7 @@ const STAGE_OF_AGENT: Record<Actionable['agent'], Actionable['stage']> = { plan:
 
 const MODE_OF_AGENT: Record<Actionable['agent'], Actionable['mode']> = { plan: 'fresh', impl: 'implement', review: 'review', revise: 'revise' }
 
-export const actionable =(number: number, agent: Actionable['agent'], kind: Actionable['kind'] = 'issue'): Actionable => ({ number, kind, stage: STAGE_OF_AGENT[agent], mode: MODE_OF_AGENT[agent], agent, unchecked: false, cycle: null })
+export const actionable =(number: number, agent: Actionable['agent'], kind: Actionable['kind'] = 'issue', stackedOn: number | null = null): Actionable => ({ number, kind, stage: STAGE_OF_AGENT[agent], mode: MODE_OF_AGENT[agent], agent, unchecked: false, stackedOn, cycle: null })
 
 export const tickReport = (overrides: Partial<TickReport> = {}): TickReport => ({ repoId: SCENARIO_REPO, displayName: 'o/a', blind: null, actionable: [], held: [], claims: [], nextTickAt: null, observations: [], autoApprovals: [], labelRepairs: [], ...overrides })
 

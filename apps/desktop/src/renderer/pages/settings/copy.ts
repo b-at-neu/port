@@ -78,6 +78,7 @@ export const CONFIG_ROW_LABEL = {
   approvalGate: 'Approval gate',
   budgetGate: 'Budget gate',
   concurrency: 'Concurrency threshold',
+  stacking: 'Stacking',
 } as const
 
 export const NOTIFICATIONS_TITLE = 'Notifications'

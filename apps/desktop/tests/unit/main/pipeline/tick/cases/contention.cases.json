@@ -1,5 +1,5 @@
 {
-  "$comment": "Decision-case table for utils/pipeline/contention.ts: held only at or above concurrency.overlapThreshold against one in-flight item's non-shared claims, counted per in-flight item, never pooled; fewest-conflicts-first ordering among survivors.",
+  "$comment": "Decision-case table for utils/pipeline/contention.ts: held only at or above concurrency.overlapThreshold against one in-flight item's non-shared claims, counted per in-flight item, never pooled; with stacking on, a candidate that contends with one chain stacks on its top; fewest-conflicts-first ordering among survivors.",
   "cases": [
     {
       "function": "parseFilesBlock",
@@ -18,33 +18,36 @@
       "name": "below threshold — dispatches freely",
       "input": {
         "candidates": [{ "item": 52, "paths": ["src/lib/session.ts"] }],
-        "occupiedSet": [{ "item": 67, "label": "pr opened", "paths": ["src/lib/auth.ts", "src/lib/session.ts"] }],
+        "occupiedSet": [{ "item": 67, "label": "pr opened", "paths": ["src/lib/auth.ts", "src/lib/session.ts"], "stackedOn": null, "stackable": true }],
         "sharedFiles": [],
-        "threshold": 2
+        "threshold": 2,
+        "stacking": false
       },
-      "expected": { "dispatch": [52], "heldItems": [] }
+      "expected": { "dispatch": [{ "item": 52, "stackedOn": null }], "held": [] }
     },
     {
       "function": "gateCandidates",
       "name": "at threshold — held against the one in-flight item",
       "input": {
         "candidates": [{ "item": 52, "paths": ["src/lib/auth.ts", "src/lib/session.ts"] }],
-        "occupiedSet": [{ "item": 67, "label": "pr opened", "paths": ["src/lib/auth.ts", "src/lib/session.ts"] }],
+        "occupiedSet": [{ "item": 67, "label": "pr opened", "paths": ["src/lib/auth.ts", "src/lib/session.ts"], "stackedOn": null, "stackable": true }],
         "sharedFiles": [],
-        "threshold": 2
+        "threshold": 2,
+        "stacking": false
       },
-      "expected": { "dispatch": [], "heldItems": [52] }
+      "expected": { "dispatch": [], "held": [{ "item": 52, "blockers": [67] }] }
     },
     {
       "function": "gateCandidates",
       "name": "a sharedFiles path never contributes to a hold",
       "input": {
         "candidates": [{ "item": 52, "paths": ["src/lib/registry.ts"] }],
-        "occupiedSet": [{ "item": 67, "label": "pr opened", "paths": ["src/lib/registry.ts"] }],
+        "occupiedSet": [{ "item": 67, "label": "pr opened", "paths": ["src/lib/registry.ts"], "stackedOn": null, "stackable": true }],
         "sharedFiles": ["src/lib/registry.ts"],
-        "threshold": 1
+        "threshold": 1,
+        "stacking": false
       },
-      "expected": { "dispatch": [52], "heldItems": [] }
+      "expected": { "dispatch": [{ "item": 52, "stackedOn": null }], "held": [] }
     },
     {
       "function": "gateCandidates",
@@ -56,9 +59,149 @@
         ],
         "occupiedSet": [],
         "sharedFiles": [],
-        "threshold": 1
+        "threshold": 1,
+        "stacking": false
       },
-      "expected": { "dispatch": [10], "heldItems": [11] }
+      "expected": { "dispatch": [{ "item": 10, "stackedOn": null }], "held": [{ "item": 11, "blockers": [10] }] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "stacking off — two contended blockers hold on the first only",
+      "input": {
+        "candidates": [{ "item": 80, "paths": ["a.ts", "b.ts"] }],
+        "occupiedSet": [
+          { "item": 60, "label": "pr opened", "paths": ["a.ts"], "stackedOn": null, "stackable": true },
+          { "item": 61, "label": "pr opened", "paths": ["b.ts"], "stackedOn": 60, "stackable": true }
+        ],
+        "sharedFiles": [],
+        "threshold": 1,
+        "stacking": false
+      },
+      "expected": { "dispatch": [], "held": [{ "item": 80, "blockers": [60] }] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "a single blocker with an open pull request stacks on it",
+      "input": {
+        "candidates": [{ "item": 53, "paths": ["a.ts", "b.ts"] }],
+        "occupiedSet": [{ "item": 52, "label": "pr opened", "paths": ["a.ts", "b.ts"], "stackedOn": null, "stackable": true }],
+        "sharedFiles": [],
+        "threshold": 2,
+        "stacking": true
+      },
+      "expected": { "dispatch": [{ "item": 53, "stackedOn": 52 }], "held": [] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "a blocker with no pull request yet holds",
+      "input": {
+        "candidates": [{ "item": 53, "paths": ["a.ts", "b.ts"] }],
+        "occupiedSet": [{ "item": 52, "label": "implementing", "paths": ["a.ts", "b.ts"], "stackedOn": null, "stackable": false }],
+        "sharedFiles": [],
+        "threshold": 2,
+        "stacking": true
+      },
+      "expected": { "dispatch": [], "held": [{ "item": 53, "blockers": [52] }] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "an escalated blocker holds",
+      "input": {
+        "candidates": [{ "item": 53, "paths": ["a.ts", "b.ts"] }],
+        "occupiedSet": [{ "item": 52, "label": "needs human", "paths": ["a.ts", "b.ts"], "stackedOn": null, "stackable": false }],
+        "sharedFiles": [],
+        "threshold": 2,
+        "stacking": true
+      },
+      "expected": { "dispatch": [], "held": [{ "item": 53, "blockers": [52] }] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "two blockers on one chain stack on the top",
+      "input": {
+        "candidates": [{ "item": 80, "paths": ["a.ts", "b.ts"] }],
+        "occupiedSet": [
+          { "item": 60, "label": "pr opened", "paths": ["a.ts"], "stackedOn": null, "stackable": true },
+          { "item": 61, "label": "pr opened", "paths": ["b.ts"], "stackedOn": 60, "stackable": true }
+        ],
+        "sharedFiles": [],
+        "threshold": 1,
+        "stacking": true
+      },
+      "expected": { "dispatch": [{ "item": 80, "stackedOn": 61 }], "held": [] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "two blockers on one chain with an unrelated link between them stack on the top",
+      "input": {
+        "candidates": [{ "item": 80, "paths": ["a.ts", "b.ts"] }],
+        "occupiedSet": [
+          { "item": 60, "label": "pr opened", "paths": ["a.ts"], "stackedOn": null, "stackable": true },
+          { "item": 61, "label": "pr opened", "paths": ["z.ts"], "stackedOn": 60, "stackable": true },
+          { "item": 62, "label": "pr opened", "paths": ["b.ts"], "stackedOn": 61, "stackable": true }
+        ],
+        "sharedFiles": [],
+        "threshold": 1,
+        "stacking": true
+      },
+      "expected": { "dispatch": [{ "item": 80, "stackedOn": 62 }], "held": [] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "two blockers on separate chains hold, naming both",
+      "input": {
+        "candidates": [{ "item": 80, "paths": ["a.ts", "b.ts"] }],
+        "occupiedSet": [
+          { "item": 60, "label": "pr opened", "paths": ["a.ts"], "stackedOn": null, "stackable": true },
+          { "item": 70, "label": "pr opened", "paths": ["b.ts"], "stackedOn": null, "stackable": true }
+        ],
+        "sharedFiles": [],
+        "threshold": 1,
+        "stacking": true
+      },
+      "expected": { "dispatch": [], "held": [{ "item": 80, "blockers": [60, 70] }] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "two candidates that each contend only with one blocker both stack on it",
+      "input": {
+        "candidates": [
+          { "item": 80, "paths": ["a.ts"] },
+          { "item": 81, "paths": ["b.ts"] }
+        ],
+        "occupiedSet": [{ "item": 60, "label": "pr opened", "paths": ["a.ts", "b.ts"], "stackedOn": null, "stackable": true }],
+        "sharedFiles": [],
+        "threshold": 1,
+        "stacking": true
+      },
+      "expected": { "dispatch": [{ "item": 80, "stackedOn": 60 }, { "item": 81, "stackedOn": 60 }], "held": [] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "a second candidate that contends with one stacked earlier in the tick holds on it",
+      "input": {
+        "candidates": [
+          { "item": 80, "paths": ["a.ts"] },
+          { "item": 81, "paths": ["a.ts", "c.ts"] }
+        ],
+        "occupiedSet": [{ "item": 60, "label": "pr opened", "paths": ["a.ts"], "stackedOn": null, "stackable": true }],
+        "sharedFiles": [],
+        "threshold": 1,
+        "stacking": true
+      },
+      "expected": { "dispatch": [{ "item": 80, "stackedOn": 60 }], "held": [{ "item": 81, "blockers": [60, 80] }] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "a below-threshold candidate with stacking on dispatches unstacked",
+      "input": {
+        "candidates": [{ "item": 53, "paths": ["a.ts"] }],
+        "occupiedSet": [{ "item": 52, "label": "pr opened", "paths": ["a.ts", "b.ts"], "stackedOn": null, "stackable": true }],
+        "sharedFiles": [],
+        "threshold": 2,
+        "stacking": true
+      },
+      "expected": { "dispatch": [{ "item": 53, "stackedOn": null }], "held": [] }
     }
   ]
 }

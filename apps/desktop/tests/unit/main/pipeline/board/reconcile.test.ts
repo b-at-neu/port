@@ -208,7 +208,7 @@ describe('reconcileRepository — pass-through fields', () => {
 
   it('carries entry.config.concurrency onto RepositoryState (#106)', () => {
     const state = reconcileRepository({
-      entry: { ...entry(), config: { ...entry().config, concurrency: { sharedFiles: ['data/labels.json'], overlapThreshold: 3 } } },
+      entry: { ...entry(), config: { ...entry().config, concurrency: { sharedFiles: ['data/labels.json'], overlapThreshold: 3, stacking: true } } },
       pipelineFetch: fetchOf([]),
       itemsByNumberFetch: null,
       repoSessions: sessionsOf(),
@@ -216,7 +216,7 @@ describe('reconcileRepository — pass-through fields', () => {
       denials: denialsOf(),
     })
     if (!state.ok) throw new Error('unreachable')
-    expect(state.concurrency).toEqual({ sharedFiles: ['data/labels.json'], overlapThreshold: 3 })
+    expect(state.concurrency).toEqual({ sharedFiles: ['data/labels.json'], overlapThreshold: 3, stacking: true })
   })
 })
 

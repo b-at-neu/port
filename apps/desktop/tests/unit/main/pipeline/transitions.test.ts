@@ -39,6 +39,13 @@ describe('claim, rollback and error-reset', () => {
     expect(ok(at(stage, status), { kind: 'claim', stage }).ticket).toMatchObject({ stage, status: { kind: 'running' }, rev: 1 })
   })
 
+  it('an implement claim carrying stackedOn sets it, a claim without the field keeps it, and a review claim leaves it alone', () => {
+    expect(ok(at('implement', queued()), { kind: 'claim', stage: 'implement', stackedOn: 52 }).ticket.stackedOn).toBe(52)
+    expect(ok(at('implement', queued(), { stackedOn: 52 }), { kind: 'claim', stage: 'implement', stackedOn: null }).ticket.stackedOn).toBeNull()
+    expect(ok(at('implement', queued('retry'), { stackedOn: 52 }), { kind: 'claim', stage: 'implement' }).ticket.stackedOn).toBe(52)
+    expect(ok(at('review', queued(), { stackedOn: 52 }), { kind: 'claim', stage: 'review', stackedOn: 60 }).ticket.stackedOn).toBe(52)
+  })
+
   it.each(['rollback', 'error-reset'] as const)('%s returns a running ticket to a retry, and an implementation block too', (kind) => {
     expect(ok(at('review', running), { kind, stage: 'review' }).ticket.status).toEqual({ kind: 'queued', reason: 'retry', since: LATER })
     expect(ok(at('implement', { kind: 'blocked', on: [], reason: '' }), { kind, stage: 'implement' }).ticket.status).toMatchObject({ kind: 'queued', reason: 'retry' })

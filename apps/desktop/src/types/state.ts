@@ -174,7 +174,7 @@ export type RepositoryState =
       /** `entry.config.modules.approvalGate`, copied onto every item read so the ungated selection and `actionsFor` never need a second config read. */
       readonly approvalGate: boolean
       /** `entry.config.concurrency`, copied the same way `approvalGate` is, so `planTick`'s file-contention gate never needs a second config read. */
-      readonly concurrency: { readonly sharedFiles: readonly string[]; readonly overlapThreshold: number }
+      readonly concurrency: { readonly sharedFiles: readonly string[]; readonly overlapThreshold: number; readonly stacking: boolean }
       /** `entry.config.reviewCycleCap`, copied the same way `approvalGate` is, so `decisionsFor` never needs a second config read. */
       readonly reviewCycleCap: number
       /** `entry.config.ticketPrefix`, copied the same way, so every ticket key is built from the state it is shown with. */

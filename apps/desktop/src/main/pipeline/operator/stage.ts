@@ -19,7 +19,7 @@ type StageSubject = Pick<TickActionable, 'number' | 'kind' | 'agent' | 'stage'>
 
 interface ApplyStageClaimParams {
   readonly entry: ReadyEntry
-  readonly candidate: StageSubject
+  readonly candidate: StageSubject & Pick<TickActionable, 'stackedOn'>
   /** The dispatcher's own pre-launch re-read of this item. */
   readonly resolved: ResolvedItem
   readonly auditDir: string
@@ -90,7 +90,7 @@ function requestFor(entry: ReadyEntry, subject: StageSubject, event: StateEvent,
 /** Trigger → in-flight, from the dispatcher's own re-read so the claim never makes a second read. */
 export async function applyStageClaim(ctx: StateWriteContext, params: ApplyStageClaimParams): Promise<StageTransitionResult> {
   const { entry, candidate, resolved } = params
-  const event = ticketEventOf({ kind: 'claim' }, modeOfStage(candidate.agent, candidate.stage))
+  const event = ticketEventOf(candidate.agent === 'impl' ? { kind: 'claim', stackedOn: candidate.stackedOn } : { kind: 'claim' }, modeOfStage(candidate.agent, candidate.stage))
   if (event === null) return { kind: 'applied' }
   const ticket = ctx.stores.pipelineState.ticket(entry.id, { kind: candidate.kind, number: candidate.number })
   const outcome = await writeEvent(ctx, { request: requestFor(entry, candidate, event, ticket, resolved, null), repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, auditDir: params.auditDir })
