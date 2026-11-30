@@ -16,7 +16,7 @@ describe('a two-layer stack whose bottom merges', () => {
     const rig = await scenarioRig({ fs: await diskWith(lower, upper) })
     const store = rig.ctx.stores.pipelineState
 
-    await finishPipelineState(rig.ctx, readyEntry(), { merged: [101], closed: [] }, '/tmp/port-scenario-audit')
+    await finishPipelineState(rig.ctx, readyEntry(), { merged: [101], closed: [], closedPulls: [] }, '/tmp/port-scenario-audit')
     expect(store.ticket(SCENARIO_REPO, upperRef)).toMatchObject({ stackedOn: null, stackBaseOid: 'lower-tip', stage: 'review' })
 
     const restacked = store.ticket(SCENARIO_REPO, upperRef)

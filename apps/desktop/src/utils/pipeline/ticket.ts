@@ -115,6 +115,8 @@ export const ticketSchema = z.object({
   stackedOn: z.int().positive().nullable().default(null),
   /** The newest base head the board saw inside this pull request's history; the upstream of a `--onto` rebase while the base is stale. */
   stackBaseOid: z.string().nullable().default(null),
+  /** A closed lower branch's tip still in this branch's history; the next refresh rebases past it. */
+  stackDropOid: z.string().nullable().default(null),
   stage: stageSchema,
   status: statusSchema,
   autoPlan: z.boolean(),

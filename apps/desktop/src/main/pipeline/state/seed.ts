@@ -42,6 +42,7 @@ export function ticketOfDisplay(params: TicketOfDisplayParams): Ticket | null {
     autoPlan: false,
     stackedOn: null,
     stackBaseOid: null,
+    stackDropOid: null,
     reviewCycles: 0,
     runs: [],
     history: [],

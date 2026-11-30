@@ -7,7 +7,7 @@ import cases from './cases/stack.cases.json'
 
 interface Case {
   readonly name: string
-  readonly ticket: { readonly stackedOn: number | null; readonly stackBaseOid: string | null; readonly running: boolean }
+  readonly ticket: { readonly stackedOn: number | null; readonly stackBaseOid: string | null; readonly stackDropOid?: string; readonly running: boolean }
   readonly stackBase: StackBase | null
   readonly expected: StackDecision
 }
@@ -20,7 +20,7 @@ describe('stackRefreshOf', () => {
       number: 900,
       headRefOid: 'head',
       stackBase,
-      ticket: ticketAt('review', status, { stackedOn: ticket.stackedOn, stackBaseOid: ticket.stackBaseOid }),
+      ticket: ticketAt('review', status, { stackedOn: ticket.stackedOn, stackBaseOid: ticket.stackBaseOid, stackDropOid: ticket.stackDropOid ?? null }),
     })
     expect(stackRefreshOf(item)).toEqual(expected)
   })

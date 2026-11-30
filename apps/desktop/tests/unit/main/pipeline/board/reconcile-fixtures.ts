@@ -71,6 +71,7 @@ export function fetchOf(items: readonly PipelineItem[]): PipelineFetch {
     items,
     closed: [],
     merged: [],
+    closedPulls: [],
     queried: [],
     vocabulary: { verdict: 'verified', present: [], missing: [], problems: [], repoLabels: { ok: true, names: [] } },
     unavailable: [],

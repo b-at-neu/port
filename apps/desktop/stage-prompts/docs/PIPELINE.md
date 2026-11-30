@@ -378,7 +378,7 @@ Refresh is the one route for a stale branch: rebase it onto its base and force-p
 - **Automatic** — the cockpit's dispatch gate, its approved re-verify, and `review-agent`'s own mergeability exit all read `mergeable: CONFLICTING` and route the pull request to `<labels.refreshBranch>` instead of `<labels.needsRevision>`, leaving its stage label — and `<labels.approved>`, if present — in place. See "The `<labels.approved>` carve-out" under "Check evidence".
 - **Manual** — `refresh #N`, for any other reason a human wants a fresh push. Freeing a preview-deployment slot for a redeploy is one such reason, not the definition.
 
-A stacked pull request is also refreshed when its base branch's head is not in its own history, with the old base tip as the `--onto` upstream.
+A stacked pull request is also refreshed when its base branch's head is not in its own history, with the old base tip as the `--onto` upstream. When a lower pull request closes unmerged, port moves the ones above it onto its base and refreshes them with the closed branch's tip as the upstream.
 
 Both routes dispatch `revise-agent` in refresh mode (`revise-agent.md` → "Refresh mode"): fetch, rebase onto the base branch — resolving conflicts through the same **Rebase conflict protocol** (`RECOVERY.md`) as any other rebase — then force-push, skipping the push on a no-op rebase. Note that a refresh consumes no review cycle, since no review runs and nothing is counted.
 

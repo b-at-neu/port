@@ -33,6 +33,7 @@ const pullsHalf = (overrides: Partial<Extract<BoardPullsFetch, { ok: true }>> = 
   read: [],
   closed: [],
   merged: [],
+  closedPulls: [],
   unavailable: [],
   truncated: [],
   rateLimit: rate(3, 4985),

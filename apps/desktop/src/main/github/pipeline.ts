@@ -2,7 +2,7 @@
 // integration branch's check history, tracked pull requests by number, then the per-PR details.
 import type { GitHubReadContext } from '@/main/github/context'
 import type { DisplayVocabulary } from '@/utils/labels/display'
-import type { BoardPullsFetch, GitHubRepoRef, PipelineItem } from '@/types/github'
+import type { BoardPullsFetch, ClosedPull, GitHubRepoRef, PipelineItem } from '@/types/github'
 import type { TrackedRef } from '@/types/pipeline-state'
 import { applyItemDetails, mapPipelineItems, toIntegrationChecks } from '@/main/github/map'
 import { buildPullDetailsQuery, buildPullSweepQuery, buildTrackedPullsQuery } from '@/main/github/query'
@@ -35,6 +35,7 @@ export async function fetchBoardPulls(ctx: GitHubReadContext, params: FetchBoard
   let read: readonly PipelineItem[] = []
   let closed: readonly number[] = []
   let merged: readonly number[] = []
+  let closedPulls: readonly ClosedPull[] = []
   let rateLimit = sweep.rateLimit
   if (tracked !== null) {
     const selected = selectTracked(swept, tracked)
@@ -44,6 +45,7 @@ export async function fetchBoardPulls(ctx: GitHubReadContext, params: FetchBoard
     read = byNumber.items
     closed = byNumber.closed
     merged = byNumber.merged
+    closedPulls = byNumber.closedPulls
     rateLimit = byNumber.rateLimit
   }
 
@@ -62,6 +64,7 @@ export async function fetchBoardPulls(ctx: GitHubReadContext, params: FetchBoard
     read: applied.slice(swept.length),
     closed,
     merged,
+    closedPulls,
     unavailable: sweep.unavailable,
     truncated: sweep.truncated,
     rateLimit: detailed.rateLimit,

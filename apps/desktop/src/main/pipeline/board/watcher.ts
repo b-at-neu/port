@@ -245,7 +245,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
       const startedAt = now().toISOString()
       outcome = await ctx.live.engine.refreshGithub({ repoId: entry.id, repo: repoRefOf(entry), vocabulary: entry.config.displayVocabulary, integration: entry.config.branches.integration, tracked: store.tracked(entry.id) })
       precheck.settled(entry.id, startedAt, outcome.ok)
-      if (outcome.closed !== undefined && outcome.closed.length > 0) await finishPipelineState(ctx, entry, { closed: outcome.closed, merged: outcome.merged ?? [] }, ctx.paths.userData)
+      if (outcome.closed !== undefined && outcome.closed.length > 0) await finishPipelineState(ctx, entry, { closed: outcome.closed, merged: outcome.merged ?? [], closedPulls: outcome.closedPulls ?? [] }, ctx.paths.userData)
     }
     const current = ensureHealth(entry.id)
     const previous = current[kind]

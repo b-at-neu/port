@@ -173,6 +173,21 @@ export interface RerunAuditEntry {
   readonly failure: string | null
 }
 
+/** One pull-request base change after the pull request below it closed unmerged, written once per attempt. */
+export interface RetargetAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'observe-stack-retarget'
+  readonly number: number
+  readonly base: string
+  /** The closed pull request the stack moved off. */
+  readonly closed: number
+  readonly call: readonly string[] | null
+  readonly result: 'applied' | 'failed'
+  readonly failure: string | null
+}
+
 export interface RerunContext {
   readonly repo: string
   readonly repoId: RepoId
@@ -188,13 +203,17 @@ export interface AllowWriteContext {
 
 export type AllowWriteResult = { readonly ok: true; readonly number: number; readonly url: string } | { readonly ok: false; readonly step: 'commit' | 'pr'; readonly message: string }
 
-export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry
+export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry
 
 const RELEASE_ACTIONS: readonly string[] = ['release-bump', 'release-pr', 'release-publish', 'release-hook']
 
-// The worktree, release, allow and re-run actions are the only `action` values `LabelAuditEntry` never takes.
+// The worktree, release, allow, re-run and retarget actions are the only `action` values `LabelAuditEntry` never takes.
 export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
-  return entry.action !== 'worktree-reclaim' && entry.action !== 'worktree-purge' && entry.action !== 'allow-propose' && entry.action !== 'observe-rerun-checks' && !RELEASE_ACTIONS.includes(entry.action)
+  return entry.action !== 'worktree-reclaim' && entry.action !== 'worktree-purge' && entry.action !== 'allow-propose' && entry.action !== 'observe-rerun-checks' && entry.action !== 'observe-stack-retarget' && !RELEASE_ACTIONS.includes(entry.action)
+}
+
+export function isRetargetAuditEntry(entry: AuditEntry): entry is RetargetAuditEntry {
+  return entry.action === 'observe-stack-retarget'
 }
 
 export function isRerunAuditEntry(entry: AuditEntry): entry is RerunAuditEntry {

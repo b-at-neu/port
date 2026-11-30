@@ -65,6 +65,30 @@
       "ticket": { "stackedOn": 1, "stackBaseOid": null, "running": false },
       "stackBase": { "oid": "new", "status": "DIVERGED" },
       "expected": { "kind": "refresh", "upstream": null }
+    },
+    {
+      "name": "pending drop with the base still ahead: refresh from the drop oid",
+      "ticket": { "stackedOn": null, "stackBaseOid": null, "stackDropOid": "closed-tip", "running": false },
+      "stackBase": { "oid": "new", "status": "AHEAD" },
+      "expected": { "kind": "refresh", "upstream": "closed-tip" }
+    },
+    {
+      "name": "pending drop on a stacked ticket with a newer base: refresh, never record",
+      "ticket": { "stackedOn": 1, "stackBaseOid": "old", "stackDropOid": "closed-tip", "running": false },
+      "stackBase": { "oid": "new", "status": "AHEAD" },
+      "expected": { "kind": "refresh", "upstream": "closed-tip" }
+    },
+    {
+      "name": "pending drop while a stage is running: left alone",
+      "ticket": { "stackedOn": 1, "stackBaseOid": "old", "stackDropOid": "closed-tip", "running": true },
+      "stackBase": { "oid": "new", "status": "AHEAD" },
+      "expected": { "kind": "none" }
+    },
+    {
+      "name": "pending drop with no base fact: nothing to act on",
+      "ticket": { "stackedOn": 1, "stackBaseOid": "old", "stackDropOid": "closed-tip", "running": false },
+      "stackBase": null,
+      "expected": { "kind": "none" }
     }
   ]
 }
