@@ -104,6 +104,7 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'board-attention', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: 'text=Normalize currency rounding' } },
   { name: 'board-linear-setup', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: "text=isn't set up for port" } },
   { name: 'settings-repo-problem', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-legacy-site', container: '#app', ready: '[role="alert"]' } },
+  { name: 'settings-repo-tickets-no-key', scenario: 'failing', target: { hash: '#/settings/repositories/fixture-acme-widgets?tab=tickets', container: '#app', ready: 'text=Linear API key' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
 ]
 
@@ -147,6 +148,10 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'denials-actor', hash: '#/settings/repositories/fixture-acme-widgets?tab=denials&denialsGroup=actor', ready: '[data-slot="denial-actor-row"]' },
       { name: 'denials-empty', hash: '#/settings/repositories/fixture-acme-gadgets?tab=denials', ready: 'text=No denial log yet' },
       { name: 'mis-resolved', hash: '#/settings/repositories/fixture-acme-gadgets', ready: '[data-slot="label-verdict"]' },
+      { name: 'tickets', hash: '#/settings/repositories/fixture-acme-widgets?tab=tickets&team=ENG', ready: 'text=Pull request automations' },
+      { name: 'tickets-failed', hash: '#/settings/repositories/fixture-acme-gadgets?tab=tickets&team=GAD', ready: 'text=Create missing' },
+      { name: 'tickets-create', hash: '#/settings/repositories/fixture-acme-gadgets?tab=tickets&team=GAD', click: 'button:has-text("Create missing")', ready: 'text=Create 1 state and 1 label on team GAD?' },
+      { name: 'tickets-connect', hash: '#/settings/repositories/fixture-acme-widgets?tab=tickets&team=ENG', click: 'button:has-text("Open config PR")', ready: 'text=Switch acme/widgets to Linear team ENG?' },
     ],
   },
   history: {

@@ -28,13 +28,15 @@ export interface SettingsSearch {
   readonly number?: number | null
 }
 
-type RepoTab = 'overview' | 'worktrees' | 'denials'
+export type RepoTab = 'overview' | 'worktrees' | 'denials' | 'tickets'
 export type DenialsGroup = 'command' | 'actor'
 
 export interface RepoSearch {
   readonly tab?: RepoTab
   /** The Denials tab's own tabs-in-tab, persisted so a reload keeps the chosen grouping. Irrelevant outside `tab=denials`, but harmless to carry. TanStack Router's search params are typed across the whole route tree, so two routes sharing a key must share its type. */
   readonly denialsGroup?: DenialsGroup
+  /** The Tickets tab's chosen Linear team key, kept in the URL so a reload keeps it. */
+  readonly team?: string | null
 }
 
 export interface HistorySearch {
