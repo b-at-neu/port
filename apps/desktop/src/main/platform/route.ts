@@ -8,3 +8,5 @@ export const resolveCommand: PlatformRoute['resolveCommand'] = async (command, a
 }
 
 export const githubClient: PlatformRoute['githubClient'] = (real) => real
+
+export const linearTransport: PlatformRoute['linearTransport'] = (real) => real
