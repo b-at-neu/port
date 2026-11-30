@@ -48,7 +48,7 @@ jobs:
         if: >-
           github.event.action != 'labeled' ||
           (github.event.label.name == 'approved' &&
-           contains(github.event.pull_request.labels.*.name, 'claude'))
+           contains(github.event.pull_request.labels.*.name, 'port'))
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event_name == 'workflow_dispatch' && inputs.pr || github.event.pull_request.number }}
