@@ -1,0 +1,115 @@
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { createRoutedTracker } from '@/main/app/tracker'
+import type { LinearTracker } from '@/main/linear/tracker'
+import type { Repos } from '@/main/repos'
+import type { ItemsByNumberFetch } from '@/types/github'
+import type { Tracker } from '@/types/tracker'
+import type { RepoId } from '@/utils/repos'
+import { createFakePlatform } from '../../../support/fake-platform'
+import { repoConfig } from '../../../support/repo-config'
+
+const fetchedAt = '2026-01-01T00:00:00.000Z'
+const resolved = (kind: 'issue' | 'pull-request', number: number): ItemsByNumberFetch => ({
+  ok: true,
+  resolved: [{ number, kind, state: 'OPEN', mergedAt: null, closedAt: null, title: 't', url: 'u', labels: [], assignees: [], headRefName: null, author: null }],
+  unavailable: [],
+  fetchedAt,
+})
+
+function reposWith(tracker: 'linear' | 'github' | null): Repos {
+  const repositories = tracker === null ? [] : [{ id: 'r' as RepoId, path: '/repo', displayName: 'o/a', status: 'ready' as const, config: repoConfig({ tracker }), diagnostics: [] }]
+  return { list: () => Promise.resolve({ ok: true, repositories }) } as unknown as Repos
+}
+
+function setup(tracker: 'linear' | 'github' | null) {
+  const calls: string[] = []
+  const github = {
+    readItemsByNumber: (params) => {
+      calls.push(`github:${params.refs.map((ref) => ref.kind).join(',')}`)
+      return Promise.resolve(resolved('pull-request', 9))
+    },
+    postComment: () => {
+      calls.push('github:postComment')
+      return Promise.resolve({ kind: 'no-op' as const })
+    },
+    mirrorIssue: () => {
+      calls.push('github:mirrorIssue')
+      return Promise.resolve({ kind: 'no-op' as const })
+    },
+  } as Partial<Tracker> as Tracker
+  const linear = {
+    readItemsByNumber: (_subject, params) => {
+      calls.push(`linear:${params.refs.map((ref) => ref.kind).join(',')}`)
+      return Promise.resolve(resolved('issue', 7))
+    },
+    postComment: () => {
+      calls.push('linear:postComment')
+      return Promise.resolve({ kind: 'applied' as const, argv: ['linear', 'commentCreate', 'ENG-7'] })
+    },
+    mirrorIssue: () => {
+      calls.push('linear:mirrorIssue')
+      return Promise.resolve({ kind: 'no-op' as const })
+    },
+  } as Partial<LinearTracker> as LinearTracker
+  const platform = { ...createFakePlatform(), git: () => Promise.resolve({ ok: true as const, stdout: '.git\n', stderr: '' }) }
+  const router = createRoutedTracker(platform, { github, linear, repos: reposWith(tracker) })
+  return { router, calls }
+}
+
+const repo = { owner: 'o', name: 'a' }
+const comment = (kind: 'issue' | 'pull-request', auditDir: string) => ({ request: { repoId: 'r' as RepoId, repo: 'o/a', kind, number: 7, body: 'hello', action: 'test', scratchDir: auditDir }, repoRoot: '/repo', auditDir })
+
+describe('createRoutedTracker', () => {
+  it('sends everything to GitHub for a GitHub repository', async () => {
+    const { router, calls } = setup('github')
+    await router.readItemsByNumber({ repo, refs: [{ kind: 'issue', number: 7 }] })
+    expect(calls).toEqual(['github:issue'])
+  })
+
+  it('falls back to GitHub for a repository it does not know', async () => {
+    const { router, calls } = setup(null)
+    await router.readItemsByNumber({ repo, refs: [{ kind: 'issue', number: 7 }] })
+    expect(calls).toEqual(['github:issue'])
+  })
+
+  it('splits a mixed read by kind and merges both sides', async () => {
+    const { router, calls } = setup('linear')
+    const read = await router.readItemsByNumber({ repo, refs: [{ kind: 'issue', number: 7 }, { kind: 'pull-request', number: 9 }] })
+    expect(calls.sort()).toEqual(['github:pull-request', 'linear:issue'])
+    expect(read.ok && read.resolved.map((item) => item.number)).toEqual([7, 9])
+  })
+
+  it('does not call GitHub for an issue-only read', async () => {
+    const { router, calls } = setup('linear')
+    await router.readItemsByNumber({ repo, refs: [{ kind: 'issue', number: 7 }] })
+    expect(calls).toEqual(['linear:issue'])
+  })
+
+  it('fails the whole read when one side fails', async () => {
+    const failing = createRoutedTracker(createFakePlatform(), {
+      github: { readItemsByNumber: () => Promise.resolve({ ok: false, kind: 'network', message: 'down', fetchedAt }) } as Partial<Tracker> as Tracker,
+      linear: { readItemsByNumber: () => Promise.resolve(resolved('issue', 7)) } as Partial<LinearTracker> as LinearTracker,
+      repos: reposWith('linear'),
+    })
+    expect(await failing.readItemsByNumber({ repo, refs: [{ kind: 'issue', number: 7 }, { kind: 'pull-request', number: 9 }] })).toMatchObject({ ok: false, kind: 'network' })
+  })
+
+  it('runs a Linear write and leaves one audit entry', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'port-router-'))
+    const { router, calls } = setup('linear')
+    expect(await router.postComment(comment('issue', dir))).toEqual({ kind: 'applied', argv: ['linear', 'commentCreate', 'ENG-7'] })
+    expect(calls).toEqual(['linear:postComment'])
+    const lines = readFileSync(join(dir, 'writes.jsonl'), 'utf8').trim().split('\n')
+    expect(lines).toHaveLength(1)
+    expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({ repo: 'o/a', kind: 'issue', number: 7, call: ['linear', 'commentCreate', 'ENG-7'], commentBytes: 5 })
+  })
+
+  it('sends a pull-request comment to GitHub even on a Linear repository', async () => {
+    const { router, calls } = setup('linear')
+    await router.postComment(comment('pull-request', tmpdir()))
+    expect(calls).toEqual(['github:postComment'])
+  })
+})

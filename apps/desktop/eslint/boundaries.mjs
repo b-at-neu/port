@@ -162,9 +162,19 @@ export const RESTRICTIONS = [
     patterns: [{ group: ['@/main/github/tracker/*'], message: 'Issue queries stay inside main/github/tracker/ — read through ctx.tracker.' }],
   },
   {
+    id: 'linear-tracker-internal',
+    except: ['src/main/linear/tracker/**'],
+    patterns: [{ group: ['@/main/linear/tracker/*'], message: 'Linear issue queries stay inside main/linear/tracker/ — read through ctx.tracker.' }],
+  },
+  {
     id: 'tracker-root',
     except: ['src/main/github/**', 'src/main/app/context.ts', 'src/main/worker/engine.ts'],
     paths: [{ name: '@/main/github/tracker', message: 'Only the composition roots build a tracker — take it from ctx.tracker, and its types from @/types/tracker.' }],
+  },
+  {
+    id: 'linear-tracker-root',
+    except: ['src/main/linear/**', 'src/main/app/context.ts', 'src/main/app/tracker.ts'],
+    paths: [{ name: '@/main/linear/tracker', message: 'Only the composition roots build a Linear tracker — take the tracker from ctx.tracker.' }],
   },
   {
     id: 'run-command',
