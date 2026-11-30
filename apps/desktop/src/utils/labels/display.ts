@@ -125,6 +125,12 @@ export function resolveDisplayVocabulary(input: DisplayVocabularyInput): Display
   return { labels: resolved, problems }
 }
 
+/** Re-cases a vocabulary for a tracker; only default names move, so a repository already on Linear is unchanged. */
+export function withTrackerDefaults(vocabulary: DisplayVocabulary, tracker: TrackerVendor): DisplayVocabulary {
+  if (tracker !== 'linear') return vocabulary
+  return { ...vocabulary, labels: vocabulary.labels.map((label) => (label.source === 'default' ? { ...label, name: capitalised(label.name) } : label)) }
+}
+
 /** The mirror writes the seven display labels on every repository. */
 export interface MirrorVocabulary {
   readonly kind: 'display'

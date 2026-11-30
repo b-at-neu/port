@@ -1,3 +1,4 @@
+import type { DisplayKey } from '@/utils/labels/display'
 import type { ResolvedRepoConfig } from '@/utils/repos'
 
 export type LinearFailureKind = 'unauthenticated' | 'forbidden' | 'rate-limited' | 'unparseable' | 'graphql' | 'network' | 'timeout' | 'output-too-large'
@@ -56,6 +57,32 @@ export type LinearSetupResult = { readonly team: string; readonly checkedAt: str
   | { readonly kind: 'failed'; readonly problems: readonly LinearSetupProblem[]; readonly warnings: readonly LinearSetupWarning[] }
   | { readonly kind: 'unavailable'; readonly message: string }
 )
+
+/** `kind` is the client's failure kind, never one that carries a key. */
+export interface LinearReplyFailure {
+  readonly ok: false
+  readonly kind: string
+  readonly message: string
+}
+
+export type LinearTeamList = { readonly ok: true; readonly teams: readonly { readonly id: string; readonly key: string; readonly name: string }[]; readonly complete: boolean } | LinearReplyFailure
+
+/** One state or label a setup check found missing and the app may add. */
+export interface Creatable {
+  readonly kind: 'state' | 'label'
+  readonly key: DisplayKey
+  readonly name: string
+  readonly color: string
+}
+
+export type LinearCreateReply =
+  | { readonly ok: true; readonly created: readonly string[]; readonly failure: { readonly name: string; readonly kind: string; readonly message: string } | null; readonly result: LinearSetupResult }
+  | LinearReplyFailure
+
+export type LinearConnectResult =
+  | { readonly kind: 'proposed' | 'already-proposed'; readonly number: number; readonly url: string }
+  | { readonly kind: 'already-connected'; readonly integration: string }
+  | { readonly kind: 'failed'; readonly step: 'read' | 'commit' | 'pr'; readonly message: string }
 
 export interface LinearSetupGate {
   /** `null` means the repository doesn't use Linear. */
