@@ -129,6 +129,7 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
   - `repos` imports `platform`, `repos`.
   - `github` imports `platform`, `repos`, `github`.
   - `sessions` imports `platform`, `repos`, `sessions`.
+  - `linear` imports `platform`, `linear`.
   - `pipeline` imports `platform`, `repos`, `github`, `sessions`, `pipeline`.
   - `dispatch` imports everything `pipeline` does, plus `dispatch`.
   - `worker` imports everything `pipeline` does, plus `worker`.
@@ -177,6 +178,7 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
 - Labels are a display mirror written after the ticket record commits; no decision reads one.
 - Only the write adapter writes to GitHub, and never runs merge, close, `--delete-branch` or ready.
 - The GitHub token stays in main-process memory.
+- The Linear API key is encrypted at rest, read only in `main/linear/`, and never in config, a log line, an error or an IPC reply.
 - Main holds exactly one clock.
 - A stall is a report, never proof, and is suppressed when its evidence is older than one poll plus grace.
 - The renderer never sets HTML from text, and links are `http(s)` only.

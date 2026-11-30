@@ -33,15 +33,16 @@ export const LAYERS = {
   repos: ['platform', 'repos'],
   github: ['platform', 'repos', 'github'],
   sessions: ['platform', 'repos', 'sessions'],
+  linear: ['platform', 'linear'],
   pipeline: ['platform', 'repos', 'github', 'sessions', 'pipeline'],
   dispatch: ['platform', 'repos', 'github', 'sessions', 'pipeline', 'dispatch'],
   worker: ['platform', 'repos', 'github', 'sessions', 'pipeline', 'worker'],
   // `app` is listed so the carve-out below can name the three modules features may take from it.
-  features: ['platform', 'repos', 'github', 'sessions', 'pipeline', 'dispatch', 'features', 'app'],
+  features: ['platform', 'repos', 'github', 'sessions', 'linear', 'pipeline', 'dispatch', 'features', 'app'],
 }
 
 const MAIN_DIRS = [...Object.keys(LAYERS), 'app']
-const LAYER_MESSAGE = `Layer order is platform, repos, then github and sessions, then pipeline, then dispatch or worker, then features; only app/ composes all of them (ENGINEERING §9).`
+const LAYER_MESSAGE = `Layer order is platform, repos, then github, sessions and linear, then pipeline, then dispatch or worker, then features; only app/ composes all of them (ENGINEERING §9).`
 const FEATURES_PATTERNS = [
   { regex: '^@/main/app(?:/(?!(?:define|schemas|context)$).*)?$', message: 'features/ imports from app/ only define, schemas and context.' },
   { regex: '^@/main/platform/(?!(?:paths|json-store)$)', message: 'features/ reaches platform through ctx; only platform/paths and platform/json-store are importable.' },
@@ -77,6 +78,7 @@ const pageRestriction = (page) => ({
 const INVOKE_MESSAGE = 'Only renderer/data/ calls invoke — read with useIpcQuery, write with useAction or useActionMutation.'
 const GH_WRITE_NAME = '^ghWrite$'
 const GITHUB_HTTP_NAME = '^github(?:Http|Conditional|Public)$'
+const LINEAR_NAME = '^(?:linearHttp|secrets)$'
 
 const memberSyntax = (name, message) => [
   { selector: `MemberExpression[property.name=/${name}/]`, message },
@@ -95,6 +97,11 @@ export const RESTRICTIONS = [
     id: 'github-http-member',
     except: ['src/main/github/**', 'src/main/platform/**', 'src/main/worker/engine.ts'],
     syntax: memberSyntax(GITHUB_HTTP_NAME, 'GitHub reads go through the tracker in `github/`; take a narrow ctx instead.'),
+  },
+  {
+    id: 'linear-member',
+    except: ['src/main/linear/**', 'src/main/platform/**', 'src/main/features/linear/**'],
+    syntax: memberSyntax(LINEAR_NAME, 'Linear and stored secrets are reached only through main/linear/.'),
   },
   {
     id: 'child-process',
@@ -145,6 +152,11 @@ export const RESTRICTIONS = [
     paths: [{ name: '@/main/platform/github-http', importNames: ['githubHttp', 'githubConditional', 'githubPublic'], message: 'Only main/github/ reads GitHub over HTTP.' }],
   },
   {
+    id: 'linear-http',
+    except: ['src/main/platform/index.ts'],
+    paths: [{ name: '@/main/platform/linear-http', importNames: ['linearHttp'], message: 'Only main/platform/index.ts imports the Linear transport; reach it through ctx.' }],
+  },
+  {
     id: 'tracker-internal',
     except: ['src/main/github/tracker/**'],
     patterns: [{ group: ['@/main/github/tracker/*'], message: 'Issue queries stay inside main/github/tracker/ — read through ctx.tracker.' }],
@@ -166,8 +178,8 @@ export const RESTRICTIONS = [
   },
   {
     id: 'fetch',
-    except: ['src/main/platform/github-http.ts'],
-    globals: [{ name: 'fetch', message: 'Only main/platform/github-http.ts reaches the network.' }],
+    except: ['src/main/platform/github-http.ts', 'src/main/platform/linear-http.ts'],
+    globals: [{ name: 'fetch', message: 'Only main/platform/github-http.ts and linear-http.ts reach the network.' }],
   },
   {
     id: 'global-syntax',
@@ -306,7 +318,7 @@ export function layerViolations(file, spec) {
 /** Whether the restriction `id` applies to `file`. */
 export const restrictionApplies = (id, file) => applies(RESTRICTIONS.find((r) => r.id === id), file)
 
-const MEMBER_RULES = { 'gh-write': GH_WRITE_NAME, 'github-http-member': GITHUB_HTTP_NAME }
+const MEMBER_RULES = { 'gh-write': GH_WRITE_NAME, 'github-http-member': GITHUB_HTTP_NAME, 'linear-member': LINEAR_NAME }
 
 /** Whether the member rule `rule` flags a property named `name`. */
 export const memberFlagged = (rule, name) => new RegExp(MEMBER_RULES[rule]).test(name)
@@ -318,6 +330,10 @@ export const LAYER_CASES = [
   { file: 'src/main/github/x.ts', spec: '@/main/sessions/locate', allowed: false },
   { file: 'src/main/platform/x.ts', spec: '@/main/repos', allowed: false },
   { file: 'src/main/repos/x.ts', spec: '@/main/platform/paths', allowed: true },
+  { file: 'src/main/linear/x.ts', spec: '@/main/platform/paths', allowed: true },
+  { file: 'src/main/linear/x.ts', spec: '@/main/github/x', allowed: false },
+  { file: 'src/main/features/x.ts', spec: '@/main/linear/client', allowed: true },
+  { file: 'src/main/pipeline/x.ts', spec: '@/main/linear/client', allowed: false },
   { file: 'src/main/pipeline/x.ts', spec: '@/main/github/tracker', allowed: true },
   { file: 'src/main/pipeline/x.ts', spec: '@/main/dispatch/context', allowed: false },
   { file: 'src/main/dispatch/x.ts', spec: '@/main/pipeline/context', allowed: true },
@@ -350,6 +366,9 @@ export const MEMBER_CASES = [
   { name: 'githubPublic', rule: 'github-http-member', flagged: true },
   { name: 'github', rule: 'github-http-member', flagged: false },
   { name: 'githubTracker', rule: 'github-http-member', flagged: false },
+  { name: 'linearHttp', rule: 'linear-member', flagged: true },
+  { name: 'secrets', rule: 'linear-member', flagged: true },
+  { name: 'linear', rule: 'linear-member', flagged: false },
 ]
 
 /** One config block per distinct set of restrictions, each listing its files by exact path. */

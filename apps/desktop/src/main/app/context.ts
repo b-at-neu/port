@@ -21,6 +21,7 @@ import type { StateEngine } from '@/main/pipeline/context'
 import { createGithubTracker, type Tracker } from '@/main/github/tracker'
 import { createPlatform, type Platform } from '@/main/platform'
 import { nativeNotify } from '@/main/platform/notify'
+import { electronCipher } from '@/main/platform/safe-storage'
 import { createRepos, type Repos } from '@/main/repos'
 import { createPipelineWatcher } from '@/main/pipeline/board/watcher'
 import { createHostedStore } from '@/main/sessions/hosting/store'
@@ -93,6 +94,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     info: () => ({ app: app.getVersion(), electron: process.versions.electron, node: process.versions.node, chromium: process.versions.chrome, commit: __PORT_BUILD_COMMIT__ }),
     dialogs: { chooseDirectory, chooseFolder, chooseSavePath },
     notify: nativeNotify,
+    cipher: electronCipher,
     updates: {
       isPackaged: app.isPackaged,
       installHost: { platform: process.platform, arch: process.arch, appImage: process.env['APPIMAGE'], arm64Translation: app.runningUnderARM64Translation },

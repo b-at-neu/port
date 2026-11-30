@@ -1,3 +1,4 @@
+import type { LinearTransport } from '@/types/linear'
 import type { FileDownload, InstallTargetInput, NativeUpdater } from '@/types/update'
 
 export type ClaudeOptions =Omit<RunCommandOptions, 'whichEnv' | 'platform'>
@@ -225,6 +226,7 @@ export type ResolvedCommand = { readonly ok: true; readonly path: string; readon
 export interface PlatformRoute {
   resolveCommand(command: KnownCommand, args: readonly string[], options: RunCommandOptions): Promise<ResolvedCommand>
   githubClient(real: GitHubClient, run: (command: KnownCommand, args: readonly string[]) => Promise<CommandResult>): GitHubClient
+  linearTransport(real: LinearTransport): LinearTransport
 }
 
 export type WhichResult =
