@@ -4,7 +4,7 @@
       "source": {
         "source": "github",
         "repo": "b-at-neu/port",
-        "ref": "v1.6.0"
+        "ref": "main"
       },
       "autoUpdate": true
     }
