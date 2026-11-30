@@ -189,9 +189,8 @@ function stackBaseObservations(items: readonly ReconciledItem[], viewer: string)
   return out
 }
 
-/** Every pull request reading `MERGEABLE` clears its refresh memo, so a later conflict refreshes
- *  again rather than reading as a same-SHA repeat of a resolved one. A stale stacked one reads
- *  `MERGEABLE` too, and clearing its memo would let a refresh that pushes nothing loop. */
+/** A `MERGEABLE` pull request clears its refresh memo so a later conflict refreshes again; a stale stacked one keeps
+ *  it, or a refresh that pushes nothing would loop. */
 function clearResolvedRefreshMemos(items: readonly ReconciledItem[], repoId: RepoId, refreshMemo: RefreshMemo): void {
   for (const item of items) {
     if (item.kind !== 'pull-request' || item.mergeable !== 'MERGEABLE' || stackRefreshOf(item).kind === 'refresh') continue

@@ -1,0 +1,70 @@
+{
+  "cases": [
+    {
+      "name": "base moved, review queued: refresh with the recorded upstream",
+      "ticket": { "stackedOn": 1, "stackBaseOid": "old", "running": false },
+      "stackBase": { "oid": "new", "status": "DIVERGED" },
+      "expected": { "kind": "refresh", "upstream": "old" }
+    },
+    {
+      "name": "head behind the base counts as moved",
+      "ticket": { "stackedOn": 1, "stackBaseOid": "old", "running": false },
+      "stackBase": { "oid": "new", "status": "BEHIND" },
+      "expected": { "kind": "refresh", "upstream": "old" }
+    },
+    {
+      "name": "base unchanged: nothing to do",
+      "ticket": { "stackedOn": 1, "stackBaseOid": "same", "running": false },
+      "stackBase": { "oid": "same", "status": "AHEAD" },
+      "expected": { "kind": "none" }
+    },
+    {
+      "name": "base advanced but contained: record the new oid",
+      "ticket": { "stackedOn": 1, "stackBaseOid": "old", "running": false },
+      "stackBase": { "oid": "new", "status": "AHEAD" },
+      "expected": { "kind": "record", "oid": "new" }
+    },
+    {
+      "name": "first sight of a contained base records it",
+      "ticket": { "stackedOn": 1, "stackBaseOid": null, "running": false },
+      "stackBase": { "oid": "first", "status": "IDENTICAL" },
+      "expected": { "kind": "record", "oid": "first" }
+    },
+    {
+      "name": "merged and retargeted: stackedOn cleared, oid kept, base diverged",
+      "ticket": { "stackedOn": null, "stackBaseOid": "lower-tip", "running": false },
+      "stackBase": { "oid": "integration-tip", "status": "DIVERGED" },
+      "expected": { "kind": "refresh", "upstream": "lower-tip" }
+    },
+    {
+      "name": "after the refresh nothing is recorded for an unstacked pull request",
+      "ticket": { "stackedOn": null, "stackBaseOid": "lower-tip", "running": false },
+      "stackBase": { "oid": "integration-tip", "status": "AHEAD" },
+      "expected": { "kind": "none" }
+    },
+    {
+      "name": "base deleted or not retargeted yet: no action",
+      "ticket": { "stackedOn": 1, "stackBaseOid": "old", "running": false },
+      "stackBase": null,
+      "expected": { "kind": "none" }
+    },
+    {
+      "name": "unstacked pull request that is stale: mergeable rule only",
+      "ticket": { "stackedOn": null, "stackBaseOid": null, "running": false },
+      "stackBase": { "oid": "new", "status": "DIVERGED" },
+      "expected": { "kind": "none" }
+    },
+    {
+      "name": "stale but a stage is running: left alone",
+      "ticket": { "stackedOn": 1, "stackBaseOid": "old", "running": true },
+      "stackBase": { "oid": "new", "status": "DIVERGED" },
+      "expected": { "kind": "none" }
+    },
+    {
+      "name": "stale with no recorded upstream: refresh falls back to a plain rebase",
+      "ticket": { "stackedOn": 1, "stackBaseOid": null, "running": false },
+      "stackBase": { "oid": "new", "status": "DIVERGED" },
+      "expected": { "kind": "refresh", "upstream": null }
+    }
+  ]
+}

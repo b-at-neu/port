@@ -149,6 +149,29 @@ describe('merged', () => {
   })
 })
 
+describe('stack bookkeeping', () => {
+  it('stack-base sets the oid without a history row, and the same oid changes nothing', () => {
+    const ticket = at('review', queued(), { stackedOn: 1, ...pr() })
+    const set = ok(ticket, { kind: 'stack-base', oid: 'tip' })
+    expect(set).toMatchObject({ changed: true, ticket: { stackBaseOid: 'tip', rev: ticket.rev + 1, history: ticket.history } })
+    expect(ok(set.ticket, { kind: 'stack-base', oid: 'tip' })).toMatchObject({ changed: false })
+  })
+
+  it('restacked sets stackedOn, writes a row and leaves the stage alone', () => {
+    const ticket = at('review', queued(), { stackedOn: 1, ...pr() })
+    const moved = ok(ticket, { kind: 'restacked', stackedOn: null })
+    expect(moved.ticket).toMatchObject({ stackedOn: null, stage: 'review', status: queued() })
+    expect(moved.ticket.history).toHaveLength(1)
+    expect(ok(moved.ticket, { kind: 'restacked', stackedOn: null })).toMatchObject({ changed: false })
+  })
+
+  it('a clean refresh clears the recorded oid only once the ticket is no longer stacked', () => {
+    const refreshed = handback('refresh', 'refreshed', 'clean')
+    expect(ok(at('refresh', running, { stackedOn: null, stackBaseOid: 'tip', ...pr() }), refreshed).ticket.stackBaseOid).toBeNull()
+    expect(ok(at('refresh', running, { stackedOn: 1, stackBaseOid: 'tip', ...pr() }), refreshed).ticket.stackBaseOid).toBe('tip')
+  })
+})
+
 describe('what a commit records', () => {
   it('bumps rev and appends one event with the stage and the status', () => {
     const { ticket } = ok(at('implement', running), handback('implement', 'pr-opened', '9', 9))
