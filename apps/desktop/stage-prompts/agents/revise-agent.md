@@ -86,6 +86,8 @@ gh pr view $INPUT --repo <repo> --json title,headRefName,baseRefName
 
 If that fails it is an issue number: `gh pr list --repo <repo> --search "closes #$INPUT" --json number,title,headRefName,baseRefName`. If none is found, stop and report: "No open pull request found linked to issue #$INPUT. Nothing was changed."
 
+**The ticket key.** `<key>` is the key on the first `Closes <key>` line of the pull request body — `#761` on a GitHub repository, `ENG-12` on a Linear one. Read it once from `gh pr view <pr-number> --repo <repo> --json body`; it names the ticket in every commit subject and `--issue` argument below, and the `closes` search above is case-insensitive.
+
 The mode comes from your prompt: when it says "refresh mode", skip everything below and follow **Refresh mode** at the end of this file; otherwise follow the Work steps. port has already moved the pull request's label; you never touch one.
 
 ## Work
@@ -111,7 +113,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
    **Operator-request mode.** When the newest `## Changes requested` comment is the newest of the three — the cockpit's `revise #N` route off an approved pull request — the work item is that comment's request text, applied **exactly**, and nothing beyond it:
 
    - **Skip step 3 entirely** (there is no findings list) **and skip step 6 entirely** (there are no threads to resolve).
-   - **Commit subject:** `#<issue> address requested changes`.
+   - **Commit subject:** `<key> address requested changes`.
    - **No-op case:** if the requested change is already present at head, follow step 5's existing no-op path (`git status --porcelain` empty → skip the commit and push, report `no new commit (already present)`).
    - **Two readings, no safe default.** If the request admits two reasonable but different implementations, do not guess: emit `BLOCKED:` naming both readings and the decision needed, leaving the session open for the relay loop to pick up the operator's answer — the same shape any other blocker uses.
 
@@ -172,20 +174,20 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
 
    ```bash
    # Write .temp/commit-msg.txt (Write tool), then:
-   <artifacts> check commit .temp/commit-msg.txt --issue <issue-number>
+   <artifacts> check commit .temp/commit-msg.txt --issue <key>
    git add -A
    git commit -F .temp/commit-msg.txt
    git push --force-with-lease origin HEAD:<branch>
    ```
 
-   The push is by refspec from a detached HEAD, and force-with-lease because the branch was rebased. **Message format:** subject `#<issue-number> address review feedback` — or, in **operator-request mode**, `#<issue-number> address requested changes` — under 80 characters, no trailing period, a co-authorship trailer naming the model from `models.revise` — the validator is authoritative on the exact shape. **The commit body carries the details no comment does**, one line each: `Rebase: <file> (<strategy>)` for each reapplied or newly auto-resolved conflict, `Decisions: D1 B, D2 C` for any recorded rebase decisions step 1b applied, `D1 dropped — hunk no longer present` for one whose hunk is gone, `Follow-up: <note>` for a preexisting issue worth a ticket, and `Fixes R<c>-<id>` for each off-diff finding fixed (those have no thread). When nothing is committed, the same lines go in the final report. **When `commands.artifacts` is set**, run the `check commit` command above before every commit; a non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip when `commands.artifacts` is null. Note the pushed SHA (`git rev-parse HEAD`) for the next step.
+   The push is by refspec from a detached HEAD, and force-with-lease because the branch was rebased. **Message format:** subject `<key> address review feedback` — or, in **operator-request mode**, `<key> address requested changes` — under 80 characters, no trailing period, a co-authorship trailer naming the model from `models.revise` — the validator is authoritative on the exact shape. **The commit body carries the details no comment does**, one line each: `Rebase: <file> (<strategy>)` for each reapplied or newly auto-resolved conflict, `Decisions: D1 B, D2 C` for any recorded rebase decisions step 1b applied, `D1 dropped — hunk no longer present` for one whose hunk is gone, `Follow-up: <note>` for a preexisting issue worth a ticket, and `Fixes R<c>-<id>` for each off-diff finding fixed (those have no thread). When nothing is committed, the same lines go in the final report. **When `commands.artifacts` is set**, run the `check commit` command above before every commit; a non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip when `commands.artifacts` is null. Note the pushed SHA (`git rev-parse HEAD`) for the next step.
 
    **No-op case:** if step 3 skipped every flagged item as genuinely not an issue, there is nothing staged — or, in operator-request mode, the requested change is already present at head. **`git status --porcelain` empty** → skip the commit and the push entirely — report `no new commit (every finding skipped)`, or `no new commit (already present)` in operator-request mode, rather than committing nothing or forcing an empty commit.
 
    **Refreshing screenshots — normal and operator-request modes only (never check-fix or refresh), and only when this step pushed a code change and the pull request body's `## Screenshots` holds images.** It never gates the revision and is never a `BLOCKED:`:
    - Rebuild the manifest from the images in that section: the alt text is the label, and the file is the URL's basename, percent-decoded (`decodeURIComponent`), found anywhere under `commands.screenshots.dir`. Write it to `.temp/screenshots-<pr>.json`.
    - Run `commands.screenshots.run` exactly as configured, as one bare Bash call under step 4's clause but outside `commands.checks`, then `<artifacts> screenshots .temp/screenshots-<pr>.json --issue <issue-number> --out .temp/screenshots-<pr>.md`.
-   - Replace only the `## Screenshots` section: `gh pr view <pr-number> --repo <repo> --json body`, Write the edited body to `.temp/pr-body-<pr>.md`, run `<artifacts> check pr-body .temp/pr-body-<pr>.md --issue <issue-number>`, then `gh pr edit <pr-number> --repo <repo> --body-file .temp/pr-body-<pr>.md`.
+   - Replace only the `## Screenshots` section: `gh pr view <pr-number> --repo <repo> --json body`, Write the edited body to `.temp/pr-body-<pr>.md`, run `<artifacts> check pr-body .temp/pr-body-<pr>.md --issue <key>`, then `gh pr edit <pr-number> --repo <repo> --body-file .temp/pr-body-<pr>.md`.
    - On any failure keep the old images and add one line under them: `Not refreshed after <sha7> — <reason>`. Skip entirely when `commands.screenshots` or `commands.artifacts` is null.
 
 6. **Reply to every addressed review thread, then resolve it** so none blocks merge — **skip this step entirely in check-fix mode and in operator-request mode**, where there are no threads to resolve. Inline comments live on **threads** that only a GraphQL mutation can resolve. The query takes owner and name **separately**:

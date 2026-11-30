@@ -132,6 +132,24 @@ export default async function ({ expect, fail, ok }: Reporter) {
       else expect(!run(renamedHeading).ok, 'artifacts-patterns', 'integration-red accepts a renamed heading');
     }
 
+    // A tracker key is accepted wherever `#N` is, and `--issue` pins which key a subject and a `Closes` line must carry.
+    {
+      const commit = CHECKS.commit.run;
+      const prBody = CHECKS['pr-body'].run;
+      const trailer = 'Co-Authored-By: Claude <noreply@anthropic.com>';
+      const body = (first: string) => `${first}\n\n## Summary\nx\n\n## Changes\nx\n\n## Testing plan\n- [ ] x\n\n## Automated checks\nx\n`;
+      expect(commit(`ENG-12 fix the thing\n\n${trailer}`, { issue: 'ENG-12' }).ok, 'artifacts-keys', 'commit rejects an ENG-12 subject under --issue ENG-12');
+      expect(commit(`eng-12 fix the thing\n\n${trailer}`, { issue: 'ENG-12' }).ok, 'artifacts-keys', 'commit rejects a lowercase eng-12 subject under --issue ENG-12');
+      expect(commit(`#12 fix the thing\n\n${trailer}`, { issue: '12' }).ok, 'artifacts-keys', 'commit rejects a #12 subject under a bare --issue 12');
+      expect(!commit(`ENG-13 fix the thing\n\n${trailer}`, { issue: 'ENG-12' }).ok, 'artifacts-keys', 'commit accepts an ENG-13 subject under --issue ENG-12');
+      expect(!commit(`#12 fix the thing\n\n${trailer}`, { issue: 'ENG-12' }).ok, 'artifacts-keys', 'commit accepts a #12 subject under --issue ENG-12');
+      expect(!commit(`ENG-12 fix the thing\n\n${trailer}`, { issue: 'not a key' }).ok, 'artifacts-keys', 'commit accepts a malformed --issue');
+      expect(prBody(body('Closes ENG-12'), { issue: 'ENG-12' }).ok, 'artifacts-keys', 'pr-body rejects Closes ENG-12 under --issue ENG-12');
+      expect(!prBody(body('Closes ENG-13'), { issue: 'ENG-12' }).ok, 'artifacts-keys', 'pr-body accepts Closes ENG-13 under --issue ENG-12');
+      expect(!prBody(body('Closes #12'), { issue: 'ENG-12' }).ok, 'artifacts-keys', 'pr-body accepts Closes #12 under --issue ENG-12');
+      expect(!prBody(body('Closes 12')).ok, 'artifacts-keys', 'pr-body accepts a Closes line with no key form');
+    }
+
     // pin: `CHANGES_REQUESTED_HEADING` ↔ its literal rendering in
     // revise-agent.md, review-agent.md, SKILL.md, and FORMATS.md.
     {

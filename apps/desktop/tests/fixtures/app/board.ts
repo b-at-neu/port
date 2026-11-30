@@ -205,8 +205,7 @@ function readyRepositoryState(now: Date, scenario: FixtureScenario): RepositoryS
     rateLimit: { cost: 1, remaining: 4999, resetAt: offsetMinutes(now, 60), limit: 5000 },
     viewer: VIEWER,
     integrationChecks: {},
-    deleteBranchOnMerge: null,
-    openHeads: null,
+    deleteBranchOnMerge: null, openHeads: null,
     fetchedAt: now.toISOString(),
   }
 
@@ -332,8 +331,7 @@ export function gadgetsRepositoryState(now: Date): RepositoryState {
     rateLimit: { cost: 1, remaining: 4987, resetAt: offsetMinutes(now, 60), limit: 5000 },
     viewer: VIEWER,
     integrationChecks: {},
-    deleteBranchOnMerge: null,
-    openHeads: null,
+    deleteBranchOnMerge: null, openHeads: null,
     fetchedAt: now.toISOString(),
   }
 
