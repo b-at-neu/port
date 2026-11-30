@@ -472,7 +472,6 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
 
 /** Three sessions stopped by the same usage limit, plus one crash and one finished session whose worktree would not go — Needs you shows the collapsed line beside two ordinary Interrupted rows. */
 function interruptedStages(now: Date): readonly InterruptedStage[] {
-  const resetsAt = offsetMinutes(now, 95)
   const stopped = (id: string, number: number, agent: InterruptedStage['agent'], reason: InterruptedStage['reason'], minutesAgo: number): InterruptedStage => ({
     id,
     repoId: WIDGETS_ID,
@@ -487,7 +486,7 @@ function interruptedStages(now: Date): readonly InterruptedStage[] {
     interruptedAt: offsetMinutes(now, -minutesAgo),
     reason,
     detail: reason === 'cleanup-failed' ? 'it has uncommitted changes' : null,
-    resetsAt: reason === 'usage-limit' ? resetsAt : null,
+    resetsAt: reason === 'usage-limit' ? offsetMinutes(now, 95) : null,
     costUsd: 1.1,
     networkRetries: 0,
   })

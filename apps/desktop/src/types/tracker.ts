@@ -63,11 +63,7 @@ export interface TrackerPrecheckParams {
 
 export type MirrorIssueParams = Omit<ApplyLabelsParams, 'kind'>
 
-/**
- * The vendor-neutral issue tracker. Params carry no transport: an implementation binds its own context when it is built.
- * On a vendor whose issues and pull requests share one number space, a by-number read may resolve a ref to the other kind, and `resolved[].kind` is always the item's own; a vendor without one resolves only refs of its own kind.
- * `postComment` accepts both kinds, `mirrorIssue` only issues.
- */
+/** Where issues and pull requests share one number space, a by-number read may resolve to the other kind; `resolved[].kind` is always the item's own. */
 export interface Tracker {
   readonly readBoardIssues: (params: BoardIssuesParams) => Promise<BoardIssuesFetch>
   readonly readItemsByNumber: (params: ItemRefsParams) => Promise<ItemsByNumberFetch>
