@@ -26,8 +26,11 @@ export async function resolveGitRoot(ctx: Pick<Platform, 'git'>, cwd: string): P
   return { ok: true, root: pathOps.toNative(trimmed) }
 }
 
-function isRepoViolation(violation: SchemaViolation): boolean {
-  return violation.path === '/repo' || violation.message.includes("'repo'")
+const DISQUALIFYING_PATHS: readonly string[] = ['/repo', '/tracker', '/ticketPrefix']
+
+/** A violation the repository cannot run past: without them its identity (repository, tracker, ticket key) would silently fall back to a default. */
+export function isDisqualifying(violation: SchemaViolation): boolean {
+  return DISQUALIFYING_PATHS.includes(violation.path) || violation.message.includes("'repo'")
 }
 
 /** Ajv reports each unknown `labels` property as one `/labels` violation without naming it, so the legacy keys are counted rather than matched by path. */
@@ -42,6 +45,7 @@ function foldLegacyLabelViolations(violations: readonly SchemaViolation[], legac
 
 interface LooseConfig {
   readonly repo?: unknown
+  readonly tracker?: unknown
   readonly labels?: Readonly<Record<string, unknown>>
   readonly states?: Readonly<Record<string, unknown>>
   readonly appOnly?: unknown
@@ -103,19 +107,19 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   }
 
   const { violations } = validateConfig(configValue)
-  const repoViolations = violations.filter(isRepoViolation)
+  const disqualifying = violations.filter(isDisqualifying)
   const cfg = asLooseConfig(configValue)
-  const repoUsable = typeof cfg.repo === 'string' && repoViolations.length === 0
 
-  if (!repoUsable) {
-    return problemEntry(root, { kind: 'config-invalid', violations: repoViolations.length > 0 ? repoViolations : violations })
+  if (typeof cfg.repo !== 'string' || disqualifying.length > 0) {
+    return problemEntry(root, { kind: 'config-invalid', violations: disqualifying.length > 0 ? disqualifying : violations })
   }
 
   const repo = cfg.repo
   const [owner, name] = repo.split('/')
-  const nonRepoViolations = violations.filter((v) => !isRepoViolation(v))
+  const nonRepoViolations = violations.filter((v) => !isDisqualifying(v))
   const violatedPaths = new Set(nonRepoViolations.map((v) => v.path))
 
+  const tracker = resolveField(cfg.tracker, '/tracker', violatedPaths, CONFIG_DEFAULTS.tracker)
   const branches = {
     integration: resolveField(cfg.branches?.integration, '/branches/integration', violatedPaths, CONFIG_DEFAULTS.branches.integration),
     production: resolveField(cfg.branches?.production, '/branches/production', violatedPaths, CONFIG_DEFAULTS.branches.production),
@@ -152,7 +156,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     return problemEntry(root, effective.problem)
   }
 
-  const displayVocabulary = resolveDisplayVocabulary({ labels: cfg.labels, states: cfg.states, overrides: effective.displayOverrides })
+  const displayVocabulary = resolveDisplayVocabulary({ labels: cfg.labels, states: cfg.states, overrides: effective.displayOverrides, tracker })
 
   const config: ResolvedRepoConfig = {
     repo,
@@ -163,6 +167,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     modules: effective.modules,
     reviewCycleCap: effective.reviewCycleCap,
     ticketPrefix,
+    tracker,
     appOnly,
     displayVocabulary,
     commands,

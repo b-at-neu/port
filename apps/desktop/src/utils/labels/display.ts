@@ -1,6 +1,7 @@
 // The display vocabulary: the seven labels the app shows on GitHub and reads back.
 import template from './labels.json'
 import type { LabelSource, VerifiableVocabulary, VocabularyProblem } from '@/utils/labels/vocabulary'
+import type { TrackerVendor } from '@/utils/tickets/key'
 
 /** Every key `labels.json` defines; hand-maintained since a JSON import's string values widen to `string`, and pinned against the file by the `labels-display` check. */
 export const DISPLAY_KEYS = ['port', 'needsYou', 'planning', 'implementing', 'reviewing', 'revising', 'approved'] as const
@@ -67,7 +68,11 @@ export interface DisplayVocabularyInput {
   readonly states?: Readonly<Record<string, unknown>>
   /** `CLAUDE.md` overrides, keyed by display key — already validated against the same key sets, and winning over the config maps. */
   readonly overrides?: Readonly<Partial<Record<DisplayKey, string>>>
+  /** Absent reads as `github`. A Linear repository's default names start with a capital. */
+  readonly tracker?: TrackerVendor
 }
+
+const capitalised = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1)
 
 function isNonBlankString(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== ''
@@ -90,6 +95,7 @@ export function resolveDisplayVocabulary(input: DisplayVocabularyInput): Display
 
   for (const def of DISPLAY_DEFAULTS) {
     const shared = { key: def.key, role: def.role, palette: def.palette }
+    const defaultName = input.tracker === 'linear' ? capitalised(def.name) : def.name
     const claudeMdOverride = overrides[def.key]
     if (claudeMdOverride !== undefined) {
       resolved.push({ ...shared, name: claudeMdOverride, source: 'CLAUDE.md' })
@@ -98,12 +104,12 @@ export function resolveDisplayVocabulary(input: DisplayVocabularyInput): Display
     const map = LABEL_MAP_KEYS.includes(def.key) ? labelsInput : statesInput
     const override = map[def.key]
     if (override === undefined) {
-      resolved.push({ ...shared, name: def.name, source: 'default' })
+      resolved.push({ ...shared, name: defaultName, source: 'default' })
     } else if (isNonBlankString(override)) {
       resolved.push({ ...shared, name: override, source: 'config' })
     } else {
       problems.push({ kind: 'invalid-override', key: def.key, value: override })
-      resolved.push({ ...shared, name: def.name, source: 'default' })
+      resolved.push({ ...shared, name: defaultName, source: 'default' })
     }
   }
 
