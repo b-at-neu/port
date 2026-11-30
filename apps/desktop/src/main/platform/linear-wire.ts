@@ -28,13 +28,19 @@ function number(headers: Readonly<Record<string, string>>, name: string): number
   return Number.isFinite(parsed) ? parsed : null
 }
 
+// Epoch seconds are ~1.7e9 and epoch milliseconds ~1.7e12, so a value under 1e11 is seconds whichever unit Linear sends.
+function resetTime(headers: Readonly<Record<string, string>>, name: string): number | null {
+  const value = number(headers, name)
+  return value === null ? null : value < 1e11 ? value * 1000 : value
+}
+
 function resetOf(headers: Readonly<Record<string, string>>): number | null {
-  const times = [number(headers, 'x-ratelimit-requests-reset'), number(headers, 'x-ratelimit-complexity-reset')].filter((value): value is number => value !== null)
+  const times = [resetTime(headers, 'x-ratelimit-requests-reset'), resetTime(headers, 'x-ratelimit-complexity-reset')].filter((value): value is number => value !== null)
   return times.length === 0 ? null : Math.max(...times)
 }
 
 export function rateLimitOf(headers: Readonly<Record<string, string>>): RateLimitInfo {
-  return { remaining: number(headers, 'x-ratelimit-requests-remaining'), resetAt: number(headers, 'x-ratelimit-requests-reset') }
+  return { remaining: number(headers, 'x-ratelimit-requests-remaining'), resetAt: resetTime(headers, 'x-ratelimit-requests-reset') }
 }
 
 function parseObject(body: string): Record<string, unknown> | null {

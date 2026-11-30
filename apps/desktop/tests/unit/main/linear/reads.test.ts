@@ -10,7 +10,7 @@ function ctxWith(replies: LinearHttpResult[]): { ctx: LinearContext; variables: 
   const variables: Record<string, unknown>[] = []
   const ctx: LinearContext = {
     env: { LINEAR_API_KEY: 'key' },
-    secrets: { read: () => Promise.resolve({ ok: true, value: null }), write: () => Promise.resolve({ ok: true }), remove: () => Promise.resolve({ ok: true }) },
+    secrets: { read: () => Promise.resolve({ ok: true, value: null }), canStore: () => null, write: () => Promise.resolve({ ok: true }), remove: () => Promise.resolve({ ok: true }) },
     linearHttp: (request) => {
       variables.push(request.variables)
       const next = replies.shift()

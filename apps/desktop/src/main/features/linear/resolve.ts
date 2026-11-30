@@ -26,8 +26,10 @@ export function linearStatus(ctx: LinearActionContext): Promise<LinearStatus> {
   return linearKeyStatus(ctx)
 }
 
-/** A key Linear rejects is never stored. */
+/** A key Linear rejects is never stored, and a backend that cannot store one is never sent it. */
 export async function saveLinearKey(ctx: LinearActionContext, apiKey: string): Promise<LinearSaveResult> {
+  const refused = ctx.secrets.canStore()
+  if (refused !== null) return refused
   const viewer = await readViewer(ctx, apiKey)
   if (!viewer.ok) return viewer
   const written = await ctx.secrets.write(LINEAR_KEY_SECRET, apiKey)

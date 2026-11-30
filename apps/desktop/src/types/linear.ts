@@ -41,6 +41,8 @@ export type SecretWriteResult = { readonly ok: true } | SecretRefusal
 
 export interface SecretStore {
   read(name: string): Promise<SecretReadResult>
+  /** The refusal a write would hit from the backend, so a caller can fail before spending a network call. */
+  canStore(): SecretRefusal | null
   write(name: string, value: string): Promise<SecretWriteResult>
   /** Never guarded, so a user on a plaintext backend can still clear an old entry. */
   remove(name: string): Promise<SecretWriteResult>

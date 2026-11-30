@@ -57,11 +57,11 @@ describe('createLinearTransport', () => {
 
   it('holds calls until the reset after a rate-limited reply', async () => {
     const { transport, calls, setTime } = setup([{ status: 429, headers: { 'x-ratelimit-requests-reset': '5000' } }, {}])
-    expect(await transport(request)).toMatchObject({ ok: false, kind: 'rate-limited', resetAt: 5000 })
+    expect(await transport(request)).toMatchObject({ ok: false, kind: 'rate-limited', resetAt: 5_000_000 })
     setTime(1000)
     expect(await transport(request)).toMatchObject({ ok: false, kind: 'rate-limited' })
     expect(calls).toHaveLength(1)
-    setTime(5000)
+    setTime(5_000_000)
     expect(await transport(request)).toMatchObject({ ok: true })
     expect(calls).toHaveLength(2)
   })

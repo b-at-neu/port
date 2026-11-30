@@ -85,5 +85,5 @@ export function createSecretStore(options: SecretStoreOptions): SecretStore {
     return written.ok ? { ok: true } : refusal(written.kind === 'refused' ? 'store-unreadable' : 'io', written.message)
   }
 
-  return { read, write, remove }
+  return { read, canStore: guard, write, remove }
 }

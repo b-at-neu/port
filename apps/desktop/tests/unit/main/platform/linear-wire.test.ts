@@ -25,12 +25,19 @@ describe('classifyLinear', () => {
 
   it('returns data with the rate-limit headers on success', () => {
     const result = classifyLinear(200, { 'x-ratelimit-requests-remaining': '7', 'x-ratelimit-requests-reset': '1000' }, ok)
-    expect(result).toEqual({ ok: true, data: { viewer: { id: '1' } }, rateLimit: { remaining: 7, resetAt: 1000 } })
+    expect(result).toEqual({ ok: true, data: { viewer: { id: '1' } }, rateLimit: { remaining: 7, resetAt: 1_000_000 } })
   })
 
   it('takes the later of the two reset headers', () => {
     const result = classifyLinear(429, { 'x-ratelimit-requests-reset': '1000', 'x-ratelimit-complexity-reset': '2000' }, '')
-    expect(result).toMatchObject({ ok: false, kind: 'rate-limited', resetAt: 2000 })
+    expect(result).toMatchObject({ ok: false, kind: 'rate-limited', resetAt: 2_000_000 })
+  })
+
+  it.each([
+    ['epoch seconds', '1780000000', 1_780_000_000_000],
+    ['epoch milliseconds', '1780000000000', 1_780_000_000_000],
+  ])('reads a reset in %s as epoch milliseconds', (_name, header, resetAt) => {
+    expect(classifyLinear(429, { 'x-ratelimit-requests-reset': header }, '')).toMatchObject({ resetAt })
   })
 
   it('prefers the user-presentable message', () => {

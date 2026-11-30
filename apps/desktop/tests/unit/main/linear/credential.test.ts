@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { linearKeyStatus, resolveLinearKey } from '@/main/linear/credential'
+import { saveLinearKey } from '@/main/features/linear/resolve'
 import { createFakeFs, fakeCipher } from '../../../support/fake-platform'
 import { createSecretStore } from '@/main/platform/secrets'
 import type { SecretBackend } from '@/types/linear'
@@ -35,6 +36,22 @@ describe('resolveLinearKey', () => {
     await fs.writeJsonAtomic(FILE, { version: 1, entries: { 'linear.apiKey': { ciphertext: 'bm90LWVuYw==', backend: 'os', savedAt: 'now' } } })
     const secrets = createSecretStore({ fs, file: FILE, cipher: fakeCipher() })
     expect(await resolveLinearKey({ secrets, env: { LINEAR_API_KEY: 'E' } })).toMatchObject({ ok: false, kind: 'undecryptable' })
+  })
+})
+
+describe('saveLinearKey', () => {
+  it.each([
+    ['plaintext', 'basic_text', 'plaintext-backend'],
+    ['unknown', 'unknown', 'unknown-backend'],
+  ] as const)('refuses on a %s backend before any request', async (_name, backend, kind) => {
+    const { secrets } = await ctx({ backend })
+    const requests: unknown[] = []
+    const linearHttp = (request: unknown) => {
+      requests.push(request)
+      return Promise.reject(new Error('unexpected request'))
+    }
+    expect(await saveLinearKey({ secrets, env: {}, linearHttp }, 'KEY')).toMatchObject({ ok: false, kind })
+    expect(requests).toEqual([])
   })
 })
 
