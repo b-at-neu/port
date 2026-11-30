@@ -23,6 +23,8 @@ interface BuildSessionOptionsParams {
   readonly defaults: SessionDefaults
   /** Non-null only for a stage session: the inline agent, its model, and the bundle root it may read; `permissionMode` is always `'default'` — `defaults` is never read. */
   readonly stage: { readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly model: string; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[] } | null
+  /** The SDK replaces `process.env` with this rather than merging, so a non-null value must already carry the inherited variables. */
+  readonly env: Readonly<Record<string, string | undefined>> | null
 }
 
 function denyBash(reason: string) {
@@ -73,6 +75,7 @@ export function buildSessionOptions(params: BuildSessionOptionsParams): Options 
     permissionMode: params.stage !== null ? 'default' : params.defaults.permissionMode,
     canUseTool: params.canUseTool,
     settingSources: [...SETTING_SOURCES],
+    ...(params.env !== null ? { env: params.env } : {}),
     ...(params.stage !== null ? stageOptions(params.stage, params.cwd) : params.defaults.model !== null ? { model: params.defaults.model } : {}),
   }
 

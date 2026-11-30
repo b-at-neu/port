@@ -24,6 +24,7 @@ import { nativeNotify } from '@/main/platform/notify'
 import { electronCipher } from '@/main/platform/safe-storage'
 import { createRepos, type Repos } from '@/main/repos'
 import { createPipelineWatcher } from '@/main/pipeline/board/watcher'
+import { linearSessionEnv } from '@/main/linear/session-env'
 import { createHostedStore } from '@/main/sessions/hosting/store'
 import { createHostingPersistence } from '@/main/sessions/hosting/persist'
 import { createSessionIndex } from '@/main/sessions/hosting/session-index'
@@ -154,6 +155,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
       sessionMenu.refresh()
     },
     onEntries: (delta) => emit('session.entries', delta),
+    sessionEnv: (cwd) => linearSessionEnv(platform, cwd),
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
   const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), forceDispatch: createForceDispatch() }
