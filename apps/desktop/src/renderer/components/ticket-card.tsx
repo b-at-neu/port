@@ -3,11 +3,12 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { Send, Sparkles } from 'lucide-react'
 import { cn } from '@/renderer/lib/utils'
 import type { BoardItemRow } from '@/types/board'
-import { ACTION_BUTTON_LABELS, ACTION_PENDING_LABELS, AUTO_PLAN_TAG_TITLE, DISPATCHED_TAG_TITLE, NO_TICKET_TAG_LABEL, NO_TICKET_TAG_TITLE, UNGATED_TAG_LABEL, UNGATED_TAG_TITLE } from '@/renderer/board/copy'
-import { useItemAction } from '@/renderer/board/actions'
-import { isDispatchedRow, phaseLabelFor, phaseToneFor } from '@/renderer/board/row-model'
+import { ACTION_BUTTON_LABELS, ACTION_PENDING_LABELS, AUTO_PLAN_TAG_TITLE, DISPATCHED_TAG_TITLE, NO_TICKET_TAG_LABEL, NO_TICKET_TAG_TITLE, UNGATED_TAG_LABEL, UNGATED_TAG_TITLE } from '@/renderer/pipeline/copy'
+import { useItemAction } from '@/renderer/actions/item-action'
+import { isDispatchedRow, phaseLabelFor, phaseToneFor } from '@/renderer/pipeline/row-model'
 import { prSuffixOf } from '@/utils/tickets/ticket'
 import { BlockedOnTag } from '@/renderer/components/blocked-on-tag'
+import { StackedOnTag } from '@/renderer/components/stacked-on-tag'
 import { HeldTag } from '@/renderer/components/held-tag'
 import { NextActionLink } from '@/renderer/components/next-action-link'
 import { PhasePill } from '@/renderer/components/phase-pill'
@@ -73,8 +74,7 @@ export function TicketCard({ row, ungated, rowProps }: TicketCardProps) {
     >
       <div className="flex items-center gap-2">
         <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
-          {ref.kind === 'issue' ? '#' : 'PR#'}
-          {ref.number}
+          {ref.key}
         </span>
         {prSuffix !== null ? <span className="shrink-0 tabular-nums text-muted-foreground">{prSuffix}</span> : null}
         {ref.kind === 'unlinked-pr' ? (
@@ -83,7 +83,7 @@ export function TicketCard({ row, ungated, rowProps }: TicketCardProps) {
           </span>
         ) : null}
         <span className="flex-1" />
-        {row.item.autoPlan ? (
+        {row.item.ticket?.autoPlan ? (
           <IconTag label={AUTO_PLAN_TAG_TITLE}>
             <Sparkles aria-hidden="true" className="size-4" />
           </IconTag>
@@ -106,6 +106,7 @@ export function TicketCard({ row, ungated, rowProps }: TicketCardProps) {
           </span>
         ) : null}
         {row.blockedOn !== null ? <BlockedOnTag blockedOn={row.blockedOn} /> : null}
+        {row.stack !== null ? <StackedOnTag stack={row.stack} /> : null}
         <span className="flex-1" />
         {ungated ? <AddGateAction row={row} /> : <NextActionLink row={row} />}
       </div>

@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/u
 import { ScreenHeader } from '@/renderer/components/screen-header'
 import { PhasePill } from '@/renderer/components/phase-pill'
 import { StatusPill } from '@/renderer/components/status-pill'
-import { NEEDS_YOU_TONE } from '@/renderer/lib/phase-tone'
+import { NEEDS_YOU_TONE } from '@/renderer/pipeline/phase-model'
 import { waitingLabelOf } from '@/renderer/session/model'
 import type { PillStatus } from '@/types/components'
 import { CapacityMenu } from '@/renderer/session/capacity-menu'

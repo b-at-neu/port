@@ -50,6 +50,14 @@ import { sessionPinSet } from '@/main/features/session/actions/pin-set'
 import { sessionArchiveSet } from '@/main/features/session/actions/archive-set'
 import { sessionTaskStop } from '@/main/features/session/actions/task-stop'
 import { ghStatus } from '@/main/features/gh/actions/status'
+import { linearStatusAction } from '@/main/features/linear/actions/status'
+import { linearSave } from '@/main/features/linear/actions/save'
+import { linearClear } from '@/main/features/linear/actions/clear'
+import { linearCheck } from '@/main/features/linear/actions/check'
+import { linearSetup } from '@/main/features/linear/actions/setup'
+import { linearTeams } from '@/main/features/linear/actions/teams'
+import { linearCreateMissing } from '@/main/features/linear/actions/create'
+import { linearConnect } from '@/main/features/linear/actions/connect'
 import { backlogList } from '@/main/features/backlog/actions/list'
 import { backlogDetail } from '@/main/features/backlog/actions/detail'
 import { auditList } from '@/main/features/audit/actions/list'
@@ -132,6 +140,14 @@ export const actions = [
   sessionArchiveSet,
   sessionTaskStop,
   ghStatus,
+  linearStatusAction,
+  linearSave,
+  linearClear,
+  linearCheck,
+  linearSetup,
+  linearTeams,
+  linearCreateMissing,
+  linearConnect,
   backlogList,
   backlogDetail,
   auditList,

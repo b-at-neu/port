@@ -12,14 +12,15 @@ import {
   NO_TICKET_TAG_TITLE,
   OPERATOR_JOINED_TAG_LABEL,
   OPERATOR_JOINED_TAG_TITLE,
-} from '@/renderer/board/copy'
+} from '@/renderer/pipeline/copy'
 import { prSuffixOf } from '@/utils/tickets/ticket'
-import { isDispatchedRow, phaseLabelFor, phaseToneFor } from '@/renderer/board/row-model'
+import { isDispatchedRow, phaseLabelFor, phaseToneFor } from '@/renderer/pipeline/row-model'
 import { NextActionLink } from '@/renderer/components/next-action-link'
 import { PhaseBar } from '@/renderer/components/phase-bar'
-import { ticketViewOf } from '@/renderer/lib/ticket-view'
+import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import { PhasePill } from '@/renderer/components/phase-pill'
 import { BlockedOnTag } from '@/renderer/components/blocked-on-tag'
+import { StackedOnTag } from '@/renderer/components/stacked-on-tag'
 import { HeldTag } from '@/renderer/components/held-tag'
 import type { useListSelection } from '@/renderer/app/list-selection'
 
@@ -42,8 +43,7 @@ export function TicketRow({ row, rowProps, operatorJoined = false }: TicketRowPr
   return (
     <div data-slot="ticket-row" role="button" {...rowProps} onKeyDown={handleKeyDown} className={cn('flex h-9 items-center gap-2 px-4 text-body', rowProps.className)}>
       <span className="min-w-10 shrink-0 font-mono tabular-nums text-muted-foreground">
-        {ref.kind === 'issue' ? '#' : 'PR#'}
-        {ref.number}
+        {ref.key}
       </span>
       <span className="min-w-0 truncate text-foreground">{ref.title}</span>
       {prSuffix !== null ? <span className="shrink-0 tabular-nums text-muted-foreground">{prSuffix}</span> : null}
@@ -54,15 +54,16 @@ export function TicketRow({ row, rowProps, operatorJoined = false }: TicketRowPr
         </span>
       ) : null}
       <span className="shrink-0 text-meta text-muted-foreground">{item.repo}</span>
-      {item.autoPlan ? (
+      {item.ticket?.autoPlan ? (
         <span title={AUTO_PLAN_TAG_TITLE} className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary">
           {AUTO_PLAN_TAG_LABEL}
         </span>
       ) : null}
-      <PhaseBar view={ticketViewOf(item)} className="shrink-0" />
+      <PhaseBar view={ticketViewOfItem(item)} className="shrink-0" />
       <PhasePill tone={phaseToneFor(row)} label={phaseLabelFor(row)} className="shrink-0" />
       {row.held !== null ? <HeldTag held={row.held} /> : null}
       {row.blockedOn !== null ? <BlockedOnTag blockedOn={row.blockedOn} /> : null}
+      {row.stack !== null ? <StackedOnTag stack={row.stack} /> : null}
       {isDispatchedRow(row) ? (
         <span title={DISPATCHED_TAG_TITLE} aria-label={DISPATCHED_TAG_TITLE} className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary">
           {DISPATCHED_TAG_LABEL}

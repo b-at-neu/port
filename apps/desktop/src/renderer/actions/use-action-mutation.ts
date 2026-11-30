@@ -2,9 +2,8 @@ import { createElement, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ActionInput, ActionOutput, MutationName, QueryName } from '@/types/ipc'
-import { invoke } from '@/renderer/data/invoke'
-import { perform } from '@/renderer/actions/perform'
-import type { ActionToastSpec } from '@/renderer/actions/perform'
+import { perform } from '@/renderer/data/perform'
+import type { ActionToastSpec } from '@/renderer/data/perform'
 import { ConfirmDialog } from '@/renderer/components/confirm-dialog'
 import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
 
@@ -26,7 +25,7 @@ export function useActionMutation<N extends MutationName>(name: N, options: Acti
   const client = useQueryClient()
   const [requested, setRequested] = useState<Requested<N> | null>(null)
   const mutation = useMutation<ActionOutput<N> | 'unreachable', Error, ActionInput<N>>({
-    mutationFn: (input) => perform({ name, input, toast: options.toast, invalidates: options.invalidates }, { invoke, client }),
+    mutationFn: (input) => perform({ name, input, toast: options.toast, invalidates: options.invalidates }, { client }),
   })
 
   async function run(input: ActionInput<N>): Promise<ActionOutput<N> | 'unreachable'> {

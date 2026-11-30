@@ -1,17 +1,33 @@
 // An in-memory AppContext, and the call that runs an action exactly as the router does.
 import type { AppContext } from '@/main/app/context'
+import type { PipelineMemos } from '@/main/pipeline/context'
 import { actions } from '@/main/app/router'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
 import { createPipelineStateStore, PIPELINE_STATE_FILE } from '@/main/pipeline/state/store'
 import { createForceDispatch, createRefreshMemo, createRerunMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
+import { createRecentsStore } from '@/main/features/folders/recents'
 import { createSessionIndex } from '@/main/sessions/hosting/session-index'
 import { createUsageLedger } from '@/main/sessions/hosting/usage-ledger'
+import { vi, type Mock } from 'vitest'
+import { createGithubTracker } from '@/main/github/tracker'
+import type { Tracker } from '@/types/tracker'
+import { createLinearSetupGate } from '@/main/linear/setup-gate'
 import type { Platform } from '@/main/platform'
-import { readyOf, type Repos } from '@/main/repos'
+import type { LinearSetupGate } from '@/types/linear'
+import { pathOps } from '@/main/platform/paths'
+import { isReadyEntry, readyOf, type Repos } from '@/main/repos'
+import type { BoardSnapshot } from '@/types/board'
+import type { RunState, StageLaunchRequest, StageLaunchResult } from '@/types/dispatch'
+import type { HostedStore } from '@/types/hosting'
+import { DISPATCH_STORE_DEFAULTS, storeStub } from '../fixtures/store'
+import { boardSnapshot } from './board-snapshot'
+import { createFakeGitHub, type FakeGitHub, type FakeItem } from './fake-github'
+import { readyEntry } from './repo-config'
+import { runOf } from './tickets'
 import type { EventMap, EventName } from '@/main/app/events'
-import type { StateEngine } from '@/types/offload'
+import type { StateEngine } from '@/main/pipeline/context'
 import type { ActionInput, ActionName, ActionOutput } from '@/types/ipc'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
@@ -25,9 +41,12 @@ export interface TestContextOptions {
   /** Seeds the pipeline state file with these tickets for one repository, so it reads as seeded. */
   readonly tickets?: { readonly repoId: RepoId; readonly tickets: readonly Ticket[] }
   readonly repos?: Partial<Repos>
+  /** Defaults to the real tracker over `platform`'s fake transports. */
+  readonly tracker?: Tracker
+  /** Defaults to the real gate over `platform`'s fake Linear transport. */
+  readonly linearSetup?: LinearSetupGate
   readonly stores?: Partial<AppContext['stores']>
   readonly live?: Partial<AppContext['live']>
-  readonly seams?: Partial<AppContext['seams']>
 }
 
 export type TestContext = AppContext & {
@@ -48,9 +67,14 @@ function unscriptedGroup<T extends object>(group: string, given: Partial<T>): T 
   }) as T
 }
 
-function memoryRepos(seed: readonly RepositoryEntry[], platform: Platform): Omit<Repos, 'deps'> {
+/** An engine whose unscripted members throw. */
+export function fakeEngine(given: Partial<StateEngine>): StateEngine {
+  return unscriptedGroup('live.engine', given)
+}
+
+function memoryRepos(seed: readonly RepositoryEntry[], platform: Platform): Repos {
   let entries = [...seed]
-  const repos = {
+  const repos: Repos = {
     list: () => Promise.resolve({ ok: true as const, repositories: entries }),
     resolve: (repoId) => Promise.resolve(readyOf({ ok: true, repositories: entries }, repoId)),
     remove: (id) => {
@@ -64,7 +88,7 @@ function memoryRepos(seed: readonly RepositoryEntry[], platform: Platform): Omit
       if (picked === null) return { ok: true as const, outcome: 'cancelled' as const }
       throw new Error('repos.add picked a directory; pass repos.add to createTestContext')
     },
-  } satisfies Omit<Repos, 'deps'>
+  }
   return repos
 }
 
@@ -73,15 +97,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
   const platform: FakePlatform = { ...fake, ...options.platform, clock: (options.platform?.clock as FakePlatform['clock'] | undefined) ?? fake.clock }
   const emitted: TestContext['emitted'] = []
 
-  const repos = { ...memoryRepos(options.repositories ?? [], platform), ...options.repos } as Repos
-  if (options.repos?.deps === undefined) {
-    Object.defineProperty(repos, 'deps', {
-      enumerable: true,
-      get: () => {
-        throw new Error('ctx.repos.deps reads the real registry file; pass repos to createTestContext')
-      },
-    })
-  }
+  const repos: Repos = { ...memoryRepos(options.repositories ?? [], platform), ...options.repos }
 
   const path = (file: string): string => `${platform.paths.userData}/${file}`
   if (options.tickets !== undefined) {
@@ -96,6 +112,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     incidentLog: createIncidentLog(platform),
     sessionIndex: createSessionIndex({ path: path('session-index.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now }),
     usageLedger: createUsageLedger({ path: path('usage-ledger.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now, bootId: 'test-boot' }),
+    recents: createRecentsStore(platform, { dir: platform.paths.userData }),
     ...options.stores,
   }
 
@@ -107,9 +124,10 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     emitted,
     ready: state.ready,
     repos,
+    tracker: options.tracker ?? createGithubTracker(platform),
+    linearSetup: options.linearSetup ?? createLinearSetupGate(platform),
     stores: unscriptedGroup('stores', stores),
     live: unscriptedGroup('live', options.live ?? {}),
-    seams: unscriptedGroup('seams', options.seams ?? {}),
   }
 }
 
@@ -135,6 +153,7 @@ export function scriptedEngine(overrides: Partial<StateEngine> = {}): StateEngin
     refreshWorktrees: () => Promise.resolve(OK_REFRESH),
     refreshDenials: () => Promise.resolve(OK_REFRESH),
     refreshGithub: () => Promise.resolve(OK_REFRESH),
+    recordItemStates: () => Promise.resolve(),
     precheckGithub: () => Promise.resolve({ ok: true, changed: false, at: OK_REFRESH.at }),
     project: () => Promise.resolve(EMPTY_PROJECTION),
     scanSessions: unscripted('scanSessions'),
@@ -153,6 +172,10 @@ export interface WatcherContextOptions extends TestContextOptions {
   readonly dispatcher?: Partial<IdleDispatcher>
 }
 
+export function freshMemos(): PipelineMemos {
+  return { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), forceDispatch: createForceDispatch() }
+}
+
 /** A test context whose `live` holds what the watcher reads: a scripted engine, an idle dispatcher, fresh memos. */
 export function watcherContext(options: WatcherContextOptions = {}): TestContext {
   const { engine, dispatcher, ...rest } = options
@@ -162,11 +185,63 @@ export function watcherContext(options: WatcherContextOptions = {}): TestContext
       engine: scriptedEngine(engine),
       dispatcher: { ...IDLE_DISPATCHER, ...dispatcher } as unknown as AppContext['live']['dispatcher'],
       autoPlanner: { refused: () => new Set<number>() } as unknown as AppContext['live']['autoPlanner'],
-      memos: { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo() },
-      forceDispatch: createForceDispatch(),
+      memos: freshMemos(),
       ...rest.live,
     },
   })
+}
+
+export interface DispatchContextOptions {
+  readonly owner?: 'none' | 'app' | 'unreadable'
+  readonly runState?: RunState
+  /** What the fake GitHub holds, for every read and write the dispatch passes make. */
+  readonly items?: readonly FakeItem[]
+  readonly tickets?: TestContextOptions['tickets']
+  readonly repositories?: readonly RepositoryEntry[]
+  /** A launch that succeeds is recorded as the run a real launcher would start. */
+  readonly launcher?: (request: StageLaunchRequest) => Promise<StageLaunchResult>
+  readonly store?: Partial<HostedStore>
+  readonly live?: Partial<AppContext['live']>
+}
+
+export type DispatchTestContext = TestContext & {
+  readonly github: FakeGitHub
+  readonly watcher: { readonly republish: Mock; readonly refresh: Mock }
+  /** Assigns what `live` holds once a service exists, the way the composition root does. */
+  readonly wire: Partial<Record<keyof AppContext['live'], unknown>>
+}
+
+/** A test context for the dispatch passes: fake GitHub, the repository's owner on disk, a run state, and a scripted store and launcher. */
+export async function dispatchContext(options: DispatchContextOptions = {}): Promise<DispatchTestContext> {
+  const repositories = options.repositories ?? [readyEntry()]
+  const entry = repositories[0]
+  const github = createFakeGitHub({ viewer: 'viewer', items: options.items ?? [] })
+  const watcher = { republish: vi.fn(), refresh: vi.fn(() => Promise.resolve({} as BoardSnapshot)), snapshot: () => boardSnapshot() }
+  const live: Partial<AppContext['live']> = {
+    hostedStore: storeStub({ ...DISPATCH_STORE_DEFAULTS, ...options.store }),
+    watcher: watcher as unknown as AppContext['live']['watcher'],
+    memos: freshMemos(),
+    ...options.live,
+  }
+  const ctx = createTestContext({ platform: github.platform, repositories, tickets: options.tickets, live })
+  if (live.stageLauncher === undefined && options.launcher !== undefined) {
+    const launch = options.launcher
+    const repoId = entry?.id ?? ('repo-a' as RepoId)
+    ;(live as { stageLauncher: unknown }).stageLauncher = {
+      launch: async (request: StageLaunchRequest) => {
+        const result = await launch(request)
+        if (result.ok) await ctx.stores.runs.start(repoId, runOf({ id: `run-of-${result.sessionKey}`, stage: request.stage, item: { kind: request.kind, number: request.number }, agent: request.agent, model: request.model, title: request.title, sessionKey: result.sessionKey, startedAt: ctx.clock.now().toISOString() }))
+        return result
+      },
+    }
+  }
+  await ctx.ready
+  if (entry !== undefined && isReadyEntry(entry)) {
+    const owner = options.owner ?? 'none'
+    if (owner !== 'none') await ctx.fs.writeText(pathOps.join(entry.path, '.agents', 'cockpit.json'), JSON.stringify({ repo: entry.config.repo, owner: owner === 'app' ? 'app' : 'terminal', since: '2026-01-01T00:00:00.000Z' }))
+    await ctx.stores.runStates.set([entry.id], options.runState ?? 'dispatching', ctx.clock.now().toISOString())
+  }
+  return Object.assign(ctx, { github, watcher, wire: live })
 }
 
 /** Runs an action exactly as the router does: parse the raw request, then `run`. */

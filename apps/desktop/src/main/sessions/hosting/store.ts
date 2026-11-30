@@ -51,6 +51,8 @@ export interface HostedStoreOptions {
   readonly onStatus?: (snapshot: HostedSessionSnapshot) => void
   /** Forwarded verbatim to every handle's own `onEntries`. */
   readonly onEntries?: (delta: SessionEntriesDelta) => void
+  /** The SDK `env` for a session started in `cwd`, or `null` to inherit the process environment. */
+  readonly sessionEnv: (cwd: string) => Promise<Readonly<Record<string, string | undefined>> | null>
 }
 
 function toSessionKey(n: number): SessionKey {
@@ -106,7 +108,14 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 
     const disabledPluginsRead: Promise<readonly string[]> = stageParams === null ? Promise.resolve([]) : readStageDisabledPlugins(ctx, cwd)
     const skillsRead: Promise<readonly string[]> = stageParams === null ? Promise.resolve([]) : readStageSkills(ctx, cwd, stageParams.tag.agent)
     const promptsDir = stagePromptsDir(ctx.paths.userData)
-    const [sdk, history, editAllow, disabledPlugins, skills] = await Promise.all([ctx.sdk.load(), readHistory(ctx, params.mode, promptsDir), editAllowRead, disabledPluginsRead, skillsRead])
+    const [sdk, history, editAllow, disabledPlugins, skills, env] = await Promise.all([
+      ctx.sdk.load(),
+      readHistory(ctx, params.mode, promptsDir),
+      editAllowRead,
+      disabledPluginsRead,
+      skillsRead,
+      options.sessionEnv(cwd),
+    ])
     const sessionKey = toSessionKey(nextId)
     nextId += 1
     const mode = params.mode
@@ -148,6 +157,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 
         onEntries,
         initialTitle,
         defaults: settings.sessionDefaults(),
+        env,
         history,
         stage,
       },

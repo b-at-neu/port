@@ -154,8 +154,8 @@ jobs:
       - name: Test
         if: runner.os != 'Linux'
         run: pnpm test
-      # Runs the same tests as above and prints a report-only v8 summary; no threshold gates it.
-      - name: Test with coverage summary
+      # Per-file branch thresholds on the pure pipeline modules gate this step; the overall summary is report-only.
+      - name: Test with coverage gate
         if: runner.os == 'Linux'
         run: pnpm --filter @port/desktop test:coverage
       - name: Build

@@ -2,15 +2,24 @@
 // Self-contained on purpose: it imports only zod, so plain Node can load it for the generator.
 import { z } from 'zod'
 import type { SchemaViolation } from '@/utils/repos'
+import type { TrackerVendor } from '@/utils/tickets/key'
+
+/** Every member must be a `TrackerVendor`, so a tracker named here and not in the type fails to compile. */
+export const TRACKERS = ['github', 'linear'] as const satisfies readonly TrackerVendor[]
+
+/** A Linear team key: an uppercase letter, then up to six uppercase letters or digits. */
+export const LINEAR_TEAM_KEY = /^[A-Z][A-Z0-9]{0,6}$/
 
 /** The one home of each default, used by the schema below and by every consumer. */
 export const CONFIG_DEFAULTS = {
+  tracker: 'github' as TrackerVendor,
   branches: { integration: 'dev', production: 'main' },
   models: { plan: 'opus', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' },
   modules: { approvalGate: true, release: true, scope: true },
   reviewCycleCap: 5,
-  commands: { worktrees: null, budget: null },
-  concurrency: { sharedFiles: [] as readonly string[], overlapThreshold: 2 },
+  ticketPrefix: '#',
+  commands: { worktrees: null, budget: null, tracker: null },
+  concurrency: { sharedFiles: [] as readonly string[], overlapThreshold: 2, stacking: true },
   /** The port's own seed for a `sessionRequiredPaths +=` override — nothing else in the app consumes the resolved list. */
   sessionRequiredPaths: ['CLAUDE.md', '.claude/**'] as readonly string[],
   release: { versionSource: 'tags', versionFiles: [] as readonly string[], versionCommand: null, postPublishHook: null },
@@ -52,6 +61,10 @@ const commandsSchema = z
     budget: nullableString(
       'Command prefix the cockpit appends `reset`/`dispatch`/`sweep`/`report` to for per-ticket dispatch cost accounting. Null means nothing measures or bounds ticket cost, and the cockpit skips it silently — `reviewCycleCap` still bounds review loops only.',
       'node scripts/port-budget.mjs',
+    ),
+    tracker: nullableString(
+      'Command prefix `/port:scope` appends `create`/`link-child`/`block` to, which creates tickets on whichever vendor `tracker` names. Null means `/port:scope` refuses to create tickets.',
+      'node scripts/port-tracker.mjs',
     ),
     tick: nullableString(
       "Command prefix the cockpit appends `start`/`plan`/`commit`/`resolve` to for the tick engine, which moves the tick's decisions (query build, envelope classification, ownership partition, label classification, mergeability/contention/cycle-cap/liveness routing, and the pacing ladder) out of prose and into a deterministic script. Null means the cockpit follows the prose tick procedure in `TICK-PROSE.md` instead.",
@@ -119,7 +132,7 @@ const rest = {
     })
     .meta({
       description:
-        'Overrides for the two non-state labels the port app writes. The casing is used verbatim, and reads match case-insensitively. An omitted key uses the standard name shown as its default; override only where a repository already uses a different word.',
+        'Overrides for the two non-state labels the port app writes. The casing is used verbatim, and reads match case-insensitively. An omitted key uses the standard name shown as its default; override only where a repository already uses a different word. Defaults are lowercase on GitHub and first-letter-capital on Linear.',
     }),
   states: z
     .strictObject({
@@ -129,7 +142,7 @@ const rest = {
       revising: stateLabel('In flight: fixes underway.', 'revising'),
       approved: stateLabel("Terminal: findings are at or under the current cycle's bar; a human merges.", 'approved'),
     })
-    .meta({ description: 'Overrides for the five state labels. The casing is used verbatim, and reads match case-insensitively. An omitted key uses the standard name shown as its default.' }),
+    .meta({ description: 'Overrides for the five state labels. The casing is used verbatim, and reads match case-insensitively. An omitted key uses the standard name shown as its default. Defaults are lowercase on GitHub and first-letter-capital on Linear.' }),
   modules: z
     .strictObject({
       approvalGate: z
@@ -198,6 +211,13 @@ const rest = {
           description:
             "How many non-excused paths one in-flight item must share with a candidate before it holds. Counted per in-flight item, never pooled. `1` restores the pre-#190 behaviour of holding on any shared path.",
         }),
+      stacking: z
+        .boolean()
+        .default(CONFIG_DEFAULTS.concurrency.stacking)
+        .meta({
+          description:
+            "Whether a contended candidate dispatches on top of the in-flight item it contends with instead of holding. Only when every item it contends with lies on one chain, and the top of that chain has an open pull request and isn't escalated. `false` holds exactly as before stacking existed.",
+        }),
     })
     .meta({
       description:
@@ -209,11 +229,11 @@ export const configSchema = z
   .strictObject({
     $schema: z.string().optional().meta({ description: 'Optional pointer to this schema, for editor completion and validation.' }),
     tracker: z
-      .enum(['github'])
-      .default('github')
+      .enum(TRACKERS, { error: 'must be one of: github, linear' })
+      .default(CONFIG_DEFAULTS.tracker)
       .meta({
         description:
-          "Which issue tracker the pipeline's tickets live on and the app mirrors state onto. Only GitHub is implemented; this field exists so a second backend can be added without a breaking change.",
+          '`github` or `linear`. Linear replaces issues only; pull requests, checks and branches stay on GitHub. A `linear` repository sets `ticketPrefix` to its team key.',
       }),
     repo: z
       .string()
@@ -236,6 +256,16 @@ export const configSchema = z
       .min(1)
       .default(CONFIG_DEFAULTS.reviewCycleCap)
       .meta({ description: 'How many review cycles may run before the pipeline stops and asks for a human. Counted from the review comments on the pull request.' }),
+    ticketPrefix: z
+      .string()
+      .regex(/^(#|[A-Za-z][A-Za-z0-9]*)$/)
+      .optional()
+      .meta({
+        default: CONFIG_DEFAULTS.ticketPrefix,
+        description:
+          'The prefix of a ticket key, stored without a separator. `#` gives `#729`; any other prefix gives prefix-dash-number (`ENG` gives `ENG-123`). Required, and the team key, when `tracker` is `linear`. Not overridable from `CLAUDE.md`.',
+        examples: ['ENG'],
+      }),
     budget: rest.budget.optional(),
     concurrency: rest.concurrency.optional(),
     sessionRequiredPaths: z
@@ -259,18 +289,34 @@ export const configSchema = z
     if (value.branches !== undefined && value.branches.production === null && value.modules?.release !== false) {
       ctx.issues.push({ code: 'custom', input: value, path: ['modules', 'release'], message: 'must be false when branches.production is null' })
     }
+    if (value.tracker === 'linear') {
+      if (value.ticketPrefix === undefined) {
+        ctx.issues.push({ code: 'custom', input: value, path: ['ticketPrefix'], message: 'must be set to the Linear team key (for example ENG) when tracker is linear' })
+      } else if (!LINEAR_TEAM_KEY.test(value.ticketPrefix)) {
+        ctx.issues.push({
+          code: 'custom',
+          input: value,
+          path: ['ticketPrefix'],
+          message: `'${value.ticketPrefix}' is not a Linear team key: use 1–7 uppercase letters or digits, starting with a letter (for example ENG)`,
+        })
+      }
+    }
   })
 
 const SCHEMA_DRAFT = 'https://json-schema.org/draft/2020-12/schema'
 
 /** Kept in the published schema so the file stays the cross-language contract for the editors and `check-jsonschema`; the same rule is enforced above by the zod check. */
-const NULL_PRODUCTION_RULE = {
+const CROSS_FIELD_RULES = {
   $comment:
-    "Root allOf: a null branches.production (single-branch mode) requires modules.release to be explicitly false, since release defaults to true and a config saying nothing would otherwise ask for both. Draft 2020-12 cannot compare two sibling values, so 'production must differ from integration' is NOT expressed here — /port:init's pre-write validation and layer 1's coherence check (comparing resolved defaults) enforce that instead.",
+    "Root allOf: a null branches.production (single-branch mode) requires modules.release to be explicitly false, since release defaults to true and a config saying nothing would otherwise ask for both. A linear tracker requires ticketPrefix to be set to a Linear team key. Draft 2020-12 cannot compare two sibling values, so 'production must differ from integration' is NOT expressed here — /port:init's pre-write validation and layer 1's coherence check (comparing resolved defaults) enforce that instead.",
   allOf: [
     {
       if: { required: ['branches'], properties: { branches: { required: ['production'], properties: { production: { type: 'null' } } } } },
       then: { required: ['modules'], properties: { modules: { required: ['release'], properties: { release: { const: false } } } } },
+    },
+    {
+      if: { required: ['tracker'], properties: { tracker: { const: 'linear' } } },
+      then: { required: ['ticketPrefix'], properties: { ticketPrefix: { pattern: LINEAR_TEAM_KEY.source } } },
     },
   ],
 }
@@ -304,7 +350,7 @@ export function buildConfigJsonSchema(): Record<string, unknown> {
     description:
       'Per-repository configuration for the port agent pipeline. Committed at `.claude/port.config.json` and read at runtime by every stage agent and skill, so it travels into worktrees and is reviewable in pull requests. Only `repo` is required; every other field has a documented default. Note that `default` here is documentation, not behaviour — JSON Schema does not populate values, so each consumer applies these defaults itself when a key is absent.',
     ...body,
-    ...NULL_PRODUCTION_RULE,
+    ...CROSS_FIELD_RULES,
   }
 }
 

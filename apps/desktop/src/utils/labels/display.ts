@@ -1,14 +1,15 @@
-// The display vocabulary: the seven labels the app shows on GitHub. The stage keys the app decides by stay in `defaults.ts`.
+// The display vocabulary: the seven labels the app shows on GitHub and reads back.
 import template from './labels.json'
 import type { LabelSource, VerifiableVocabulary, VocabularyProblem } from '@/utils/labels/vocabulary'
+import type { TrackerVendor } from '@/utils/tickets/key'
 
 /** Every key `labels.json` defines; hand-maintained since a JSON import's string values widen to `string`, and pinned against the file by the `labels-display` check. */
 export const DISPLAY_KEYS = ['port', 'needsYou', 'planning', 'implementing', 'reviewing', 'revising', 'approved'] as const
 export type DisplayKey = (typeof DISPLAY_KEYS)[number]
 
 /** The keys `labels` may override; every other display key belongs to `states`. */
-const LABEL_MAP_KEYS: readonly DisplayKey[] = ['port', 'needsYou']
-const STATE_MAP_KEYS: readonly DisplayKey[] = ['planning', 'implementing', 'reviewing', 'revising', 'approved']
+export const LABEL_MAP_KEYS: readonly DisplayKey[] = ['port', 'needsYou']
+export const STATE_MAP_KEYS: readonly DisplayKey[] = ['planning', 'implementing', 'reviewing', 'revising', 'approved']
 
 const DISPLAY_ROLES = ['marker', 'in-flight', 'gate', 'terminal'] as const
 export type DisplayRole = (typeof DISPLAY_ROLES)[number]
@@ -45,6 +46,11 @@ function isDisplayDefault(entry: unknown): entry is DisplayDefault {
 
 export const DISPLAY_DEFAULTS: readonly DisplayDefault[] = (template.labels as unknown[]).filter(isDisplayDefault)
 
+/** The shipped name of a display label, for copy that cannot see the repository's own vocabulary. */
+export function defaultNameOf(key: DisplayKey): string {
+  return DISPLAY_DEFAULTS.find((def) => def.key === key)?.name ?? key
+}
+
 export interface DisplayLabel {
   readonly key: DisplayKey
   readonly name: string
@@ -62,7 +68,11 @@ export interface DisplayVocabularyInput {
   readonly states?: Readonly<Record<string, unknown>>
   /** `CLAUDE.md` overrides, keyed by display key — already validated against the same key sets, and winning over the config maps. */
   readonly overrides?: Readonly<Partial<Record<DisplayKey, string>>>
+  /** Absent reads as `github`. A Linear repository's default names start with a capital. */
+  readonly tracker?: TrackerVendor
 }
+
+const capitalised = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1)
 
 function isNonBlankString(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== ''
@@ -85,6 +95,7 @@ export function resolveDisplayVocabulary(input: DisplayVocabularyInput): Display
 
   for (const def of DISPLAY_DEFAULTS) {
     const shared = { key: def.key, role: def.role, palette: def.palette }
+    const defaultName = input.tracker === 'linear' ? capitalised(def.name) : def.name
     const claudeMdOverride = overrides[def.key]
     if (claudeMdOverride !== undefined) {
       resolved.push({ ...shared, name: claudeMdOverride, source: 'CLAUDE.md' })
@@ -93,12 +104,12 @@ export function resolveDisplayVocabulary(input: DisplayVocabularyInput): Display
     const map = LABEL_MAP_KEYS.includes(def.key) ? labelsInput : statesInput
     const override = map[def.key]
     if (override === undefined) {
-      resolved.push({ ...shared, name: def.name, source: 'default' })
+      resolved.push({ ...shared, name: defaultName, source: 'default' })
     } else if (isNonBlankString(override)) {
       resolved.push({ ...shared, name: override, source: 'config' })
     } else {
       problems.push({ kind: 'invalid-override', key: def.key, value: override })
-      resolved.push({ ...shared, name: def.name, source: 'default' })
+      resolved.push({ ...shared, name: defaultName, source: 'default' })
     }
   }
 
@@ -114,18 +125,19 @@ export function resolveDisplayVocabulary(input: DisplayVocabularyInput): Display
   return { labels: resolved, problems }
 }
 
+/** Re-cases a vocabulary for a tracker; only default names move, so a repository already on Linear is unchanged. */
+export function withTrackerDefaults(vocabulary: DisplayVocabulary, tracker: TrackerVendor): DisplayVocabulary {
+  if (tracker !== 'linear') return vocabulary
+  return { ...vocabulary, labels: vocabulary.labels.map((label) => (label.source === 'default' ? { ...label, name: capitalised(label.name) } : label)) }
+}
+
 /** The mirror writes the seven display labels on every repository. */
 export interface MirrorVocabulary {
   readonly kind: 'display'
   readonly labels: DisplayVocabulary
 }
 
-/** The repository's resolved display vocabulary, or the defaults when it has none. */
-export function mirrorVocabularyOf(config: { readonly displayVocabulary?: DisplayVocabulary }): MirrorVocabulary {
-  return { kind: 'display', labels: config.displayVocabulary ?? resolveDisplayVocabulary({}) }
-}
-
-/** The vocabulary the repository's label list is checked against: the seven display labels. */
-export function verifiableVocabularyOf(config: { readonly displayVocabulary?: DisplayVocabulary }): VerifiableVocabulary {
-  return mirrorVocabularyOf(config).labels
+/** The repository's resolved display vocabulary. */
+export function mirrorVocabularyOf(config: { readonly displayVocabulary: DisplayVocabulary }): MirrorVocabulary {
+  return { kind: 'display', labels: config.displayVocabulary }
 }

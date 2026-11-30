@@ -1,15 +1,10 @@
 import type { SourceCache, RepoSessionSlice } from '@/types/state'
 
 // `watcher.ts` calls the same two primitives (`refreshGithub` and friends, `projectFromCache`) on its own cadence rather than a second copy of this composition.
-import type { GitHubTransport } from '@/types/platform'
-import { claudeHomeDir, hostFs } from '@/main/platform'
-import { defaultGitRunner } from '@/main/platform/git'
-import { githubHttp } from '@/main/platform/github-http'
-import { defaultSdk } from '@/main/platform/sdk'
+import type { BoardReadContext } from '@/main/pipeline/context'
+import type { Platform } from '@/main/platform'
 import type { SessionReader } from '@/types/sessions'
-import type { GitRunner } from '@/types/platform'
 import type { RepositoryEntry } from '@/utils/repos'
-import { verifiableVocabularyOf } from '@/utils/labels/display'
 import type { PipelineView } from '@/types/pipeline-state'
 import type { FreshnessEntry, PipelineState, RepositoryState } from '@/types/state'
 import { reconcileRepository } from '@/main/pipeline/board/reconcile'
@@ -19,12 +14,7 @@ import { createSourceCache, refreshDenials, refreshGithub, refreshSessions, refr
 
 interface ReadPipelineStateParams {
   readonly repositories: readonly RepositoryEntry[]
-  readonly github?: GitHubTransport
-  readonly git?: GitRunner
   readonly sessionReader?: SessionReader
-  /** Forwarded verbatim to `readSessionState`, so `read.test.ts` can attribute a fake session without touching the real machine's transcripts. */
-  readonly claudeHome?: string
-  readonly now?: () => Date
 }
 
 export function isReady(entry: RepositoryEntry): entry is Extract<RepositoryEntry, { status: 'ready' }> {
@@ -65,16 +55,15 @@ export function projectFromCache(cache: SourceCache, repositories: readonly Repo
 }
 
 /** A non-`ready` entry becomes its `reason: 'not-ready'` state without any read at all. */
-export async function readPipelineState(params: ReadPipelineStateParams): Promise<PipelineState> {
-  const now = params.now ?? (() => new Date())
+export async function readPipelineState(ctx: BoardReadContext & Pick<Platform, 'git' | 'fs' | 'sdk' | 'claudeHome' | 'clock'>, params: ReadPipelineStateParams): Promise<PipelineState> {
+  const now = ctx.clock.now
   const cache = createSourceCache()
   const readyEntries = params.repositories.filter(isReady)
-  const ctx = { githubHttp: params.github ?? githubHttp, git: params.git ?? defaultGitRunner(), fs: hostFs, sdk: defaultSdk, claudeHome: params.claudeHome ?? claudeHomeDir(), clock: { now } }
 
-  await refreshSessions(ctx, cache, { repos: readyEntries.map((entry) => ({ id: entry.id, root: entry.path })), reader: params.sessionReader })
+  await refreshSessions(ctx, cache, { repos: readyEntries.map((entry) => ({ id: entry.id, root: entry.path, ticketPrefix: entry.config.ticketPrefix })), reader: params.sessionReader })
 
   for (const entry of readyEntries) {
-    await refreshWorktrees(ctx, cache, { repoId: entry.id, repoRoot: entry.path })
+    await refreshWorktrees(ctx, cache, { repoId: entry.id, repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix })
     await refreshDenials(ctx, cache, { repoId: entry.id, repoRoot: entry.path })
 
     const worktrees = cache.worktrees.get(entry.id)
@@ -82,7 +71,7 @@ export async function readPipelineState(params: ReadPipelineStateParams): Promis
     const sessions = cache.sessions
     const agents = sessions?.ok ? sessions.agents.filter((a) => a.repoId === entry.id) : []
     const repo = splitRepo(entry.config.repo)
-    await refreshGithub(ctx, cache, { repoId: entry.id, repo, vocabulary: entry.config.vocabulary, verify: verifiableVocabularyOf(entry.config), integration: entry.config.branches.integration, worktreeEntries, agents })
+    await refreshGithub(ctx, cache, { repoId: entry.id, repo, vocabulary: entry.config.displayVocabulary, integration: entry.config.branches.integration, openHeads: entry.config.tracker === 'linear', worktreeEntries, agents })
   }
 
   return projectFromCache(cache, params.repositories, now)

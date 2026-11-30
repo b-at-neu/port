@@ -1,7 +1,7 @@
 // The point reads by number: building the document, calling the transport on ctx, then composing
 // envelope.ts and map.ts. The pipeline sweep lives in pipeline.ts.
-import type { ClaimPreflightFetch, ClaimPreflightItem, FetchItemsByNumberParams, GraphQLErrorEntry, ItemsByNumberFetch, PipelineItemKind, ResolvedItem } from '@/types/github'
-import type { ItemNumberParams } from '@/types/tracker'
+import type { ClaimPreflightFetch, ClaimPreflightItem, GraphQLErrorEntry, ItemsByNumberFetch, PipelineItemKind, ResolvedItem } from '@/types/github'
+import type { ItemNumberParams, ItemRef, ItemRefsParams } from '@/types/tracker'
 import type { GitHubReadContext } from '@/main/github/context'
 import { bodyOf, classifyFailure, parseEnvelope } from '@/main/github/envelope'
 import { toBlockerRead } from '@/main/github/blockers'
@@ -25,16 +25,17 @@ function kindOfTypename(typename: unknown): PipelineItemKind | undefined {
   return undefined
 }
 
-/** The re-check primitive for a number a worktree or agent record merely names. The kind is read
- *  off each node's own `__typename`. An empty `numbers` short-circuits with no round trip. */
-export async function fetchItemsByNumber(ctx: GitHubReadContext, params: FetchItemsByNumberParams): Promise<ItemsByNumberFetch> {
+/** The re-check primitive for a ref a worktree or agent record merely names. GitHub shares one number space, so a ref's kind is advisory: the number resolves to whichever item holds it, and the kind is read
+ *  off each node's own `__typename`. An empty `refs` short-circuits with no round trip. */
+export async function fetchItemsByNumber(ctx: GitHubReadContext, params: ItemRefsParams): Promise<ItemsByNumberFetch> {
   const fetchedAt = ctx.clock.now().toISOString()
 
-  if (params.numbers.length === 0) {
+  if (params.refs.length === 0) {
     return { ok: true, resolved: [], unavailable: [], fetchedAt }
   }
 
-  const { document, aliases } = buildItemsByNumberQuery(params.numbers)
+  const numbers = [...new Set(params.refs.map((ref) => ref.number))]
+  const { document, aliases } = buildItemsByNumberQuery(numbers)
   const result = await ctx.githubHttp(repoGraphqlRequest(document, params.repo))
 
   const text = bodyOf(result)
@@ -55,16 +56,17 @@ export async function fetchItemsByNumber(ctx: GitHubReadContext, params: FetchIt
   const errorAliases = unavailableAliasNames(body.errors)
 
   const resolved: ResolvedItem[] = []
-  const unavailable: number[] = []
+  const unavailable: ItemRef[] = []
+  const refsOf = (number: number): readonly ItemRef[] => params.refs.filter((ref) => ref.number === number)
   for (const alias of aliases) {
     if (errorAliases.has(alias.alias)) {
-      unavailable.push(alias.number)
+      unavailable.push(...refsOf(alias.number))
       continue
     }
     const node = repository[alias.alias]
     const kind = typeof node === 'object' && node !== null ? kindOfTypename((node as Record<string, unknown>).__typename) : undefined
     if (kind === undefined) {
-      unavailable.push(alias.number)
+      unavailable.push(...refsOf(alias.number))
       continue
     }
     const raw = node as Record<string, unknown>

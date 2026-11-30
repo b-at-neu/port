@@ -31,6 +31,8 @@ Throughout this document:
 
 Label names are written as their defaults (`ready`, `plan review`, …). A repository may rename any of them through `labels`, in which case the renamed string is what agents read and write.
 
+**On `tracker: "linear"`, tickets live on Linear and `<key>` is `ENG-N`.** Pull requests, CI and branches stay on GitHub, and a pull request links its ticket with `Closes <key>` and a branch starting `<token>-`. A stage agent never writes a state or a label.
+
 **One section is an optional subsystem**, marked at its heading and inert when its flag is false: "CI merge gate" (`modules.approvalGate`). When the module is off, its labels are never created, its queries never run, and the agents carry no instructions about it.
 
 ## CLAUDE.md overrides
@@ -264,7 +266,7 @@ Rule: **every stage agent's first action is swapping its trigger label for its i
 
 **Detection fails open on reporting a clear; exclusion fails closed on acting.** When any alias feeding this tick's read came back unavailable or truncated, a signature that has vanished is carried forward rather than announced cleared — an incomplete read must never claim an item is fixed. Exclusion from action has no such carve-out: a stalled item costs one visible line every tick, while acting through contradictory state risks a duplicate pull request or a silently lost stage label.
 
-**Duplicate open pull requests on one issue are flagged by the same predicate `impl-agent`'s own existing-work lookup uses** — `Closes #N` in the body, or the branch's leading `N-` prefix — restricted to pull requests based on `<integration>`, since a release pull request into `<production>` carries no pipeline labels at all. Reported the same change-only way, never resolved automatically: nothing here picks which of the two survives.
+**Duplicate open pull requests on one issue are flagged by the same predicate `impl-agent`'s own existing-work lookup uses** — `Closes <key>` in the body, or the branch's leading `<token>-` prefix — restricted to pull requests based on `<integration>`, since a release pull request into `<production>` carries no pipeline labels at all. Reported the same change-only way, never resolved automatically: nothing here picks which of the two survives.
 
 ### Issue labels
 
@@ -378,6 +380,8 @@ Refresh is the one route for a stale branch: rebase it onto its base and force-p
 - **Automatic** — the cockpit's dispatch gate, its approved re-verify, and `review-agent`'s own mergeability exit all read `mergeable: CONFLICTING` and route the pull request to `<labels.refreshBranch>` instead of `<labels.needsRevision>`, leaving its stage label — and `<labels.approved>`, if present — in place. See "The `<labels.approved>` carve-out" under "Check evidence".
 - **Manual** — `refresh #N`, for any other reason a human wants a fresh push. Freeing a preview-deployment slot for a redeploy is one such reason, not the definition.
 
+A stacked pull request is also refreshed when its base branch's head is not in its own history, with the old base tip as the `--onto` upstream. When a lower pull request closes unmerged, port moves the ones above it onto its base and refreshes them with the closed branch's tip as the upstream.
+
 Both routes dispatch `revise-agent` in refresh mode (`revise-agent.md` → "Refresh mode"): fetch, rebase onto the base branch — resolving conflicts through the same **Rebase conflict protocol** (`RECOVERY.md`) as any other rebase — then force-push, skipping the push on a no-op rebase. Note that a refresh consumes no review cycle, since no review runs and nothing is counted.
 
 Two further bounds, enforced by the cockpit — the exact constants live in `pipeline/SKILL.md`, not here: never refresh a head SHA this session already refreshed (escalate to `<labels.needsHuman>` instead), and a capped number of refreshes per tick and consecutive refreshes per pull request, past which a non-converging branch also escalates.
@@ -410,7 +414,7 @@ One string, one rendering, both surfaces — **`SESSION REQUIRED`**, with the re
 | Surface | Written by | Where |
 | --- | --- | --- |
 | **Issue** | `plan-agent` | The plan block's slot (see **Detection**) — first non-empty line under `## Implementation Plan`, before `## Overview` |
-| **Pull request** | `/port:implement` | The slot directly under `Closes #N` (see **Detection**) |
+| **Pull request** | `/port:implement` | The slot directly under `Closes <key>` (see **Detection**) |
 
 The literal string `SESSION REQUIRED` is the contract — **never reword it**; the reason after the colon is free text and is the part that generalizes. **There is deliberately no label.** The marker lives in the body on both surfaces, and the cockpit reads it from the `body` field of the trigger query it already runs, so the check costs no extra call and there is nothing to keep in sync.
 
@@ -419,7 +423,7 @@ The literal string `SESSION REQUIRED` is the contract — **never reword it**; t
 **Slot plus form, never a body-wide substring search.** An item is session-required only when its **marker slot** holds, as its first non-empty line, the canonical rendering `> **SESSION REQUIRED:** <reason>` at the start of the line, with a non-empty reason:
 
 - **Issue slot** — the first non-empty line of the plan block, directly under the `## Implementation Plan` heading. (The plan is *appended* below the human-authored ticket, so the body's own first line is never the plan's — "first line of the body" is the wrong test.)
-- **Pull request slot** — the first non-empty line after `Closes #N`.
+- **Pull request slot** — the first non-empty line after `Closes <key>`.
 
 **Both, or neither.** The words `SESSION REQUIRED` appearing anywhere else — prose explaining the mechanism, inline code, a fenced block, or the canonical rendering repeated further down — are not a marker. A ticket that *discusses* the marker (this one does) carries none at its slot and is not session-required.
 
@@ -469,7 +473,7 @@ One shared contract, read by `review-agent` before it forms a verdict and by the
 
 **The `<labels.approved>` carve-out to the never-touch rail — exactly four authorising facts, three that remove it and one that does not.** The cockpit may touch `<labels.approved>` on a pull request **only** when it has just read, on that pull request's **current** head: a red conclusion — other than the excused check above — for a named check, `mergeable: CONFLICTING`, a stuck same-SHA refresh loop (see `SKILL.md` → "Refresh sweep" step 1, "Same-SHA guard"), **or** an operator's own message naming the pull request and stating a change (`revise #N: <the change>`, #288 — see `SKILL.md` → "Conversational commands"). **The red-check fact, the stuck-refresh-loop fact, and the operator fact all remove it.** The red-check fact routes to `<labels.needsRevision>` with `## Approval withdrawn` naming the check. The stuck-refresh-loop fact routes straight to `<labels.needsHuman>` — the cockpit drops the label itself rather than dispatching `revise-agent`, since the whole point of the guard is that a refresh here is already known to change nothing; dispatching only to have `revise-agent` rediscover that and strip the label from inside a run that accomplishes nothing else would cost a full agent turn to reach the same outcome the cockpit can already see. The operator fact routes to `<labels.needsRevision>` too, with `## Changes requested` naming the change, posted **before** the label swap so the request survives even if the swap's own compare-and-swap then fails. **The conflicting fact never removes it** — it authorises *adding* `<labels.refreshBranch>` alongside the existing `<labels.approved>`, with a `## Rebase required` comment, since a clean rebase does not change the diff that was approved; only if `revise-agent`'s refresh mode has to actually resolve a conflict — the diff is no longer the one that was approved — does it withdraw the approval itself (see `revise-agent.md` → "Refresh mode"). These are the **sole** authorising facts for touching the label at all; none is a general licence to revisit terminal states. **The operator fact is the only one of the four the hook can observe**, so it is the only one the guard hook's gate rule (above) logs an audit line for; the other three are never guard-hook rules — the hook cannot observe "a check went red," "GitHub reports a conflict," or "this SHA was already refreshed this session," so the mechanical guard for those three is the layer-1 prose check plus the eval cases regression-testing each, not `agent-guard.mjs`.
 
-**No scheduled rebase — on demand, from `mergeable`, only.** A rebase force-pushes and re-runs every check on a pull request, so refreshing every open one whenever `<integration>` moves would multiply CI churn to prevent a condition `mergeable` already reports exactly and for free. Pull requests are therefore rebased **only** when GitHub itself reports `CONFLICTING` — at the review dispatch gate, at the approved re-verify, or inside `revise-agent`'s own rebase step — never on a schedule and never because the base "might have moved." This is a decision, not an omission: it was considered and rejected for the CI-churn cost above, and is recorded here so it is not re-litigated.
+**No scheduled rebase — on demand, from `mergeable`, only.** A rebase force-pushes and re-runs every check on a pull request, so refreshing every open one whenever `<integration>` moves would multiply CI churn to prevent a condition `mergeable` already reports exactly and for free. Pull requests are therefore rebased **only** when GitHub itself reports `CONFLICTING` — at the review dispatch gate, at the approved re-verify, or inside `revise-agent`'s own rebase step — never on a schedule and never because the base "might have moved." The one carve-out is a stacked pull request, whose base is another pull request's branch that moves with every revision; the rule still holds for pull requests on the integration branch. This is a decision, not an omission: it was considered and rejected for the CI-churn cost above, and is recorded here so it is not re-litigated.
 
 **Zero-diff review.** A head SHA a `## Code Review` has already been submitted against gets no second cycle: before every `<labels.readyForReview>` dispatch the cockpit compares the newest review's `commit.oid` against the pull request's current `headRefOid` (see `SKILL.md` → "Zero-diff review gate"). Equal, with no `## Gate cleared` comment or `<labels.needsHuman>` label event newer than that review's `submittedAt` → escalate to `<labels.needsHuman>` instead of dispatching a review that would grade a diff it already graded. Such a clear authorizes exactly one more review against the same head — the next review resets the comparison by construction.
 

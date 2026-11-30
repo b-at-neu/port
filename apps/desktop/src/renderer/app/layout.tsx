@@ -3,9 +3,9 @@ import { Outlet } from '@tanstack/react-router'
 import { Sidebar } from '@/renderer/app/sidebar'
 import { CommandPalette } from '@/renderer/app/palette'
 import { Toaster } from '@/renderer/components/ui/sonner'
-import { GateDialog } from '@/renderer/gate/dialog'
-import { DecisionDialog } from '@/renderer/decision/dialog'
-import { PermissionDialog } from '@/renderer/permission/dialog'
+import { GateDialog } from '@/renderer/actions/gate/dialog'
+import { DecisionDialog } from '@/renderer/actions/decision/dialog'
+import { PermissionDialog } from '@/renderer/session/permission/dialog'
 import { NewSessionDialog } from '@/renderer/session/new-session-dialog'
 
 export function ShellLayout() {

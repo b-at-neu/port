@@ -1,7 +1,9 @@
 import type { Tracker } from '@/types/tracker'
 import { createEtagCache } from '@/main/github/conditional'
 import type { GitHubTrackerContext } from '@/main/github/context'
-import { postIssueBody } from '@/main/github/writes/apply'
+import { applyLabels, postComment, postIssueBody } from '@/main/github/writes/apply'
+import { writeLedger } from '@/main/github/writes/ledger-comment'
+import { readBoardIssues } from '@/main/github/tracker/board'
 import { fetchBacklog } from '@/main/github/tracker/backlog'
 import { fetchBacklogDetail } from '@/main/github/tracker/backlog-detail'
 import { fetchGatePreflight } from '@/main/github/tracker/gate'
@@ -14,6 +16,7 @@ import { precheckIssues } from '@/main/github/tracker/precheck'
 export function createGithubTracker(ctx: GitHubTrackerContext): Tracker {
   const cache = createEtagCache()
   return {
+    readBoardIssues: (params) => readBoardIssues(ctx, params),
     readItemsByNumber: (params) => fetchItemsByNumber(ctx, params),
     readItemStates: (params) => readItemStates(ctx, params),
     readClaimPreflight: (params) => fetchClaimPreflight(ctx, params),
@@ -21,10 +24,13 @@ export function createGithubTracker(ctx: GitHubTrackerContext): Tracker {
     listBacklog: (params) => fetchBacklog(ctx, params),
     readTicket: (params) => fetchBacklogDetail(ctx, params),
     readLedger: (params) => readLedger(ctx, params),
+    writeLedger: (params) => writeLedger(ctx, { repo: `${params.owner}/${params.name}`, issue: params.issue, ref: params.ref, body: params.body, scratchDir: params.scratchDir }),
     precheck: (params) => precheckIssues(ctx, { cache, ...params }),
     forget: (repoId) => {
       cache.forget(repoId)
     },
     postPlanBody: (params) => postIssueBody(ctx, params),
+    postComment: (params) => postComment(ctx, params),
+    mirrorIssue: (params) => applyLabels({ ...ctx, tracker: { readItemsByNumber: (p) => fetchItemsByNumber(ctx, p) } }, { ...params, kind: 'issue' }),
   }
 }

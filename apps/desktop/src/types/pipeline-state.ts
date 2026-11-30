@@ -1,20 +1,21 @@
 // Contract for the app-owned pipeline state store: plain JSON, safe to cross the state worker boundary.
 import type { ReadyEntry } from '@/types/actions'
-import type { LabelKey, LabelVocabulary } from '@/utils/labels/vocabulary'
 import type { RepoId } from '@/utils/repos'
 import type { PipelineItemKind } from '@/types/github'
 import type { RepositoryState } from '@/types/state'
 import type { RunState } from '@/types/dispatch'
+import type { ItemRef } from '@/types/tracker'
 import type { FileResult } from '@/types/platform'
 import type { RunChange, TicketEvent } from '@/types/stage-labels'
 import type { WriteOutcome } from '@/types/writes'
 import type { Run, Ticket } from '@/utils/pipeline/ticket'
 
+/** A row of a version-1 file; `add` and `remove` are the raw keys it stored, which only the migration reads. */
 export interface StoredHistoryRow {
   readonly at: string
   readonly action: string
-  readonly add: readonly LabelKey[]
-  readonly remove: readonly LabelKey[]
+  readonly add: readonly string[]
+  readonly remove: readonly string[]
   readonly actor: string | null
 }
 
@@ -24,11 +25,11 @@ export interface MirrorFailure {
   readonly outcome: WriteOutcome
 }
 
-/** `keys` holds the role-bearing stage keys; `marked` and `autoPlan` carry the two marker keys. */
+/** An item of a version-1 file. `keys` holds the role-bearing stage keys as stored; `marked` and `autoPlan` carry the two marker keys. */
 export interface StoredItem {
   readonly kind: PipelineItemKind
   readonly number: number
-  readonly keys: readonly LabelKey[]
+  readonly keys: readonly string[]
   readonly marked: boolean
   readonly autoPlan: boolean
   readonly claimedAt: string | null
@@ -38,6 +39,13 @@ export interface StoredItem {
   /** A pull request's ticket, `null` for an issue or an unlinked pull request. */
   readonly issue: number | null
   readonly mirrorFailure: MirrorFailure | null
+}
+
+/** A tracked half with the ticket both halves share. */
+export interface TrackedItem {
+  readonly kind: PipelineItemKind
+  readonly number: number
+  readonly ticket: Ticket
 }
 
 export interface RepoRecord {
@@ -68,16 +76,9 @@ export interface UnsettledRun {
   readonly run: Run
 }
 
-/** The store's label names for one item: `null` for an unseeded repository, `[]` for an untracked item in a seeded one. */
-export type StateLabelsReader = (repoId: RepoId, kind: PipelineItemKind, number: number, vocabulary: LabelVocabulary) => readonly string[] | null
-
-/** Every stored key, markers included. */
-export function fullKeysOf(item: Pick<StoredItem, 'keys' | 'marked' | 'autoPlan'>): readonly LabelKey[] {
-  return [...(item.marked ? (['marker'] as const) : []), ...(item.autoPlan ? (['autoPlan'] as const) : []), ...item.keys]
-}
 
 /** `unseeded` means the repository has no record yet and reseeds once from labels; `store` means the stored items decide stage. */
-export type PipelineView = { readonly kind: 'unseeded' } | { readonly kind: 'store'; readonly items: readonly StoredItem[] }
+export type PipelineView = { readonly kind: 'unseeded' } | { readonly kind: 'store'; readonly items: readonly TrackedItem[] }
 
 /** One mirror write with no transition: whatever the store holds for the ticket. */
 export interface MirrorItemParams {
@@ -93,11 +94,10 @@ export interface TicketRef {
   readonly number: number
 }
 
-/** A tracked item and the full key set (markers included) it carries in the store. */
+/** A tracked half the sweep reads by number. */
 export interface TrackedRef {
   readonly kind: PipelineItemKind
   readonly number: number
-  readonly keys: readonly LabelKey[]
 }
 
 export interface PipelineStateStore {
@@ -110,7 +110,7 @@ export interface PipelineStateStore {
   /** Every ticket the repository holds, `null` while it is unseeded. */
   readonly tickets: (repoId: RepoId) => readonly Ticket[] | null
   readonly seed: (repoId: RepoId, state: Extract<RepositoryState, { readonly ok: true }>) => Promise<void>
-  readonly prune: (repoId: RepoId, closed: readonly number[]) => Promise<void>
+  readonly prune: (repoId: RepoId, closed: readonly ItemRef[]) => Promise<void>
   readonly recordMirror: (repoId: RepoId, ref: TicketRef, failure: MirrorFailure | null) => Promise<void>
   /** Runs the table on the ticket `ref` names and persists the result; `expectedRev` `null` skips the concurrency check. */
   readonly apply: (repoId: RepoId, ref: TicketRef, event: TicketEvent, expectedRev: number | null) => Promise<StoreApplyResult>

@@ -1,6 +1,21 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
+// The pure pipeline modules; each file must reach 90% branch coverage on its own.
+const GATED = [
+  'src/main/pipeline/transitions.ts',
+  'src/main/pipeline/moves.ts',
+  'src/main/pipeline/runs.ts',
+  'src/main/pipeline/state/display.ts',
+  'src/utils/pipeline/stages.ts',
+  'src/main/pipeline/tick/**',
+  'src/main/pipeline/board/reconcile.ts',
+  'src/main/pipeline/handback.ts',
+  'src/utils/stage/handback-text.ts',
+  'src/main/github/budget-ledger.ts',
+  'src/main/features/worktrees/classify.ts',
+]
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -11,11 +26,12 @@ export default defineConfig({
   define: { __PORT_BUILD_COMMIT__: 'null', __PORT_RELEASE_REPO__: JSON.stringify('octo/port'), __PORT_E2E__: 'false' },
   test: {
     environment: 'node',
-    include: ['tests/unit/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.ts', 'tests/scenarios/**/*.test.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      reporter: ['text-summary']
+      reporter: ['text-summary'],
+      thresholds: { perFile: true, ...Object.fromEntries(GATED.map((glob) => [glob, { branches: 90 }])) }
     }
   }
 })

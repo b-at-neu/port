@@ -1,11 +1,10 @@
 // The budget gate's read of a ticket's `## Pipeline Cost` comment.
 import { bodyOf, describeHttp, parseEnvelope } from '@/main/github/envelope'
 import { graphqlRequest } from '@/main/github/request'
-import { parseLedger } from '@/main/github/budget-ledger'
 import type { GitHubReadContext } from '@/main/github/context'
 import type { GraphQLErrorEntry } from '@/types/github'
-import type { LedgerRead } from '@/types/budget'
-import type { LedgerParams } from '@/types/tracker'
+import type { LedgerParams, LedgerRead } from '@/types/tracker'
+import { parseLedger } from '@/utils/tickets/budget-ledger'
 
 const LEDGER_HEADING = '## Pipeline Cost'
 
@@ -51,5 +50,5 @@ export async function readLedger(ctx: GitHubReadContext, params: LedgerParams): 
   if (mine === undefined) return { ok: true, rows: [], seconds: 0, ref: null }
   const parsed = parseLedger(mine.body ?? '')
   if (parsed === null) return { ok: false, why: "its comment doesn't parse as a '## Pipeline Cost' table" }
-  return { ok: true, rows: parsed.rows, seconds: parsed.rows.reduce((a, r) => a + r.seconds, 0), ref: mine.databaseId ?? null }
+  return { ok: true, rows: parsed.rows, seconds: parsed.rows.reduce((a, r) => a + r.seconds, 0), ref: mine.databaseId === undefined ? null : String(mine.databaseId) }
 }

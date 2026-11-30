@@ -9,30 +9,35 @@ export interface OccupiedEntry {
   readonly item: number
   readonly label: string
   readonly paths: readonly string[]
+  /** The ticket this item is stacked on, the link down its chain. */
+  readonly stackedOn: number | null
+  /** Has an open pull request and isn't escalated, so a candidate can stack on it. */
+  readonly stackable: boolean
 }
-
-export type ContentionResult =
-  | { readonly held: false }
-  | {
-      readonly held: true
-      readonly blocker: number
-      readonly blockerLabel: string
-      readonly depth: number
-      readonly contendedPaths: readonly string[]
-    }
 
 export interface GateHeld {
   readonly item: number
   readonly blocker: number
+  readonly blockers: readonly number[]
   readonly blockerLabel: string
   readonly depth: number
   readonly contendedPaths: readonly string[]
 }
 
+export interface GateDispatch {
+  readonly item: number
+  readonly stackedOn: number | null
+}
+
 export interface GateResult {
-  readonly dispatch: readonly number[]
+  readonly dispatch: readonly GateDispatch[]
   readonly held: readonly GateHeld[]
 }
+
+type GateOutcome =
+  | { readonly kind: 'dispatch' }
+  | { readonly kind: 'stack'; readonly on: number }
+  | { readonly kind: 'hold'; readonly held: Omit<GateHeld, 'item'> }
 
 /** One claimed path per non-blank line, the first token. `null` when the plan has no files fence: the caller dispatches it unchecked. */
 export function parseFilesBlock(planBody: string | null | undefined): readonly string[] | null {
@@ -68,37 +73,90 @@ export function overlapDepth(candidatePaths: readonly string[], otherPaths: read
   return candidatePaths.filter((cp) => otherPaths.some((op) => claimsOverlap(cp, op))).length
 }
 
-/** Holds on the first in-flight item whose non-shared claims overlap at or above `threshold`, never pooled across items. */
-export function contentionForCandidate(
+/** Every in-flight item whose non-shared claims overlap at or above `threshold`, in occupied-set order, never pooled across items. */
+function blockersOf(
+  nonShared: readonly string[],
+  occupiedSet: readonly OccupiedEntry[],
+  sharedFiles: readonly string[],
+  threshold: number,
+): readonly OccupiedEntry[] {
+  return occupiedSet.filter((occ) => overlapDepth(nonShared, excludeShared(occ.paths, sharedFiles)) >= threshold)
+}
+
+/** The items on `entry`'s chain, itself first, following `stackedOn` down through the occupied set. */
+function chainOf(entry: OccupiedEntry, occupiedSet: readonly OccupiedEntry[]): ReadonlySet<number> {
+  const visited = new Set<number>()
+  let current: OccupiedEntry | undefined = entry
+  while (current && !visited.has(current.item)) {
+    visited.add(current.item)
+    const next: number | null = current.stackedOn
+    current = next === null ? undefined : occupiedSet.find((o) => o.item === next)
+  }
+  return visited
+}
+
+/** The blocker whose chain passes through every other blocker, or `null` when they sit on separate chains. */
+function chainTop(blockers: readonly OccupiedEntry[], occupiedSet: readonly OccupiedEntry[]): OccupiedEntry | null {
+  return (
+    blockers.find((top) => {
+      const chain = chainOf(top, occupiedSet)
+      return blockers.every((b) => chain.has(b.item))
+    }) ?? null
+  )
+}
+
+function heldBy(
+  nonShared: readonly string[],
+  listed: readonly OccupiedEntry[],
+  primary: OccupiedEntry,
+  sharedFiles: readonly string[],
+): GateOutcome {
+  const listedPaths = listed.map((b) => excludeShared(b.paths, sharedFiles))
+  const contendedPaths = nonShared.filter((cp) => listedPaths.some((paths) => paths.some((op) => claimsOverlap(cp, op))))
+  return {
+    kind: 'hold',
+    held: {
+      blocker: primary.item,
+      blockers: listed.map((b) => b.item),
+      blockerLabel: primary.label,
+      depth: contendedPaths.length,
+      contendedPaths,
+    },
+  }
+}
+
+/** Dispatch, stack on the top of the one chain the candidate contends with, or hold. */
+function gateCandidate(
   candidatePaths: readonly string[],
   occupiedSet: readonly OccupiedEntry[],
   sharedFiles: readonly string[],
   threshold: number,
-): ContentionResult {
+  stacking: boolean,
+): GateOutcome {
   const nonShared = excludeShared(candidatePaths, sharedFiles)
-  for (const occ of occupiedSet) {
-    const occNonShared = excludeShared(occ.paths, sharedFiles)
-    const depth = overlapDepth(nonShared, occNonShared)
-    if (depth >= threshold) {
-      const contendedPaths = nonShared.filter((cp) => occNonShared.some((op) => claimsOverlap(cp, op)))
-      return { held: true, blocker: occ.item, blockerLabel: occ.label, depth, contendedPaths }
-    }
-  }
-  return { held: false }
+  const blockers = blockersOf(nonShared, occupiedSet, sharedFiles, threshold)
+  const first = blockers[0]
+  if (!first) return { kind: 'dispatch' }
+  if (!stacking) return heldBy(nonShared, [first], first, sharedFiles)
+  const top = chainTop(blockers, occupiedSet)
+  if (!top) return heldBy(nonShared, blockers, first, sharedFiles)
+  if (!top.stackable) return heldBy(nonShared, blockers, top, sharedFiles)
+  return { kind: 'stack', on: top.item }
 }
 
-/** Survivors sort ascending by overlap count and dispatch in that order, growing the occupied set as each dispatches. */
+/** Survivors sort ascending by overlap count and dispatch in that order, growing the occupied set as each dispatches or stacks. */
 export function gateCandidates(
   candidates: readonly ClaimedItem[],
   occupiedSet: readonly OccupiedEntry[],
   sharedFiles: readonly string[],
   threshold: number,
+  stacking: boolean,
 ): GateResult {
   const held: GateHeld[] = []
   const survivors: ClaimedItem[] = []
   for (const c of candidates) {
-    const result = contentionForCandidate(c.paths, occupiedSet, sharedFiles, threshold)
-    if (result.held) held.push({ item: c.item, blocker: result.blocker, blockerLabel: result.blockerLabel, depth: result.depth, contendedPaths: result.contendedPaths })
+    const outcome = gateCandidate(c.paths, occupiedSet, sharedFiles, threshold, stacking)
+    if (outcome.kind === 'hold') held.push({ item: c.item, ...outcome.held })
     else survivors.push(c)
   }
 
@@ -113,16 +171,17 @@ export function gateCandidates(
 
   const ordered = [...survivors].sort((a, b) => conflictCount(a) - conflictCount(b))
 
-  const dispatch: number[] = []
+  const dispatch: GateDispatch[] = []
   let growing = occupiedSet
   for (const c of ordered) {
-    const result = contentionForCandidate(c.paths, growing, sharedFiles, threshold)
-    if (result.held) {
-      held.push({ item: c.item, blocker: result.blocker, blockerLabel: result.blockerLabel, depth: result.depth, contendedPaths: result.contendedPaths })
+    const outcome = gateCandidate(c.paths, growing, sharedFiles, threshold, stacking)
+    if (outcome.kind === 'hold') {
+      held.push({ item: c.item, ...outcome.held })
       continue
     }
-    dispatch.push(c.item)
-    growing = [...growing, { item: c.item, label: 'dispatching', paths: c.paths }]
+    const stackedOn = outcome.kind === 'stack' ? outcome.on : null
+    dispatch.push({ item: c.item, stackedOn })
+    growing = [...growing, { item: c.item, label: 'dispatching', paths: c.paths, stackedOn, stackable: false }]
   }
 
   return { dispatch, held }

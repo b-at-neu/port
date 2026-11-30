@@ -2,11 +2,10 @@
 import { pathOps } from '@/main/platform/paths'
 import type { Platform } from '@/main/platform'
 import { resolveDisplayVocabulary } from '@/utils/labels/display'
-import { LABEL_KEYS, resolveVocabulary } from '@/utils/labels/vocabulary'
 import type { RepoDiagnostic, RepoId, RepoProblem, RepositoryEntry, ResolvedRepoConfig, SchemaViolation } from '@/utils/repos'
 import { defaultRefName, permissionsStateOf, readAtDefaultRef, refsCarryingConfig } from '@/main/repos/config/harness'
 import { resolveEffectiveConfig } from '@/main/repos/config/effective'
-import type { PortResolved, RefReader } from '@/types/registry'
+import type { PortResolved, RefReader } from '@/main/repos/config/effective'
 import { CONFIG_PATH, SETTINGS_PATH } from '@/main/repos/config/paths'
 import { CONFIG_DEFAULTS, validateConfig } from '@/main/repos/config/schema'
 
@@ -27,8 +26,11 @@ export async function resolveGitRoot(ctx: Pick<Platform, 'git'>, cwd: string): P
   return { ok: true, root: pathOps.toNative(trimmed) }
 }
 
-function isRepoViolation(violation: SchemaViolation): boolean {
-  return violation.path === '/repo' || violation.message.includes("'repo'")
+const DISQUALIFYING_PATHS: readonly string[] = ['/repo', '/tracker', '/ticketPrefix']
+
+/** A violation the repository cannot run past: without them its identity (repository, tracker, ticket key) would silently fall back to a default. */
+export function isDisqualifying(violation: SchemaViolation): boolean {
+  return DISQUALIFYING_PATHS.includes(violation.path) || violation.message.includes("'repo'")
 }
 
 /** Ajv reports each unknown `labels` property as one `/labels` violation without naming it, so the legacy keys are counted rather than matched by path. */
@@ -43,6 +45,7 @@ function foldLegacyLabelViolations(violations: readonly SchemaViolation[], legac
 
 interface LooseConfig {
   readonly repo?: unknown
+  readonly tracker?: unknown
   readonly labels?: Readonly<Record<string, unknown>>
   readonly states?: Readonly<Record<string, unknown>>
   readonly appOnly?: unknown
@@ -54,8 +57,9 @@ interface LooseConfig {
     readonly scope?: unknown
   }
   readonly reviewCycleCap?: unknown
+  readonly ticketPrefix?: unknown
   readonly commands?: { readonly worktrees?: unknown; readonly budget?: unknown }
-  readonly concurrency?: { readonly sharedFiles?: unknown; readonly overlapThreshold?: unknown }
+  readonly concurrency?: { readonly sharedFiles?: unknown; readonly overlapThreshold?: unknown; readonly stacking?: unknown }
   readonly sessionRequiredPaths?: unknown
 }
 
@@ -103,19 +107,19 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   }
 
   const { violations } = validateConfig(configValue)
-  const repoViolations = violations.filter(isRepoViolation)
+  const disqualifying = violations.filter(isDisqualifying)
   const cfg = asLooseConfig(configValue)
-  const repoUsable = typeof cfg.repo === 'string' && repoViolations.length === 0
 
-  if (!repoUsable) {
-    return problemEntry(root, { kind: 'config-invalid', violations: repoViolations.length > 0 ? repoViolations : violations })
+  if (typeof cfg.repo !== 'string' || disqualifying.length > 0) {
+    return problemEntry(root, { kind: 'config-invalid', violations: disqualifying.length > 0 ? disqualifying : violations })
   }
 
   const repo = cfg.repo
   const [owner, name] = repo.split('/')
-  const nonRepoViolations = violations.filter((v) => !isRepoViolation(v))
+  const nonRepoViolations = violations.filter((v) => !isDisqualifying(v))
   const violatedPaths = new Set(nonRepoViolations.map((v) => v.path))
 
+  const tracker = resolveField(cfg.tracker, '/tracker', violatedPaths, CONFIG_DEFAULTS.tracker)
   const branches = {
     integration: resolveField(cfg.branches?.integration, '/branches/integration', violatedPaths, CONFIG_DEFAULTS.branches.integration),
     production: resolveField(cfg.branches?.production, '/branches/production', violatedPaths, CONFIG_DEFAULTS.branches.production),
@@ -132,6 +136,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     scope: resolveField(cfg.modules?.scope, '/modules/scope', violatedPaths, CONFIG_DEFAULTS.modules.scope),
   }
   const reviewCycleCap = resolveField(cfg.reviewCycleCap, '/reviewCycleCap', violatedPaths, CONFIG_DEFAULTS.reviewCycleCap)
+  const ticketPrefix = resolveField(cfg.ticketPrefix, '/ticketPrefix', violatedPaths, CONFIG_DEFAULTS.ticketPrefix)
   const commands = {
     worktrees: resolveField(cfg.commands?.worktrees, '/commands/worktrees', violatedPaths, CONFIG_DEFAULTS.commands.worktrees),
     budget: resolveField(cfg.commands?.budget, '/commands/budget', violatedPaths, CONFIG_DEFAULTS.commands.budget),
@@ -140,19 +145,18 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     sharedFiles: resolveField(cfg.concurrency?.sharedFiles, '/concurrency/sharedFiles', violatedPaths, CONFIG_DEFAULTS.concurrency.sharedFiles),
     overlapThreshold: resolveField(cfg.concurrency?.overlapThreshold, '/concurrency/overlapThreshold', violatedPaths, CONFIG_DEFAULTS.concurrency.overlapThreshold),
   }
+  const stacking = resolveField(cfg.concurrency?.stacking, '/concurrency/stacking', violatedPaths, CONFIG_DEFAULTS.concurrency.stacking)
   const sessionRequiredPaths = resolveField(cfg.sessionRequiredPaths, '/sessionRequiredPaths', violatedPaths, CONFIG_DEFAULTS.sessionRequiredPaths)
 
   // Folds a root CLAUDE.md's port-overrides block over the port-resolved values above — never a second, hand-rolled resolution.
   const portResolved: PortResolved = { branches, models, modules, reviewCycleCap, concurrency, sessionRequiredPaths }
   const appOnly = !violatedPaths.has('/appOnly') && cfg.appOnly === true
-  const effective = await resolveEffectiveConfig(read, portResolved, cfg.labels ?? {}, cfg.states ?? {}, appOnly)
+  const effective = await resolveEffectiveConfig(read, portResolved, cfg.labels ?? {}, cfg.states ?? {})
   if (!effective.ok) {
     return problemEntry(root, effective.problem)
   }
 
-  // An app-only repository's `labels` holds display keys, which the stage vocabulary has no use for.
-  const vocabulary = resolveVocabulary({ labels: appOnly ? {} : cfg.labels, modules: effective.modules, overrides: effective.labelOverrides })
-  const displayVocabulary = resolveDisplayVocabulary({ labels: cfg.labels, states: cfg.states, overrides: effective.displayOverrides })
+  const displayVocabulary = resolveDisplayVocabulary({ labels: cfg.labels, states: cfg.states, overrides: effective.displayOverrides, tracker })
 
   const config: ResolvedRepoConfig = {
     repo,
@@ -162,11 +166,12 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     models: effective.models,
     modules: effective.modules,
     reviewCycleCap: effective.reviewCycleCap,
-    vocabulary,
+    ticketPrefix,
+    tracker,
     appOnly,
     displayVocabulary,
     commands,
-    concurrency: effective.concurrency,
+    concurrency: { ...effective.concurrency, stacking },
     sessionRequiredPaths: effective.sessionRequiredPaths,
     checkDispositions: effective.checkDispositions,
     overrides: effective.applied,
@@ -177,7 +182,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   if (permissions === 'missing') diagnostics.push({ kind: 'permissions-missing' })
   else if (permissions === 'empty') diagnostics.push({ kind: 'permissions-empty' })
 
-  const legacyKeys = appOnly ? [] : Object.keys(cfg.labels ?? {}).filter((key) => (LABEL_KEYS as readonly string[]).includes(key))
+  const legacyKeys = appOnly ? [] : Object.keys(cfg.labels ?? {}).filter((key) => key !== 'port' && key !== 'needsYou')
   const reportedViolations = foldLegacyLabelViolations(nonRepoViolations, legacyKeys.length)
   if (legacyKeys.length > 0) diagnostics.push({ kind: 'legacy-label-overrides', keys: legacyKeys })
   if (reportedViolations.length > 0) {

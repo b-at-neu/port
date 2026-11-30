@@ -1,17 +1,13 @@
-import type { StageLaunchRequest, StageLauncher, StageLaunchResult, StageRecord } from '@/types/dispatch'
-import type { HostedSessionSnapshot, HostedStore, SessionKey } from '@/types/hosting'
+import type { StageLauncher, StageLaunchResult, StageRecord } from '@/types/dispatch'
+import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { StageOutcome } from '@/types/stage-session'
 import type { InterruptedReason, Run, RunDenial, Stage } from '@/utils/pipeline/ticket'
-import type { ReleaseBranchOutcome, RemoveSessionWorktreeOutcome } from '@/types/workspace'
-import type { ItemActionResult } from '@/types/actions'
 import type { GitHubRepoRef } from '@/types/github'
 import type { BranchHead } from '@/types/release'
-import type { AllowWriteContext, AllowWriteResult } from '@/types/writes'
 
 // Renderer-safe types for stage-session "needs you" attention: a denied tool call waiting on an
 // allowlist decision, and a stage session interrupted before it reached a hand-back.
 import type { PipelineItemKind } from '@/types/github'
-import type { LabelKey } from '@/utils/labels/vocabulary'
 import type { StageAgent } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 
@@ -39,8 +35,7 @@ export interface InterruptedStage {
   readonly agent: StageAgent
   readonly number: number
   readonly kind: PipelineItemKind
-  readonly trigger: LabelKey
-  readonly inFlight: LabelKey
+  readonly stage: Stage
   readonly model: string
   /** The dispatcher's `#<n> <title>` label; absent on entries written before it was recorded. */
   readonly title?: string
@@ -86,12 +81,6 @@ export interface ProposeAllowParams {
   readonly integration: string
 }
 
-/** The two GitHub seams "Allow from now on" composes through, injected at the composition root. */
-export interface StageAllowIo {
-  readonly read: (params: ReadAllowBaseParams) => Promise<AllowBaseRead>
-  readonly propose: (ctx: AllowWriteContext, params: ProposeAllowParams) => Promise<AllowWriteResult>
-}
-
 export type StageResumeResult =
   | { readonly kind: 'ok'; readonly sessionKey: string }
   | { readonly kind: 'at-capacity'; readonly limit: number }
@@ -131,10 +120,7 @@ export interface StageAgentLaunch {
   readonly selfContained: boolean
 }
 
-type StageLoadedInstructions = { readonly ok: true; readonly text: string; readonly agent: StageAgentLaunch } | { readonly ok: false; readonly message: string }
-
-/** Resolves to the first message — only the dispatch line — and the inline agent, whose system prompt carries the stage context and the bundled instructions. */
-export type StageInstructionsLoader = (request: StageLaunchRequest, worktreePath: string) => Promise<StageLoadedInstructions>
+export type StageLoadedInstructions = { readonly ok: true; readonly text: string; readonly agent: StageAgentLaunch } | { readonly ok: false; readonly message: string }
 
 export interface StageResumeRequest {
   readonly entry: InterruptedStage
@@ -149,20 +135,10 @@ export interface StageLauncherHandle extends StageLauncher {
   resume(request: StageResumeRequest): Promise<StageLaunchResult>
 }
 
-export interface RecoverDeps {
-  readonly runs: RunStore
-  readonly store: Pick<HostedStore, 'list'>
-  readonly resume: StageLauncherHandle['resume']
-  readonly removeWorktree: (path: string, force: boolean) => Promise<RemoveSessionWorktreeOutcome>
-  readonly releaseBranch: (root: string, branch: string, baseSha: string) => Promise<ReleaseBranchOutcome>
-  readonly resolveEntry: (repoId: InterruptedStage['repoId']) => ResolvedStageRoot | null
-  readonly applyRetry: (interrupted: InterruptedStage) => Promise<ItemActionResult>
-  readonly capacity: () => Promise<{ readonly limit: number }>
-}
-
 export interface ResolvedStageRoot {
   readonly path: string
   readonly sessionRequiredPaths: readonly string[]
+  readonly ticketPrefix: string
 }
 
 /** A hand-back the last boot found unwritten, ready for the dispatcher to settle again. */
@@ -177,7 +153,6 @@ export interface LaunchFailure {
   readonly kind: PipelineItemKind
   readonly number: number
   readonly agent: StageAgent
-  readonly trigger: LabelKey
   readonly model: string
   readonly title: string | null
   readonly message: string

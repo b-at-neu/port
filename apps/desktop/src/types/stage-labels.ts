@@ -1,9 +1,8 @@
 // Renderer-safe shapes for the state writes the app makes on a stage session's behalf: claim, rollback, hand-back and the next turn after a block.
-import type { PipelineItemKind } from '@/types/github'
+import type { OperatorMove } from '@/types/actions'
 import type { SessionKey } from '@/types/hosting'
 import type { StageHandback, StageOutcome, StageOutcomeKind } from '@/types/stage-session'
 import type { HandoffRefusal, StageAgent } from '@/types/tick'
-import type { LabelKey } from '@/utils/labels/vocabulary'
 import type { InterruptedReason, Run, RunDenial, Stage, Ticket } from '@/utils/pipeline/ticket'
 
 /** `revise` split by its trigger: a refresh runs the same agent against a different set of labels and tokens. */
@@ -14,11 +13,17 @@ export function stageOfMode(mode: StageMode): Stage {
   return mode === 'impl' ? 'implement' : mode
 }
 
+/** The mode an agent works in at a stage: only a refresh runs the revise agent under its own mode. */
+export function modeOfStage(agent: StageAgent, stage: Stage): StageMode {
+  return stage === 'refresh' ? 'refresh' : agent
+}
+
 /** The plan file a completed `plan-written` hand-back left behind, read before the worktree was removed. */
 export type StagePlanFile = { readonly kind: 'read'; readonly body: string } | { readonly kind: 'missing'; readonly detail: string | null } | { readonly kind: 'empty' }
 
 export type StageEvent =
-  | { readonly kind: 'claim' }
+  /** `stackedOn` is written onto an implement claim: the ticket it stacks on, or `null` to start from the integration branch. */
+  | { readonly kind: 'claim'; readonly stackedOn?: number | null }
   | { readonly kind: 'rollback' }
   | { readonly kind: 'resumed-turn' }
   /** A hand-back the finished work already implies, read from GitHub rather than from a session. */
@@ -45,24 +50,23 @@ export type RunEvent = { readonly kind: 'run-start'; readonly run: Run } | { rea
 
 /** One typed change to a ticket's own state; the transition table turns it into a new ticket and a history row. */
 export type StateEvent =
-  | { readonly kind: 'claim'; readonly stage: Stage }
+  | { readonly kind: 'claim'; readonly stage: Stage; readonly stackedOn?: number | null }
   | { readonly kind: 'rollback'; readonly stage: Stage }
   | { readonly kind: 'error-reset'; readonly stage: Stage }
   | { readonly kind: 'blocked'; readonly stage: 'implement' }
   | { readonly kind: 'resumed-turn'; readonly stage: 'implement' }
   | { readonly kind: 'handback'; readonly stage: Stage; readonly token: string; readonly arg: string | null; readonly pr: number | null; readonly via: 'session' | 'adopt' }
   | { readonly kind: 'merged' }
-  /** A label add/remove request an operator path still sends; the table re-derives the ticket from the keys. */
-  | {
-      readonly kind: 'labels'
-      readonly itemKind: PipelineItemKind
-      readonly add: readonly LabelKey[]
-      readonly remove: readonly LabelKey[]
-      readonly expect: { readonly present: readonly LabelKey[]; readonly absent: readonly LabelKey[] }
-      readonly action: string
-      /** The ticket a new pull request belongs to, when its branch names one. */
-      readonly issue: number | null
-    }
+  /** The newest base head the board saw inside the pull request's history; bookkeeping, so no history row. */
+  | { readonly kind: 'stack-base'; readonly oid: string }
+  /** The ticket below merged or closed: `stackedOn` becomes its own base, or `null`. A close also records `dropOid`, the closed tip the next refresh drops. The stage doesn't move. */
+  | { readonly kind: 'restacked'; readonly stackedOn: number | null; readonly dropOid?: string | null }
+  /** An operator's typed move; `moves.ts` says what it makes of the ticket. */
+  | { readonly kind: 'operator'; readonly move: OperatorMove; readonly actor: string | null }
+  /** The claim of an untracked issue: it enters the pipeline queued for planning. */
+  | { readonly kind: 'track'; readonly autoPlan: boolean }
+  /** An untracked pull request taken into the pipeline, held at review; `issue` is the ticket its branch names. */
+  | { readonly kind: 'gate'; readonly issue: number | null }
 
 export type TicketEvent = StateEvent | RunEvent
 

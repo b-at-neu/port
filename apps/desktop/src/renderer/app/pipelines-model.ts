@@ -1,18 +1,19 @@
 // Pure projection onto the sidebar — one group per registered repository, plus the sessions that
 // belong to none.
+import { isReadyRepo } from '@/utils/repos'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
+import { isRunningSession, isTurnActive } from '@/utils/stage/live'
 import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
 import type { HostedSessionSnapshot, SessionMarks } from '@/types/hosting'
 import { orderSessions } from '@/utils/shell/session-order'
 import type { TicketIndex } from '@/types/ticket'
-import { repoNeedsYou } from '@/renderer/board/needs-you'
-import { ticketIndex, ticketLabel } from '@/utils/tickets/ticket'
+import { repoNeedsYou } from '@/renderer/pipeline/needs-you'
+import { ticketIndex, ticketLabel, ticketLabelFor } from '@/utils/tickets/ticket'
 import type { PhaseTone, PillStatus } from '@/types/components'
 import type { PipelineRow, PipelineSessionRow, RunStateDisplay, SidebarModel } from '@/types/shell'
-import { ticketViewOf, viewOfKey } from '@/renderer/lib/ticket-view'
-import { agentStageName, stageNameOf } from '@/utils/pipeline/stages'
-import { phaseTone } from '@/renderer/lib/phase-tone'
+import { agentStage, agentStageName, stageNameOf, ticketViewOfItem } from '@/utils/pipeline/stages'
+import { phaseTone } from '@/renderer/pipeline/phase-model'
 import { classifyHandbackText } from '@/utils/stage/handback-text'
 
 function statusTextOf(tone: PhaseTone, phaseName: string): string {
@@ -29,19 +30,19 @@ function operatorNeeded(session: HostedSessionSnapshot): boolean {
 }
 
 function isRunning(session: HostedSessionSnapshot): boolean {
-  return (session.phase === 'starting' || session.phase === 'streaming') && !operatorNeeded(session)
+  return isTurnActive(session.phase) && !operatorNeeded(session)
 }
 
 function sessionsFor(repoId: RepoId, index: TicketIndex, needsYouNumbers: ReadonlySet<number>): PipelineSessionRow[] {
   const rows: PipelineSessionRow[] = []
   for (const ticket of index.tickets) {
     const item = ticket.primary
-    if (item.stage === 'gate' || item.stage === 'terminal' || needsYouNumbers.has(ticket.ref.number)) continue
+    const view = ticketViewOfItem(item)
+    if (view === null || view.status.kind === 'waiting-on-you' || view.status.kind === 'done' || needsYouNumbers.has(ticket.ref.number)) continue
     const liveAgent = item.agents.find((a) => a.activity === 'active')
     const liveSession = item.sessions.find((s) => s.activity === 'active')
     if (liveAgent === undefined && liveSession === undefined) continue
 
-    const view = ticketViewOf(item)
     const tone = runningTone(phaseTone({ view, active: true, waitingOnYou: false, operatorNeeded: false }))
     const transcript: PipelineSessionRow['transcript'] =
       liveAgent !== undefined ? { sessionId: liveAgent.sessionId, agentId: liveAgent.agentId } : liveSession !== undefined ? { sessionId: liveSession.sessionId, agentId: null } : null
@@ -57,12 +58,11 @@ function ticketNumberOf(stage: NonNullable<HostedSessionSnapshot['stage']>, inde
 }
 
 /** A live stage session's own row. A permission prompt or a `QUESTIONS FOR HUMAN:`/`BLOCKED:` hand-back means the operator is needed, whatever phase it is in. `repoId` is passed in rather than read off `session` — this is only ever called once `session.repoId` has already been narrowed to match it. */
-function stageRowFor(repoId: RepoId, session: HostedSessionSnapshot, index: TicketIndex): PipelineSessionRow {
+function stageRowFor(repoId: RepoId, session: HostedSessionSnapshot, index: TicketIndex, prefix: string): PipelineSessionRow {
   const stage = session.stage
   if (stage === null) throw new Error('stageRowFor called with a non-stage snapshot')
-  const ticket = index.byNumber.get(stage.number)
-  const label = session.title ?? (ticket !== undefined ? ticketLabel(ticket.ref) : `#${String(stage.number)}`)
-  const tone = runningTone(phaseTone({ view: viewOfKey(stage.trigger, stage.kind), active: true, waitingOnYou: false, operatorNeeded: operatorNeeded(session) }))
+  const label = session.title ?? ticketLabelFor(index, prefix, stage.number, 'issue')
+  const tone = runningTone(phaseTone({ view: { stage: agentStage(stage.agent), status: { kind: 'running' } }, active: true, waitingOnYou: false, operatorNeeded: operatorNeeded(session) }))
   const phaseName = agentStageName(stage.agent)
   return { key: session.sessionKey, repoId, number: ticketNumberOf(stage, index), label, tone, statusText: statusTextOf(tone, phaseName), phaseName, sessionKey: session.sessionKey, transcript: null }
 }
@@ -80,7 +80,7 @@ export function displayRunState(snapshot: BoardSnapshot | undefined, repoId: Rep
 
   const tick = snapshot.tick.find((t) => t.repoId === repoId)
   if (tick === undefined || tick.blind !== null || tick.claims.length > 0) return 'draining'
-  const live = sessions.some((s) => s.phase !== 'ended' && s.stage !== null && s.repoId === repoId)
+  const live = sessions.some((s) => isRunningSession(s.phase) && s.stage !== null && s.repoId === repoId)
   return live ? 'draining' : 'stopped'
 }
 
@@ -133,11 +133,12 @@ function repoRows(
 
   return repos.map((entry): PipelineRow => {
     const repoState = snapshot?.state.repositories.find((r) => r.repoId === entry.id)
-    const index = ticketIndex(repoState !== undefined && repoState.ok ? repoState.items : [])
-    const stageSessions = sessions.filter((s) => s.phase !== 'ended' && s.stage !== null && s.repoId === entry.id)
-    const stageRows = stageSessions.filter(isRunning).map((s) => stageRowFor(entry.id, s, index))
+    const prefix = repoState !== undefined && repoState.ok ? repoState.ticketPrefix : '#'
+    const index = ticketIndex(repoState !== undefined && repoState.ok ? repoState.items : [], prefix)
+    const stageSessions = sessions.filter((s) => isRunningSession(s.phase) && s.stage !== null && s.repoId === entry.id)
+    const stageRows = stageSessions.filter(isRunning).map((s) => stageRowFor(entry.id, s, index, prefix))
     const ownSessions = userSessions.filter((session) => session.repoId === entry.id)
-    if (!('config' in entry)) return { ready: false, repoId: entry.id, name: entry.displayName, sessions: stageRows, userSessions: ownSessions }
+    if (!isReadyRepo(entry)) return { ready: false, repoId: entry.id, name: entry.displayName, sessions: stageRows, userSessions: ownSessions }
 
     const tick = snapshot?.tick.find((t) => t.repoId === entry.id)
     const numbers = needsYouNumbers.get(entry.id) ?? new Set<number>()

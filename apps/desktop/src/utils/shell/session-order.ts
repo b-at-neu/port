@@ -1,6 +1,7 @@
 // The one session ordering rule, shared by the sidebar, the keymap and the main-process menu.
 // Imports types only, so this is renderer-safe.
 import type { HostedSessionSnapshot, SessionMarks } from '@/types/hosting'
+import { isRunningSession } from '@/utils/stage/live'
 
 /** Ctrl/Cmd+1…9's own cap — also the menu's "Go to session" submenu size. */
 export const MAX_JUMP_SESSIONS = 9
@@ -10,7 +11,7 @@ function isPinned(session: HostedSessionSnapshot, marks: SessionMarks | undefine
 }
 
 function isLiveUserSession(session: HostedSessionSnapshot): boolean {
-  return session.phase !== 'ended' && session.stage === null
+  return isRunningSession(session.phase) && session.stage === null
 }
 
 /** The open user session for a Claude session id, or null — pipeline stage sessions never match. */

@@ -1,7 +1,7 @@
 // The end-of-session panel below the conversation — title, body, the SDK's
 // own message, a runtime diagnosis when there is one, and New session.
 import { Button } from '@/renderer/components/ui/button'
-import { RUNTIME_COPY } from '@/renderer/runtime/copy'
+import { RUNTIME_COPY } from '@/renderer/lib/runtime-copy'
 import type { SessionEnd } from '@/types/hosting'
 import { endBody, END_COPY, NEW_SESSION_BUTTON } from '@/renderer/session/copy'
 

@@ -63,8 +63,12 @@ export function settingsSearchFromRaw(search: Readonly<Record<string, unknown>>)
 }
 
 export function repoSearchFromRaw(search: Readonly<Record<string, unknown>>): RepoSearch {
-  const { tab, denialsGroup } = search
-  return { tab: tab === 'worktrees' || tab === 'denials' ? tab : 'overview', denialsGroup: denialsGroup === 'actor' ? 'actor' : 'command' }
+  const { tab, denialsGroup, team } = search
+  return {
+    tab: tab === 'worktrees' || tab === 'denials' || tab === 'tickets' ? tab : 'overview',
+    denialsGroup: denialsGroup === 'actor' ? 'actor' : 'command',
+    team: typeof team === 'string' && /^[A-Z][A-Z0-9]{0,6}$/.test(team) ? team : null,
+  }
 }
 
 /** `repo` scopes History to one repository; absent or invalid means every

@@ -1,16 +1,20 @@
 import type { StageRecord } from '@/types/dispatch'
 
 // Budget policy: session name, verdicts, the two-strike hold rule, ledger feeds and the over-budget escalation.
-// Writes arrive through an injected `escalate`; budget-gate.ts reads and writes the ledger.
+// budget-gate.ts reads and writes the ledger.
 
 import type { BudgetNote, BudgetVerdict } from '@/types/dispatch'
-import type { EscalateToHumanParams, EscalateToHumanResult, ReadyEntry } from '@/types/actions'
+import type { ReadyEntry } from '@/types/actions'
 import type { ReconciledItem } from '@/types/state'
 import type { TickActionable } from '@/types/tick'
 import type { WriteOutcome } from '@/types/writes'
-import { labelName } from '@/utils/labels/vocabulary'
+import { displayNamesOf } from '@/main/pipeline/state/mirror'
+import type { Platform } from '@/main/platform'
+import type { StateWriteContext } from '@/main/pipeline/context'
+import { escalateToHuman } from '@/main/pipeline/operator/escalate'
 import { budgetIntent } from '@/main/pipeline/incidents/raise'
 import { escalationRepeats } from '@/utils/pipeline/gates'
+import { descriptionOf } from '@/utils/tickets/key'
 
 /** One session log per dispatcher — sharing one log with the cockpit would close rows this
  *  app's own agents are still working through. */
@@ -33,14 +37,14 @@ export function budgetRoute(verdict: BudgetVerdict, priorHolds: number): { reado
 }
 
 /** `live`: descriptions of every `started` record. `completed`: every `ended` record whose own hand-back `outcome.kind === 'completed'`, not already in `live` — a `failed` record, and an `ended` record that crashed/errored/hit the usage limit, are in neither set, closing as lost rather than completed. */
-export function budgetLiveSets(records: readonly StageRecord[]): { readonly live: readonly string[]; readonly completed: readonly string[] } {
-  const live = [...new Set(records.filter((r) => r.state === 'started').map((r) => `${r.agent} #${String(r.number)}`))]
+export function budgetLiveSets(records: readonly StageRecord[], prefix: string): { readonly live: readonly string[]; readonly completed: readonly string[] } {
+  const live = [...new Set(records.filter((r) => r.state === 'started').map((r) => descriptionOf(prefix, r.agent, r.number)))]
   const liveSet = new Set(live)
   const completed = [
     ...new Set(
       records
         .filter((r) => r.state === 'ended' && r.outcome?.kind === 'completed')
-        .map((r) => `${r.agent} #${String(r.number)}`)
+        .map((r) => descriptionOf(prefix, r.agent, r.number))
         .filter((d) => !liveSet.has(d)),
     ),
   ]
@@ -62,33 +66,29 @@ interface EscalateOverBudgetParams {
   readonly viewer: string
   /** The candidate's board item, read only for a pull request's head and comments. */
   readonly item: Pick<ReconciledItem, 'headRefOid' | 'comments'> | undefined
-  readonly escalate: (params: EscalateToHumanParams) => Promise<EscalateToHumanResult>
-  readonly dirs: { readonly audit: string; readonly scratch: string }
 }
 
 /** Swaps the candidate to `needsHuman` and records the outcome as a budget note. */
-export async function escalateOverBudget(params: EscalateOverBudgetParams): Promise<void> {
-  const { entry, candidate, line, notes, viewer, item, dirs } = params
-  const needsHumanLabel = labelName(entry.config.vocabulary, 'needsHuman') ?? 'needsHuman'
-  const triggerLabel = labelName(entry.config.vocabulary, candidate.trigger) ?? candidate.trigger
+export async function escalateOverBudget(ctx: StateWriteContext & Pick<Platform, 'paths'>, params: EscalateOverBudgetParams): Promise<void> {
+  const { entry, candidate, line, notes, viewer, item } = params
+  const needsHumanLabel = displayNamesOf(entry.config.displayVocabulary, ['needsYou'])[0] ?? 'needsYou'
   const sha = candidate.kind === 'pull-request' ? (item?.headRefOid ?? null) : null
   const repeats = sha !== null && escalationRepeats({ comments: item?.comments ?? undefined, cause: 'budget', sha })
-  const escalation = await params.escalate({
+  const escalation = await escalateToHuman(ctx, {
     entry,
     kind: candidate.kind,
     number: candidate.number,
-    trigger: candidate.trigger,
     viewer,
     body: repeats ? null : escalationBody(line, sha),
     action: 'budget-escalate',
-    incident: budgetIntent(candidate.trigger, item?.headRefOid ?? null),
-    auditDir: dirs.audit,
-    scratchDir: dirs.scratch,
+    incident: budgetIntent(candidate.stage, item?.headRefOid ?? null),
+    auditDir: ctx.paths.userData,
+    scratchDir: ctx.paths.temp,
   })
   if (escalation.labels.kind === 'applied') {
     notes.push({ kind: 'escalated', number: candidate.number, needsHumanLabel, commentFailedMessage: commentFailureMessage(escalation.comment) })
   } else {
-    notes.push({ kind: 'escalation-failed', number: candidate.number, needsHumanLabel, triggerLabel, outcome: escalation.labels })
+    notes.push({ kind: 'escalation-failed', number: candidate.number, needsHumanLabel, outcome: escalation.labels })
   }
 }
 

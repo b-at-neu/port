@@ -1,9 +1,22 @@
 import type { RepoId } from '@/utils/repos'
 import type { BoardSnapshot } from '@/types/board'
 import type { ReconciledItem, RepositoryState } from '@/types/state'
+import { ticketOf } from './tickets'
 
 /** Board-side fixtures at their idle defaults; override only what a test reads. */
+function defaultTicketOf(item: ReconciledItem): NonNullable<ReconciledItem['ticket']> {
+  const repo = 'o/a' as NonNullable<ReconciledItem['ticket']>['repo']
+  if (item.kind === 'pull-request') return ticketOf({ repo, ticket: item.linked ?? item.number, pr: { number: item.number, approvedAt: null }, stage: 'review', reviewCycles: item.reviewCycleCount ?? 0 })
+  return ticketOf({ repo, ticket: item.number })
+}
+
+/** `ticket` defaults to a queued ticket at its first stage; pass `ticket: null` for an untracked item. */
 export function reconciledItem(overrides: Partial<ReconciledItem> = {}): ReconciledItem {
+  const item: ReconciledItem = reconciledItemBase(overrides)
+  return 'ticket' in overrides ? item : { ...item, ticket: defaultTicketOf(item) }
+}
+
+function reconciledItemBase(overrides: Partial<ReconciledItem>): ReconciledItem {
   return {
     repoId: 'repo-a' as RepoId,
     repo: 'o/a',
@@ -12,11 +25,7 @@ export function reconciledItem(overrides: Partial<ReconciledItem> = {}): Reconci
     title: 'a ticket',
     url: 'https://github.com/o/a/issues/1',
     assignees: ['op'],
-    stage: 'trigger',
-    stages: [{ key: 'ready', name: 'ready', role: 'trigger' }],
-    stageAmbiguous: false,
-    marked: true,
-    autoPlan: false,
+    ticket: null,
     status: 'waiting',
     statusEvidence: null,
     waitingOn: 'cockpit',
@@ -30,11 +39,11 @@ export function reconciledItem(overrides: Partial<ReconciledItem> = {}): Reconci
     state: 'OPEN',
     mergedAt: null,
     updatedAt: null,
-    stageHistory: [],
-    matchedKeys: ['ready'],
     sources: ['github'],
     claimedFiles: null,
     headRefOid: null,
+    baseRefName: null,
+    stackBase: null,
     mergeable: null,
     reviews: null,
     comments: null,
@@ -77,10 +86,11 @@ export function repositoryState(
     worktreeTotals: { registered: 0, attached: 0, uncorrelated: 0 },
     viewer: 'op',
     integrationChecks: {},
+    deleteBranchOnMerge: null,
     approvalGate: true,
-    disabled: [],
-    concurrency: { sharedFiles: [], overlapThreshold: 2 },
+    concurrency: { sharedFiles: [], overlapThreshold: 2, stacking: true },
     reviewCycleCap: 5,
+    ticketPrefix: '#',
     ...overrides,
   }
 }

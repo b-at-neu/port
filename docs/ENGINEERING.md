@@ -124,8 +124,19 @@ Applies to everything under `apps/desktop`. Older code is migrated by the simpli
 Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
 
 - Main-process features in `main/features/<feature>/`, platform adapters in `main/platform/`, the composition root in `main/app/`.
+- `main/<dir>/` imports only the layers listed for it; `app/` and `main/index.ts` are the only composition roots and import anything. The `LAYERS` table in `eslint/boundaries.mjs` is the source, and each row is the `layer-<dir>` rule:
+  - `platform` imports `platform`.
+  - `repos` imports `platform`, `repos`.
+  - `github` imports `platform`, `repos`, `github`.
+  - `sessions` imports `platform`, `repos`, `sessions`.
+  - `linear` imports `platform`, `linear`.
+  - `pipeline` imports `platform`, `repos`, `github`, `sessions`, `pipeline`.
+  - `dispatch` imports everything `pipeline` does, plus `dispatch`.
+  - `worker` imports everything `pipeline` does, plus `worker`.
+  - `features` imports every layer except `worker`; from `app` only `define`, `schemas` and `context`, and from `platform` only `paths`, `json-store` and the index type.
 - Renderer screens in `renderer/pages/<page>/`; shared pieces in `renderer/components/` and `renderer/data/`.
 - Code shared by both processes is pure and lives in `utils/`. `types/` holds only types with no runtime schema.
+- Only `renderer/data/` calls `invoke`; everything else reads through `useIpcQuery` and writes through `useAction` or `useActionMutation`. The `invoke` rule enforces it.
 - Cross-folder imports use `@/<top-level>/…`, never `../`.
 - `src` imports nothing from `scripts/` or `plugins/`. The renderer imports nothing from `main/`, and no page imports another page.
 
@@ -133,6 +144,7 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
 
 - **Action.** `main/features/<feature>/actions/<verb>.ts`, named `'<feature>.<verb>'`, built with `defineAction({ name, kind, input, run(ctx, input) })`. Input is validated before `run`. It imports its own feature, `utils/`, `types/` and other features' `index.ts`, never `electron`, `node:*` or `main/platform/`; I/O goes through `ctx`. The router derives channels, types, the preload bridge and validation.
 - **AppContext.** One object built in `main/app/`, holding the platform adapters, every store and the repository registry. Only adapters import `node:fs`, `node:child_process`, `fetch`, `electron-updater` and the Agent SDK. No `*Deps` interface outside an adapter, no factory that only pre-binds dependencies. Tests build an in-memory AppContext; fixture mode swaps adapters only.
+- **Tracker.** Issue reads, comments on issues and pull requests, the issue label mirror, the plan-body write, the backlog and the cost ledger go through `ctx.tracker`, whose interface lives in `types/tracker.ts`. Only `main/github/tracker/` and `main/linear/tracker/` name an issue query, only the composition roots build a tracker, and only `main/github/` posts a comment or applies labels outside the state writer's pull-request half. `main/app/tracker.ts` is the router behind `ctx.tracker`: it sends issue refs to Linear on a Linear repository and everything else to GitHub, and it runs the ownership check and the audit entry for Linear writes. ESLint enforces the first three.
 - **JsonStore.** `createJsonStore({ file, version, schema, migrate })` is the only JSON persistence: one file per store, a zod schema, a pure `migrate`, atomic writes through `ctx.fs`. Each store states what a missing, malformed or newer file loads as, and which way that fails (§4).
 - **Transition.** A pure `(ticket, event) → ticket | refusal` table keyed on status × event. The commit refuses a stale `rev`; a transition applies only once persisted. Imports only `utils/` and its feature's types.
 - **Domain table.** One `utils/stages.ts` defines stage, phase, column and needs-you kind for both processes. Nothing else re-derives them. Imports only zod and `types/`.
@@ -150,11 +162,14 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
 
 - Table-driven tests for pure decisions; scenario tests through an in-memory AppContext for flows, asserting final state.
 - Never pin UI copy, assert mock call order, or read source text.
-- Add a test only when adding or changing a decision. Guideline: test lines about 10% of source lines; branch coverage gates the pure pipeline modules.
+- Add a test only when adding or changing a decision.
+- `vitest.config.mts`'s `GATED` list holds each pure pipeline module to 90% branches per file in CI; overall coverage is reported, not gated. Test lines stay at about 10–12% of source lines.
+- Measure the ratio with `git diff --shortstat 4b825dc642cb6eb9a060e54bf8d69288fbee4904 HEAD -- <paths>` (that hash is the empty tree), over `apps/desktop/src/*.ts` and `*.tsx` against `apps/desktop/tests/unit` and `tests/support`.
 
 ### Checks
 
 - No new `scripts/checks` module asserts on `apps/desktop` source text; layering rules go in ESLint.
+- `ghWrite` is read only in `main/github/writes/`, `main/platform/` and `main/worker/engine.ts`; the `githubHttp`, `githubConditional` and `githubPublic` members only in `main/github/`, `main/platform/` and `main/worker/engine.ts`. Everything else takes a narrow ctx.
 - Remove duplication rather than pinning it. An unavoidable copy (bundled data) is pinned by a test or a type.
 - Only the safety properties below may be checked by desktop path.
 
@@ -163,6 +178,9 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
 - Labels are a display mirror written after the ticket record commits; no decision reads one.
 - Only the write adapter writes to GitHub, and never runs merge, close, `--delete-branch` or ready.
 - The GitHub token stays in main-process memory.
+- The Linear API key is encrypted at rest, read only in `main/linear/`, and never in config, a log line, an error or an IPC reply. It is refused on a plaintext or unknown keyring. `LINEAR_API_KEY` is the only fallback, used only when nothing is stored or the backend cannot hold a key.
+- A Linear repository dispatches only while its setup check passes, and a check that cannot complete never counts as a pass.
+- Port never renames, retypes or moves an existing Linear state or label, and creates only what the check reports missing.
 - Main holds exactly one clock.
 - A stall is a report, never proof, and is suppressed when its evidence is older than one poll plus grace.
 - The renderer never sets HTML from text, and links are `http(s)` only.

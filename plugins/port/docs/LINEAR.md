@@ -1,0 +1,29 @@
+# Linear tickets
+
+- **Scope.** Linear replaces issues only. Pull requests, CI, reviews and branches stay on GitHub. Only the desktop app runs a Linear repository. The terminal cockpit stays GitHub-only and label-driven, and it refuses an app-only repository.
+- **Config.**
+  - `tracker: "linear"` and `ticketPrefix` set to the team key, so a key reads `ENG-123`. Neither is overridable from `CLAUDE.md`.
+  - `labels.port`/`labels.needsYou` and `states.*` rename the mirror. On Linear the defaults start with a capital (`Port`, `Needs you`, `Planning`, `Implementing`, `Reviewing`, `Revising`, `Approved`).
+  - Casing is used verbatim, matching is case-insensitive, and port never renames an existing state or label.
+  - The app's Connect step proposes the config change as a pull request into `<integration>`. It takes effect once that change is on the default branch.
+- **The key.**
+  - A personal Linear API key, stored encrypted on the machine through Electron `safeStorage`. It is refused on the Linux plaintext (`basic_text`) or an unknown keyring backend.
+  - `LINEAR_API_KEY` is the fallback. It is used when nothing is stored, or when the backend cannot hold a key. An unreadable or undecryptable store fails closed even when the variable is set.
+  - The app passes the stored key into a Linear repository's stage sessions as `LINEAR_API_KEY`. The tracker CLI (`bin/tracker.mjs`, through `commands.tracker`) reads only that variable.
+  - The key is never in config, a log line, an error or a reply to the renderer.
+- **What port writes on Linear.**
+  - The stage is a workflow state, one of the five. `port` and `needs you` are labels, and `needs you` sits on top of the state.
+  - The assignee is the operator. After merge, the ticket moves to the team's first `completed` state.
+  - Stage agents write none of these. The app mirrors from its store (`STATE.md`).
+- **The setup check.** A Linear repository dispatches only while it passes.
+  - It requires exactly one state per configured name, matched case-insensitively, each in the Started group (`started`).
+  - It requires each label on the team or the workspace, and not a label group.
+  - The named reasons are `key`, `team-not-found`, `state-missing`, `state-duplicated`, `state-wrong-type`, `label-missing` and `label-is-group`.
+  - A check that cannot complete is unavailable and also holds dispatch.
+  - A pass holds until the key changes or a call fails on auth or schema. A failure is re-checked after 5 minutes, and an unavailable result after 1 minute.
+  - "Create missing" adds only what the check reported missing. Anything else is fixed in Linear.
+- **Automations.** Linear's GitHub integration can move a ticket when a draft PR is opened, when a PR is opened, when a review is requested, or when a PR is ready to merge. Turn those off in the team's settings, because they fight port's state writes. Keep the one on merge. The check only warns about them, and says so plainly when it can't read them.
+- **Linking.**
+  - The branch is `<token>-<slug>`, the PR title starts with `<key>`, and the body says `Closes <key>`.
+  - `<key>` is `#N` on GitHub and `ENG-N` on Linear. `<token>` is the key without a leading `#`.
+  - Linear's own integration may attach the PR as well, but port does not depend on it.

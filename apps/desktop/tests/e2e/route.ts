@@ -22,6 +22,9 @@ export const resolveCommand: PlatformRoute['resolveCommand'] = (command, args, o
   return Promise.resolve({ ok: true, path: process.execPath, args: [fake, command, ...args], env: { ...(options.env ?? process.env), ELECTRON_RUN_AS_NODE: '1' } })
 }
 
+export const linearTransport: PlatformRoute['linearTransport'] = () => () =>
+  Promise.resolve({ ok: false, kind: 'network', message: 'Linear is not reachable in the E2E build', resetAt: null })
+
 export const githubClient: PlatformRoute['githubClient'] = (_real, run) => {
   const send = async (request: unknown): Promise<Exchange> => fromFake(await run('gh', ['e2e-http', JSON.stringify(request)]))
   return {

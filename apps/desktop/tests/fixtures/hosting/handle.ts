@@ -125,6 +125,7 @@ export function baseParams(
     onStatus: vi.fn(),
     initialTitle: null,
     defaults: DEFAULT_SESSION_DEFAULTS,
+    env: null,
     history: { kind: 'none' as const },
     stage: null,
     ...overrides,

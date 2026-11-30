@@ -57,6 +57,7 @@ export function storeOptions(overrides: Partial<HostedStoreOptions> = {}): Hoste
   return {
     listSessions: () => Promise.resolve({ ok: true, sessions: [] }),
     persistence: createInMemoryHostingPersistence(),
+    sessionEnv: () => Promise.resolve(null),
     ...overrides,
   }
 }

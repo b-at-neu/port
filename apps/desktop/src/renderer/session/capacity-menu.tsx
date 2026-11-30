@@ -6,7 +6,8 @@ import { Button } from '@/renderer/components/ui/button'
 import { LimitStepper } from '@/renderer/components/limit-stepper'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/renderer/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
-import { ipcQueryOptions, useIpcMutation, useIpcQuery } from '@/renderer/data/query'
+import { ipcQueryOptions, useIpcQuery } from '@/renderer/data/query'
+import { useAction } from '@/renderer/data/use-action'
 import { capacityLine, usageNotice, usageSummary } from '@/renderer/session/rail-model'
 import {
   CAPACITY_SET_FAILED,
@@ -21,14 +22,15 @@ import {
   usageValue,
 } from '@/renderer/session/copy'
 import type { SessionUsage } from '@/utils/hosting/usage'
+import { isRunningSession } from '@/utils/stage/live'
 
 export function CapacityMenu({ usage, onDismiss, showDismiss }: { readonly usage: SessionUsage | null; readonly onDismiss: () => void; readonly showDismiss: boolean }) {
   const sessions = useIpcQuery('session.list')
   const capacity = useIpcQuery('session.capacity')
-  const setCapacity = useIpcMutation('session.capacitySet')
+  const setCapacity = useAction('session.capacitySet')
   const client = useQueryClient()
 
-  const open = (sessions.data ?? []).filter((s) => s.phase !== 'ended').length
+  const open = (sessions.data ?? []).filter((s) => isRunningSession(s.phase)).length
   const limit = capacity.data?.limit ?? 4
   const ceiling = capacity.data?.ceiling ?? 8
   const notice = sessions.data !== undefined ? usageNotice(sessions.data, new Date()) : null
@@ -36,7 +38,7 @@ export function CapacityMenu({ usage, onDismiss, showDismiss }: { readonly usage
 
   async function setLimit(next: number): Promise<void> {
     try {
-      const saved = await setCapacity.mutateAsync({ limit: Math.max(1, Math.min(ceiling, next)) })
+      const saved = await setCapacity.run({ limit: Math.max(1, Math.min(ceiling, next)) })
       client.setQueryData(ipcQueryOptions('session.capacity').queryKey, saved)
     } catch {
       toast(CAPACITY_SET_FAILED)

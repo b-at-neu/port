@@ -2,7 +2,8 @@ import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
 import type { Platform } from '@/main/platform'
 import type { PlatformPaths } from '@/types/platform'
-import type { OffloadOp, OffloadParams, OffloadRequest, OffloadResponse, OffloadValue, StateEngine } from '@/types/offload'
+import type { OffloadOp, OffloadParams, OffloadRequest, OffloadResponse, OffloadValue } from '@/main/worker/protocol'
+import type { StateEngine } from '@/main/pipeline/context'
 import type { RefreshOutcome } from '@/types/state'
 
 interface OffloadWorker {
@@ -103,6 +104,7 @@ export function createWorkerEngine(ctx: Pick<Platform, 'clock' | 'paths'>, optio
     refreshWorktrees: (params) => call('refreshWorktrees', params).catch(failedOutcome),
     refreshDenials: (params) => call('refreshDenials', params).catch(failedOutcome),
     refreshGithub: (params) => call('refreshGithub', params).catch(failedOutcome),
+    recordItemStates: (params) => call('recordItemStates', params).catch(() => undefined),
     precheckGithub: (params) => call('precheckGithub', params).catch((error: unknown) => ({ ok: false, at: now().toISOString(), error: reasonOf(error) })),
     project: (params) => call('project', params),
     scanSessions: (params) => call('scanSessions', params).catch((error: unknown) => ({ ok: false, kind: 'sdk-failed', message: reasonOf(error), scannedAt: now().toISOString() })),

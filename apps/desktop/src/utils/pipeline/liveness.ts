@@ -1,8 +1,5 @@
 // Pure: the liveness diff against the dispatch log.
 
-/** The dispatch-log `description` recorded for an in-flight item. */
-export const descriptionOf = (stage: string, number: number): string => `${stage} #${number}`
-
 export function isLive(description: string, liveDescriptions: string[]): boolean {
   return liveDescriptions.includes(description)
 }
@@ -17,15 +14,6 @@ export function buildLivenessExpected(actionable: Record<string, { mine: { reado
     ['refreshing', 'refreshing', 'revise-agent'],
   ]
   return specs.flatMap(([alias, labelKey, stage]) => (actionable[alias]?.mine ?? []).map((n) => ({ item: n.number, labelKey, label: labels[labelKey] ?? labelKey, stage })))
-}
-
-/** The retry mapping from an in-flight label key back to its trigger label key. */
-export const RETRY_TRIGGER: Readonly<Record<string, string>> = {
-  planning: 'ready',
-  inProgress: 'planApproved',
-  reviewing: 'readyForReview',
-  revising: 'needsRevision',
-  refreshing: 'refreshBranch',
 }
 
 /** A session-limit message takes precedence over ordinary stalling. */

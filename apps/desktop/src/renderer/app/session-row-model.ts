@@ -1,6 +1,7 @@
 // Pure dot and state-label derivation for an operator session row in the sidebar.
 import type { HostedSessionSnapshot, SessionPhase } from '@/types/hosting'
 import { waitingLabelOf } from '@/renderer/session/model'
+import { isTurnActive } from '@/utils/stage/live'
 
 type RowSession = Pick<HostedSessionSnapshot, 'phase' | 'pendingPermissions'>
 
@@ -20,6 +21,6 @@ export function sessionStateLabel(session: RowSession): string {
 export function dotFor(session: RowSession): { readonly className: string; readonly label: string } {
   const label = sessionStateLabel(session)
   if (waitingLabelOf(session) !== null) return { className: 'bg-phase-needs-you-dot animate-pulse', label }
-  if (session.phase === 'starting' || session.phase === 'streaming') return { className: 'bg-working-dot', label }
+  if (isTurnActive(session.phase)) return { className: 'bg-working-dot', label }
   return { className: 'bg-idle-dot', label }
 }

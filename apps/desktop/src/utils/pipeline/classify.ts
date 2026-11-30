@@ -1,4 +1,5 @@
 // Pure: ownership partition against the viewer, and the SESSION REQUIRED marker-slot read.
+import { keyPattern, patternFlags } from '@/utils/tickets/key'
 
 export interface OwnershipPartition<T> {
   readonly mine: readonly T[]
@@ -42,10 +43,10 @@ export function issueSessionRequiredReason(body: string | null | undefined): str
   return m ? (m[1] ?? null) : null
 }
 
-/** The reason when the pull request body carries the marker on the first non-empty line after `Closes #N`, else `null`. */
-export function prSessionRequiredReason(body: string | null | undefined): string | null {
+/** The reason when the pull request body carries the marker on the first non-empty line after `Closes <key>`, else `null`. */
+export function prSessionRequiredReason(body: string | null | undefined, prefix = '#'): string | null {
   if (!body) return null
-  const idx = body.search(/Closes #\d+/)
+  const idx = body.search(new RegExp(`Closes ${keyPattern(prefix)}`, patternFlags(prefix)))
   if (idx === -1) return null
   const lineEnd = body.indexOf('\n', idx)
   const after = lineEnd === -1 ? '' : body.slice(lineEnd + 1)

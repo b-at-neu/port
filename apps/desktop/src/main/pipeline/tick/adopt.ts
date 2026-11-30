@@ -1,8 +1,10 @@
 // Pure: reads GitHub evidence and decides which hand-back a finished stage already implies. Fails toward today's path — missing, partial or ambiguous evidence adopts nothing.
-import type { LabelKey } from '@/utils/labels/vocabulary'
+import type { Ticket } from '@/utils/pipeline/ticket'
+import { claimedAtOf } from '@/main/pipeline/board/reconcile'
 import type { ClosingPullRequest, ReviewNode } from '@/types/github'
 import type { ReconciledItem } from '@/types/state'
 import type { TickClaim, TickObservation } from '@/types/tick'
+import { branchTicket } from '@/utils/tickets/pull-request'
 
 type Adoption = Extract<TickObservation, { readonly kind: 'adopt' }>
 
@@ -32,54 +34,57 @@ export function heldVerdictOf(item: Pick<ReconciledItem, 'reviews' | 'headRefOid
   return verdictOf(newest) === 'approved' ? 'approved' : null
 }
 
-/** The one open pull request on this issue's own `<n>-` branch, or `null` for none or several — two is a decision for a person. */
-export function ownBranchPullRequestOf(item: Pick<ReconciledItem, 'number' | 'closingPullRequests'>): ClosingPullRequest | null {
-  const open = (item.closingPullRequests ?? []).filter((pr) => pr.state === 'OPEN' && (pr.headRefName ?? '').startsWith(`${String(item.number)}-`))
+/** The one open pull request on this issue's own `<token>-` branch, or `null` for none or several — two is a decision for a person. */
+export function ownBranchPullRequestOf(item: Pick<ReconciledItem, 'number' | 'closingPullRequests'>, prefix: string): ClosingPullRequest | null {
+  const open = (item.closingPullRequests ?? []).filter((pr) => pr.state === 'OPEN' && branchTicket(prefix, pr.headRefName) === item.number)
   const [only] = open
   return open.length === 1 && only !== undefined ? only : null
 }
 
 /** What a `planApproved` issue that already has its pull request adopts instead of dispatching an impl session. */
-export function openPullRequestAdoption(item: ReconciledItem): Adoption | null {
-  const pr = ownBranchPullRequestOf(item)
+export function openPullRequestAdoption(item: ReconciledItem, prefix: string): Adoption | null {
+  const pr = ownBranchPullRequestOf(item, prefix)
   if (pr === null) return null
-  return { kind: 'adopt', number: item.number, itemKind: item.kind, agent: 'impl', trigger: 'planApproved', handback: { token: 'pr-opened', arg: `#${String(pr.number)}` }, evidence: 'pr' }
+  return { kind: 'adopt', number: item.number, itemKind: item.kind, agent: 'impl', stage: 'implement', handback: { token: 'pr-opened', arg: `#${String(pr.number)}` }, evidence: 'pr' }
 }
 
 /** What a `readyForReview` pull request whose head already has an approving review adopts instead of a second review. */
 export function heldVerdictAdoption(item: ReconciledItem): Adoption | null {
   if (heldVerdictOf(item) === null) return null
-  return { kind: 'adopt', number: item.number, itemKind: item.kind, agent: 'review', trigger: 'readyForReview', handback: { token: 'approved', arg: null }, evidence: 'held-verdict' }
+  return { kind: 'adopt', number: item.number, itemKind: item.kind, agent: 'review', stage: 'review', handback: { token: 'approved', arg: null }, evidence: 'held-verdict' }
 }
 
-function claimedAt(item: ReconciledItem, inFlight: LabelKey): string | null {
-  return item.stageHistory.findLast((entry) => entry.key === inFlight)?.at ?? null
+/** A plan the author queued fresh adopts; one queued by a request for changes goes back through the agent. */
+function planQueuedFresh(ticket: Ticket): boolean {
+  const queued = ticket.history.findLast((event) => event.to?.stage === 'plan' && event.to.status === 'queued')
+  return queued !== undefined && queued.action !== 'request-plan-changes'
 }
 
-function adoptionOf(item: ReconciledItem, claim: TickClaim): Pick<Adoption, 'agent' | 'trigger' | 'handback' | 'evidence'> | null {
-  const at = claimedAt(item, claim.inFlight)
+function adoptionOf(item: ReconciledItem, claim: TickClaim, prefix: string): Pick<Adoption, 'agent' | 'stage' | 'handback' | 'evidence'> | null {
+  const { ticket } = item
+  if (ticket === null) return null
+  const at = claimedAtOf(ticket)
   if (at === null) return null
-  switch (claim.inFlight) {
-    case 'planning': {
-      if (item.planPresent !== true) return null
-      const trigger = item.stageHistory.findLast((entry) => (entry.key === 'ready' || entry.key === 'planChangesRequested') && entry.at <= at)?.key
-      return trigger === 'ready' ? { agent: 'plan', trigger, handback: { token: 'plan-written', arg: null }, evidence: 'plan' } : null
+  switch (claim.stage) {
+    case 'plan': {
+      if (item.planPresent !== true || !planQueuedFresh(ticket)) return null
+      return { agent: 'plan', stage: 'plan', handback: { token: 'plan-written', arg: null }, evidence: 'plan' }
     }
-    case 'inProgress': {
-      const pr = ownBranchPullRequestOf(item)
-      return pr === null ? null : { agent: 'impl', trigger: 'planApproved', handback: { token: 'pr-opened', arg: `#${String(pr.number)}` }, evidence: 'pr' }
+    case 'implement': {
+      const pr = ownBranchPullRequestOf(item, prefix)
+      return pr === null ? null : { agent: 'impl', stage: 'implement', handback: { token: 'pr-opened', arg: `#${String(pr.number)}` }, evidence: 'pr' }
     }
-    case 'reviewing': {
+    case 'review': {
       const newest = newestCodeReview(item.reviews)
       if (newest === null || item.headRefOid === null || newest.commitOid !== item.headRefOid || newest.submittedAt < at) return null
       // A review title spells the verdict with spaces; the hand-back token spells it with hyphens.
       const token = verdictOf(newest)?.replaceAll(' ', '-')
-      return token === 'approved' || token === 'needs-revision' ? { agent: 'review', trigger: 'readyForReview', handback: { token, arg: null }, evidence: 'review' } : null
+      return token === 'approved' || token === 'needs-revision' ? { agent: 'review', stage: 'review', handback: { token, arg: null }, evidence: 'review' } : null
     }
-    case 'revising': {
+    case 'revise': {
       const newest = newestCodeReview(item.reviews)
       if (newest === null || item.headRefOid === null || newest.commitOid === item.headRefOid) return null
-      return { agent: 'revise', trigger: 'needsRevision', handback: { token: 'revised', arg: null }, evidence: 'head-moved' }
+      return { agent: 'revise', stage: 'revise', handback: { token: 'revised', arg: null }, evidence: 'head-moved' }
     }
     default:
       return null
@@ -87,14 +92,14 @@ function adoptionOf(item: ReconciledItem, claim: TickClaim): Pick<Adoption, 'age
 }
 
 /** At most one adoption per claim that no live session holds, in claim order. */
-export function adoptionsOf(params: { readonly items: readonly ReconciledItem[]; readonly claims: readonly TickClaim[]; readonly viewer: string }): readonly Adoption[] {
+export function adoptionsOf(params: { readonly items: readonly ReconciledItem[]; readonly claims: readonly TickClaim[]; readonly viewer: string; readonly prefix: string }): readonly Adoption[] {
   const itemByNumber = new Map(params.items.map((item) => [item.number, item] as const))
   const out: Adoption[] = []
   for (const claim of params.claims) {
     if (!ADOPTABLE_CLASSES.includes(claim.class)) continue
     const item = itemByNumber.get(claim.number)
     if (item === undefined || !item.assignees.includes(params.viewer)) continue
-    const adoption = adoptionOf(item, claim)
+    const adoption = adoptionOf(item, claim, params.prefix)
     if (adoption !== null) out.push({ kind: 'adopt', number: claim.number, itemKind: claim.kind, ...adoption })
   }
   return out

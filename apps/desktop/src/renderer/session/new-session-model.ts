@@ -3,6 +3,7 @@
 import type { FolderEntry, FolderId } from '@/types/workspace'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { NewSessionPreselect } from '@/types/session'
+import { isRunningSession } from '@/utils/stage/live'
 
 interface OrderedFolders {
   readonly repos: readonly FolderEntry[]
@@ -59,7 +60,7 @@ const BUSY_REASON = 'Another session is already working in this folder.'
 // `forced-on` when a live, non-`ended` snapshot has `workspace.worktree: null` at this folder's own path.
 export function worktreeControl(folder: FolderEntry, snapshots: readonly HostedSessionSnapshot[]): WorktreeControl {
   if (folder.git === null) return { kind: 'disabled-off', reason: NOT_GIT_REASON }
-  const busy = snapshots.some((snapshot) => snapshot.phase !== 'ended' && snapshot.workspace.worktree === null && samePathHint(snapshot.workspace.folder, folder.path))
+  const busy = snapshots.some((snapshot) => isRunningSession(snapshot.phase) && snapshot.workspace.worktree === null && samePathHint(snapshot.workspace.folder, folder.path))
   if (busy) return { kind: 'forced-on', reason: BUSY_REASON }
   return { kind: 'free' }
 }

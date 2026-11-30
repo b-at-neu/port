@@ -5,8 +5,8 @@ import { Link } from '@tanstack/react-router'
 import { cn } from '@/renderer/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/renderer/components/ui/popover'
 import { ROUTE_IDS } from '@/renderer/app/routes'
-import { connectionText } from '@/renderer/settings/connections-model'
-import { useConnectionOverview } from '@/renderer/settings/use-connection-overview'
+import { connectionText } from '@/renderer/app/connections-model'
+import { useConnectionOverview } from '@/renderer/app/use-connection-overview'
 import { footerStatus } from '@/renderer/app/status-model'
 
 const CLOSE_DELAY_MS = 150

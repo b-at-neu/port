@@ -1,9 +1,10 @@
 // Nodes → PipelineItem. matchedKeys is bucketed here, client-side, against the resolved vocabulary.
-import type { LabelKey, LabelVocabulary } from '@/utils/labels/vocabulary'
+import type { DisplayVocabulary } from '@/utils/labels/display'
 import { integrationChecksOf } from '@/utils/pipeline/checks'
-import type { CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, ItemDetail, LabelEventNode, Mergeable, PipelineItem, PipelineItemKind, PullRequestCommentNode, ReviewNode } from '@/types/github'
+import type { CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, ItemDetail, LabelEventNode, Mergeable, PipelineItem, PipelineItemKind, PullRequestCommentNode, ReviewNode, StackBase } from '@/types/github'
 import type { BacklogLabel } from '@/types/backlog'
 import { isHexColor } from '@/utils/hex-color'
+import { matchedKeysOf } from '@/utils/labels/vocabulary'
 import { toBlockerRead } from '@/main/github/blockers'
 
 interface ConnectionLike {
@@ -26,6 +27,9 @@ interface RawNode {
   readonly assignees?: unknown
   readonly labels?: unknown
   readonly headRefOid?: unknown
+  readonly baseRefName?: unknown
+  readonly headRefName?: unknown
+  readonly baseRef?: unknown
   readonly mergeable?: unknown
   readonly reviews?: unknown
   readonly comments?: unknown
@@ -79,6 +83,16 @@ export function labelsOf(value: unknown): readonly BacklogLabel[] {
 function mergeableOf(value: unknown): Mergeable {
   if (value === 'MERGEABLE' || value === 'CONFLICTING' || value === 'UNKNOWN') return value
   return null
+}
+
+/** The `baseRef` alias's head oid and compare status. `null` when the base is deleted, the path errored or was never selected, or the status is unknown. */
+function stackBaseOf(node: RawNode, errored: boolean): StackBase | null {
+  if (errored || typeof node.baseRef !== 'object' || node.baseRef === null) return null
+  const { target, compare } = node.baseRef as Record<string, unknown>
+  const oid = typeof target === 'object' && target !== null ? (target as Record<string, unknown>).oid : undefined
+  const status = typeof compare === 'object' && compare !== null ? (compare as Record<string, unknown>).status : undefined
+  if (typeof oid !== 'string') return null
+  return status === 'AHEAD' || status === 'IDENTICAL' || status === 'BEHIND' || status === 'DIVERGED' ? { oid, status } : null
 }
 
 /** `commit.oid` is flattened to `commitOid` here so nothing downstream reaches into a nested
@@ -214,19 +228,13 @@ function labelEventsOf(value: unknown): readonly LabelEventNode[] {
   return out
 }
 
-/** The vocabulary keys, in vocabulary order, whose name matches one of `labels` — case-insensitively, as GitHub's own `labels:` filter does. */
-function matchedKeysOf(labels: readonly string[], vocabulary: LabelVocabulary): readonly LabelKey[] {
-  const present = new Set(labels.map((label) => label.toLowerCase()))
-  return vocabulary.labels.filter((label) => present.has(label.name.toLowerCase())).map((label) => label.key)
-}
-
-/** `keys` is the store's own key set for a tracked item, which skips the "no matched label" drop. */
-function nodeToItem(node: RawNode, kind: PipelineItemKind, repo: string, vocabulary: LabelVocabulary, keys?: readonly LabelKey[]): PipelineItem | undefined {
+/** `tracked` keeps the item whatever labels it still has; the sweep drops one that matches no vocabulary label. */
+function nodeToItem(node: RawNode, kind: PipelineItemKind, repo: string, vocabulary: DisplayVocabulary, tracked: boolean): PipelineItem | undefined {
   const number = numberField(node.number)
   if (number === undefined) return undefined
   const labels = fieldListOf(node.labels, 'name')
-  const matchedKeys = keys ?? matchedKeysOf(labels, vocabulary)
-  if (keys === undefined && matchedKeys.length === 0) return undefined
+  const matchedKeys = matchedKeysOf(labels, vocabulary)
+  if (!tracked && matchedKeys.length === 0) return undefined
   const isPullRequest = kind === 'pull-request'
   return {
     repo,
@@ -243,6 +251,9 @@ function nodeToItem(node: RawNode, kind: PipelineItemKind, repo: string, vocabul
     matchedKeys,
     labelEvents: [],
     headRefOid: isPullRequest && typeof node.headRefOid === 'string' ? node.headRefOid : null,
+    baseRefName: isPullRequest && typeof node.baseRefName === 'string' ? node.baseRefName : null,
+    headRefName: isPullRequest && typeof node.headRefName === 'string' ? node.headRefName : null,
+    stackBase: null,
     mergeable: isPullRequest ? mergeableOf(node.mergeable) : null,
     reviews: isPullRequest ? [] : null,
     comments: isPullRequest ? [] : null,
@@ -255,23 +266,23 @@ function nodeToItem(node: RawNode, kind: PipelineItemKind, repo: string, vocabul
 
 /** Sweep nodes of one surface → light items; an item seen on two pages is kept once, and a node
  *  matching no vocabulary label is dropped. */
-export function mapPipelineItems(nodes: readonly unknown[], kind: PipelineItemKind, vocabulary: LabelVocabulary, repo: string): readonly PipelineItem[] {
+export function mapPipelineItems(nodes: readonly unknown[], kind: PipelineItemKind, vocabulary: DisplayVocabulary, repo: string): readonly PipelineItem[] {
   const byNumber = new Map<number, PipelineItem>()
   for (const raw of nodes) {
     if (!isRawNode(raw)) continue
-    const item = nodeToItem(raw, kind, repo, vocabulary)
+    const item = nodeToItem(raw, kind, repo, vocabulary, false)
     if (item) byNumber.set(item.number, item)
   }
   return [...byNumber.values()]
 }
 
-/** One node read by number for a tracked item: it carries the store's keys whatever labels it still has. */
-export function mapTrackedItem(node: unknown, kind: PipelineItemKind, vocabulary: LabelVocabulary, repo: string, keys: readonly LabelKey[]): PipelineItem | undefined {
-  return isRawNode(node) ? nodeToItem(node, kind, repo, vocabulary, keys) : undefined
+/** One node read by number for a tracked item: it is kept whatever labels it still has. */
+export function mapTrackedItem(node: unknown, kind: PipelineItemKind, vocabulary: DisplayVocabulary, repo: string): PipelineItem | undefined {
+  return isRawNode(node) ? nodeToItem(node, kind, repo, vocabulary, true) : undefined
 }
 
 /** Overlays the detail read onto the swept items. An item with no detail keeps its placeholders —
- *  `fetchPipelineItems` fails the whole read before that can reach a caller. */
+ *  `readBoard` fails the whole read before that can reach a caller. */
 export function applyItemDetails(items: readonly PipelineItem[], details: readonly ItemDetail[]): readonly PipelineItem[] {
   const byKey = new Map(details.map((detail) => [`${detail.kind}:${detail.number}`, detail]))
   return items.map((item) => {
@@ -282,6 +293,7 @@ export function applyItemDetails(items: readonly PipelineItem[], details: readon
     const commentsRead = !isPullRequest && 'comments' in node && !detail.erroredFields.includes('comments')
     return {
       ...item,
+      stackBase: isPullRequest ? stackBaseOf(node, detail.erroredFields.includes('baseRef')) : null,
       labelEvents: labelEventsOf(node.timelineItems),
       reviews: isPullRequest ? reviewNodesOf(node.reviews) : null,
       comments: isPullRequest ? commentNodesOf(node.comments) : null,

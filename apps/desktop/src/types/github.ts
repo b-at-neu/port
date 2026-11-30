@@ -1,7 +1,9 @@
 import type { GitHubHttpResult } from '@/types/platform'
+import type { ItemRef } from '@/types/tracker'
 
 // Renderer-safe result and item shapes for the GitHub adapter. No import here may reach a Node builtin — only `main/github/` spawns `gh`.
-import type { LabelKey, LabelSource, VocabularyReport } from '@/utils/labels/vocabulary'
+import type { DisplayKey } from '@/utils/labels/display'
+import type { LabelSource, VocabularyReport } from '@/utils/labels/vocabulary'
 import type { RepoId } from '@/utils/repos'
 import type { IntegrationStatus } from '@/utils/pipeline/gates'
 
@@ -18,6 +20,7 @@ export interface GitHubRepoRef {
 export interface LocalRepoRef {
   readonly id: RepoId
   readonly root: string
+  readonly ticketPrefix: string
 }
 
 /** Per-repo ETags keyed by request shape. `forget` bumps the repo's generation, so a `store` from a request that began before it is dropped. */
@@ -55,7 +58,7 @@ export interface IssueCommentNode {
   readonly url: string
 }
 
-/** One `timelineItems` `LabeledEvent` node — the raw label name, unresolved; `reconcile.ts` is the one place it becomes a `LabelKey`. */
+/** One `timelineItems` `LabeledEvent` node — the raw label name, unresolved. */
 export interface LabelEventNode {
   readonly label: string
   readonly actor: string | null
@@ -79,6 +82,12 @@ export interface CheckContext {
   readonly url: string | null
 }
 
+/** `status` is GitHub's comparison of the pull request's head to its base head: `AHEAD` and `IDENTICAL` mean the base head is in the pull request's history. */
+export interface StackBase {
+  readonly oid: string
+  readonly status: 'AHEAD' | 'IDENTICAL' | 'BEHIND' | 'DIVERGED'
+}
+
 /** `headRefOid`/`mergeable`/`reviews`/`comments` are `null` for an issue — only a pull request carries any of the four. */
 export interface PipelineItem {
   readonly repo: string
@@ -93,10 +102,15 @@ export interface PipelineItem {
   readonly updatedAt: string | null
   readonly assignees: readonly string[]
   readonly labels: readonly string[]
-  readonly matchedKeys: readonly LabelKey[]
-  /** Raw `LABELED_EVENT` timeline nodes, newest-truncated at 20 — `reconcile.ts` resolves names to keys and drops non-vocabulary entries. */
+  readonly matchedKeys: readonly DisplayKey[]
+  /** Raw `LABELED_EVENT` timeline nodes, newest-truncated at 20. */
   readonly labelEvents: readonly LabelEventNode[]
   readonly headRefOid: string | null
+  /** The branch the pull request targets; `null` for an issue. */
+  readonly baseRefName: string | null
+  readonly headRefName: string | null
+  /** The base head and how the pull request's head compares to it. `null` covers a deleted base, an unread or errored `baseRef`, an unknown status and an issue — never a guess. */
+  readonly stackBase: StackBase | null
   readonly mergeable: Mergeable
   readonly reviews: readonly ReviewNode[] | null
   readonly comments: readonly PullRequestCommentNode[] | null
@@ -112,7 +126,7 @@ export interface PipelineItem {
 
 /** One entry per enabled label, reported beside the results so an empty `items` is attributable rather than ambiguous with a wrong query. */
 export interface QueriedLabel {
-  readonly key: LabelKey
+  readonly key: DisplayKey
   readonly name: string
   readonly source: LabelSource
 }
@@ -120,12 +134,10 @@ export interface QueriedLabel {
 /** The two connections the pipeline sweep reads. */
 export type SweepAlias = 'issues' | 'pullRequests'
 
-/** Which sweep connections a page requests and where each resumes; a later page asks only for the surface still paging. */
+/** One page of a one-surface sweep: whether its connection is asked at all, and where it resumes. The first page is the one with `after === null`. */
 export interface SweepPage {
-  readonly issues: boolean
-  readonly pulls: boolean
-  readonly issuesAfter: string | null
-  readonly pullsAfter: string | null
+  readonly connection: boolean
+  readonly after: string | null
 }
 
 /** One detail-read alias's reply node, keyed by the item it was asked about. */
@@ -143,6 +155,12 @@ export interface ClosingPullRequest {
   readonly state: ItemStateName
   /** `null` when GitHub's value is missing — a pull request on an unknown branch is never adopted. */
   readonly headRefName: string | null
+}
+
+/** One open pull request's head branch, read to derive a Linear ticket's closers. */
+export interface OpenHead {
+  readonly number: number
+  readonly headRefName: string
 }
 
 /** One entry per sweep connection named in a partial response's `errors[].path`. Never read as empty — excluded from any "nothing at this stage" claim. */
@@ -167,11 +185,6 @@ export interface RateLimitInfo {
   readonly limit: number
 }
 
-export interface ItemRef {
-  readonly kind: PipelineItemKind
-  readonly number: number
-}
-
 /** Every failure kind these fetches can report — hand-maintained, pinned against the real platform-layer type so a new kind there breaks `pnpm typecheck` here rather than landing in `unknown`. */
 export type PipelineFailureKind =
   | 'not-found'
@@ -190,17 +203,25 @@ export type PipelineFailureKind =
   | 'no-data'
   | 'repo-not-found'
 
+/** A tracked pull request that closed without merging, with the facts a stack above it needs to move off it. */
+export interface ClosedPull {
+  readonly number: number
+  readonly baseRefName: string | null
+  readonly headRefOid: string | null
+}
+
 /** Fails closed on the answer, open on reporting: no path returns `items: []` for a request that did not succeed. A partial response is `ok: true` with missing aliases named in `unavailable`. */
 export type PipelineFetch =
   | {
       readonly ok: true
       readonly items: readonly PipelineItem[]
       /** Tracked items the read found closed, merged or gone — empty on the label path. */
-      readonly closed: readonly number[]
+      readonly closed: readonly ItemRef[]
       /** The pull requests among `closed` that merged — empty on the label path. */
       readonly merged: readonly number[]
+      /** The pull requests among `closed` that closed unmerged — empty on the label path. */
+      readonly closedPulls: readonly ClosedPull[]
       readonly queried: readonly QueriedLabel[]
-      readonly disabled: readonly LabelKey[]
       readonly vocabulary: VocabularyReport
       readonly unavailable: readonly UnavailableAlias[]
       readonly truncated: readonly TruncatedSet[]
@@ -209,6 +230,10 @@ export type PipelineFetch =
       readonly viewer: string | null
       /** The integration branch's latest concluded status per check name — `null`, never an empty record, when its history could not be read. */
       readonly integrationChecks: IntegrationChecks | null
+      /** Whether GitHub deletes a head branch once its pull request merges — `null` when it could not be read. */
+      readonly deleteBranchOnMerge: boolean | null
+      /** Open pull request heads, read only on a Linear repository — `null` when not requested, unreadable or truncated. */
+      readonly openHeads: readonly OpenHead[] | null
       readonly fetchedAt: string
     }
   | {
@@ -217,6 +242,35 @@ export type PipelineFetch =
       readonly message: string
       readonly fetchedAt: string
     }
+
+/** One half of the board read (the issues or the pull requests), its details already applied. `swept` holds the items the sweep found, `read` the tracked items read by number, in tracked-ref order. */
+export interface BoardHalf {
+  readonly ok: true
+  readonly swept: readonly PipelineItem[]
+  readonly read: readonly PipelineItem[]
+  readonly closed: readonly number[]
+  readonly unavailable: readonly UnavailableAlias[]
+  readonly truncated: readonly TruncatedSet[]
+  readonly rateLimit: RateLimitInfo
+}
+
+export interface BoardHalfFailure {
+  readonly ok: false
+  readonly kind: PipelineFailureKind
+  readonly message: string
+}
+
+export type BoardPullsFetch =
+  | (BoardHalf & {
+      /** The pull requests among `closed` that merged. */
+      readonly merged: readonly number[]
+      /** The pull requests among `closed` that closed unmerged. */
+      readonly closedPulls: readonly ClosedPull[]
+      readonly integrationChecks: IntegrationChecks | null
+      readonly deleteBranchOnMerge: boolean | null
+      readonly openHeads: readonly OpenHead[] | null
+    })
+  | BoardHalfFailure
 
 /** `fetchItemsByNumber`'s per-number result — `kind` comes from the response's own `__typename`, never assumed. `assignees` is the second fact the write chokepoint needs beside `labels`; one round trip covers both. */
 export interface ResolvedItem {
@@ -242,7 +296,8 @@ export type ItemsByNumberFetch =
   | {
       readonly ok: true
       readonly resolved: readonly ResolvedItem[]
-      readonly unavailable: readonly number[]
+      /** The requested refs that resolved to nothing, echoed as the caller asked for them. */
+      readonly unavailable: readonly ItemRef[]
       readonly fetchedAt: string
     }
   | {
@@ -300,15 +355,10 @@ export type GatePreflightFetch =
 
 export type ItemStateName = 'OPEN' | 'CLOSED' | 'MERGED'
 
-/** A `null` state is an alias that errored, was not found, or carried no state — never read as done. */
+/** A `null` state is an alias that errored, was not found, or carried no state — never read as done. `states` is keyed by `refKey` of the requested ref. */
 export type ItemStatesRead =
-  | { readonly ok: true; readonly states: ReadonlyMap<number, ItemStateName | null> }
+  | { readonly ok: true; readonly states: ReadonlyMap<string, ItemStateName | null> }
   | { readonly ok: false; readonly kind: PipelineFailureKind; readonly message: string }
-
-export interface FetchItemsByNumberParams {
-  readonly repo: GitHubRepoRef
-  readonly numbers: readonly number[]
-}
 
 export interface AliasInfo {
   readonly surface: PipelineItemKind

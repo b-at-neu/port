@@ -27,40 +27,43 @@ function targetStage(plan: Pick<PlannedLabels, 'add' | 'remove'>): string {
   return plan.add[0] ?? plan.remove[0] ?? 'none'
 }
 
+/** The signature stage every observation escalation files under. */
+const ESCALATED_STAGE = 'needsHuman'
+
 function observedInputs(item: ReconciledItem, snapshotAt: string | null): IncidentInputs {
   return { ...itemInputs(item), observedHead: item.headRefOid, snapshotAt }
 }
 
 /** `null` for an observation that is routine, not an anomaly. */
-export function observationIntent(observation: WriteObservation, item: ReconciledItem, plan: PlannedLabels, snapshotAt: string | null): IncidentIntent | null {
+export function observationIntent(observation: WriteObservation, item: ReconciledItem, plan: { readonly action: string }, snapshotAt: string | null): IncidentIntent | null {
   const inputs = observedInputs(item, snapshotAt)
   const decision = { action: plan.action, detail: observation.kind, intended: null }
   switch (observation.kind) {
     case 'liveness-reset':
-      return { bucket: 'liveness-reset', stage: observation.inFlight, condition: 'stalled-confirmed', decision, inputs }
+      return { bucket: 'liveness-reset', stage: observation.stage, condition: 'stalled-confirmed', decision, inputs }
     case 'zero-diff':
-      return { bucket: 'duplicate-head', stage: targetStage(plan), condition: 'zero-diff', decision, inputs }
+      return { bucket: 'duplicate-head', stage: ESCALATED_STAGE, condition: 'zero-diff', decision, inputs }
     case 'cycle-cap':
     case 'integration-red':
     case 'refresh-stuck':
-      return { bucket: 'escalation', stage: targetStage(plan), condition: observation.kind, decision, inputs }
+      return { bucket: 'escalation', stage: ESCALATED_STAGE, condition: observation.kind, decision, inputs }
     case 'withdraw-approval':
-      return observation.route === 'human' ? { bucket: 'escalation', stage: targetStage(plan), condition: observation.kind, decision, inputs } : null
+      return observation.route === 'human' ? { bucket: 'escalation', stage: ESCALATED_STAGE, condition: observation.kind, decision, inputs } : null
     default:
       return null
   }
 }
 
 /** An over-budget candidate sent to a human. `observedHead` is the head the decision read. */
-export function budgetIntent(trigger: string, headRefOid: string | null): IncidentIntent {
-  return { bucket: 'escalation', stage: 'needsHuman', condition: 'budget', decision: { action: 'budget-escalate', detail: 'budget', intended: null }, inputs: { trigger, observedHead: headRefOid, snapshotAt: null } }
+export function budgetIntent(stage: string, headRefOid: string | null): IncidentIntent {
+  return { bucket: 'escalation', stage: 'needsHuman', condition: 'budget', decision: { action: 'budget-escalate', detail: 'budget', intended: null }, inputs: { stage, observedHead: headRefOid, snapshotAt: null } }
 }
 
 /** A stage's hand-back write that leaves the ticket `blocked` or `needsHuman`. */
-export function stageHandbackIntent(landed: { readonly key: 'blocked' | 'needsHuman'; readonly action: string }, agent: StageAgent, ticket: number, snapshotItem: ReconciledItem | null, snapshotAt: string | null): IncidentIntent {
+export function stageHandbackIntent(landed: { readonly key: 'blocked' | 'needsHuman'; readonly action: string }, agent: StageAgent, ticket: number, snapshotItem: ReconciledItem | null, snapshotAt: string | null, prefix: string): IncidentIntent {
   const stage = landed.key
   const decision = { action: landed.action, detail: agent, intended: null }
-  const pullRequest = agent === 'impl' && snapshotItem !== null ? ownBranchPullRequestOf(snapshotItem) : null
+  const pullRequest = agent === 'impl' && snapshotItem !== null ? ownBranchPullRequestOf(snapshotItem, prefix) : null
   if (pullRequest !== null && snapshotItem !== null) {
     return { bucket: 'existing-work', stage, condition: 'pr-open', decision, inputs: { ...itemInputs(snapshotItem), issue: ticket, snapshotAt }, subject: { kind: 'pull-request', number: pullRequest.number } }
   }
@@ -69,12 +72,12 @@ export function stageHandbackIntent(landed: { readonly key: 'blocked' | 'needsHu
 
 interface SessionRecord {
   readonly agent: StageAgent
-  readonly trigger: string
+  readonly stage: string
 }
 
 export function launchFailedIntent(record: SessionRecord, cause: StageLaunchFailureCause | `claim-${string}`): IncidentIntent {
   const bucket: IncidentBucket = cause === 'leftover-worktree' ? 'leftover-worktree' : 'launch-failed'
-  return { bucket, stage: record.agent, condition: cause, decision: { action: 'stage-launch', detail: cause, intended: null }, inputs: { agent: record.agent, trigger: record.trigger } }
+  return { bucket, stage: record.agent, condition: cause, decision: { action: 'stage-launch', detail: cause, intended: null }, inputs: { agent: record.agent, stage: record.stage } }
 }
 
 interface EndedSession extends SessionRecord {
@@ -84,7 +87,7 @@ interface EndedSession extends SessionRecord {
 }
 
 function sessionInputs(record: EndedSession, outcomeKind: StageOutcomeKind, handback: StageHandback | null): IncidentInputs {
-  return { sessionKey: record.sessionKey, claudeSessionId: record.claudeSessionId, agent: record.agent, trigger: record.trigger, outcome: outcomeKind, handback: handback?.token ?? null }
+  return { sessionKey: record.sessionKey, claudeSessionId: record.claudeSessionId, agent: record.agent, stage: record.stage, outcome: outcomeKind, handback: handback?.token ?? null }
 }
 
 /** A session that ended within `FAST_END_MS` of its start; `null` otherwise. */
@@ -117,12 +120,12 @@ export function endedIntents(record: EndedSession, outcome: StageOutcome, nowMs:
 interface HandoffRefused {
   readonly agent: StageAgent
   readonly sessionKey: string
-  readonly trigger: string
+  readonly stage: string
 }
 
 /** A hand-back write the app gave up on. The refusal's detail text is never carried. */
 export function handoffRefusalIntent(record: HandoffRefused, reason: HandoffRefusal, attempts: number, retryable: boolean): IncidentIntent {
-  return { bucket: 'refused-write', stage: record.agent, condition: `handoff-${reason}`, decision: { action: 'stage-handback', detail: reason, intended: null }, inputs: { sessionKey: record.sessionKey, attempts, retryable, trigger: record.trigger } }
+  return { bucket: 'refused-write', stage: record.agent, condition: `handoff-${reason}`, decision: { action: 'stage-handback', detail: reason, intended: null }, inputs: { sessionKey: record.sessionKey, attempts, retryable, stage: record.stage } }
 }
 
 /** A write `writeState` refused with no raising site of its own. */

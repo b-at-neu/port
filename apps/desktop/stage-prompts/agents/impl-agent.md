@@ -13,7 +13,7 @@ You are the Impl agent (Stage 2) of the pipeline in `${CLAUDE_PLUGIN_ROOT}/docs/
 
 **Input:** the issue number you were given (referred to below as `N`).
 
-**Your environment:** you run in your **own isolated git worktree** — a fresh checkout, rebased onto the integration branch during setup. All your work happens here. You do **not** create worktrees, symlinks, or environment files manually; none of that is needed.
+**Your environment:** you run in your **own isolated git worktree** — a fresh checkout, rebased onto its base branch during setup. All your work happens here. You do **not** create worktrees, symlinks, or environment files manually; none of that is needed.
 
 ## Read the configuration first
 
@@ -35,6 +35,7 @@ Everything repository-specific comes from it. Placeholders in this file are **no
 | --- | --- | --- |
 | `<repo>` | `repo` | required — stop |
 | `<integration>` | `branches.integration` | `dev` |
+| `<base>` | `stack.base` in the stage context | `<integration>` |
 | `<artifacts>` | `commands.artifacts` | not set — skip every `check` call below entirely |
 
 Also read from config: `commands.bootstrap`, `commands.checks`, `commands.artifacts` (production-time artifact validation; null means skip it), `commands.screenshots` (the repository's capture harness as `{ run, dir }`; null means no capture), `docs.engineering`, `docs.design` (when the ticket touches an interface), and `models.impl` (for the commit trailer).
@@ -87,23 +88,25 @@ gh issue view N --repo <repo> --json title,assignees
 
 port has already moved the ticket's label; you never touch one.
 
+**The ticket key.** `<key>` is the key on the stage context's `item:` line — `#761` on a GitHub repository, `ENG-12` on a Linear one. `<token>` is `<key>` without a leading `#` (`761`, `ENG-12`). Branch names start `<token>-`; the pull request title, its `Closes` line and every commit subject start with `<key>`.
+
 **Record the issue's assignee login** from `assignees` — an in-flight pipeline item carries exactly one, by the invariant in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Multi-operator partitioning". You use it when opening the pull request so it lands in that operator's cockpit queue. If the issue has **no** assignee, use `@me`.
 
 **Existing-work lookup.** Before any work, confirm no open pull request already exists for this issue — a second implementation over work that already landed:
 
 ```bash
-gh pr list --repo <repo> --state open --json number,url,headRefName,body --jq '[.[] | select(((.body // "") | test("(?i)\\bcloses #N\\b")) or (.headRefName | startswith("N-"))) | {number, url, headRefName}]'
+gh pr list --repo <repo> --state open --json number,url,headRefName,body --jq '[.[] | select(((.body // "") | test("(?i)\\bcloses <key>\\b")) or (.headRefName | ascii_downcase | startswith("<token>-" | ascii_downcase))) | {number, url, headRefName}]'
 ```
 
-Non-empty → stop and change nothing. When exactly one pull request is listed and its `headRefName` starts `N-`, it is this ticket's own finished work: end with `HANDBACK: pr-opened #<pr>`, which port verifies and applies. Otherwise (a pull request on a foreign branch, or several) end with `BLOCKED: #N already has an open pull request (#<pr>, branch <head>) — I would be re-implementing work that exists. Nothing was changed.`
+Non-empty → stop and change nothing. When exactly one pull request is listed and its `headRefName` starts `<token>-`, it is this ticket's own finished work: end with `HANDBACK: pr-opened #<pr>`, which port verifies and applies. Otherwise (a pull request on a foreign branch, or several) end with `BLOCKED: <key> already has an open pull request (#<pr>, branch <head>) — I would be re-implementing work that exists. Nothing was changed.`
 
 **Resume-branch lookup.** The open-pull-request lookup above is unchanged and still wins — a resume never overrides it. Otherwise, check for a branch a prior attempt pushed and never opened a pull request for:
 
 ```bash
-git ls-remote --heads origin "N-*"
+git ls-remote --heads origin "<token>-*"
 ```
 
-One command, no pipe, live against the remote — "Read the configuration first" already ran `git fetch origin`, so `origin` is reachable this early. Match on the `N-` **prefix** only, never a full slug — the slug is model-generated, so two attempts would never agree on a full one.
+One command, no pipe, live against the remote — "Read the configuration first" already ran `git fetch origin`, so `origin` is reachable this early. Match on the `<token>-` **prefix** only, never a full slug — the slug is model-generated, so two attempts would never agree on a full one.
 
 Three-way outcome, carried into step 2:
 
@@ -117,7 +120,7 @@ Three-way outcome, carried into step 2:
 git branch --show-current
 ```
 
-When it prints a name starting `N-`, that is the **session branch**, and it replaces the lookup's outcome: **adopted** when the lookup's matches include it, **fresh start** otherwise. Any other output, including empty, leaves the lookup's outcome as it stands. Step 3's "Fresh branch, first commit" pushes to the session branch when there is one, and derives the slug only otherwise.
+When it prints a name starting `<token>-`, that is the **session branch**, and it replaces the lookup's outcome: **adopted** when the lookup's matches include it, **fresh start** otherwise. Any other output, including empty, leaves the lookup's outcome as it stands. Step 3's "Fresh branch, first commit" pushes to the session branch when there is one, and derives the slug only otherwise.
 
 The governing rule, stated once and true for every branch point below: **every failure in the resume path degrades to a fresh start** — resume is an optimisation, never a correctness dependency. A missed resume costs one re-implementation, the cost this ticket is already paying; a wrongly-adopted branch would ship another attempt's commits under this issue, which review would have to catch.
 
@@ -132,23 +135,23 @@ The governing rule, stated once and true for every branch point below: **every f
    ```bash
    git fetch origin
    git checkout --detach origin/<branch>
-   git rebase origin/<integration>
+   git rebase origin/<base>
    ```
 
    **Fresh start** — the initial checkout needs no adoption step; the rebase alone reconciles it:
 
    ```bash
    git fetch origin
-   git rebase origin/<integration>
+   git rebase origin/<base>
    ```
 
-   **Rebase conflicts are reachable for the first time now that a branch can carry prior work** — a branch cut fresh off `<integration>` cannot conflict, so this only ever fires on an adopted branch. Classification and auto-resolution are deferred to `${CLAUDE_PLUGIN_ROOT}/docs/RECOVERY.md` → "Rebase conflict protocol" rather than restated here. On **any** ambiguous hunk: `git rebase --abort`, **abandon the adopted branch**, start fresh from `origin/<integration>`, and say so in the final report — never escalate to a human, because unlike a revision, re-implementing is always a valid outcome here.
+   **Rebase conflicts are reachable for the first time now that a branch can carry prior work** — a branch cut fresh off `<base>` cannot conflict, so this only ever fires on an adopted branch. Classification and auto-resolution are deferred to `${CLAUDE_PLUGIN_ROOT}/docs/RECOVERY.md` → "Rebase conflict protocol" rather than restated here. On **any** ambiguous hunk: `git rebase --abort`, **abandon the adopted branch**, start fresh from `origin/<base>`, and say so in the final report — never escalate to a human, because unlike a revision, re-implementing is always a valid outcome here.
 
    Then run each entry in `commands.bootstrap` **in order, one per Bash call**, exactly as written, against the final tree — fresh or adopted. If `commands.bootstrap` is empty, skip straight to reading standards.
 
    **Only now read standards** — before the rebase the checkout is not evidence of anything, since the worktree's initial checkout is untrustworthy per "Read the configuration first" above. When `docs.engineering` is set, read it. When `docs.design` is set and the ticket touches an interface, read it too. Read the worktree's `CLAUDE.md` if one is present, at the precedence this file's "standards-precedence" block states.
 
-3. **On an adopted branch, derive what already landed — after the rebase, before implementing anything.** `git log --format=%s origin/<integration>..HEAD` and `git diff --name-status origin/<integration>...HEAD` say *where to look*; the worktree itself, read with Read and Grep, says what is actually done — a commit subject is a map, never proof. Tick a checklist item only when the tree shows it done; an **unverifiable item counts as not done** and is re-applied after reading its target region first, so a re-application is a no-op rather than a duplicate. Fail direction, stated plainly: toward redoing, never toward skipping — a wrongly-skipped item ships a half-implemented ticket whose only record was the plan, a wrongly-redone one costs one read and produces the same tree. Skip this entirely on a fresh start — every item is undone by construction.
+3. **On an adopted branch, derive what already landed — after the rebase, before implementing anything.** `git log --format=%s origin/<base>..HEAD` and `git diff --name-status origin/<base>...HEAD` say *where to look*; the worktree itself, read with Read and Grep, says what is actually done — a commit subject is a map, never proof. Tick a checklist item only when the tree shows it done; an **unverifiable item counts as not done** and is re-applied after reading its target region first, so a re-application is a no-op rather than a duplicate. Fail direction, stated plainly: toward redoing, never toward skipping — a wrongly-skipped item ships a half-implemented ticket whose only record was the plan, a wrongly-redone one costs one read and produces the same tree. Skip this entirely on a fresh start — every item is undone by construction.
 
    **Implement the checklist.** Follow the plan's ordered steps not already verified done above. Where `docs.engineering` is set, build to its standards and its pre-pull-request self-check; where `docs.design` is set and the ticket touches an interface, build to its tokens and copy tone too; where either is null, follow the conventions visible in the surrounding code — match the neighbourhood for layering, naming, and structure rather than introducing your own.
 
@@ -160,16 +163,16 @@ The governing rule, stated once and true for every branch point below: **every f
 
    ```bash
    # Write .temp/commit-msg.txt (Write tool), then:
-   <artifacts> check commit .temp/commit-msg.txt --issue N
+   <artifacts> check commit .temp/commit-msg.txt --issue <key>
    git add -A
    git commit -F .temp/commit-msg.txt
    ```
 
-   Use **`git add -A`** to stage everything (`.temp/` is gitignored, so it is never staged). If you must stage selectively, **quote each path**. **Message format:** subject `#N <imperative lowercase summary>`, under 80 characters, no trailing period, naming the checklist unit this commit completes — free, and what makes the derivation above cheap on the next attempt — plus a `Co-Authored-By:` trailer naming the model from `models.impl` — the validator is authoritative on the exact shape.
+   Use **`git add -A`** to stage everything (`.temp/` is gitignored, so it is never staged). If you must stage selectively, **quote each path**. **Message format:** subject `<key> <imperative lowercase summary>`, under 80 characters, no trailing period, naming the checklist unit this commit completes — free, and what makes the derivation above cheap on the next attempt — plus a `Co-Authored-By:` trailer naming the model from `models.impl` — the validator is authoritative on the exact shape.
 
    **When `commands.artifacts` is set**, run the `check commit` command above before every commit. A non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip this when `commands.artifacts` is null.
 
-   **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push -u origin HEAD:<session branch>`. Otherwise derive the slug once and never re-derive it: `git push -u origin HEAD:N-ticket-name-in-kebab-case`. Every checkpoint after reuses the same name: `git push origin HEAD:<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
+   **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push -u origin HEAD:<session branch>`. Otherwise derive the slug once and never re-derive it: `git push -u origin HEAD:<token>-ticket-name-in-kebab-case`. Every checkpoint after reuses the same name: `git push origin HEAD:<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
 
 4. **Blockers — report back, stay resumable.** If something the plan did not cover blocks you and you cannot resolve it within the plan's intent: **push the checkpoint first**, by the same idiom as step 3 — the blocker may outlive this run, and the branch, not this run, is what a resumed attempt continues from. Then write the blocker text to `.temp/blocker-N.md` (the Write tool creates `.temp/`) and post it:
 
@@ -210,7 +213,7 @@ The governing rule, stated once and true for every branch point below: **every f
    **When `commands.artifacts` is set**, before `gh pr create` run:
 
    ```bash
-   <artifacts> check pr-body .temp/pr-N.md --issue N
+   <artifacts> check pr-body .temp/pr-N.md --issue <key>
    ```
 
    A non-zero exit means rewrite `.temp/pr-N.md` and re-run it — never open the pull request past a failing check. Skip this when `commands.artifacts` is null.
@@ -219,8 +222,8 @@ The governing rule, stated once and true for every branch point below: **every f
 
    ```bash
    gh pr create --repo <repo> \
-     --base <integration> \
-     --title "#N <Ticket Title In Title Case>" \
+     --base <base> \
+     --title "<key> <Ticket Title In Title Case>" \
      --body-file .temp/pr-N.md \
      --assignee "<issue-assignee-login>" \
      --head <branch>
@@ -228,7 +231,7 @@ The governing rule, stated once and true for every branch point below: **every f
 
    `--assignee` is the **issue's assignee login recorded in pre-flight** (`@me` if the issue had none) — the pull request must carry the same owner as its issue or it never appears in that operator's review queue. **Substitute the literal login string you read in pre-flight; never use `$(...)` command substitution**, which is not allowlisted and would silently produce an empty argument. The pull request carries no label from you; port adds them from your hand-back.
 
-   **Always target `<integration>`** — never open a feature pull request against the production branch.
+   **Always target `<base>`**, which is the integration branch unless the stage context names a `stack.base` — never open a feature pull request against the production branch.
 
    Note the pull request number returned.
 

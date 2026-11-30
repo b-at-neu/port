@@ -86,6 +86,8 @@ gh pr view $INPUT --repo <repo> --json title,headRefName,baseRefName
 
 If that fails it is an issue number: `gh pr list --repo <repo> --search "closes #$INPUT" --json number,title,headRefName,baseRefName`. If none is found, stop and report: "No open pull request found linked to issue #$INPUT. Nothing was changed."
 
+**The ticket key.** `<key>` is the key on the first `Closes <key>` line of the pull request body — `#761` on a GitHub repository, `ENG-12` on a Linear one. Read it once from `gh pr view <pr-number> --repo <repo> --json body`; it names the ticket in every commit subject and `--issue` argument below, and the `closes` search above is case-insensitive.
+
 The mode comes from your prompt: when it says "refresh mode", skip everything below and follow **Refresh mode** at the end of this file; otherwise follow the Work steps. port has already moved the pull request's label; you never touch one.
 
 ## Work
@@ -111,7 +113,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
    **Operator-request mode.** When the newest `## Changes requested` comment is the newest of the three — the cockpit's `revise #N` route off an approved pull request — the work item is that comment's request text, applied **exactly**, and nothing beyond it:
 
    - **Skip step 3 entirely** (there is no findings list) **and skip step 6 entirely** (there are no threads to resolve).
-   - **Commit subject:** `#<issue> address requested changes`.
+   - **Commit subject:** `<key> address requested changes`.
    - **No-op case:** if the requested change is already present at head, follow step 5's existing no-op path (`git status --porcelain` empty → skip the commit and push, report `no new commit (already present)`).
    - **Two readings, no safe default.** If the request admits two reasonable but different implementations, do not guess: emit `BLOCKED:` naming both readings and the decision needed, leaving the session open for the relay loop to pick up the operator's answer — the same shape any other blocker uses.
 
@@ -139,7 +141,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
    - **b. Inspect.** Otherwise use **Grep** (for `<<<<<<<`) to find the markers and **Read** to inspect both sides of every hunk. Never `cat`, `sed`, or shell redirection.
    - **c. Classify** every conflict against the matrix in `PIPELINE.md`. A conflict is **auto-resolvable** when the two sides are in clearly separate, non-overlapping sections (each added a different import or export), one side made a whitespace or formatting-only change in the other's area, one side deleted a block the other never touched, it is a generated lockfile, both sides append distinct entries to the same list/set/table (**take the union**), both sides add distinct sections or rows under the same heading (**keep both, deterministic order**), or one side restructures a block the other only added to (**apply the addition inside the new structure**). It must **escalate** when both sides modified the same function body, expression, schema field, or constant, or the same lines, or when accepting one side would silently drop the other's logic. Classify **every** conflict, including one with a recorded decision from step 1b — a recorded decision is applied in step d, not skipped in classification.
    - **d. Resolve (every auto-resolvable conflict, plus any hunk with a recorded decision from step 1b).** For each file use **Edit or Write** to produce the merged content with **every conflict marker removed** (`<<<<<<<`, `=======`, `>>>>>>>`), applying the recorded letter's resolution where step 1b supplied one, then `git add "<path>"` — quote it, since real source paths contain shell-special characters. For a lockfile, prefer taking the base's version and regenerating it via `commands.bootstrap` over hand-merging. Then continue **non-interactively**: `git -c core.editor=true rebase --continue`, never a bare `--continue` that may open an editor. A rebase can pause more than once — if a later step surfaces new conflicts, **re-run this protocol from step a**. Record each file's resolution strategy, and each applied decision, for the commit body (step 5).
-   - **e. Escalate (any hunk still ambiguous after step 1b's decisions are applied, or on the never-touch list).** `git rebase --abort`. Write a `## Pipeline Escalation` body to `.temp/conflict-<pr>.md`: a one-line summary (`<k> conflicts — <a> resolved automatically, <b> need a decision`), an `### Auto-resolved (reapplied on the next attempt)` list of `` `path` — <strategy> ``, then one `### D<n> — \`path\`` block per ambiguous hunk with **ours**/**theirs** in one line each, a two-or-three-row options table (`Keeps`/`Loses` columns — typically **A take ours** · **B take theirs** · **C** a specific described combination), and a bolded `**Recommendation: <letter>** — <reason>`. IDs restart at `D1` in this comment — never ask the operator to edit a file, and never emit a raw conflict-marker dump. Then:
+   - **e. Escalate (any hunk still ambiguous after step 1b's decisions are applied, or on the never-touch list).** `git rebase --abort`. Write a `## Pipeline Escalation` body to `.temp/conflict-<pr>.md`: a one-line summary (`<k> conflicts — <a> resolved automatically, <b> need a decision`), an `### Auto-resolved (reapplied on the next attempt)` list of `` `path` — <strategy> ``, then one `### D<n> — \`path\`` block per ambiguous hunk with **ours**/**theirs** in one line each, a two-or-three-row options table (`Keeps`/`Loses` columns — typically **A take ours** · **B take theirs** · **C** a specific described combination), and a bolded `**Recommendation: <letter>** — <reason>`. Every ambiguous hunk gets its own block with exactly one path in its heading — never group several files into one decision, even when they share a resolution; port can't read a grouped block and the operator can't clear the gate. Port refuses to post an escalation it can't read: fix the body and post again. IDs restart at `D1` in this comment — never ask the operator to edit a file, and never emit a raw conflict-marker dump. Then:
 
      ```bash
      gh pr comment <pr-number> --repo <repo> --body-file .temp/conflict-<pr>.md
@@ -172,20 +174,20 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
 
    ```bash
    # Write .temp/commit-msg.txt (Write tool), then:
-   <artifacts> check commit .temp/commit-msg.txt --issue <issue-number>
+   <artifacts> check commit .temp/commit-msg.txt --issue <key>
    git add -A
    git commit -F .temp/commit-msg.txt
    git push --force-with-lease origin HEAD:<branch>
    ```
 
-   The push is by refspec from a detached HEAD, and force-with-lease because the branch was rebased. **Message format:** subject `#<issue-number> address review feedback` — or, in **operator-request mode**, `#<issue-number> address requested changes` — under 80 characters, no trailing period, a co-authorship trailer naming the model from `models.revise` — the validator is authoritative on the exact shape. **The commit body carries the details no comment does**, one line each: `Rebase: <file> (<strategy>)` for each reapplied or newly auto-resolved conflict, `Decisions: D1 B, D2 C` for any recorded rebase decisions step 1b applied, `D1 dropped — hunk no longer present` for one whose hunk is gone, `Follow-up: <note>` for a preexisting issue worth a ticket, and `Fixes R<c>-<id>` for each off-diff finding fixed (those have no thread). When nothing is committed, the same lines go in the final report. **When `commands.artifacts` is set**, run the `check commit` command above before every commit; a non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip when `commands.artifacts` is null. Note the pushed SHA (`git rev-parse HEAD`) for the next step.
+   The push is by refspec from a detached HEAD, and force-with-lease because the branch was rebased. **Message format:** subject `<key> address review feedback` — or, in **operator-request mode**, `<key> address requested changes` — under 80 characters, no trailing period, a co-authorship trailer naming the model from `models.revise` — the validator is authoritative on the exact shape. **The commit body carries the details no comment does**, one line each: `Rebase: <file> (<strategy>)` for each reapplied or newly auto-resolved conflict, `Decisions: D1 B, D2 C` for any recorded rebase decisions step 1b applied, `D1 dropped — hunk no longer present` for one whose hunk is gone, `Follow-up: <note>` for a preexisting issue worth a ticket, and `Fixes R<c>-<id>` for each off-diff finding fixed (those have no thread). When nothing is committed, the same lines go in the final report. **When `commands.artifacts` is set**, run the `check commit` command above before every commit; a non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip when `commands.artifacts` is null. Note the pushed SHA (`git rev-parse HEAD`) for the next step.
 
    **No-op case:** if step 3 skipped every flagged item as genuinely not an issue, there is nothing staged — or, in operator-request mode, the requested change is already present at head. **`git status --porcelain` empty** → skip the commit and the push entirely — report `no new commit (every finding skipped)`, or `no new commit (already present)` in operator-request mode, rather than committing nothing or forcing an empty commit.
 
    **Refreshing screenshots — normal and operator-request modes only (never check-fix or refresh), and only when this step pushed a code change and the pull request body's `## Screenshots` holds images.** It never gates the revision and is never a `BLOCKED:`:
    - Rebuild the manifest from the images in that section: the alt text is the label, and the file is the URL's basename, percent-decoded (`decodeURIComponent`), found anywhere under `commands.screenshots.dir`. Write it to `.temp/screenshots-<pr>.json`.
    - Run `commands.screenshots.run` exactly as configured, as one bare Bash call under step 4's clause but outside `commands.checks`, then `<artifacts> screenshots .temp/screenshots-<pr>.json --issue <issue-number> --out .temp/screenshots-<pr>.md`.
-   - Replace only the `## Screenshots` section: `gh pr view <pr-number> --repo <repo> --json body`, Write the edited body to `.temp/pr-body-<pr>.md`, run `<artifacts> check pr-body .temp/pr-body-<pr>.md --issue <issue-number>`, then `gh pr edit <pr-number> --repo <repo> --body-file .temp/pr-body-<pr>.md`.
+   - Replace only the `## Screenshots` section: `gh pr view <pr-number> --repo <repo> --json body`, Write the edited body to `.temp/pr-body-<pr>.md`, run `<artifacts> check pr-body .temp/pr-body-<pr>.md --issue <key>`, then `gh pr edit <pr-number> --repo <repo> --body-file .temp/pr-body-<pr>.md`.
    - On any failure keep the old images and add one line under them: `Not refreshed after <sha7> — <reason>`. Skip entirely when `commands.screenshots` or `commands.artifacts` is null.
 
 6. **Reply to every addressed review thread, then resolve it** so none blocks merge — **skip this step entirely in check-fix mode and in operator-request mode**, where there are no threads to resolve. Inline comments live on **threads** that only a GraphQL mutation can resolve. The query takes owner and name **separately**:
@@ -221,6 +223,16 @@ Entered **instead of** the Work steps above when your prompt says "refresh mode"
    ```bash
    git fetch origin
    git checkout --detach origin/<headRefName>
+   ```
+
+   When the stage context carries `stack.upstream`, check it, then rebase past it so commits that arrived through a squash or rebase merge drop out instead of conflicting. Otherwise, or when the check fails, use the plain rebase:
+
+   ```bash
+   git merge-base --is-ancestor <stack.upstream> HEAD
+   git rebase --onto origin/<baseRefName> <stack.upstream>
+   ```
+
+   ```bash
    git rebase origin/<baseRefName>
    ```
 

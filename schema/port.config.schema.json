@@ -11,9 +11,9 @@
     },
     "tracker": {
       "default": "github",
-      "description": "Which issue tracker the pipeline's tickets live on and the app mirrors state onto. Only GitHub is implemented; this field exists so a second backend can be added without a breaking change.",
+      "description": "`github` or `linear`. Linear replaces issues only; pull requests, checks and branches stay on GitHub. A `linear` repository sets `ticketPrefix` to its team key.",
       "type": "string",
-      "enum": ["github"]
+      "enum": ["github", "linear"]
     },
     "repo": {
       "type": "string",
@@ -93,6 +93,12 @@
           "default": null,
           "description": "Command prefix the cockpit appends `reset`/`dispatch`/`sweep`/`report` to for per-ticket dispatch cost accounting. Null means nothing measures or bounds ticket cost, and the cockpit skips it silently — `reviewCycleCap` still bounds review loops only.",
           "examples": ["node scripts/port-budget.mjs"],
+          "type": ["string", "null"]
+        },
+        "tracker": {
+          "default": null,
+          "description": "Command prefix `/port:scope` appends `create`/`link-child`/`block` to, which creates tickets on whichever vendor `tracker` names. Null means `/port:scope` refuses to create tickets.",
+          "examples": ["node scripts/port-tracker.mjs"],
           "type": ["string", "null"]
         },
         "tick": {
@@ -203,7 +209,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Overrides for the two non-state labels the port app writes. The casing is used verbatim, and reads match case-insensitively. An omitted key uses the standard name shown as its default; override only where a repository already uses a different word."
+      "description": "Overrides for the two non-state labels the port app writes. The casing is used verbatim, and reads match case-insensitively. An omitted key uses the standard name shown as its default; override only where a repository already uses a different word. Defaults are lowercase on GitHub and first-letter-capital on Linear."
     },
     "states": {
       "type": "object",
@@ -240,7 +246,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Overrides for the five state labels. The casing is used verbatim, and reads match case-insensitively. An omitted key uses the standard name shown as its default."
+      "description": "Overrides for the five state labels. The casing is used verbatim, and reads match case-insensitively. An omitted key uses the standard name shown as its default. Defaults are lowercase on GitHub and first-letter-capital on Linear."
     },
     "appOnly": {
       "default": false,
@@ -313,6 +319,13 @@
       "minimum": 1,
       "maximum": 9007199254740991
     },
+    "ticketPrefix": {
+      "default": "#",
+      "description": "The prefix of a ticket key, stored without a separator. `#` gives `#729`; any other prefix gives prefix-dash-number (`ENG` gives `ENG-123`). Required, and the team key, when `tracker` is `linear`. Not overridable from `CLAUDE.md`.",
+      "examples": ["ENG"],
+      "type": "string",
+      "pattern": "^(#|[A-Za-z][A-Za-z0-9]*)$"
+    },
     "budget": {
       "type": "object",
       "properties": {
@@ -345,6 +358,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 9007199254740991
+        },
+        "stacking": {
+          "default": true,
+          "description": "Whether a contended candidate dispatches on top of the in-flight item it contends with instead of holding. Only when every item it contends with lies on one chain, and the top of that chain has an open pull request and isn't escalated. `false` holds exactly as before stacking existed.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false,
@@ -374,7 +392,7 @@
   },
   "required": ["repo"],
   "additionalProperties": false,
-  "$comment": "Root allOf: a null branches.production (single-branch mode) requires modules.release to be explicitly false, since release defaults to true and a config saying nothing would otherwise ask for both. Draft 2020-12 cannot compare two sibling values, so 'production must differ from integration' is NOT expressed here — /port:init's pre-write validation and layer 1's coherence check (comparing resolved defaults) enforce that instead.",
+  "$comment": "Root allOf: a null branches.production (single-branch mode) requires modules.release to be explicitly false, since release defaults to true and a config saying nothing would otherwise ask for both. A linear tracker requires ticketPrefix to be set to a Linear team key. Draft 2020-12 cannot compare two sibling values, so 'production must differ from integration' is NOT expressed here — /port:init's pre-write validation and layer 1's coherence check (comparing resolved defaults) enforce that instead.",
   "allOf": [
     {
       "if": {
@@ -400,6 +418,24 @@
                 "const": false
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["tracker"],
+        "properties": {
+          "tracker": {
+            "const": "linear"
+          }
+        }
+      },
+      "then": {
+        "required": ["ticketPrefix"],
+        "properties": {
+          "ticketPrefix": {
+            "pattern": "^[A-Z][A-Z0-9]{0,6}$"
           }
         }
       }

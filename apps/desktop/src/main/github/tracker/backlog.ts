@@ -13,8 +13,6 @@ import type { BacklogListParams } from '@/types/tracker'
 const PAGE_SIZE = 100
 const ASSIGNEE_PAGE_SIZE = 10
 const ITEM_LABEL_PAGE_SIZE = 20
-const BLOCKER_PAGE_SIZE = 10
-const BLOCKING_PAGE_SIZE = 10
 
 function subIssueCountOf(value: unknown): number {
   const total = (value as { totalCount?: unknown } | null | undefined)?.totalCount
@@ -52,8 +50,8 @@ function buildBacklogQuery(): string {
     `        labels(first: ${ITEM_LABEL_PAGE_SIZE}) { nodes { name color } }`,
     '        subIssues { totalCount }',
     `        assignees(first: ${ASSIGNEE_PAGE_SIZE}) { nodes { login } }`,
-    `        ${blockedByField(BLOCKER_PAGE_SIZE)}`,
-    `        ${blockingField(BLOCKING_PAGE_SIZE)}`,
+    `        ${blockedByField()}`,
+    `        ${blockingField()}`,
     '        parent { number title state }',
     '      }',
     '    }',

@@ -5,12 +5,13 @@ import { hostFs } from '@/main/platform'
 import type { GhResult } from '@/types/platform'
 import { pathOps } from '@/main/platform/paths'
 import { removeFile, writeTextFile } from '@/main/platform/files'
-import { fetchItemsByNumber } from '@/main/github/tracker/items'
-import type { GitHubReadContext, GitHubWriteContext } from '@/main/github/context'
+import type { Tracker } from '@/types/tracker'
+import type { GitHubWriteContext } from '@/main/github/context'
+import { sameRef } from '@/utils/pipeline/item-ref'
 
 import type { GitHubRepoRef } from '@/types/github'
 import type { AssertEqual } from '@/types/assert-type'
-import type { GhWriteFailureKind, LabelAuditEntry, LabelWriteRequest, ObservedItem, OwnershipKind, WriteOutcome } from '@/types/writes'
+import type { GhWriteFailureKind, LabelAuditEntry, ObservedItem, OwnershipKind, WriteOutcome } from '@/types/writes'
 import { appendAudit } from '@/main/github/writes/audit'
 import { buildCommand } from '@/main/github/writes/command'
 import { readOwnership } from '@/main/repos/ownership'
@@ -44,7 +45,7 @@ function describeGhFailure(result: Exclude<GhResult, { ok: true }>): string {
 }
 
 interface AuditContext {
-  readonly request: Pick<LabelWriteRequest, 'repo' | 'repoId' | 'kind' | 'number' | 'action'>
+  readonly request: Pick<ApplyLabelsParams, 'repo' | 'repoId' | 'kind' | 'number' | 'action'>
   readonly ownership: OwnershipKind
   readonly observed: ObservedItem | null
   readonly call: readonly string[] | null
@@ -71,7 +72,7 @@ async function recordLabelAudit(auditDir: string, ctx: AuditContext, outcome: Wr
 }
 
 // A successful outcome carries no resulting label set — the next poll reports what is actually there.
-export async function applyLabels(ctx: GitHubWriteContext & GitHubReadContext, params: ApplyLabelsParams): Promise<WriteOutcome> {
+export async function applyLabels(ctx: GitHubWriteContext & { readonly tracker: Pick<Tracker, 'readItemsByNumber'> }, params: ApplyLabelsParams): Promise<WriteOutcome> {
   const now = ctx.clock.now
   const { auditDir, observed } = params
   const request = { repo: params.repo, repoId: params.repoId, kind: params.kind, number: params.number, action: params.action }
@@ -96,8 +97,9 @@ export async function applyLabels(ctx: GitHubWriteContext & GitHubReadContext, p
   const auditWithCall: AuditContext = { ...audit, call: argv }
 
   if (!result.ok) {
-    const reread = await fetchItemsByNumber(ctx, { repo: splitRepo(params.repo), numbers: [params.number] })
-    const rereadItem = reread.ok ? reread.resolved.find((item) => item.number === params.number) : undefined
+    const target = { kind: params.kind, number: params.number }
+    const reread = await ctx.tracker.readItemsByNumber({ repo: splitRepo(params.repo), refs: [target] })
+    const rereadItem = reread.ok ? reread.resolved.find((item) => sameRef(item, target)) : undefined
     const rereadObserved: ObservedItem | null = rereadItem ? { labels: rereadItem.labels, assignees: rereadItem.assignees, readAt: reread.fetchedAt } : null
     const outcome: WriteOutcome = { kind: 'write-failed', classification: result.kind, stderr: describeGhFailure(result), reread: rereadObserved }
     await recordLabelAudit(auditDir, auditWithCall, outcome, now)

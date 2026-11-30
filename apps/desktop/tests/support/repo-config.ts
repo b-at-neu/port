@@ -1,4 +1,4 @@
-import { resolveVocabulary } from '@/utils/labels/vocabulary'
+import { resolveDisplayVocabulary } from '@/utils/labels/display'
 import type { RepoId, ResolvedRepoConfig } from '@/utils/repos'
 import type { ReadyEntry } from '@/types/actions'
 
@@ -10,14 +10,15 @@ export function repoConfig(overrides: Partial<ResolvedRepoConfig> = {}): Resolve
     name: 'a',
     branches: { integration: 'dev', production: 'main' },
     commands: { worktrees: null, budget: null },
-    concurrency: { sharedFiles: [], overlapThreshold: 2 },
+    concurrency: { sharedFiles: [], overlapThreshold: 2, stacking: true },
     sessionRequiredPaths: ['CLAUDE.md', '.claude/**'],
     checkDispositions: {},
     overrides: [],
     models: { plan: 'opus', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' },
     modules: { approvalGate: true, release: true, scope: true },
     reviewCycleCap: 5,
-    vocabulary: resolveVocabulary({}),
+    ticketPrefix: '#',
+    displayVocabulary: resolveDisplayVocabulary({}),
     ...overrides,
   }
 }

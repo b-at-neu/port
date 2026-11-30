@@ -2,7 +2,7 @@
 import type { HostedSessionSnapshot, SessionCapabilities, SessionEnd, SessionEndReason, SessionInvokeResult, SessionPhase, SessionRateLimit } from '@/types/hosting'
 import type { RenderableStartFailure, StartFailureCopy, UsageNotice } from '@/types/session'
 import type { SessionChangesFailureKind } from '@/types/workspace'
-import { RUNTIME_COPY } from '@/renderer/runtime/copy'
+import { RUNTIME_COPY } from '@/renderer/lib/runtime-copy'
 import { formatClock } from '@/renderer/lib/time'
 import { MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_PDF_BYTES, MAX_TEXT_BYTES, MAX_TOTAL_BYTES } from '@/utils/hosting/attachments'
 import { contextPercent, formatCost, formatTokens, type SessionUsage, type UsageTotals } from '@/utils/hosting/usage'

@@ -1,4 +1,4 @@
-// No `gh` import here — the read comes from `./github`, the write from `./actions`.
+// No `gh` import here — the read comes from `ctx.tracker`, the write from `./actions`.
 import { classifyPreflight, buildClaimRequest } from '@/main/pipeline/claim/classify'
 import type { ClaimApplyResponse, ClaimPreflight, ClaimPreflightResponse, PlanGateChoice } from '@/types/claim'
 import type { ClaimPreflightFetch } from '@/types/github'
@@ -6,9 +6,8 @@ import { mirrorVocabularyOf } from '@/utils/labels/display'
 import type { RepoId } from '@/utils/repos'
 import type { ReadyEntry } from '@/types/actions'
 import { storedLabels, UNSEEDED_MESSAGE } from '@/main/pipeline/state/labels'
-import { writeState } from '@/main/pipeline/state/writer'
+import { writeEvent } from '@/main/pipeline/state/writer'
 import { readyEntryOf, type OperatorContext } from '@/main/pipeline/context'
-import { fetchClaimPreflight } from '@/main/github/tracker/items'
 
 function resolveReadyEntry(ctx: OperatorContext, repoId: RepoId) {
   return readyEntryOf(ctx, 'claim', repoId, (message) => `claim requires the registry, which could not be listed: ${message}`)
@@ -17,19 +16,19 @@ function resolveReadyEntry(ctx: OperatorContext, repoId: RepoId) {
 // `null` passes straight through so `classifyPreflight` reports `not-found` itself; `'unseeded'` means the store holds no labels to read yet.
 function toClaimPreflight(ctx: OperatorContext, fetch: Extract<ClaimPreflightFetch, { readonly ok: true }>, entry: ReadyEntry): ClaimPreflight | null | 'unseeded' {
   if (fetch.item === null) return null
-  const labels = storedLabels(ctx, entry.id, fetch.item.kind, fetch.item.number, entry.config.vocabulary)
+  const labels = storedLabels(ctx, entry.id, fetch.item.kind, fetch.item.number, mirrorVocabularyOf(entry.config).labels)
   if (labels === null) return 'unseeded'
   return { ...fetch.item, labels, viewer: fetch.viewer, readAt: fetch.fetchedAt }
 }
 
 export async function claimPreflight(ctx: OperatorContext, { repoId, number }: { readonly repoId: RepoId; readonly number: number }): Promise<ClaimPreflightResponse> {
   const entry = await resolveReadyEntry(ctx, repoId)
-  const fetch = await fetchClaimPreflight(ctx, { repo: { owner: entry.config.owner, name: entry.config.name }, number })
+  const fetch = await ctx.tracker.readClaimPreflight({ repo: { owner: entry.config.owner, name: entry.config.name }, number })
   if (!fetch.ok) return { kind: 'failed', message: fetch.message }
 
   const preflight = toClaimPreflight(ctx, fetch, entry)
   if (preflight === 'unseeded') return { kind: 'failed', message: UNSEEDED_MESSAGE }
-  const verdict = classifyPreflight({ item: preflight, vocabulary: entry.config.vocabulary })
+  const verdict = classifyPreflight({ item: preflight, mirror: mirrorVocabularyOf(entry.config) })
   if (preflight === null) return { kind: 'unresolved' }
   return { kind: 'resolved', preflight, verdict }
 }
@@ -53,12 +52,12 @@ function sameAssigneeSet(a: readonly string[], b: readonly string[]): boolean {
 // **Re-runs the preflight itself** rather than trusting anything the renderer held.
 export async function claimApply(ctx: OperatorContext, params: ClaimApplyParams): Promise<ClaimApplyResponse> {
   const entry = await resolveReadyEntry(ctx, params.repoId)
-  const fetch = await fetchClaimPreflight(ctx, { repo: { owner: entry.config.owner, name: entry.config.name }, number: params.number })
+  const fetch = await ctx.tracker.readClaimPreflight({ repo: { owner: entry.config.owner, name: entry.config.name }, number: params.number })
   if (!fetch.ok) return { kind: 'preflight-failed', message: fetch.message }
 
   const preflight = toClaimPreflight(ctx, fetch, entry)
   if (preflight === 'unseeded') return { kind: 'write', outcome: { kind: 'state-unsaved', message: UNSEEDED_MESSAGE } }
-  const verdict = classifyPreflight({ item: preflight, vocabulary: entry.config.vocabulary })
+  const verdict = classifyPreflight({ item: preflight, mirror: mirrorVocabularyOf(entry.config) })
   if (verdict.kind !== 'claimable') {
     return { kind: 'refused', verdict }
   }
@@ -74,13 +73,12 @@ export async function claimApply(ctx: OperatorContext, params: ClaimApplyParams)
   const request = buildClaimRequest({
     preflight,
     verdict,
-    vocabulary: entry.config.vocabulary,
     mirror: mirrorVocabularyOf(entry.config),
     repoId: params.repoId,
     repo: entry.config.repo,
     planGate: params.planGate,
   })
 
-  const outcome = await writeState(ctx, { request, repoRoot: entry.path, auditDir: params.auditDir })
+  const outcome = await writeEvent(ctx, { request, repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, auditDir: params.auditDir })
   return { kind: 'write', outcome }
 }

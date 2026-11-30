@@ -1,7 +1,8 @@
 // Every state write a stage session needs — claim, rollback, hand-back, next turn — as one typed ticket event through `writeEvent` and nowhere else.
-import { accepts, actionOf, handbackRefusal, pullRequestNumberOf, stageModeFor, ticketEventOf } from '@/main/pipeline/transitions'
+import { accepts, actionOf, handbackRefusal, pullRequestNumberOf, ticketEventOf } from '@/main/pipeline/transitions'
 import type { ReadyEntry } from '@/types/actions'
 import type { ResolvedItem } from '@/types/github'
+import { modeOfStage } from '@/types/stage-labels'
 import type { StageEvent, StageTransitionResult, StateEvent } from '@/types/stage-labels'
 import type { HandoffRefusal, TickActionable } from '@/types/tick'
 import { stageHandbackIntent } from '@/main/pipeline/incidents/raise'
@@ -9,18 +10,19 @@ import type { StageSnapshot } from '@/types/dispatch'
 import type { IncidentIntent } from '@/types/incidents'
 import type { EventWriteRequest, WriteOutcome } from '@/types/writes'
 import { stateMoved } from '@/types/writes'
+import type { ItemRef } from '@/types/tracker'
 import { mirrorVocabularyOf } from '@/utils/labels/display'
+import { refKey, sameRef } from '@/utils/pipeline/item-ref'
 import type { Ticket } from '@/utils/pipeline/ticket'
-import { fetchItemsByNumber } from '@/main/github/tracker/items'
-import { postIssueBody } from '@/main/github/writes/apply'
+import { branchTicket } from '@/utils/tickets/pull-request'
 import type { StateWriteContext } from '@/main/pipeline/context'
 import { writeEvent } from '@/main/pipeline/state/writer'
 
-type StageSubject = Pick<TickActionable, 'number' | 'kind' | 'agent' | 'trigger'>
+type StageSubject = Pick<TickActionable, 'number' | 'kind' | 'agent' | 'stage'>
 
 interface ApplyStageClaimParams {
   readonly entry: ReadyEntry
-  readonly candidate: StageSubject
+  readonly candidate: StageSubject & Pick<TickActionable, 'stackedOn'>
   /** The dispatcher's own pre-launch re-read of this item. */
   readonly resolved: ResolvedItem
   readonly auditDir: string
@@ -78,7 +80,6 @@ function requestFor(entry: ReadyEntry, subject: StageSubject, event: StateEvent,
     repo: entry.config.repo,
     kind: subject.kind,
     number: subject.number,
-    vocabulary: entry.config.vocabulary,
     mirror: mirrorVocabularyOf(entry.config),
     event,
     expectedRev: ticket?.rev ?? null,
@@ -92,40 +93,42 @@ function requestFor(entry: ReadyEntry, subject: StageSubject, event: StateEvent,
 /** Trigger → in-flight, from the dispatcher's own re-read so the claim never makes a second read. */
 export async function applyStageClaim(ctx: StateWriteContext, params: ApplyStageClaimParams): Promise<StageTransitionResult> {
   const { entry, candidate, resolved } = params
-  const event = ticketEventOf({ kind: 'claim' }, stageModeFor(candidate.agent, candidate.trigger))
+  const event = ticketEventOf(candidate.agent === 'impl' ? { kind: 'claim', stackedOn: candidate.stackedOn } : { kind: 'claim' }, modeOfStage(candidate.agent, candidate.stage))
   if (event === null) return { kind: 'applied' }
   const ticket = ctx.stores.pipelineState.ticket(entry.id, { kind: candidate.kind, number: candidate.number })
-  const outcome = await writeEvent(ctx, { request: requestFor(entry, candidate, event, ticket, resolved, null), repoRoot: entry.path, auditDir: params.auditDir })
+  const outcome = await writeEvent(ctx, { request: requestFor(entry, candidate, event, ticket, resolved, null), repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, auditDir: params.auditDir })
   return stateMoved(outcome) ? { kind: 'applied' } : refusalOf(outcome)
 }
 
-function isOpenPullRequestOn(resolved: ResolvedItem | undefined, issueNumber: number): resolved is ResolvedItem {
-  return resolved !== undefined && resolved.kind === 'pull-request' && resolved.state === 'OPEN' && (resolved.headRefName ?? '').startsWith(`${String(issueNumber)}-`)
+function isOpenPullRequestOn(resolved: ResolvedItem | undefined, issueNumber: number, prefix: string): resolved is ResolvedItem {
+  return resolved !== undefined && resolved.kind === 'pull-request' && resolved.state === 'OPEN' && branchTicket(prefix, resolved.headRefName) === issueNumber
 }
 
 /** Rollback, hand-back and next-turn writes: a fresh read first, then the table. A `pr-opened` hand-back is verified against the pull request it names before anything is written. */
 export async function applyStageTransition(ctx: StateWriteContext, params: ApplyStageTransitionParams): Promise<StageTransitionResult> {
   const { entry, record, event } = params
-  const mode = stageModeFor(record.agent, record.trigger)
+  const mode = modeOfStage(record.agent, record.stage)
   const unusable = handbackRefusal(event, mode)
   if (unusable !== null) return refused(unusable, false, event.kind === 'outcome' && event.plan?.kind === 'missing' ? event.plan.detail : null)
   const handback = event.kind === 'outcome' || event.kind === 'adopt' ? event.handback : null
   const prNumber = mode === 'impl' && handback?.token === 'pr-opened' ? pullRequestNumberOf(handback.arg) : null
 
-  const numbers = prNumber === null ? [record.number] : [record.number, prNumber]
-  const fetched = await fetchItemsByNumber(ctx, { repo: { owner: entry.config.owner, name: entry.config.name }, numbers })
+  const recordRef: ItemRef = { kind: record.kind, number: record.number }
+  const prRef: ItemRef | null = prNumber === null ? null : { kind: 'pull-request', number: prNumber }
+  const refs = prRef === null ? [recordRef] : [recordRef, prRef]
+  const fetched = await ctx.tracker.readItemsByNumber({ repo: { owner: entry.config.owner, name: entry.config.name }, refs })
   if (!fetched.ok) return refused('write-failed', true, fetched.message)
-  const itemsByNumber = new Map(fetched.resolved.filter((r) => !fetched.unavailable.includes(r.number)).map((r) => [r.number, r] as const))
-  const resolved = itemsByNumber.get(record.number)
+  const itemsByRef = new Map(fetched.resolved.filter((r) => !fetched.unavailable.some((missing) => sameRef(missing, r))).map((r) => [refKey(r), r] as const))
+  const resolved = itemsByRef.get(refKey(recordRef))
   if (resolved === undefined) return refused('write-failed', true, 'the item could not be read')
 
-  if (prNumber !== null && !isOpenPullRequestOn(itemsByNumber.get(prNumber), record.number)) return refused('pr-unverified', false)
+  if (prRef !== null && !isOpenPullRequestOn(itemsByRef.get(refKey(prRef)), record.number, entry.config.ticketPrefix)) return refused('pr-unverified', false)
 
   const ticketEvent = ticketEventOf(event, mode)
   if (ticketEvent === null) return { kind: 'applied' }
   const ticket = ctx.stores.pipelineState.ticket(entry.id, { kind: record.kind, number: record.number })
   if (ticket !== null && event.kind === 'outcome' && event.plan?.kind === 'read' && accepts(ticket, ticketEvent, { kind: record.kind, number: record.number }, entry.id)) {
-    const posted = await postIssueBody(ctx, {
+    const posted = await ctx.tracker.postPlanBody({
       request: { repoId: entry.id, repo: entry.config.repo, kind: 'issue', number: record.number, body: event.plan.body, action: 'stage-handback-plan-body', scratchDir: params.scratchDir },
       repoRoot: entry.path,
       auditDir: params.auditDir,
@@ -134,7 +137,7 @@ export async function applyStageTransition(ctx: StateWriteContext, params: Apply
   }
 
   const landed = landedOn(ticketEvent)
-  const incident = params.snapshot === undefined || landed === null ? null : stageHandbackIntent({ key: landed, action: actionOf(ticketEvent) }, record.agent, record.number, params.snapshot.item, params.snapshot.at)
-  const outcome = await writeEvent(ctx, { request: requestFor(entry, record, ticketEvent, ticket, resolved, incident), repoRoot: entry.path, auditDir: params.auditDir })
+  const incident = params.snapshot === undefined || landed === null ? null : stageHandbackIntent({ key: landed, action: actionOf(ticketEvent) }, record.agent, record.number, params.snapshot.item, params.snapshot.at, entry.config.ticketPrefix)
+  const outcome = await writeEvent(ctx, { request: requestFor(entry, record, ticketEvent, ticket, resolved, incident), repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, auditDir: params.auditDir })
   return stateMoved(outcome) ? { kind: 'applied' } : refusalOf(outcome)
 }

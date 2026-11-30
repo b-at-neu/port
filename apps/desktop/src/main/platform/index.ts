@@ -1,8 +1,11 @@
 import { gh } from '@/main/platform/gh'
 import { git } from '@/main/platform/git'
+import { directorySize } from '@/main/platform/disk'
 import { runCommand } from '@/main/platform/run'
 import { defaultSdk, type Sdk } from '@/main/platform/sdk'
 import { githubConditional, githubHttp, githubPublic } from '@/main/platform/github-http'
+import { linearHttp } from '@/main/platform/linear-http'
+import { createSecretStore } from '@/main/platform/secrets'
 import {
   appendTextFile,
   ensureDirectory,
@@ -20,8 +23,10 @@ import {
 } from '@/main/platform/files'
 import { pathOps } from '@/main/platform/paths'
 import { which } from '@/main/platform/which'
+import type { LinearTransport, SecretCipher, SecretStore } from '@/types/linear'
 import type { AppInfo } from '@/types/settings'
-import type { Clock, CommandRunner, ConditionalTransport, GhRunner, GitHubTransport, GitRunner, NativeNotify, PlatformDialogs, PlatformFs, PlatformPaths, WhichEnv, WhichResult } from '@/types/platform'
+import type { Clock, CommandRunner, ConditionalTransport, DirectorySizeResult, GhRunner, GitHubTransport, GitRunner, NativeNotify, PlatformDialogs, PlatformFs, PlatformPaths, PlatformUpdates, WhichEnv, WhichResult } from '@/types/platform'
+import type { InstallTargetInput } from '@/types/update'
 
 /** Every host adapter, bound once; an action reaches I/O only through these. */
 export interface Platform {
@@ -34,6 +39,8 @@ export interface Platform {
   readonly githubHttp: GitHubTransport
   readonly githubConditional: ConditionalTransport
   readonly githubPublic: GitHubTransport
+  readonly linearHttp: LinearTransport
+  readonly secrets: SecretStore
   readonly clock: Clock
   readonly paths: PlatformPaths
   readonly info: () => AppInfo
@@ -42,10 +49,12 @@ export interface Platform {
   readonly which: (command: string) => Promise<WhichResult>
   readonly env: WhichEnv
   readonly claudeHome: string
+  readonly directorySize: (path: string) => Promise<DirectorySizeResult>
+  readonly updates: PlatformUpdates
 }
 
 /** The Electron-bound facts, passed in by the composition root so this file imports no `electron`. */
-export type PlatformHost = Pick<Platform, 'paths' | 'info' | 'dialogs' | 'notify'>
+export type PlatformHost = Pick<Platform, 'paths' | 'info' | 'dialogs' | 'notify' | 'updates'> & { readonly cipher: SecretCipher }
 
 /** The one place `CLAUDE_CONFIG_DIR` is read. */
 export function claudeHomeDir(): string {
@@ -63,6 +72,12 @@ export function headlessHost(paths: PlatformPaths): PlatformHost {
   return {
     paths,
     info: () => unavailable('info'),
+    cipher: {
+      available: () => unavailable('cipher.available'),
+      backend: () => unavailable('cipher.backend'),
+      encrypt: () => unavailable('cipher.encrypt'),
+      decrypt: () => unavailable('cipher.decrypt'),
+    },
     dialogs: {
       chooseDirectory: () => unavailable('dialogs.chooseDirectory'),
       chooseFolder: () => unavailable('dialogs.chooseFolder'),
@@ -71,6 +86,19 @@ export function headlessHost(paths: PlatformPaths): PlatformHost {
     notify: {
       focused: () => unavailable('notify.focused'),
       show: () => unavailable('notify.show'),
+    },
+    updates: {
+      get isPackaged(): boolean {
+        return unavailable('updates.isPackaged')
+      },
+      get installHost(): InstallTargetInput {
+        return unavailable('updates.installHost')
+      },
+      downloadsDir: () => unavailable('updates.downloadsDir'),
+      download: () => unavailable('updates.download'),
+      open: () => unavailable('updates.open'),
+      reveal: () => unavailable('updates.reveal'),
+      native: () => unavailable('updates.native'),
     },
   }
 }
@@ -92,6 +120,7 @@ export const hostFs: PlatformFs = {
 }
 
 export function createPlatform(host: PlatformHost): Platform {
+  const { cipher, ...rest } = host
   return {
     gh,
     ghWrite: gh,
@@ -102,10 +131,13 @@ export function createPlatform(host: PlatformHost): Platform {
     githubHttp,
     githubConditional,
     githubPublic,
+    linearHttp,
+    secrets: createSecretStore({ fs: hostFs, file: pathOps.join(host.paths.userData, 'secrets.json'), cipher }),
     clock: { now: () => new Date() },
     which: (command) => which({ command, env: process.env, platform: process.platform }),
     env: process.env,
     claudeHome: claudeHomeDir(),
-    ...host,
+    directorySize: (path) => directorySize(path),
+    ...rest,
   }
 }

@@ -1,9 +1,9 @@
 // The renderer's one TanStack Query composition root (#316) — every screen
-// reads IPC data through `useIpcQuery`/`useIpcMutation`, never a bare
+// reads IPC data through `useIpcQuery`, never a bare
 // `window.port` call or a `useEffect` fetch.
-import { QueryClient, QueryObserver, useMutation, useQuery, queryOptions } from '@tanstack/react-query'
+import { QueryClient, QueryObserver, useQuery, queryOptions } from '@tanstack/react-query'
 import type { QueryObserverResult } from '@tanstack/react-query'
-import type { ActionInput, ActionOutput, MutationName, QueryName } from '@/types/ipc'
+import type { ActionInput, ActionOutput, QueryName } from '@/types/ipc'
 import { invoke } from '@/renderer/data/invoke'
 
 /** `networkMode: 'always'` because IPC never touches the network — the
@@ -53,12 +53,6 @@ export function queryInterval<D>(interval: number | ((data: D | undefined) => nu
 
 export function useIpcQuery<C extends QueryName>(channel: C, request?: ActionInput<C>, options?: IpcQueryOptions<C>) {
   return useQuery({ ...ipcQueryOptions(channel, request), enabled: options?.enabled, refetchInterval: queryInterval(options?.refetchInterval) })
-}
-
-export function useIpcMutation<C extends MutationName>(channel: C) {
-  return useMutation({
-    mutationFn: (request?: ActionInput<C>) => invoke(channel, request),
-  })
 }
 
 /** Wraps a `QueryObserver` for a legacy (hand-built DOM) consumer that
