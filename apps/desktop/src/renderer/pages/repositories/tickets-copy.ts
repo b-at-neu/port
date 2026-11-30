@@ -19,7 +19,7 @@ export const REMOVE_KEY = 'Remove key'
 export const REMOVE_KEY_TITLE = 'Remove the Linear API key?'
 export const REMOVE_KEY_DESCRIPTION = 'Every Linear repository stops dispatching until a key is added again.'
 export const KEY_REMOVED = 'Removed the Linear API key.'
-export const REMOVING_KEY ='Removing the Linear key…'
+export const REMOVING_KEY = 'Removing the Linear key…'
 
 export const savedToast = (name: string, organization: string): string => `Connected to Linear as ${name} (${organization}).`
 
@@ -34,7 +34,7 @@ export const CHECK_AGAIN = 'Check again'
 export const SETUP_UNAVAILABLE_PILL = "Couldn't check"
 export const problemsPill = (count: number): string => `${String(count)} ${count === 1 ? 'problem' : 'problems'}`
 export const checkedAgo = (ago: string): string => `Checked ${ago}`
-export const FIX_IN_LINEAR = "Fix the others in Linear. port never renames, retypes or moves a state or label."
+export const FIX_IN_LINEAR = 'Fix the others in Linear. port never renames, retypes or moves a state or label.'
 export const createMissingLabel = (count: number): string => `Create missing (${String(count)})`
 export const CREATING = 'Creating in Linear…'
 export const CREATE_CONFIRM = 'Create in Linear'

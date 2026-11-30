@@ -24,7 +24,7 @@ const teamsSchema = z.object({
   teams: z.object({ nodes: z.array(z.object({ id: z.string(), key: z.string(), name: z.string() })), pageInfo: z.object({ hasNextPage: z.boolean() }) }),
 })
 
-const issuesSchema =z.object({
+const issuesSchema = z.object({
   issues: z.object({
     nodes: z.array(z.object({ id: z.string(), identifier: z.string(), updatedAt: z.string() })),
     pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
@@ -71,7 +71,7 @@ export async function readTeams(ctx: LinearContext): Promise<LinearResult<Linear
   return { ok: true, value: { teams: [...nodes].sort((a, b) => a.key.localeCompare(b.key)), complete: !pageInfo.hasNextPage } }
 }
 
-type IssuesPage =z.infer<typeof issuesSchema>['issues']
+type IssuesPage = z.infer<typeof issuesSchema>['issues']
 
 function readIssuesPage(ctx: LinearContext, teamKey: string, since: string, after: string | null): Promise<LinearResult<IssuesPage>> {
   return runLinear(ctx, ISSUES_UPDATED_SINCE, { key: teamKey, since, cursor: after }, issuesSchema).then((result) => (result.ok ? { ok: true, value: result.value.issues } : result))

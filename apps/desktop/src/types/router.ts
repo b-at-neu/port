@@ -28,7 +28,7 @@ export interface SettingsSearch {
   readonly number?: number | null
 }
 
-export type RepoTab ='overview' | 'worktrees' | 'denials' | 'tickets'
+export type RepoTab = 'overview' | 'worktrees' | 'denials' | 'tickets'
 export type DenialsGroup = 'command' | 'actor'
 
 export interface RepoSearch {
