@@ -1,10 +1,10 @@
 // The Board's own banners, below Waiting on you, in a fixed order: store
-// error, Not reading, ownership, Ungated PRs.
+// error, Not reading, repository banners, Ungated PRs.
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { TicketRow } from '@/renderer/components/ticket-row'
 import type { BoardItemRow, BoardProjection, BoardSnapshot } from '@/types/board'
 import { UNGATED_BANNER_NOTE, notReadyCopy, ungatedBannerHeading } from '@/renderer/pages/board/copy'
-import { ownershipBannerFor } from '@/renderer/pages/board/owner'
+import { linearSetupBannerFor, ownershipBannerFor } from '@/renderer/pages/board/owner'
 import { storeBannerCopy } from '@/renderer/pages/board/tick'
 import { useListSelection } from '@/renderer/app/list-selection'
 
@@ -39,17 +39,16 @@ function NotReadingBanner({ projection }: { readonly projection: BoardProjection
   )
 }
 
-function OwnershipBanners({ snapshot }: { readonly snapshot: BoardSnapshot }) {
+function RepoBanners({ snapshot }: { readonly snapshot: BoardSnapshot }) {
   const banners = snapshot.dispatch.flatMap((status) => {
     const repoName = snapshot.tick.find((report) => report.repoId === status.repoId)?.displayName ?? status.repoId
-    const message = ownershipBannerFor(status, repoName)
-    return message !== null ? [{ repoId: status.repoId, message }] : []
+    return [ownershipBannerFor(status, repoName), linearSetupBannerFor(status, repoName)].flatMap((message) => (message !== null ? [{ repoId: status.repoId, message }] : []))
   })
   if (banners.length === 0) return null
   return (
     <div className="flex flex-col gap-2 px-4 pt-3">
       {banners.map(({ repoId, message }) => (
-        <ErrorBanner key={repoId} message={message} />
+        <ErrorBanner key={`${repoId}:${message}`} message={message} />
       ))}
     </div>
   )
@@ -77,7 +76,7 @@ export function BoardBanners({ snapshot, projection, ungated, selection }: Board
     <>
       <StoreBanner snapshot={snapshot} />
       <NotReadingBanner projection={projection} />
-      <OwnershipBanners snapshot={snapshot} />
+      <RepoBanners snapshot={snapshot} />
       <UngatedBanner rows={ungated} selection={selection} />
     </>
   )

@@ -12,7 +12,9 @@ import { createSessionIndex } from '@/main/sessions/hosting/session-index'
 import { createUsageLedger } from '@/main/sessions/hosting/usage-ledger'
 import { vi, type Mock } from 'vitest'
 import { createGithubTracker, type Tracker } from '@/main/github/tracker'
+import { createLinearSetupGate } from '@/main/linear/setup-gate'
 import type { Platform } from '@/main/platform'
+import type { LinearSetupGate } from '@/types/linear'
 import { pathOps } from '@/main/platform/paths'
 import { isReadyEntry, readyOf, type Repos } from '@/main/repos'
 import type { BoardSnapshot } from '@/types/board'
@@ -40,6 +42,8 @@ export interface TestContextOptions {
   readonly repos?: Partial<Repos>
   /** Defaults to the real tracker over `platform`'s fake transports. */
   readonly tracker?: Tracker
+  /** Defaults to the real gate over `platform`'s fake Linear transport. */
+  readonly linearSetup?: LinearSetupGate
   readonly stores?: Partial<AppContext['stores']>
   readonly live?: Partial<AppContext['live']>
 }
@@ -120,6 +124,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     ready: state.ready,
     repos,
     tracker: options.tracker ?? createGithubTracker(platform),
+    linearSetup: options.linearSetup ?? createLinearSetupGate(platform),
     stores: unscriptedGroup('stores', stores),
     live: unscriptedGroup('live', options.live ?? {}),
   }

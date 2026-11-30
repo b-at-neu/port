@@ -116,6 +116,10 @@ export type DispatcherState =
   /** `commands.budget` is set, but the budget gate can't run (its ceiling or session log is unreadable). Nothing dispatches while this holds — the gate that can't run must fail closed. */
   | { readonly kind: 'budget-unavailable'; readonly message: string }
   | { readonly kind: 'at-capacity'; readonly limit: number; readonly waiting: number }
+  /** The repository's Linear team fails the setup check. Nothing dispatches while this holds. */
+  | { readonly kind: 'linear-setup-failed'; readonly team: string; readonly problems: readonly string[] }
+  /** The setup check couldn't complete. Nothing dispatches while this holds. */
+  | { readonly kind: 'linear-setup-unavailable'; readonly team: string; readonly message: string }
 
 /** One candidate the budget gate acted on this pass, rendered as its own line, never folded into `DispatcherState` since several notes can coexist with one state. */
 export type BudgetNote =

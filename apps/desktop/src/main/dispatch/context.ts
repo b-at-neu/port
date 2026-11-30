@@ -5,6 +5,7 @@ import type { Platform } from '@/main/platform'
 import type { Repos } from '@/main/repos'
 import type { Dispatcher, RunStateStore } from '@/types/dispatch'
 import type { HostedStore } from '@/types/hosting'
+import type { LinearSetupGate } from '@/types/linear'
 import type { RunStore, StageLauncherHandle } from '@/types/stage'
 import type { PipelineWatcher } from '@/types/state'
 import type { RepoId } from '@/utils/repos'
@@ -22,6 +23,7 @@ export type DispatchContext = StateWriteContext &
   LedgerWriteContext &
   Pick<Platform, 'paths' | 'git' | 'clock'> & {
     readonly repos: Pick<Repos, 'list'>
+    readonly linearSetup: Pick<LinearSetupGate, 'verdict'>
     readonly stores: { readonly runs: RunStore; readonly runStates: RunStateStore }
     readonly live: Pick<DispatchLive, 'hostedStore' | 'stageLauncher' | 'watcher' | 'memos'>
   }

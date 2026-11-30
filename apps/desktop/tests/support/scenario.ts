@@ -10,7 +10,9 @@ import { createRefreshMemo, createUnknownStreaks } from '@/main/pipeline/tick/le
 import { planTick } from '@/main/pipeline/tick/plan'
 import type { BoardSnapshot } from '@/types/board'
 import type { RunState } from '@/types/dispatch'
+import type { LinearSetupGate } from '@/types/linear'
 import type { PlatformFs } from '@/types/platform'
+import type { TrackerVendor } from '@/utils/tickets/key'
 import type { SessionKey } from '@/types/hosting'
 import type { StagePlanFile } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
@@ -38,6 +40,9 @@ export interface ScenarioOptions {
   /** Who the repository's ownership record names: the app, another session, or nobody. */
   readonly owner?: 'app' | 'terminal' | 'none'
   readonly runState?: RunState
+  /** `linear` makes the repository a Linear one, keyed `ENG`. */
+  readonly tracker?: TrackerVendor
+  readonly linearSetup?: LinearSetupGate
 }
 
 /** The disk an earlier app run left behind: these tickets seeded in the pipeline state file. */
@@ -65,8 +70,8 @@ export async function scenarioRig(options: ScenarioOptions = {}) {
   let board = boardSnapshot()
   const watcher = { republish: vi.fn(), refresh: vi.fn(() => Promise.resolve({} as BoardSnapshot)), snapshot: () => board }
   const live: { -readonly [K in keyof AppContext['live']]?: AppContext['live'][K] } = { memos: freshMemos(), watcher: watcher as unknown as AppContext['live']['watcher'] }
-  const entry = readyEntry()
-  const ctx = createTestContext({ platform: { ...github.platform, fs, paths: { userData: SCRATCH, temp: SCRATCH, logs: SCRATCH } }, repositories: [entry], live })
+  const entry = options.tracker === 'linear' ? readyEntry({}, { tracker: 'linear', ticketPrefix: 'ENG' }) : readyEntry()
+  const ctx = createTestContext({ platform: { ...github.platform, fs, paths: { userData: SCRATCH, temp: SCRATCH, logs: SCRATCH } }, repositories: [entry], live, linearSetup: options.linearSetup })
   await ctx.ready
   const ownershipFile = pathOps.join(entry.path, '.agents', 'cockpit.json')
   const owner = options.owner ?? 'app'

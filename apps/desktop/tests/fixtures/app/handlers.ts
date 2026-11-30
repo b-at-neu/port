@@ -131,6 +131,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'linear.status': () => ({ source: null, refusal: { kind: 'missing', message: 'No Linear API key. Add one in port, or set LINEAR_API_KEY.' } }),
     'linear.save': () => ({ ok: true, viewer: { name: 'Octo Operator', organization: 'Octo' } }),
     'linear.clear': () => ({ ok: true }),
+    'linear.setup': () => ({ ok: true, result: { kind: 'passed', team: 'ENG', checkedAt: '2026-01-01T00:00:00.000Z', warnings: [] } }),
     'linear.check': (request) => ({ ok: true, viewer: { name: 'Octo Operator', organization: 'Octo' }, team: { id: 'team-1', key: request.teamKey, name: 'Engineering' } }),
     'backlog.list': (request) => (scenario === 'failing' ? fixtureFailingBacklog(now, request.repoId) : fixtureBacklog(now, request.repoId)),
     'backlog.detail': (request) => fixtureBacklogDetail(now, scenario, request),

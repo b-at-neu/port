@@ -54,6 +54,7 @@ import { linearStatusAction } from '@/main/features/linear/actions/status'
 import { linearSave } from '@/main/features/linear/actions/save'
 import { linearClear } from '@/main/features/linear/actions/clear'
 import { linearCheck } from '@/main/features/linear/actions/check'
+import { linearSetup } from '@/main/features/linear/actions/setup'
 import { backlogList } from '@/main/features/backlog/actions/list'
 import { backlogDetail } from '@/main/features/backlog/actions/detail'
 import { auditList } from '@/main/features/audit/actions/list'
@@ -140,6 +141,7 @@ export const actions = [
   linearSave,
   linearClear,
   linearCheck,
+  linearSetup,
   backlogList,
   backlogDetail,
   auditList,

@@ -8,8 +8,8 @@ export const DISPLAY_KEYS = ['port', 'needsYou', 'planning', 'implementing', 're
 export type DisplayKey = (typeof DISPLAY_KEYS)[number]
 
 /** The keys `labels` may override; every other display key belongs to `states`. */
-const LABEL_MAP_KEYS: readonly DisplayKey[] = ['port', 'needsYou']
-const STATE_MAP_KEYS: readonly DisplayKey[] = ['planning', 'implementing', 'reviewing', 'revising', 'approved']
+export const LABEL_MAP_KEYS: readonly DisplayKey[] = ['port', 'needsYou']
+export const STATE_MAP_KEYS: readonly DisplayKey[] = ['planning', 'implementing', 'reviewing', 'revising', 'approved']
 
 const DISPLAY_ROLES = ['marker', 'in-flight', 'gate', 'terminal'] as const
 export type DisplayRole = (typeof DISPLAY_ROLES)[number]

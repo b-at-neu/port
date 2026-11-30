@@ -19,6 +19,7 @@ import { createStageLauncher } from '@/main/dispatch/stage/launcher'
 import { createInterruptedSweeper } from '@/main/dispatch/stage/sweep'
 import type { StateEngine } from '@/main/pipeline/context'
 import { createGithubTracker, type Tracker } from '@/main/github/tracker'
+import { createLinearSetupGate } from '@/main/linear/setup-gate'
 import { createPlatform, type Platform } from '@/main/platform'
 import { nativeNotify } from '@/main/platform/notify'
 import { electronCipher } from '@/main/platform/safe-storage'
@@ -37,6 +38,7 @@ import { createNativeUpdater } from '@/main/platform/native-updater'
 import type { RestartSeams } from '@/types/update'
 import type { AutoPlanner, Dispatcher, RunStateStore } from '@/types/dispatch'
 import type { HostedStore } from '@/types/hosting'
+import type { LinearSetupGate } from '@/types/linear'
 import type { PipelineStateStore } from '@/types/pipeline-state'
 import type { PipelineWatcher } from '@/types/state'
 import type { SessionIndex } from '@/types/session-index'
@@ -51,6 +53,7 @@ export type AppContext = Platform & {
   readonly emit: <E extends EventName>(event: E, payload: EventMap[E]) => void
   readonly repos: Repos
   readonly tracker: Tracker
+  readonly linearSetup: LinearSetupGate
   readonly stores: {
     readonly runStates: RunStateStore
     readonly sessionIndex: SessionIndex
@@ -108,6 +111,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   })
   const repos = createRepos(platform)
   const tracker = createGithubTracker(platform)
+  const linearSetup = createLinearSetupGate(platform)
 
   const recents = createRecentsStore(platform, { dir: userData })
 
@@ -132,6 +136,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     emit,
     repos,
     tracker,
+    linearSetup,
     stores,
     get live() {
       if (live === null) throw new Error('ctx.live read during construction')
