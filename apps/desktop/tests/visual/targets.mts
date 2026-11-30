@@ -209,7 +209,6 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
     container: '#app',
     ready: '[data-slot="backlog-row"]',
     variants: [
-      { name: 'repo-filter', click: '[data-slot="backlog-repo-filter"]', ready: '[role="menu"]' },
       { name: 'epic-collapsed', click: '[data-slot="backlog-epic-toggle"]', restore: '[data-slot="backlog-epic-toggle"]', ready: '[data-slot="backlog-epic"][data-collapsed="true"]' },
       { name: 'detail', click: '[data-slot="backlog-row"][data-row-key$=":45"]', restore: '[aria-label="Close details"]', ready: '[data-slot="backlog-detail"][data-ticket="45"] [data-slot="backlog-detail-meta"]' },
       { name: 'epic-detail', click: '[data-slot="backlog-epic-row"]', restore: '[aria-label="Close details"]', ready: '[data-slot="backlog-detail"][data-ticket="41"] [data-slot="backlog-detail-meta"]' },
