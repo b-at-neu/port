@@ -37,6 +37,8 @@
       "Bash(node scripts/checks.ts *)",
       "Bash(node plugins/port/bin/artifacts.mjs *)",
       "Bash(node plugins/port/bin/worktrees.mjs *)",
+      "Bash(node plugins/port/bin/budget.mjs *)",
+      "Bash(node plugins/port/bin/tracker.mjs *)",
       "Bash(node scripts/port-tick.ts *)",
       "Bash(node scripts/dev-window.ts)",
       "Bash(node scripts/dev-window.ts *)"
