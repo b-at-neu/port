@@ -1,5 +1,5 @@
 // The narrow ctx picks the dispatch modules take; a full AppContext satisfies each one structurally.
-import type { GitHubReadContext, LedgerWriteContext } from '@/main/github/context'
+import type { GitHubReadContext } from '@/main/github/context'
 import type { PipelineMemos, StateWriteContext } from '@/main/pipeline/context'
 import type { Platform } from '@/main/platform'
 import type { Repos } from '@/main/repos'
@@ -20,8 +20,7 @@ export interface DispatchLive {
 
 export type DispatchContext = StateWriteContext &
   GitHubReadContext &
-  LedgerWriteContext &
-  Pick<Platform, 'paths' | 'git' | 'clock'> & {
+  Pick<Platform, 'paths' | 'git' | 'clock' | 'fs'> & {
     readonly repos: Pick<Repos, 'list'>
     readonly linearSetup: Pick<LinearSetupGate, 'verdict'>
     readonly stores: { readonly runs: RunStore; readonly runStates: RunStateStore }

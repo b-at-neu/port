@@ -1,11 +1,11 @@
 // The narrow ctx picks pipeline modules take; a full AppContext satisfies each one structurally.
 import type { GitHubReadContext, GitHubWriteContext, TrackerContext } from '@/main/github/context'
-import type { Tracker } from '@/types/tracker'
+import type { BoardIssuesFetch, Tracker } from '@/types/tracker'
 import type { Platform } from '@/main/platform'
 import { isReadyEntry, type Repos } from '@/main/repos'
 import type { ReadyEntry } from '@/types/actions'
 import type { AutoPlanner, Dispatcher, RunStateStore } from '@/types/dispatch'
-import type { LocalRepoRef } from '@/types/github'
+import type { ItemsByNumberFetch, LocalRepoRef } from '@/types/github'
 import type { IncidentLog } from '@/types/incidents'
 import type { PipelineStateStore, PipelineView, TrackedRef } from '@/types/pipeline-state'
 import type { RunSearchParams, SearchResult } from '@/types/search'
@@ -43,6 +43,14 @@ interface GithubParams {
   readonly tracked?: readonly TrackedRef[] | null
   /** Also read the open pull request heads: set on a Linear repository, whose issues carry no closing-pull-request list. */
   readonly openHeads: boolean
+  /** The issue half, already read by the caller because the worker cannot reach the tracker that holds it; absent means the worker reads it from GitHub. */
+  readonly issues?: BoardIssuesFetch
+}
+
+interface ItemStatesParams {
+  readonly repoId: RepoId
+  /** The caller's by-number re-read of the orphans, or `null` when there were none. */
+  readonly fetch: ItemsByNumberFetch | null
 }
 
 type SearchParams = Pick<RunSearchParams, 'scan' | 'indexDir' | 'query' | 'scope'>
@@ -53,6 +61,7 @@ export interface StateEngine {
   refreshWorktrees(params: WorktreesParams): Promise<RefreshOutcome>
   refreshDenials(params: RepoRoot): Promise<RefreshOutcome>
   refreshGithub(params: GithubParams): Promise<RefreshOutcome>
+  recordItemStates(params: ItemStatesParams): Promise<void>
   precheckGithub(params: Pick<GithubParams, 'repoId' | 'repo'>): Promise<GithubPrecheckOutcome>
   project(params: { readonly repositories: readonly RepositoryEntry[]; readonly views?: Readonly<Record<string, PipelineView>> }): Promise<PipelineState>
   scanSessions(params: ReposParams): Promise<SessionScan>

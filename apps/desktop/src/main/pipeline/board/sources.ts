@@ -13,7 +13,8 @@ import type { WorktreeEntry } from '@/types/local'
 import type { AgentRecord, ReadSessionStateParams } from '@/types/sessions'
 import type { RefreshOutcome, SourceCache } from '@/types/state'
 import type { TrackedRef } from '@/types/pipeline-state'
-import type { ItemRef } from '@/types/tracker'
+import type { ItemsByNumberFetch } from '@/types/github'
+import type { BoardIssuesFetch, ItemRef } from '@/types/tracker'
 
 export function createSourceCache(): SourceCache {
   return { github: new Map(), itemStates: new Map(), worktrees: new Map(), denials: new Map(), sessions: null }
@@ -31,25 +32,37 @@ interface RefreshGithubParams {
   readonly integration: string
   readonly tracked?: readonly TrackedRef[] | null
   readonly openHeads: boolean
+  /** The issue half, read by the caller; the orphan re-check then goes back to the caller too. */
+  readonly issues?: BoardIssuesFetch
   /** Read from whatever the worktree/session sources most recently returned — never re-fetched here; this primitive composes, it does not read a second source. */
   readonly worktreeEntries: readonly WorktreeEntry[]
   readonly agents: readonly AgentRecord[]
 }
 
-/** Fires the `ctx.tracker.readItemsByNumber` re-check itself whenever the fresh sweep leaves orphan numbers, so `itemStates` stays dependent on a GitHub refresh. */
+/** Fires the `ctx.tracker.readItemsByNumber` re-check itself whenever the fresh sweep leaves orphan numbers, so `itemStates` stays dependent on a GitHub refresh. With the issue half handed in, the re-check is the caller's: the orphan numbers come back in the outcome. */
 export async function refreshGithub(ctx: BoardReadContext, cache: SourceCache, params: RefreshGithubParams): Promise<RefreshOutcome> {
-  const fetch = await readBoard(ctx, { repo: params.repo, vocabulary: params.vocabulary, integration: params.integration, tracked: params.tracked, openHeads: params.openHeads })
+  const fetch = await readBoard(ctx, { repo: params.repo, vocabulary: params.vocabulary, integration: params.integration, tracked: params.tracked, openHeads: params.openHeads, issues: params.issues })
   const previous = cache.github.get(params.repoId) ?? null
   cache.github.set(params.repoId, projectOk(previous, fetch))
 
+  let orphans: readonly number[] | undefined
   if (fetch.ok) {
     const orphanNumbers = collectOrphanNumbers(fetch.items, params.worktreeEntries, params.agents)
-    cache.itemStates.set(params.repoId, orphanNumbers.length === 0 ? null : await ctx.tracker.readItemsByNumber({ repo: params.repo, refs: orphanNumbers.map((number): ItemRef => ({ kind: 'issue', number })) }))
+    if (params.issues === undefined) {
+      cache.itemStates.set(params.repoId, orphanNumbers.length === 0 ? null : await ctx.tracker.readItemsByNumber({ repo: params.repo, refs: orphanNumbers.map((number): ItemRef => ({ kind: 'issue', number })) }))
+    } else {
+      orphans = orphanNumbers
+    }
   }
 
   return fetch.ok
-    ? { ok: true, at: fetch.fetchedAt, rateLimit: fetch.rateLimit, closed: fetch.closed, merged: fetch.merged, closedPulls: fetch.closedPulls }
+    ? { ok: true, at: fetch.fetchedAt, rateLimit: fetch.rateLimit, closed: fetch.closed, merged: fetch.merged, closedPulls: fetch.closedPulls, ...(orphans === undefined ? {} : { orphans }) }
     : { ok: false, at: fetch.fetchedAt, error: fetch.message, failureKind: fetch.kind }
+}
+
+/** Stores the caller's own orphan re-read, so `itemStates` holds the same shape whichever side read it. */
+export function recordItemStates(cache: SourceCache, params: { readonly repoId: RepoId; readonly fetch: ItemsByNumberFetch | null }): void {
+  cache.itemStates.set(params.repoId, params.fetch)
 }
 
 interface RefreshRepoParams {

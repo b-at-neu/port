@@ -69,7 +69,40 @@ export function createRoutedTracker(ctx: RouterContext, deps: { readonly github:
   }
 
   return {
-    ...github,
+    async readBoardIssues(params) {
+      const repo = await linearRepoOf(`${params.repo.owner}/${params.repo.name}`)
+      return repo === null ? github.readBoardIssues(params) : linear.readBoardIssues(repo.config, params)
+    },
+
+    async listBacklog(params) {
+      const repo = await linearRepoOf(`${params.repo.owner}/${params.repo.name}`)
+      return repo === null ? github.listBacklog(params) : linear.listBacklog(repo.config, params)
+    },
+
+    async readTicket(params) {
+      const repo = await linearRepoOf(`${params.repo.owner}/${params.repo.name}`)
+      return repo === null ? github.readTicket(params) : linear.readTicket(repo.config, params)
+    },
+
+    async readLedger(params) {
+      const repo = await linearRepoOf(`${params.owner}/${params.name}`)
+      return repo === null ? github.readLedger(params) : linear.readLedger(repo.config, params)
+    },
+
+    async writeLedger(params) {
+      const repo = await linearRepoOf(`${params.owner}/${params.name}`)
+      return repo === null ? github.writeLedger(params) : linear.writeLedger(repo.config, params)
+    },
+
+    async precheck(params) {
+      const repo = await linearRepoOf(`${params.repo.owner}/${params.repo.name}`)
+      return repo === null ? github.precheck(params) : linear.precheck(repo.config, params)
+    },
+
+    forget(repoId) {
+      github.forget(repoId)
+      linear.forget(repoId)
+    },
 
     async readItemsByNumber(params) {
       const repo = await linearRepoOf(`${params.repo.owner}/${params.repo.name}`)

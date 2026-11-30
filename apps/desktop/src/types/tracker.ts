@@ -25,7 +25,19 @@ export interface LedgerRow {
   readonly outcome: string
 }
 
-export type LedgerRead = { readonly ok: true; readonly rows: readonly LedgerRow[]; readonly seconds: number; readonly ref: number | null } | { readonly ok: false; readonly why: string }
+/** `ref` is the vendor's opaque id for the ledger comment, or `null` when there is none yet. */
+export type LedgerRead = { readonly ok: true; readonly rows: readonly LedgerRow[]; readonly seconds: number; readonly ref: string | null } | { readonly ok: false; readonly why: string }
+
+export type LedgerWrite = { readonly ok: true } | { readonly ok: false; readonly error: string }
+
+export interface LedgerWriteParams {
+  readonly owner: string
+  readonly name: string
+  readonly issue: number
+  readonly ref: string | null
+  readonly body: string
+  readonly scratchDir: string
+}
 
 export interface BoardIssuesParams {
   readonly repo: GitHubRepoRef
@@ -79,6 +91,7 @@ export interface Tracker {
   readonly listBacklog: (params: BacklogListParams) => Promise<BacklogResponse>
   readonly readTicket: (params: ItemNumberParams) => Promise<BacklogDetailResponse>
   readonly readLedger: (params: LedgerParams) => Promise<LedgerRead>
+  readonly writeLedger: (params: LedgerWriteParams) => Promise<LedgerWrite>
   readonly precheck: (params: TrackerPrecheckParams) => Promise<GithubPrecheckOutcome>
   readonly forget: (repoId: RepoId) => void
   readonly postPlanBody: (params: PostCommentParams) => Promise<WriteOutcome>

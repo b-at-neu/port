@@ -2,7 +2,7 @@
 import { describeHttp } from '@/main/github/envelope'
 import { restRequest } from '@/main/github/request'
 import type { GitHubReadContext } from '@/main/github/context'
-import type { IssueForPr } from '@/main/github/budget-ledger'
+import type { IssueForPr } from '@/utils/tickets/budget-ledger'
 import { ticketKey } from '@/utils/tickets/key'
 import { ticketOfPullRequest } from '@/utils/tickets/pull-request'
 

@@ -17,6 +17,12 @@ export interface VerifiableVocabulary {
 /** A fetch that failed is a distinct value, never an empty array — "no labels came back" and "the repository has no labels" must not collapse into one state. */
 export type RepoLabels = { readonly ok: true; readonly names: readonly string[] } | { readonly ok: false; readonly reason: string }
 
+/** The vocabulary keys, in vocabulary order, whose name matches one of `labels` — case-insensitively, as both trackers' own label filters do. */
+export function matchedKeysOf<K extends string>(labels: readonly string[], vocabulary: { readonly labels: readonly { readonly key: K; readonly name: string }[] }): readonly K[] {
+  const present = new Set(labels.map((label) => label.toLowerCase()))
+  return vocabulary.labels.filter((label) => present.has(label.name.toLowerCase())).map((label) => label.key)
+}
+
 export type VocabularyVerdict = 'verified' | 'partial' | 'mis-resolved' | 'unverified'
 
 export interface VocabularyReport {

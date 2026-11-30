@@ -5,6 +5,7 @@ export const OFFLOAD_OPS = [
   'refreshWorktrees',
   'refreshDenials',
   'refreshGithub',
+  'recordItemStates',
   'precheckGithub',
   'project',
   'scanSessions',

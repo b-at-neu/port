@@ -113,3 +113,54 @@ describe('createRoutedTracker', () => {
     expect(calls).toEqual(['github:postComment'])
   })
 })
+
+describe('createRoutedTracker board, backlog and ledger calls', () => {
+  const answer = () => Promise.resolve({ ok: false } as never)
+  function vendor(name: string, calls: string[]) {
+    const call = (member: string) => () => {
+      calls.push(`${name}:${member}`)
+      return answer()
+    }
+    return {
+      readBoardIssues: call('readBoardIssues'),
+      listBacklog: call('listBacklog'),
+      readTicket: call('readTicket'),
+      readLedger: call('readLedger'),
+      writeLedger: call('writeLedger'),
+      precheck: call('precheck'),
+      forget: () => void calls.push(`${name}:forget`),
+    }
+  }
+  function build(tracker: 'linear' | 'github') {
+    const calls: string[] = []
+    const router = createRoutedTracker(createFakePlatform(), { github: vendor('github', calls) as unknown as Tracker, linear: vendor('linear', calls) as unknown as LinearTracker, repos: reposWith(tracker) })
+    return { router, calls }
+  }
+  const repo = { owner: 'o', name: 'a' }
+  const members = [
+    ['readBoardIssues', (router: Tracker) => router.readBoardIssues({ repo, vocabulary: {} as never, tracked: null })],
+    ['listBacklog', (router: Tracker) => router.listBacklog({ repo, tracked: new Set() })],
+    ['readTicket', (router: Tracker) => router.readTicket({ repo, number: 7 })],
+    ['readLedger', (router: Tracker) => router.readLedger({ owner: 'o', name: 'a', issue: 7 })],
+    ['writeLedger', (router: Tracker) => router.writeLedger({ owner: 'o', name: 'a', issue: 7, ref: null, body: 'b', scratchDir: '/tmp' })],
+    ['precheck', (router: Tracker) => router.precheck({ repoId: 'r' as RepoId, repo })],
+  ] as const
+
+  it.each(members)('sends %s to Linear on a Linear repository', async (member, run) => {
+    const { router, calls } = build('linear')
+    await run(router)
+    expect(calls).toEqual([`linear:${member}`])
+  })
+
+  it.each(members)('sends %s to GitHub on a GitHub repository', async (member, run) => {
+    const { router, calls } = build('github')
+    await run(router)
+    expect(calls).toEqual([`github:${member}`])
+  })
+
+  it('forgets a repository on both vendors', () => {
+    const { router, calls } = build('linear')
+    router.forget('r' as RepoId)
+    expect(calls).toEqual(['github:forget', 'linear:forget'])
+  })
+})

@@ -1,9 +1,10 @@
 // Nodes → PipelineItem. matchedKeys is bucketed here, client-side, against the resolved vocabulary.
-import type { DisplayKey, DisplayVocabulary } from '@/utils/labels/display'
+import type { DisplayVocabulary } from '@/utils/labels/display'
 import { integrationChecksOf } from '@/utils/pipeline/checks'
 import type { CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, ItemDetail, LabelEventNode, Mergeable, PipelineItem, PipelineItemKind, PullRequestCommentNode, ReviewNode, StackBase } from '@/types/github'
 import type { BacklogLabel } from '@/types/backlog'
 import { isHexColor } from '@/utils/hex-color'
+import { matchedKeysOf } from '@/utils/labels/vocabulary'
 import { toBlockerRead } from '@/main/github/blockers'
 
 interface ConnectionLike {
@@ -225,12 +226,6 @@ function labelEventsOf(value: unknown): readonly LabelEventNode[] {
     out.push({ label: labelName, actor: login, at: raw.createdAt })
   }
   return out
-}
-
-/** The vocabulary keys, in vocabulary order, whose name matches one of `labels` — case-insensitively, as GitHub's own `labels:` filter does. */
-function matchedKeysOf(labels: readonly string[], vocabulary: DisplayVocabulary): readonly DisplayKey[] {
-  const present = new Set(labels.map((label) => label.toLowerCase()))
-  return vocabulary.labels.filter((label) => present.has(label.name.toLowerCase())).map((label) => label.key)
 }
 
 /** `tracked` keeps the item whatever labels it still has; the sweep drops one that matches no vocabulary label. */
