@@ -1,14 +1,6 @@
 // Pure: the budget ledger, session-log and verdict logic, and the ledger's own shapes shared with its GitHub store and the gate.
+import type { LedgerRow } from '@/types/tracker'
 import { descriptionOf, keyPattern, parseDescription, patternFlags } from '@/utils/tickets/key'
-
-/** One line of a ticket's `## Pipeline Cost` comment. */
-export interface LedgerRow {
-  readonly stage: string
-  readonly model: string
-  readonly startedAt: string
-  readonly seconds: number
-  readonly outcome: string
-}
 
 /** One dispatch in the local session log: `open` until its stage ends, `pending` until flushed to the ledger, then `closed`. */
 export interface SessionRow {
@@ -30,8 +22,6 @@ export interface TicketTotal {
 }
 
 export type CeilingResult = { readonly ok: true; readonly ceilingSeconds: number | null } | { readonly ok: false; readonly offending: string }
-
-export type LedgerRead = { readonly ok: true; readonly rows: readonly LedgerRow[]; readonly seconds: number; readonly ref: number | null } | { readonly ok: false; readonly why: string }
 
 export type LedgerWrite = { readonly ok: true } | { readonly ok: false; readonly error: string }
 

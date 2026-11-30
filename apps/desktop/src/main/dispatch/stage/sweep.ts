@@ -4,6 +4,7 @@ import type { BoardSnapshot } from '@/types/board'
 import type { RepoDispatchStatus } from '@/types/dispatch'
 import type { GitHubRepoRef } from '@/types/github'
 import type { InterruptedStage, StageRestartResult, StageResumeResult } from '@/types/stage'
+import { sameRef } from '@/utils/pipeline/item-ref'
 import { pathOps } from '@/main/platform/paths'
 import { removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
 import type { SweepContext } from '@/main/dispatch/context'
@@ -79,8 +80,8 @@ export function createInterruptedSweeper(ctx: SweepContext): InterruptedSweeper 
 
       const ref = repoRefOf(repo.repo)
       if (verdict.recheck.length > 0 && ref !== null) {
-        const fetch = await ctx.tracker.readItemsByNumber({ repo: ref, numbers: verdict.recheck })
-        for (const id of clearedByRecheck(entries.filter((e) => verdict.recheck.includes(e.number)), fetch)) ids.add(id)
+        const fetch = await ctx.tracker.readItemsByNumber({ repo: ref, refs: verdict.recheck })
+        for (const id of clearedByRecheck(entries.filter((e) => verdict.recheck.some((rechecked) => sameRef(rechecked, e))), fetch)) ids.add(id)
       }
 
       for (const entry of entries.filter((e) => ids.has(e.id))) {

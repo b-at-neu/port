@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardPullsFetch, RateLimitInfo } from '@/types/github'
 import type { TrackedRef } from '@/types/pipeline-state'
-import type { BoardIssuesFetch } from '@/main/github/tracker'
+import type { BoardIssuesFetch } from '@/types/tracker'
 import { mergeBoard, readBoard } from '@/main/pipeline/board/board-read'
 import { ghAuthStatus, ghJson } from '@/main/platform/gh'
 import { githubHttp } from '@/main/platform/github-http'
@@ -70,9 +70,25 @@ describe('mergeBoard', () => {
     ]
     const result = merge(issuesHalf({ swept: [issue(4)], read: [issue(3)], closed: [] }), pullsHalf({ read: [pull(9)], closed: [10], merged: [9] }), tracked)
     expect(result.ok && result.items.map((entry) => entry.number)).toEqual([4, 9, 3])
-    expect(result.ok && result.closed).toEqual([10])
+    expect(result.ok && result.closed).toEqual([{ kind: 'pull-request', number: 10 }])
     const closedAll = merge(issuesHalf({ closed: [3] }), pullsHalf({ closed: [9, 10], merged: [9] }), tracked)
-    expect(closedAll.ok && [closedAll.closed, closedAll.merged]).toEqual([[9, 10, 3], [9]])
+    expect(closedAll.ok && [closedAll.closed, closedAll.merged]).toEqual([
+      [
+        { kind: 'pull-request', number: 9 },
+        { kind: 'pull-request', number: 10 },
+        { kind: 'issue', number: 3 },
+      ],
+      [9],
+    ])
+  })
+
+  it('does not alias an issue and a pull request that share a number: only the closed half is reported', () => {
+    const tracked: readonly TrackedRef[] = [
+      { kind: 'issue', number: 7 },
+      { kind: 'pull-request', number: 7 },
+    ]
+    const result = merge(issuesHalf({ closed: [] }), pullsHalf({ closed: [7] }), tracked)
+    expect(result.ok && result.closed).toEqual([{ kind: 'pull-request', number: 7 }])
   })
 
   it('takes the viewer and the label list from the issue half, and the integration checks from the PR half', () => {
@@ -136,7 +152,14 @@ describe('readBoard', () => {
       { kind: 'pull-request', number: 10 },
       { kind: 'issue', number: 3 },
     ])
-    expect(result.ok && [result.closed, result.merged]).toEqual([[9, 10, 3], [9]])
+    expect(result.ok && [result.closed, result.merged]).toEqual([
+      [
+        { kind: 'pull-request', number: 9 },
+        { kind: 'pull-request', number: 10 },
+        { kind: 'issue', number: 3 },
+      ],
+      [9],
+    ])
   })
 
   it.each([
@@ -146,7 +169,7 @@ describe('readBoard', () => {
     const board = scriptedBoard({ trackedIssues: () => ok({ data: { repository: { t0: null }, rateLimit: RATE_LIMIT_REPLY }, errors: [{ type, path: ['repository', 't0'], message: 'x' }] }) })
     const result = await read(board, [{ kind: 'issue', number: 3 }])
     expect(result.ok).toBe(succeeds)
-    expect(result.ok && result.closed).toEqual(succeeds ? [3] : false)
+    expect(result.ok && result.closed).toEqual(succeeds ? [{ kind: 'issue', number: 3 }] : false)
   })
 
   it('a failure in either half is the whole board failing, with no items', async () => {

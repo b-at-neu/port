@@ -7,6 +7,7 @@ import { readOwnership } from '@/main/repos/ownership'
 import type { ReadyEntry } from '@/types/actions'
 import type { ClosedPull } from '@/types/github'
 import type { TicketRef } from '@/types/pipeline-state'
+import type { ItemRef } from '@/types/tracker'
 import type { WriteOutcome } from '@/types/writes'
 import type { Ticket } from '@/utils/pipeline/ticket'
 
@@ -14,7 +15,7 @@ const RETRY_LIMIT = 10
 const RETRY_BACKOFF_MS = 5 * 60 * 1000
 
 interface FinishedItems {
-  readonly closed: readonly number[]
+  readonly closed: readonly ItemRef[]
   readonly merged: readonly number[]
   readonly closedPulls: readonly ClosedPull[]
 }
@@ -37,12 +38,12 @@ export function restacksAfter(tickets: readonly Ticket[], merged: Pick<Ticket, '
 async function retargetAfterClose(ctx: StateWriteContext, entry: ReadyEntry, finished: FinishedItems, auditDir: string): Promise<ReadonlySet<number>> {
   const keep = new Set<number>()
   const store = ctx.stores.pipelineState
-  const closed = finished.closed.filter((number) => !finished.merged.includes(number)).flatMap((number) => store.ticket(entry.id, { kind: 'pull-request', number }) ?? [])
+  const closedPrs = new Set(finished.closed.filter((ref) => ref.kind === 'pull-request').map((ref) => ref.number))
+  const closed = [...closedPrs].filter((number) => !finished.merged.includes(number)).flatMap((number) => store.ticket(entry.id, { kind: 'pull-request', number }) ?? [])
   if (closed.length === 0) return keep
   const ownership = await readOwnership(ctx, { repoRoot: entry.path, repo: entry.config.repo })
   if (ownership.kind !== 'app') return keep
 
-  const closedPrs = new Set(finished.closed)
   for (const lower of closeOrder(store.tickets(entry.id) ?? [], closed)) {
     if (lower.pr === null) continue
     const pull = finished.closedPulls.find((candidate) => candidate.number === lower.pr?.number)
@@ -79,7 +80,7 @@ export async function finishPipelineState(ctx: StateWriteContext, entry: ReadyEn
     }
   }
   const keep = await retargetAfterClose(ctx, entry, finished, auditDir)
-  await store.prune(entry.id, finished.closed.filter((number) => !keep.has(number)))
+  await store.prune(entry.id, finished.closed.filter((ref) => !(ref.kind === 'pull-request' && keep.has(ref.number))))
 }
 
 /** Retries each failed ticket at most once per backoff window, so a failure that persists neither floods the audit log nor re-reads the item on every poll. */

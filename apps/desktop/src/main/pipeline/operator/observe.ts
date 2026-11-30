@@ -2,7 +2,6 @@
 // a failed comment must still leave the state write standing.
 import type { WriteOutcome } from '@/types/writes'
 import { stateMoved } from '@/types/writes'
-import { postComment } from '@/main/github/writes/apply'
 import type { StateWriteContext } from '@/main/pipeline/context'
 import { writeMove } from '@/main/pipeline/operator/apply'
 
@@ -50,7 +49,7 @@ export async function applyObservation(ctx: StateWriteContext, params: ApplyObse
   if (!stateMoved(labels) || plan.comment === null) return { labels, comment: null }
   if (commentRepeats({ body: plan.comment, comments: item.comments ?? undefined, headRefOid: item.headRefOid ?? '' })) return { labels, comment: null }
 
-  const comment = await postComment(ctx, {
+  const comment = await ctx.tracker.postComment({
     request: {
       repoId: entry.id,
       repo: entry.config.repo,

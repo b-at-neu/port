@@ -1,7 +1,7 @@
-import type { Tracker } from '@/main/github/tracker/types'
+import type { Tracker } from '@/types/tracker'
 import { createEtagCache } from '@/main/github/conditional'
 import type { GitHubTrackerContext } from '@/main/github/context'
-import { postIssueBody } from '@/main/github/writes/apply'
+import { applyLabels, postComment, postIssueBody } from '@/main/github/writes/apply'
 import { readBoardIssues } from '@/main/github/tracker/board'
 import { fetchBacklog } from '@/main/github/tracker/backlog'
 import { fetchBacklogDetail } from '@/main/github/tracker/backlog-detail'
@@ -10,8 +10,6 @@ import { fetchClaimPreflight, fetchItemsByNumber } from '@/main/github/tracker/i
 import { readItemStates } from '@/main/github/tracker/item-states'
 import { readLedger } from '@/main/github/tracker/ledger'
 import { precheckIssues } from '@/main/github/tracker/precheck'
-
-export type { BacklogListParams, BoardIssuesFetch, BoardIssuesParams, ItemNumberParams, ItemStatesParams, LedgerParams, Tracker, TrackerPrecheckParams } from '@/main/github/tracker/types'
 
 /** Binds the GitHub context slices once and owns the ETag cache the issues-list pre-check compares against. */
 export function createGithubTracker(ctx: GitHubTrackerContext): Tracker {
@@ -30,5 +28,7 @@ export function createGithubTracker(ctx: GitHubTrackerContext): Tracker {
       cache.forget(repoId)
     },
     postPlanBody: (params) => postIssueBody(ctx, params),
+    postComment: (params) => postComment(ctx, params),
+    mirrorIssue: (params) => applyLabels({ ...ctx, tracker: { readItemsByNumber: (p) => fetchItemsByNumber(ctx, p) } }, { ...params, kind: 'issue' }),
   }
 }

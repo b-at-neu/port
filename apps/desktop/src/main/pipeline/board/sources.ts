@@ -13,6 +13,7 @@ import type { WorktreeEntry } from '@/types/local'
 import type { AgentRecord, ReadSessionStateParams } from '@/types/sessions'
 import type { RefreshOutcome, SourceCache } from '@/types/state'
 import type { TrackedRef } from '@/types/pipeline-state'
+import type { ItemRef } from '@/types/tracker'
 
 export function createSourceCache(): SourceCache {
   return { github: new Map(), itemStates: new Map(), worktrees: new Map(), denials: new Map(), sessions: null }
@@ -42,7 +43,7 @@ export async function refreshGithub(ctx: BoardReadContext, cache: SourceCache, p
 
   if (fetch.ok) {
     const orphanNumbers = collectOrphanNumbers(fetch.items, params.worktreeEntries, params.agents)
-    cache.itemStates.set(params.repoId, orphanNumbers.length === 0 ? null : await ctx.tracker.readItemsByNumber({ repo: params.repo, numbers: orphanNumbers }))
+    cache.itemStates.set(params.repoId, orphanNumbers.length === 0 ? null : await ctx.tracker.readItemsByNumber({ repo: params.repo, refs: orphanNumbers.map((number): ItemRef => ({ kind: 'issue', number })) }))
   }
 
   return fetch.ok

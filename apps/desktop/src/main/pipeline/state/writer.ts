@@ -15,6 +15,7 @@ import type { MirrorItemParams, TicketRef } from '@/types/pipeline-state'
 import type { EventWriteRequest, LabelAuditEntry, ObservedItem, OwnershipKind, WriteEventParams, WriteOutcome } from '@/types/writes'
 import { stateMoved } from '@/types/writes'
 import { mirrorVocabularyOf, type MirrorVocabulary } from '@/utils/labels/display'
+import { sameRef } from '@/utils/pipeline/item-ref'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId } from '@/utils/repos'
 
@@ -38,9 +39,9 @@ function splitRepo(repo: string): GitHubRepoRef {
   return slash === -1 ? { owner: repo, name: '' } : { owner: repo.slice(0, slash), name: repo.slice(slash + 1) }
 }
 
-function observedOf(read: ItemsByNumberFetch, number: number): ObservedItem | null {
-  if (!read.ok || read.unavailable.includes(number)) return null
-  const item = read.resolved.find((candidate) => candidate.number === number)
+function observedOf(read: ItemsByNumberFetch, ref: TicketRef): ObservedItem | null {
+  if (!read.ok || read.unavailable.some((missing) => sameRef(missing, ref))) return null
+  const item = read.resolved.find((candidate) => sameRef(candidate, ref))
   return item === undefined ? null : { labels: item.labels, assignees: item.assignees, readAt: read.fetchedAt }
 }
 
@@ -72,10 +73,9 @@ function readOwner(ctx: StateWriteContext, mc: MirrorContext): Promise<Ownership
 }
 
 function labelsCall(ctx: StateWriteContext, mc: MirrorContext, ref: TicketRef, action: string, diff: { readonly addNames: readonly string[]; readonly removeNames: readonly string[] }, assignees: { readonly add: readonly string[]; readonly remove: readonly string[] }, observed: ObservedItem): Promise<WriteOutcome> {
-  return applyLabels(ctx, {
+  const params = {
     repo: mc.repo,
     repoId: mc.repoId,
-    kind: ref.kind,
     number: ref.number,
     action,
     addNames: diff.addNames,
@@ -86,7 +86,8 @@ function labelsCall(ctx: StateWriteContext, mc: MirrorContext, ref: TicketRef, a
     repoRoot: mc.repoRoot,
     auditDir: mc.auditDir,
     writeId: mc.writeId,
-  })
+  }
+  return ref.kind === 'issue' ? ctx.tracker.mirrorIssue(params) : applyLabels(ctx, { ...params, kind: ref.kind })
 }
 
 /** One failure is kept per ticket: the first half that did not settle, cleared only when every half did. */
@@ -122,7 +123,7 @@ function mirrorHalf(ctx: StateWriteContext, mc: MirrorContext, ticket: Ticket, h
 
 /** Never changes the write's own outcome: a failure here is recorded on the ticket and retried by the poll. */
 async function mirrorCounterpart(ctx: StateWriteContext, mc: MirrorContext, ticket: Ticket, counterpart: TicketRef, action: string, known: ObservedItem | null): Promise<WriteOutcome[]> {
-  const observed = known ?? observedOf(await ctx.tracker.readItemsByNumber({ repo: splitRepo(mc.repo), numbers: [counterpart.number] }), counterpart.number)
+  const observed = known ?? observedOf(await ctx.tracker.readItemsByNumber({ repo: splitRepo(mc.repo), refs: [counterpart] }), counterpart)
   if (observed === null) return []
   const names = mirrorNamesOf(displayOf(ticket), mc.mirror.labels)
   const diff = mirrorDiff(names.desired, names.all, observed.labels)
@@ -150,13 +151,13 @@ async function attemptWrite(ctx: StateWriteContext, params: WriteEventParams, wr
   const stored = store.ticket(request.repoId, target)
   if (store.tickets(request.repoId) === null) return log(null, { kind: 'state-unsaved', message: UNSEEDED_MESSAGE })
   const other = stored === null ? undefined : halvesOf(stored).find((half) => half.number !== request.number)
-  const numbers = other === undefined ? [request.number] : [request.number, other.number]
+  const refs = other === undefined ? [target] : [target, other]
 
-  const read = await ctx.tracker.readItemsByNumber({ repo: splitRepo(request.repo), numbers })
+  const read = await ctx.tracker.readItemsByNumber({ repo: splitRepo(request.repo), refs })
   if (!read.ok) return log(null, { kind: 'verify-failed', message: read.message })
-  const item = read.resolved.find((candidate) => candidate.number === request.number)
+  const item = read.resolved.find((candidate) => sameRef(candidate, target))
   seen.head = item?.headRefOid ?? null
-  const githubSide = observedOf(read, request.number)
+  const githubSide = observedOf(read, target)
   if (item === undefined || githubSide === null) return log(null, { kind: 'item-unavailable' })
 
   const assignees = evaluate({ presentNames: [], absentNames: [], assignees: request.assignees }, githubSide)
@@ -177,7 +178,7 @@ async function attemptWrite(ctx: StateWriteContext, params: WriteEventParams, wr
 
   const outcome = await mirrorHalf(ctx, mc, moved.ticket, target, request.action, githubSide, { add: request.addAssignees, remove: request.removeAssignees })
   const counterpart = halvesOf(moved.ticket).find((half) => half.number !== request.number)
-  const outcomes = counterpart === undefined ? [outcome] : [outcome, ...(await mirrorCounterpart(ctx, mc, moved.ticket, counterpart, request.action, observedOf(read, counterpart.number)))]
+  const outcomes = counterpart === undefined ? [outcome] : [outcome, ...(await mirrorCounterpart(ctx, mc, moved.ticket, counterpart, request.action, observedOf(read, counterpart)))]
   await recordOutcomes(ctx, mc, target, outcomes)
   return settled(outcome) ? outcome : { kind: 'mirror-failed', mirror: outcome }
 }
@@ -204,8 +205,8 @@ export async function mirrorItem(ctx: StateWriteContext, params: MirrorItemParam
 
   const outcomes: WriteOutcome[] = []
   for (const half of halvesOf(ticket)) {
-    const read = await ctx.tracker.readItemsByNumber({ repo: splitRepo(mc.repo), numbers: [half.number] })
-    const observed = observedOf(read, half.number)
+    const read = await ctx.tracker.readItemsByNumber({ repo: splitRepo(mc.repo), refs: [half] })
+    const observed = observedOf(read, half)
     if (!read.ok || observed === null) {
       const outcome: WriteOutcome = read.ok ? { kind: 'item-unavailable' } : { kind: 'verify-failed', message: read.message }
       outcomes.push(await audit(ctx, mc, half, action, ownership.kind, null, null, outcome))

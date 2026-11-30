@@ -8,6 +8,7 @@ import type { TickActionable } from '@/types/tick'
 import type { StageWorktreeTarget } from '@/types/workspace'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import { reviewDispatchFacts } from '@/utils/pipeline/gates'
+import { refKey } from '@/utils/pipeline/item-ref'
 import type { ReviewDispatchFacts } from '@/utils/pipeline/gates'
 import { KIND_PROMPT_NAMES, STAGE_PROMPT_NAMES } from '@/utils/stage/prompt'
 import { itemKey } from '@/utils/tickets/key'
@@ -56,8 +57,8 @@ export function targetOf(kind: PipelineItemKind, resolved: ResolvedItem | undefi
 export interface LaunchPass {
   readonly entry: ReadyEntry
   readonly survivors: readonly TickActionable[]
-  readonly resolvedByNumber: ReadonlyMap<number, ResolvedItem>
-  readonly unavailable: readonly number[]
+  readonly resolvedByRef: ReadonlyMap<string, ResolvedItem>
+  readonly unavailable: ReadonlySet<string>
   readonly state: RepoDispatcherState
   readonly owner: DispatchOwner
   readonly runState: RunState
@@ -125,7 +126,7 @@ export async function budgetGated(ctx: DispatchContext, pass: LaunchPass): Promi
 
 /** Launches each gated candidate in turn and returns how many had to wait for a slot. The caller serializes it, so two repositories never race for the same free slot. */
 export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated: readonly TickActionable[], isStopped: () => boolean): Promise<number> {
-  const { entry, resolvedByNumber, viewer } = pass
+  const { entry, resolvedByRef, viewer } = pass
   const { hostedStore, stageLauncher } = ctx.live
   const { ticketPrefix } = entry.config
   const index = ticketIndex(pass.items, ticketPrefix)
@@ -149,13 +150,14 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
         await recordFailure(ctx, entry, candidate, message)
         continue
       }
-      review = reviewDispatchFacts({ priorReviews: candidate.cycle.count, author: resolvedByNumber.get(candidate.number)?.author ?? null, viewer })
+      review = reviewDispatchFacts({ priorReviews: candidate.cycle.count, author: resolvedByRef.get(refKey(candidate))?.author ?? null, viewer })
     }
     let stackBase: string | null = null
     if (candidate.agent === 'impl') {
       const base = candidate.stackedOn === null ? null : ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number: candidate.stackedOn })
       const basePr = base?.pr?.number
-      const stacked = stackBaseOf({ number: candidate.number, ticket: { stackedOn: candidate.stackedOn }, base, resolved: basePr === undefined ? undefined : resolvedByNumber.get(basePr), unavailable: basePr !== undefined && pass.unavailable.includes(basePr), integration: entry.config.branches.integration })
+      const baseKey = basePr === undefined ? null : refKey({ kind: 'pull-request', number: basePr })
+      const stacked = stackBaseOf({ number: candidate.number, ticket: { stackedOn: candidate.stackedOn }, base, resolved: baseKey === null ? undefined : resolvedByRef.get(baseKey), unavailable: baseKey !== null && pass.unavailable.has(baseKey), integration: entry.config.branches.integration })
       if (stacked.kind === 'missing') {
         await launchFailed(ctx, entry, candidate, 'stack-base', stacked.message, false)
         continue
@@ -164,7 +166,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
     }
     const refreshed = candidate.stage === 'refresh' ? ctx.stores.pipelineState.ticket(entry.id, { kind: 'pull-request', number: candidate.number }) : null
     const stackUpstream = refreshed?.stackDropOid ?? refreshed?.stackBaseOid ?? null
-    const claimed = await claim(ctx, entry, candidate, resolvedByNumber.get(candidate.number))
+    const claimed = await claim(ctx, entry, candidate, resolvedByRef.get(refKey(candidate)))
     if (!claimed) continue
     try {
       const result = await stageLauncher.launch({
@@ -177,7 +179,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
         model: entry.config.models[candidate.agent],
         prompt: promptFor(candidate, ticketPrefix),
         title: ticketLabelFor(index, ticketPrefix, candidate.number, candidate.kind),
-        target: targetOf(candidate.kind, resolvedByNumber.get(candidate.number)),
+        target: targetOf(candidate.kind, resolvedByRef.get(refKey(candidate))),
         review,
         stackBase,
         stackUpstream,

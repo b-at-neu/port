@@ -11,7 +11,7 @@ const bottom = ticketAt('review', queuedAt(), { repo, ticket: 1, pr: { number: 1
 const middle = ticketAt('review', queuedAt(), { repo, ticket: 2, pr: { number: 102, approvedAt: null }, stackedOn: 1 })
 const top = ticketAt('review', queuedAt(), { repo, ticket: 3, pr: { number: 103, approvedAt: null }, stackedOn: 2, stackBaseOid: 'mid-tip' })
 const topRef = { kind: 'pull-request', number: 103 } as const
-const closed = { closed: [102], merged: [], closedPulls: [{ number: 102, baseRefName: '1-bottom', headRefOid: 'mid-tip' }] }
+const closed = { closed: [{ kind: 'pull-request' as const, number: 102 }], merged: [], closedPulls: [{ number: 102, baseRefName: '1-bottom', headRefOid: 'mid-tip' }] }
 const audit = '/tmp/port-scenario-audit'
 const items = [101, 102, 103].map((number) => ({ number, kind: 'pull-request' as const }))
 

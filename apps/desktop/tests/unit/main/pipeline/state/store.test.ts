@@ -250,8 +250,43 @@ describe('createPipelineStateStore — mirror failures and pruning', () => {
   it('prunes closed tickets and tracks the rest', async () => {
     const { store } = rig()
     await store.seed(REPO, repositoryState([reconciledItem({ number: 1, ticket: ticketOf({ ticket: 1 }) }), reconciledItem({ number: 2, ticket: ticketOf({ ticket: 2 }) })]))
-    await store.prune(REPO, [1])
+    await store.prune(REPO, [{ kind: 'issue', number: 1 }])
     expect(store.tracked(REPO)?.map((ref) => ref.number)).toEqual([2])
+  })
+
+  describe('ref-keyed pruning', () => {
+    const seeded = async (...tickets: ReturnType<typeof ticketOf>[]) => {
+      const { store } = rig()
+      await store.seed(REPO, repositoryState(tickets.map((ticket) => reconciledItem({ number: ticket.ticket, ticket }))))
+      return store
+    }
+    const ticketNumbers = (store: Awaited<ReturnType<typeof seeded>>) => store.allTickets().map((ticket) => ticket.ticket)
+
+    it('drops a ticket with no pull request when its issue closes', async () => {
+      const store = await seeded(ticketOf({ ticket: 5 }))
+      await store.prune(REPO, [{ kind: 'issue', number: 5 }])
+      expect(ticketNumbers(store)).toEqual([])
+    })
+
+    it('keeps a ticket with a pull request when only its issue closes', async () => {
+      const store = await seeded(ticketOf({ ticket: 5, pr: { number: 9, approvedAt: null } }))
+      await store.prune(REPO, [{ kind: 'issue', number: 5 }])
+      expect(ticketNumbers(store)).toEqual([5])
+      await store.prune(REPO, [{ kind: 'pull-request', number: 9 }])
+      expect(ticketNumbers(store)).toEqual([])
+    })
+
+    it('does not drop an issue-only ticket for a closed pull request of the same number', async () => {
+      const store = await seeded(ticketOf({ ticket: 5 }))
+      await store.prune(REPO, [{ kind: 'pull-request', number: 5 }])
+      expect(ticketNumbers(store)).toEqual([5])
+    })
+
+    it('keeps a ticket with an open run', async () => {
+      const store = await seeded(ticketOf({ ticket: 5, runs: [runOf()] }))
+      await store.prune(REPO, [{ kind: 'issue', number: 5 }])
+      expect(ticketNumbers(store)).toEqual([5])
+    })
   })
 
   it('views and tracks nothing for a repository it was never seeded with', async () => {

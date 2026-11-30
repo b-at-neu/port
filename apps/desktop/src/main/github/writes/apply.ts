@@ -5,8 +5,9 @@ import { hostFs } from '@/main/platform'
 import type { GhResult } from '@/types/platform'
 import { pathOps } from '@/main/platform/paths'
 import { removeFile, writeTextFile } from '@/main/platform/files'
-import type { Tracker } from '@/main/github/tracker'
+import type { Tracker } from '@/types/tracker'
 import type { GitHubWriteContext } from '@/main/github/context'
+import { sameRef } from '@/utils/pipeline/item-ref'
 
 import type { GitHubRepoRef } from '@/types/github'
 import type { AssertEqual } from '@/types/assert-type'
@@ -96,8 +97,9 @@ export async function applyLabels(ctx: GitHubWriteContext & { readonly tracker: 
   const auditWithCall: AuditContext = { ...audit, call: argv }
 
   if (!result.ok) {
-    const reread = await ctx.tracker.readItemsByNumber({ repo: splitRepo(params.repo), numbers: [params.number] })
-    const rereadItem = reread.ok ? reread.resolved.find((item) => item.number === params.number) : undefined
+    const target = { kind: params.kind, number: params.number }
+    const reread = await ctx.tracker.readItemsByNumber({ repo: splitRepo(params.repo), refs: [target] })
+    const rereadItem = reread.ok ? reread.resolved.find((item) => sameRef(item, target)) : undefined
     const rereadObserved: ObservedItem | null = rereadItem ? { labels: rereadItem.labels, assignees: rereadItem.assignees, readAt: reread.fetchedAt } : null
     const outcome: WriteOutcome = { kind: 'write-failed', classification: result.kind, stderr: describeGhFailure(result), reread: rereadObserved }
     await recordLabelAudit(auditDir, auditWithCall, outcome, now)

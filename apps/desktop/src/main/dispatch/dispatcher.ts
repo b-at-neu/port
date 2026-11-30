@@ -8,6 +8,8 @@ import type { SessionKey } from '@/types/hosting'
 import type { StagePlanFile } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
 import type { EndedStage } from '@/types/tick'
+import type { ItemRef } from '@/types/tracker'
+import { refKey } from '@/utils/pipeline/item-ref'
 import type { RepoId } from '@/utils/repos'
 import { isReadyEntry } from '@/main/repos'
 import { readOwnership, takeOwnership } from '@/main/repos/ownership'
@@ -207,21 +209,23 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
         const pr = stackBasePr({ stackedOn: c.stackedOn }, base)
         return pr === null ? [] : [pr]
       })
-      const numbers = [...new Set([...candidates.map((c) => c.number), ...basePrs])]
-      const reread = await ctx.tracker.readItemsByNumber({ repo: { owner: entry.config.owner, name: entry.config.name }, numbers })
+      const refs = [...new Map([...candidates.map((c): ItemRef => ({ kind: c.kind, number: c.number })), ...basePrs.map((number): ItemRef => ({ kind: 'pull-request', number }))].map((ref) => [refKey(ref), ref] as const)).values()]
+      const reread = await ctx.tracker.readItemsByNumber({ repo: { owner: entry.config.owner, name: entry.config.name }, refs })
       if (!reread.ok) return // a failed re-read dispatches nothing this pass
 
-      const resolvedByNumber = new Map(reread.resolved.map((r) => [r.number, r] as const))
+      const resolvedByRef = new Map(reread.resolved.map((r) => [refKey(r), r] as const))
+      const unavailable: ReadonlySet<string> = new Set(reread.unavailable.map(refKey))
       const survivors = candidates.filter((c) => {
-        const resolved = resolvedByNumber.get(c.number)
-        return resolved !== undefined && !reread.unavailable.includes(c.number) && survived(resolved, c, viewer, ctx.stores.pipelineState.ticket(entry.id, { kind: c.kind, number: c.number }))
+        const key = refKey({ kind: c.kind, number: c.number })
+        const resolved = resolvedByRef.get(key)
+        return resolved !== undefined && !unavailable.has(key) && survived(resolved, c, viewer, ctx.stores.pipelineState.ticket(entry.id, { kind: c.kind, number: c.number }))
       })
       if (survivors.length === 0) {
         report(entry.id, owner, activeOrIdle(records), runState)
         return
       }
 
-      const pass = { entry, survivors, resolvedByNumber, unavailable: reread.unavailable, state, owner, runState, viewer, items: snapshotRepoState(entry.id)?.items ?? [] }
+      const pass = { entry, survivors, resolvedByRef, unavailable, state, owner, runState, viewer, items: snapshotRepoState(entry.id)?.items ?? [] }
       const gated = entry.config.commands.budget !== null ? await budgetGated(ctx, pass) : survivors
       if (gated.length === 0) {
         report(entry.id, owner, activeOrIdle(recordsOf(entry.id)), runState)

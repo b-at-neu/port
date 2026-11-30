@@ -365,7 +365,7 @@ describe('reconcileRepository — orphans', () => {
   })
 
   it('an open unlabelled item and an unresolvable number each get their own reason', () => {
-    const state = orphansOf({ ok: true, resolved: [resolvedItem(500)], unavailable: [501], fetchedAt: FETCHED_AT })
+    const state = orphansOf({ ok: true, resolved: [resolvedItem(500)], unavailable: [{ kind: 'issue', number: 501 }], fetchedAt: FETCHED_AT })
     expect(state.orphans.map((o) => [o.number, o.reason])).toEqual([
       [501, 'number-not-found'],
       [500, 'item-open-unlabelled'],

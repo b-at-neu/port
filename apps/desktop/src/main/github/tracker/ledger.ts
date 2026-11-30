@@ -4,8 +4,7 @@ import { graphqlRequest } from '@/main/github/request'
 import { parseLedger } from '@/main/github/budget-ledger'
 import type { GitHubReadContext } from '@/main/github/context'
 import type { GraphQLErrorEntry } from '@/types/github'
-import type { LedgerRead } from '@/main/github/budget-ledger'
-import type { LedgerParams } from '@/main/github/tracker/types'
+import type { LedgerParams, LedgerRead } from '@/types/tracker'
 
 const LEDGER_HEADING = '## Pipeline Cost'
 

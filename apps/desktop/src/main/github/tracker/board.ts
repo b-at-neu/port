@@ -5,7 +5,7 @@ import { applyItemDetails, mapPipelineItems } from '@/main/github/map'
 import { asRecord, readDetailChunks, readTrackedChunks, selectTracked, sweepSurface } from '@/main/github/sweep'
 import { buildIssueDetailsQuery, buildIssueSweepQuery, buildTrackedIssuesQuery } from '@/main/github/tracker/query'
 import type { GraphQLErrorEntry, PipelineItem } from '@/types/github'
-import type { BoardIssuesFetch, BoardIssuesParams } from '@/main/github/tracker/types'
+import type { BoardIssuesFetch, BoardIssuesParams } from '@/types/tracker'
 import type { DisplayKey } from '@/utils/labels/display'
 import type { RepoLabels } from '@/utils/labels/vocabulary'
 

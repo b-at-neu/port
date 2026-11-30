@@ -11,7 +11,6 @@ import type { RepoId } from '@/utils/repos'
 import type { OwnershipSummary, WriteOutcome } from '@/types/writes'
 import { IMPLEMENTATION_PLAN_HEADING, sessionRequiredMarkerAt } from '@/main/pipeline/board/link'
 import { readyEntryOf, type OperatorContext, type StateWriteContext } from '@/main/pipeline/context'
-import { postComment } from '@/main/github/writes/apply'
 
 import { readOwnership, toOwnershipSummary } from '@/main/repos/ownership'
 import { UNSEEDED_MESSAGE } from '@/main/pipeline/state/labels'
@@ -94,7 +93,7 @@ export async function gateAnswer(ctx: OperatorContext, params: GateAnswerParams)
 
   let comment: WriteOutcome | null = null
   if (params.decision === 'request-changes' && !params.skipComment) {
-    comment = await postComment(ctx, {
+    comment = await ctx.tracker.postComment({
       request: {
         repoId: entry.id,
         repo: entry.config.repo,
