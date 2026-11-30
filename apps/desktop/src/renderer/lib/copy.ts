@@ -1,6 +1,5 @@
 export const UNDO_LABEL = 'Undo'
 
-export const SHOW_ALL_REPOSITORIES = 'Show all repositories'
 
 export const ALL_REPOSITORIES = 'All repositories'
 

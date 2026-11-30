@@ -19,8 +19,7 @@ interface BoardSection {
 }
 
 interface BoardSectionsParams {
-  // null means every repository.
-  readonly repo: RepoId | null
+  readonly repo: RepoId
 }
 
 const SECTION_NAMES: Readonly<Record<BoardSectionKey, string>> = {
@@ -48,7 +47,7 @@ function subGroupsOf(rows: readonly BoardItemRow[]): readonly BoardSubGroup[] {
 }
 
 export function boardSections(rows: readonly BoardItemRow[], params: BoardSectionsParams): readonly BoardSection[] {
-  const filtered = params.repo === null ? rows : rows.filter((row) => row.item.repoId === params.repo)
+  const filtered = rows.filter((row) => row.item.repoId === params.repo)
 
   const bySection = new Map<BoardSectionKey, BoardItemRow[]>([
     ['waiting-on-you', []],

@@ -1,9 +1,28 @@
 // The pure query-state → group-view projection for the Releases screen.
 import type { ReleaseGroupView, ReleaseQueryLike, ReleaseStatusResponse } from '@/types/release'
+import type { ReposListResponse } from '@/types/ipc'
+import { isReadyRepo } from '@/utils/repos'
 import type { RepoId } from '@/utils/repos'
 import { readFailureCopy } from '@/renderer/pages/releases/copy'
 
 export const WATCH_INTERVAL_MS = 60_000
+
+export type ReleasesBody =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'no-repos' }
+  | { readonly kind: 'unknown-repo'; readonly repoId: RepoId }
+  | { readonly kind: 'not-ready'; readonly label: string }
+  | { readonly kind: 'repo'; readonly repo: { readonly id: RepoId; readonly repo: string } }
+
+/** An unreadable repository list shows as no repositories, never as a repository that is missing. */
+export function releasesBody(reposData: ReposListResponse | undefined, scopedRepo: RepoId | null): ReleasesBody {
+  if (reposData === undefined) return { kind: 'loading' }
+  if (scopedRepo === null || !reposData.ok) return { kind: 'no-repos' }
+  const entry = reposData.repositories.find((candidate) => candidate.id === scopedRepo)
+  if (entry === undefined) return { kind: 'unknown-repo', repoId: scopedRepo }
+  if (!isReadyRepo(entry)) return { kind: 'not-ready', label: entry.displayName }
+  return { kind: 'repo', repo: { id: entry.id, repo: entry.config.repo } }
+}
 
 export function buildReleaseGroup(repoId: RepoId, repo: string, query: ReleaseQueryLike): ReleaseGroupView {
   if (query.data === undefined) {

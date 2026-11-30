@@ -239,9 +239,8 @@ export function hasDetail(item: NeedsYouItem): boolean {
   }
 }
 
-export function emptyStateOf(state: { readonly scoped: boolean; readonly dismissedCount: number; readonly dismissedShown: boolean }): 'show-dismissed' | 'scoped' | 'all' {
-  if (state.dismissedCount > 0 && !state.dismissedShown) return 'show-dismissed'
-  return state.scoped ? 'scoped' : 'all'
+export function emptyStateOf(state: { readonly dismissedCount: number; readonly dismissedShown: boolean }): 'show-dismissed' | 'nothing' {
+  return state.dismissedCount > 0 && !state.dismissedShown ? 'show-dismissed' : 'nothing'
 }
 
 /** The age in ms once the data is more than five minutes old, otherwise `null`. */

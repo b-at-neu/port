@@ -51,7 +51,7 @@ function row(overrides: { readonly repoId?: string; readonly number?: number; re
 const HELD: BlockedOn = { dependencies: null, session: null, comment: null }
 
 function columnOfRow(r: BoardItemRow): BoardColumnKey | undefined {
-  return boardColumns([r], [], { repo: null }).find((column) => column.cards.length > 0)?.key
+  return boardColumns([r], [], { repo: 'repo-a' as RepoId }).find((column) => column.cards.length > 0)?.key
 }
 
 const CASES: readonly (readonly [string, At, BoardColumnKey])[] = [
@@ -73,7 +73,7 @@ const CASES: readonly (readonly [string, At, BoardColumnKey])[] = [
 
 describe('boardColumns', () => {
   it('returns the six columns in order, even for no rows', () => {
-    const columns = boardColumns([], [], { repo: null })
+    const columns = boardColumns([], [], { repo: 'repo-a' as RepoId })
     expect(columns.map((c) => c.key)).toEqual(['queued', 'plan', 'implement', 'review', 'revise', 'needs-you'])
     expect(columns.map((c) => c.name)).toEqual(['Queued', 'Plan', 'Implement', 'Review', 'Revise', 'Needs you'])
     expect(columns.every((c) => c.cards.length === 0)).toBe(true)
@@ -94,7 +94,7 @@ describe('boardColumns', () => {
   it('puts an ungated row in Needs you, flagged, ahead of the others', () => {
     const gated = row({ at: { stage: 'merge', status: waiting('merge') }, number: 2 })
     const ungated = row({ at: { stage: 'review', status: queuedAt('new') }, number: 3 })
-    const needsYou = boardColumns([gated], [ungated], { repo: null }).find((c) => c.key === 'needs-you')
+    const needsYou = boardColumns([gated], [ungated], { repo: 'repo-a' as RepoId }).find((c) => c.key === 'needs-you')
     expect(needsYou?.cards.map((card) => [card.row.item.number, card.ungated])).toEqual([
       [3, true],
       [2, false],
@@ -104,7 +104,7 @@ describe('boardColumns', () => {
   it('shows every input row exactly once', () => {
     const rows = CASES.map(([, at], i) => row({ at, number: i + 1 }))
     const ungated = row({ at: { stage: 'implement', status: RUNNING }, number: 99 })
-    const numbers = boardColumns(rows, [ungated], { repo: null }).flatMap((c) => c.cards.map((card) => card.row.item.number))
+    const numbers = boardColumns(rows, [ungated], { repo: 'repo-a' as RepoId }).flatMap((c) => c.cards.map((card) => card.row.item.number))
     expect([...numbers].sort((a, b) => a - b)).toEqual([...rows.map((r) => r.item.number), 99].sort((a, b) => a - b))
   })
 
@@ -122,12 +122,12 @@ describe('boardColumns', () => {
       row({ at: { stage: 'review', status: queuedAt('new') }, number: 2 }),
       row({ at: { stage: 'review', status: RUNNING }, number: 3 }),
     ]
-    const review = boardColumns(rows, [], { repo: null }).find((c) => c.key === 'review')
+    const review = boardColumns(rows, [], { repo: 'repo-a' as RepoId }).find((c) => c.key === 'review')
     expect(review?.cards.map((card) => card.row.item.number)).toEqual([2, 1, 3])
   })
 
   it('gives each header a filled, non-pulsing tone, with Queued idle', () => {
-    const tones = boardColumns([], [], { repo: null }).map((c) => c.tone)
+    const tones = boardColumns([], [], { repo: 'repo-a' as RepoId }).map((c) => c.tone)
     expect(tones.map((t) => t.palette)).toEqual(['unstaged', 'plan', 'implement', 'review', 'revise', 'needs-you'])
     expect(tones.every((t) => t.fill === 'active' && !t.pulse)).toBe(true)
   })
