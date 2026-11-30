@@ -20,6 +20,7 @@ import { PhaseBar } from '@/renderer/components/phase-bar'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import { PhasePill } from '@/renderer/components/phase-pill'
 import { BlockedOnTag } from '@/renderer/components/blocked-on-tag'
+import { StackedOnTag } from '@/renderer/components/stacked-on-tag'
 import { HeldTag } from '@/renderer/components/held-tag'
 import type { useListSelection } from '@/renderer/app/list-selection'
 
@@ -62,6 +63,7 @@ export function TicketRow({ row, rowProps, operatorJoined = false }: TicketRowPr
       <PhasePill tone={phaseToneFor(row)} label={phaseLabelFor(row)} className="shrink-0" />
       {row.held !== null ? <HeldTag held={row.held} /> : null}
       {row.blockedOn !== null ? <BlockedOnTag blockedOn={row.blockedOn} /> : null}
+      {row.stack !== null ? <StackedOnTag stack={row.stack} /> : null}
       {isDispatchedRow(row) ? (
         <span title={DISPATCHED_TAG_TITLE} aria-label={DISPATCHED_TAG_TITLE} className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary">
           {DISPATCHED_TAG_LABEL}

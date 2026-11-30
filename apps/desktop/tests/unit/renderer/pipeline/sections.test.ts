@@ -53,6 +53,7 @@ function row(overrides: {
     viewer: null,
     autoApproving: overrides.autoApproving ?? false,
     blockedOn: overrides.blockedOn ?? null,
+    stack: null,
     held: null,
   }
 }

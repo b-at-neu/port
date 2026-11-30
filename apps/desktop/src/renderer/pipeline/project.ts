@@ -10,6 +10,7 @@ import { SOURCE_BASE_INTERVAL_MS, STALE_GRACE_MS } from '@/types/board'
 import type { BoardItemRow, BoardProjection, BoardRepositorySummary, BoardSnapshot, DisplayStatus, LiveStage, RepositoryHealth, RowHeld, SourceHealth, SourceKind } from '@/types/board'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import { blockedOnOf } from '@/renderer/pipeline/blocked-on'
+import { stackOf } from '@/renderer/pipeline/stack'
 import { readyRepositories } from '@/renderer/pipeline/repos'
 import type { ReadyRepositoryState } from '@/renderer/pipeline/repos'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
@@ -147,7 +148,8 @@ export function projectBoard(params: ProjectBoardParams): BoardProjection {
   const rows: BoardItemRow[] = []
   for (const repo of readyRepos) {
     const health = healthByRepo.get(repo.repoId)
-    for (const ticket of ticketIndex(repo.items, repo.ticketPrefix).tickets) {
+    const index = ticketIndex(repo.items, repo.ticketPrefix)
+    for (const ticket of index.tickets) {
       if (ticket.pullRequest === null && ticket.issue?.linkReason === 'counterpart-merged') continue
       if (repo.viewer !== null && !ticketAssignedTo(ticket, repo.viewer)) continue
       const item = ticket.primary
@@ -163,7 +165,9 @@ export function projectBoard(params: ProjectBoardParams): BoardProjection {
       else ds = displayStatus(item, health, repo.freshness, now)
       const autoApproving = autoApprovingKeys.has(`${repo.repoId}:${String(item.number)}`)
       const blockedOn = blockedOnOf({ ticket, blocked: view?.status.kind === 'blocked', sessions, repoId: repo.repoId })
-      rows.push({ item, ticket, displayStatus: ds, liveStage, actions, decisions, viewer: repo.viewer, autoApproving, blockedOn, held: rowHeldOf(reportByRepo.get(repo.repoId), ownerByRepo.get(repo.repoId), item) })
+      const stackedOn = item.ticket?.stackedOn ?? null
+      const stack = stackOf({ record: item.ticket, view, base: stackedOn === null ? undefined : index.byNumber.get(stackedOn), prefix: repo.ticketPrefix })
+      rows.push({ item, ticket, displayStatus: ds, liveStage, actions, decisions, viewer: repo.viewer, autoApproving, blockedOn, stack, held: rowHeldOf(reportByRepo.get(repo.repoId), ownerByRepo.get(repo.repoId), item) })
     }
   }
   rows.sort((a, b) => compareRows(a, b, displayNameOf))

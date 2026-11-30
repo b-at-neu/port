@@ -8,6 +8,7 @@ import { useItemAction } from '@/renderer/actions/item-action'
 import { isDispatchedRow, phaseLabelFor, phaseToneFor } from '@/renderer/pipeline/row-model'
 import { prSuffixOf } from '@/utils/tickets/ticket'
 import { BlockedOnTag } from '@/renderer/components/blocked-on-tag'
+import { StackedOnTag } from '@/renderer/components/stacked-on-tag'
 import { HeldTag } from '@/renderer/components/held-tag'
 import { NextActionLink } from '@/renderer/components/next-action-link'
 import { PhasePill } from '@/renderer/components/phase-pill'
@@ -105,6 +106,7 @@ export function TicketCard({ row, ungated, rowProps }: TicketCardProps) {
           </span>
         ) : null}
         {row.blockedOn !== null ? <BlockedOnTag blockedOn={row.blockedOn} /> : null}
+        {row.stack !== null ? <StackedOnTag stack={row.stack} /> : null}
         <span className="flex-1" />
         {ungated ? <AddGateAction row={row} /> : <NextActionLink row={row} />}
       </div>

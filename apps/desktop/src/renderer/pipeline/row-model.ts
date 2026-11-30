@@ -11,6 +11,7 @@ import type { PhaseTone } from '@/types/components'
 import { phaseTone } from '@/renderer/pipeline/phase-model'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import { agentStageName, needsYouKindOf, stageNameOf } from '@/utils/pipeline/stages'
+import { mergeFirstLabel } from '@/renderer/pipeline/stack-copy'
 import type { ItemActionState, StageLinkTarget } from '@/types/board'
 import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISION_BUTTON_LABELS, decisionRefusalNote, OPEN_PR_LABEL, REVIEW_PLAN_LABEL, STATUS_WORDS } from '@/renderer/pipeline/copy'
 
@@ -35,6 +36,7 @@ export function phaseLabelFor(row: BoardItemRow): string {
   const status = row.displayStatus.status
   if (status === 'interrupted' || status === 'stalled') return STATUS_WORDS[status]
   if (row.autoApproving) return AUTO_APPROVING_PHASE_LABEL
+  if (row.stack !== null && row.stack.mergeOrder !== null) return mergeFirstLabel(row.stack)
   if (row.liveStage !== null && isDispatchedRow(row)) return agentStageName(row.liveStage.agent)
   return stageNameOf(ticketViewOfItem(row.item))
 }
@@ -127,7 +129,7 @@ export function nextActionFor(row: BoardItemRow): NextAction | null {
   if (row.item.kind === 'issue' && kind === 'plan-review' && !row.autoApproving) {
     return { kind: 'review-plan', label: REVIEW_PLAN_LABEL }
   }
-  if (kind === 'ready-to-merge') {
+  if (kind === 'ready-to-merge' && (row.stack === null || row.stack.mergeOrder === null)) {
     return { kind: 'open-pr', label: OPEN_PR_LABEL, url: row.item.url }
   }
   for (const decision of OPERATOR_DECISIONS) {
