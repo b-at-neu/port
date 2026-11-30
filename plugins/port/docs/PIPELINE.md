@@ -12,6 +12,7 @@ Agents and skills reference it as `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md`, whic
 | --- | --- |
 | `FORMATS.md` | Output formats — writing style, the implementation plan, reviews and revisions, approval withdrawn, rebase required, the pull request description, commit messages |
 | `STATE.md` | Pipeline state in the app — the store, the mirror, the seven labels, `labels`/`states`, `appOnly`, which label reads are allowed, the legacy terminal cockpit |
+| `LINEAR.md` | Linear tickets — configuration, the encrypted key, the states and labels port writes, the setup check, the automations advice, linking |
 | `RECOVERY.md` | Escalation, Liveness, the Rebase conflict protocol, Stopping and draining, the Recovery runbook, reading current state without the cockpit |
 
 ## Configuration
@@ -250,6 +251,10 @@ Canonical rules every stage agent follows. A Bash command matches the allowlist 
 <!-- standards-precedence:end -->
 
 - **When denied, stop — do not improvise.** A denied command returns a hook denial with a reason, not a prompt — the guard hook decided, not you. Do not retry or route around it: **emit `BLOCKED: <exact denied command + what you needed>`** so the cockpit surfaces it. Never spawn subagents.
+
+## Linear tickets
+
+The desktop app can take tickets from Linear instead of GitHub issues. The reference is in `LINEAR.md`. In a Linear repository `<key>` is `ENG-N`, the branch starts `<token>-` and a pull request body says `Closes <key>`; on GitHub they are `#N`, `N-` and `Closes #N`.
 
 ## Label lifecycle
 

@@ -8,7 +8,7 @@ A per-repository local record on one machine (the app's user data) of each ticke
 
 ## The mirror
 
-One-way, and written by the app after each store commit. It writes the whole set every time, so a hand edit is overwritten. A failed write is recorded, shown under Label problems and retried each poll. A merge writes `approved` on the pull request and on its ticket.
+One-way, and written by the app after each store commit. It writes the whole set every time, so a hand edit is overwritten. A failed write is recorded, shown under Label problems and retried each poll. A merge writes `approved` on the pull request and on its ticket. On a Linear repository the five states are workflow states and the two markers are Linear labels, as described in `LINEAR.md`.
 
 ## The seven labels
 

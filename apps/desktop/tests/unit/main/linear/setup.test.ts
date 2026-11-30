@@ -37,6 +37,59 @@ describe('evaluateSetup', () => {
     expect(result).toMatchObject({ kind: 'failed', problems: [{ message: 'No state called Revising on team ENG.' }] })
   })
 
+  const FAILURES = [
+    ['removed', 'state-missing', (states: typeof STATES, name: string) => states.filter((s) => s.name !== name)],
+    ['duplicated with a lower-case copy', 'state-duplicated', (states: typeof STATES, name: string) => [...states, state(name.toLowerCase())]],
+    ['moved to backlog', 'state-wrong-type', (states: typeof STATES, name: string) => states.map((s) => (s.name === name ? state(name, 'backlog') : s))],
+  ] as const
+
+  it.each(STATES.flatMap((s) => FAILURES.map(([failure, kind, mutate]) => [s.name, failure, kind, mutate] as const)))('fails %s when %s with %s', (name, _failure, kind, mutate) => {
+    const result = evaluateSetup(subject(), read(mutate(STATES, name)), [])
+    expect(result).toMatchObject({ kind: 'failed', problems: [{ kind, team: 'ENG', name }] })
+    expect(result.kind === 'failed' && result.problems).toHaveLength(1)
+    expect(result.kind === 'failed' && result.problems[0]?.message).toContain(name)
+  })
+
+  it.each(['triage', 'backlog', 'unstarted', 'completed', 'canceled'])('rejects a %s state', (type) => {
+    const result = evaluateSetup(subject(), read(STATES.map((s) => (s.name === 'Planning' ? state('Planning', type) : s))), [])
+    expect(result).toMatchObject({ kind: 'failed', problems: [{ kind: 'state-wrong-type', name: 'Planning', type }] })
+  })
+
+  it.each([
+    ['an exact-case duplicate', [state('Planning')], 2],
+    ['three copies', [state('Planning'), state('PLANNING')], 3],
+  ] as const)('counts %s', (_name, extra, count) => {
+    const result = evaluateSetup(subject(), read([...STATES, ...extra]), [])
+    expect(result).toMatchObject({ kind: 'failed', problems: [{ kind: 'state-duplicated', name: 'Planning', count }] })
+  })
+
+  it('passes with every state and label in upper case', () => {
+    const upper = STATES.map((s) => state(s.name.toUpperCase()))
+    expect(evaluateSetup(subject(), read(upper, [label('PORT'), label('NEEDS YOU')]), []).kind).toBe('passed')
+  })
+
+  describe.each(['Port', 'Needs you'])('the %s label', (name) => {
+    const others = (kept: ReturnType<typeof label>[]) => [...LABELS.filter((l) => l.name !== name), ...kept]
+
+    it.each([
+      ['missing', [], 'label-missing'],
+      ['only on another team', [label(name, 'team-2')], 'label-missing'],
+      ['only a group', [label(name, null, true)], 'label-is-group'],
+    ] as const)('fails when %s', (_case, kept, kind) => {
+      const result = evaluateSetup(subject(), read(STATES, others([...kept])), [])
+      expect(result).toMatchObject({ kind: 'failed', problems: [{ kind, team: 'ENG', name }] })
+      expect(result.kind === 'failed' && result.problems[0]?.message).toContain(name)
+    })
+
+    it.each([
+      ['on the team', [label(name, 'team-1')]],
+      ['in the workspace', [label(name, null)]],
+      ['as a group beside a non-group of the same name', [label(name, null, true), label(name, 'team-1')]],
+    ] as const)('passes %s', (_case, kept) => {
+      expect(evaluateSetup(subject(), read(STATES, others([...kept])), []).kind).toBe('passed')
+    })
+  })
+
   it('passes a workspace label', () => {
     expect(evaluateSetup(subject(), read(STATES, [label('Port'), label('Needs you', null)]), []).kind).toBe('passed')
   })
