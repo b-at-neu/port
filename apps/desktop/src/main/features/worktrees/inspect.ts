@@ -7,6 +7,8 @@ import type { ItemStateName } from '@/types/github'
 import type { WorktreeEntry } from '@/types/local'
 import type { CommandResult, GitRunner } from '@/types/platform'
 import type { InspectedCandidate, Inspection, ReadWorktreeReportParams, ReclaimerFailureKind } from '@/types/reclaimer'
+import type { ItemRef } from '@/types/tracker'
+import { refKey } from '@/utils/pipeline/item-ref'
 import { classifyCandidate, describeReason } from '@/main/features/worktrees/classify'
 import { findOrphanDirs } from '@/main/features/worktrees/orphans'
 
@@ -112,8 +114,8 @@ export async function inspectWorktrees(ctx: ReclaimContext, params: InspectParam
 
   const numbers = [...new Set(linked.flatMap(({ entry, isOutside }) => (isOutside || entry.correlation === null ? [] : [entry.correlation.number])))]
   const [owner = '', name = ''] = params.repo.split('/')
-  const stateRead = await ctx.tracker.readItemStates({ repo: { owner, name }, numbers })
-  const states: ReadonlyMap<number, ItemStateName | null> = stateRead.ok ? stateRead.states : new Map()
+  const stateRead = await ctx.tracker.readItemStates({ repo: { owner, name }, refs: numbers.map((number): ItemRef => ({ kind: 'issue', number })) })
+  const states: ReadonlyMap<number, ItemStateName | null> = stateRead.ok ? new Map(numbers.map((number) => [number, stateRead.states.get(refKey({ kind: 'issue', number })) ?? null] as const)) : new Map()
   const githubError = stateRead.ok ? null : stateRead.message
 
   const facts: Facts = { git, mainPath, integrationRef, states, unlock: params.unlock, forceDirty: params.forceDirty }

@@ -4,7 +4,9 @@ import { itemsOf } from '@/main/pipeline/state/mirror'
 import { RUN_STATES } from '@/types/dispatch'
 import type { DispatchEntry, MirrorFailure, PipelineStateFile, PipelineView, RepoRecord, TicketRef, TrackedRef } from '@/types/pipeline-state'
 import type { RepositoryState } from '@/types/state'
+import type { ItemRef } from '@/types/tracker'
 import type { WriteOutcome } from '@/types/writes'
+import { refKey } from '@/utils/pipeline/item-ref'
 import { ticketSchema, type Ticket } from '@/utils/pipeline/ticket'
 
 export const FILE_VERSION = 3
@@ -89,10 +91,11 @@ export function recordMirror(record: RepoRecord, ref: TicketRef, failure: Mirror
 }
 
 /** Drops a ticket whose pull request is closed, or whose issue is closed when it has none, which keeps the tracked list bounded. A ticket with an open or interrupted run stays, so a kept worktree is never orphaned. */
-export function prune(record: RepoRecord, closed: readonly number[]): RepoRecord {
+export function prune(record: RepoRecord, closed: readonly ItemRef[]): RepoRecord {
   if (closed.length === 0) return record
-  const gone = new Set(closed)
-  const tickets = Object.fromEntries(Object.entries(record.tickets).filter(([, ticket]) => !gone.has(ticket.pr?.number ?? ticket.ticket) || ticket.runs.some((run) => isOpen(run) || run.interruption !== null)))
+  const gone = new Set(closed.map(refKey))
+  const closingRef = (ticket: Ticket): ItemRef => (ticket.pr === null ? { kind: 'issue', number: ticket.ticket } : { kind: 'pull-request', number: ticket.pr.number })
+  const tickets = Object.fromEntries(Object.entries(record.tickets).filter(([, ticket]) => !gone.has(refKey(closingRef(ticket))) || ticket.runs.some((run) => isOpen(run) || run.interruption !== null)))
   return Object.keys(tickets).length === Object.keys(record.tickets).length ? record : { ...record, tickets }
 }
 

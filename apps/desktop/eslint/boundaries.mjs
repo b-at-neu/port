@@ -164,7 +164,7 @@ export const RESTRICTIONS = [
   {
     id: 'tracker-root',
     except: ['src/main/github/**', 'src/main/app/context.ts', 'src/main/worker/engine.ts'],
-    paths: [{ name: '@/main/github/tracker', importNames: ['createGithubTracker'], message: 'Only the composition roots build a tracker — take it from ctx.tracker.' }],
+    paths: [{ name: '@/main/github/tracker', message: 'Only the composition roots build a tracker — take it from ctx.tracker, and its types from @/types/tracker.' }],
   },
   {
     id: 'run-command',
@@ -173,8 +173,13 @@ export const RESTRICTIONS = [
   },
   {
     id: 'apply-labels',
-    except: ['src/main/pipeline/state/writer.ts', 'src/main/github/writes/**'],
+    except: ['src/main/pipeline/state/writer.ts', 'src/main/github/writes/**', 'src/main/github/tracker/index.ts'],
     paths: [{ name: '@/main/github/writes/apply', importNames: ['applyLabels'], message: 'Only the state writer applies labels, so no transition bypasses the store.' }],
+  },
+  {
+    id: 'post-comment',
+    except: ['src/main/github/**'],
+    paths: [{ name: '@/main/github/writes/apply', importNames: ['postComment', 'postIssueBody'], message: 'Comments and the plan body go through ctx.tracker.' }],
   },
   {
     id: 'fetch',
@@ -332,6 +337,7 @@ export const LAYER_CASES = [
   { file: 'src/main/repos/x.ts', spec: '@/main/platform/paths', allowed: true },
   { file: 'src/main/linear/x.ts', spec: '@/main/platform/paths', allowed: true },
   { file: 'src/main/linear/x.ts', spec: '@/main/github/x', allowed: false },
+  { file: 'src/main/linear/x.ts', spec: '@/types/tracker', allowed: true },
   { file: 'src/main/features/x.ts', spec: '@/main/linear/client', allowed: true },
   { file: 'src/main/pipeline/x.ts', spec: '@/main/linear/client', allowed: false },
   { file: 'src/main/pipeline/x.ts', spec: '@/main/github/tracker', allowed: true },

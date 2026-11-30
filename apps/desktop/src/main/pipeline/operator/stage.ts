@@ -10,7 +10,9 @@ import type { StageSnapshot } from '@/types/dispatch'
 import type { IncidentIntent } from '@/types/incidents'
 import type { EventWriteRequest, WriteOutcome } from '@/types/writes'
 import { stateMoved } from '@/types/writes'
+import type { ItemRef } from '@/types/tracker'
 import { mirrorVocabularyOf } from '@/utils/labels/display'
+import { refKey, sameRef } from '@/utils/pipeline/item-ref'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import type { StateWriteContext } from '@/main/pipeline/context'
 import { writeEvent } from '@/main/pipeline/state/writer'
@@ -110,14 +112,16 @@ export async function applyStageTransition(ctx: StateWriteContext, params: Apply
   const handback = event.kind === 'outcome' || event.kind === 'adopt' ? event.handback : null
   const prNumber = mode === 'impl' && handback?.token === 'pr-opened' ? pullRequestNumberOf(handback.arg) : null
 
-  const numbers = prNumber === null ? [record.number] : [record.number, prNumber]
-  const fetched = await ctx.tracker.readItemsByNumber({ repo: { owner: entry.config.owner, name: entry.config.name }, numbers })
+  const recordRef: ItemRef = { kind: record.kind, number: record.number }
+  const prRef: ItemRef | null = prNumber === null ? null : { kind: 'pull-request', number: prNumber }
+  const refs = prRef === null ? [recordRef] : [recordRef, prRef]
+  const fetched = await ctx.tracker.readItemsByNumber({ repo: { owner: entry.config.owner, name: entry.config.name }, refs })
   if (!fetched.ok) return refused('write-failed', true, fetched.message)
-  const itemsByNumber = new Map(fetched.resolved.filter((r) => !fetched.unavailable.includes(r.number)).map((r) => [r.number, r] as const))
-  const resolved = itemsByNumber.get(record.number)
+  const itemsByRef = new Map(fetched.resolved.filter((r) => !fetched.unavailable.some((missing) => sameRef(missing, r))).map((r) => [refKey(r), r] as const))
+  const resolved = itemsByRef.get(refKey(recordRef))
   if (resolved === undefined) return refused('write-failed', true, 'the item could not be read')
 
-  if (prNumber !== null && !isOpenPullRequestOn(itemsByNumber.get(prNumber), record.number)) return refused('pr-unverified', false)
+  if (prRef !== null && !isOpenPullRequestOn(itemsByRef.get(refKey(prRef)), record.number)) return refused('pr-unverified', false)
 
   const ticketEvent = ticketEventOf(event, mode)
   if (ticketEvent === null) return { kind: 'applied' }

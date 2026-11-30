@@ -1,6 +1,7 @@
 import type { AgentRecord, SessionRecord } from '@/types/sessions'
 import type { ClosedPull, PipelineFetch, ItemsByNumberFetch } from '@/types/github'
 import type { WorktreesRead } from '@/types/local'
+import type { ItemRef } from '@/types/tracker'
 import type { BoardSnapshot, SourceKind } from '@/types/board'
 
 // Renderer-safe reconciled shapes for the unified state model. No import here may reach a Node builtin — only `main/pipeline/board/` joins the four adapters. A condition a human or the environment could cause is a value, never a throw.
@@ -227,7 +228,7 @@ export interface RefreshOutcome {
   /** GitHub-only — the window this attempt read, so `schedule.ts`'s `deferredUntil` can defer even a successful-but-low-headroom read. */
   readonly rateLimit?: RateLimitInfo | null
   /** GitHub-only — tracked items the read found closed, merged or gone. */
-  readonly closed?: readonly number[]
+  readonly closed?: readonly ItemRef[]
   /** GitHub-only — the pull requests among the tracked items that merged. */
   readonly merged?: readonly number[]
   /** GitHub-only — the pull requests among the tracked items that closed unmerged. */

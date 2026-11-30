@@ -1,4 +1,5 @@
 import type { GitHubHttpResult } from '@/types/platform'
+import type { ItemRef } from '@/types/tracker'
 
 // Renderer-safe result and item shapes for the GitHub adapter. No import here may reach a Node builtin — only `main/github/` spawns `gh`.
 import type { DisplayKey } from '@/utils/labels/display'
@@ -178,11 +179,6 @@ export interface RateLimitInfo {
   readonly limit: number
 }
 
-export interface ItemRef {
-  readonly kind: PipelineItemKind
-  readonly number: number
-}
-
 /** Every failure kind these fetches can report — hand-maintained, pinned against the real platform-layer type so a new kind there breaks `pnpm typecheck` here rather than landing in `unknown`. */
 export type PipelineFailureKind =
   | 'not-found'
@@ -214,7 +210,7 @@ export type PipelineFetch =
       readonly ok: true
       readonly items: readonly PipelineItem[]
       /** Tracked items the read found closed, merged or gone — empty on the label path. */
-      readonly closed: readonly number[]
+      readonly closed: readonly ItemRef[]
       /** The pull requests among `closed` that merged — empty on the label path. */
       readonly merged: readonly number[]
       /** The pull requests among `closed` that closed unmerged — empty on the label path. */
@@ -291,7 +287,8 @@ export type ItemsByNumberFetch =
   | {
       readonly ok: true
       readonly resolved: readonly ResolvedItem[]
-      readonly unavailable: readonly number[]
+      /** The requested refs that resolved to nothing, echoed as the caller asked for them. */
+      readonly unavailable: readonly ItemRef[]
       readonly fetchedAt: string
     }
   | {
@@ -349,15 +346,10 @@ export type GatePreflightFetch =
 
 export type ItemStateName = 'OPEN' | 'CLOSED' | 'MERGED'
 
-/** A `null` state is an alias that errored, was not found, or carried no state — never read as done. */
+/** A `null` state is an alias that errored, was not found, or carried no state — never read as done. `states` is keyed by `refKey` of the requested ref. */
 export type ItemStatesRead =
-  | { readonly ok: true; readonly states: ReadonlyMap<number, ItemStateName | null> }
+  | { readonly ok: true; readonly states: ReadonlyMap<string, ItemStateName | null> }
   | { readonly ok: false; readonly kind: PipelineFailureKind; readonly message: string }
-
-export interface FetchItemsByNumberParams {
-  readonly repo: GitHubRepoRef
-  readonly numbers: readonly number[]
-}
 
 export interface AliasInfo {
   readonly surface: PipelineItemKind

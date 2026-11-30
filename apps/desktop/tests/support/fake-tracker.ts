@@ -1,5 +1,6 @@
 // A scripted tracker for tests that decide on what an issue read returns, and a real tracker over a fake transport for tests that script the wire.
-import { createGithubTracker, type Tracker } from '@/main/github/tracker'
+import { createGithubTracker } from '@/main/github/tracker'
+import type { Tracker } from '@/types/tracker'
 import type { GitHubTransport } from '@/types/platform'
 import { createFakePlatform } from './fake-platform'
 

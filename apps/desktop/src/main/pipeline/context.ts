@@ -1,6 +1,6 @@
 // The narrow ctx picks pipeline modules take; a full AppContext satisfies each one structurally.
 import type { GitHubReadContext, GitHubWriteContext, TrackerContext } from '@/main/github/context'
-import type { Tracker } from '@/main/github/tracker'
+import type { Tracker } from '@/types/tracker'
 import type { Platform } from '@/main/platform'
 import { isReadyEntry, type Repos } from '@/main/repos'
 import type { ReadyEntry } from '@/types/actions'

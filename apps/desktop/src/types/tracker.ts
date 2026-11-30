@@ -1,12 +1,28 @@
 import type { BacklogDetailResponse, BacklogResponse } from '@/types/backlog'
-import type { LedgerRead } from '@/main/github/budget-ledger'
-import type { BoardHalf, BoardHalfFailure, ClaimPreflightFetch, FetchItemsByNumberParams, GatePreflightFetch, GitHubRepoRef, ItemsByNumberFetch, ItemStatesRead } from '@/types/github'
+import type { BoardHalf, BoardHalfFailure, ClaimPreflightFetch, GatePreflightFetch, GitHubRepoRef, ItemsByNumberFetch, ItemStatesRead, PipelineItemKind } from '@/types/github'
 import type { TrackedRef } from '@/types/pipeline-state'
 import type { GithubPrecheckOutcome } from '@/types/state'
-import type { PostCommentParams, WriteOutcome } from '@/types/writes'
+import type { ApplyLabelsParams, PostCommentParams, WriteOutcome } from '@/types/writes'
 import type { DisplayVocabulary } from '@/utils/labels/display'
 import type { RepoLabels } from '@/utils/labels/vocabulary'
 import type { RepoId } from '@/utils/repos'
+
+/** An issue or pull request by kind and number. */
+export interface ItemRef {
+  readonly kind: PipelineItemKind
+  readonly number: number
+}
+
+/** One line of a ticket's `## Pipeline Cost` comment. */
+export interface LedgerRow {
+  readonly stage: string
+  readonly model: string
+  readonly startedAt: string
+  readonly seconds: number
+  readonly outcome: string
+}
+
+export type LedgerRead = { readonly ok: true; readonly rows: readonly LedgerRow[]; readonly seconds: number; readonly ref: number | null } | { readonly ok: false; readonly why: string }
 
 export interface BoardIssuesParams {
   readonly repo: GitHubRepoRef
@@ -23,9 +39,9 @@ export interface ItemNumberParams {
   readonly number: number
 }
 
-export interface ItemStatesParams {
+export interface ItemRefsParams {
   readonly repo: GitHubRepoRef
-  readonly numbers: readonly number[]
+  readonly refs: readonly ItemRef[]
 }
 
 export interface BacklogListParams {
@@ -45,11 +61,17 @@ export interface TrackerPrecheckParams {
   readonly repo: GitHubRepoRef
 }
 
-/** The vendor-neutral issue tracker. Params carry no transport: an implementation binds its own context when it is built. The by-number reads and both preflights may resolve a pull request, because GitHub gives issues and pull requests one number space. */
+export type MirrorIssueParams = Omit<ApplyLabelsParams, 'kind'>
+
+/**
+ * The vendor-neutral issue tracker. Params carry no transport: an implementation binds its own context when it is built.
+ * On a vendor whose issues and pull requests share one number space, a by-number read may resolve a ref to the other kind, and `resolved[].kind` is always the item's own; a vendor without one resolves only refs of its own kind.
+ * `postComment` accepts both kinds, `mirrorIssue` only issues.
+ */
 export interface Tracker {
   readonly readBoardIssues: (params: BoardIssuesParams) => Promise<BoardIssuesFetch>
-  readonly readItemsByNumber: (params: FetchItemsByNumberParams) => Promise<ItemsByNumberFetch>
-  readonly readItemStates: (params: ItemStatesParams) => Promise<ItemStatesRead>
+  readonly readItemsByNumber: (params: ItemRefsParams) => Promise<ItemsByNumberFetch>
+  readonly readItemStates: (params: ItemRefsParams) => Promise<ItemStatesRead>
   readonly readClaimPreflight: (params: ItemNumberParams) => Promise<ClaimPreflightFetch>
   readonly readGatePreflight: (params: ItemNumberParams) => Promise<GatePreflightFetch>
   readonly listBacklog: (params: BacklogListParams) => Promise<BacklogResponse>
@@ -58,4 +80,6 @@ export interface Tracker {
   readonly precheck: (params: TrackerPrecheckParams) => Promise<GithubPrecheckOutcome>
   readonly forget: (repoId: RepoId) => void
   readonly postPlanBody: (params: PostCommentParams) => Promise<WriteOutcome>
+  readonly postComment: (params: PostCommentParams) => Promise<WriteOutcome>
+  readonly mirrorIssue: (params: MirrorIssueParams) => Promise<WriteOutcome>
 }

@@ -4,7 +4,6 @@ import type { ApplyItemDecisionParams, ItemDecisionResult, RebaseDecision, Rebas
 import { ticketViewOf } from '@/utils/pipeline/stages'
 import type { ReconciledItem } from '@/types/state'
 import type { WriteOutcome } from '@/types/writes'
-import { postComment } from '@/main/github/writes/apply'
 import type { StateWriteContext } from '@/main/pipeline/context'
 import { findRepoState, liveTicketOf, movedResult, viewMatches, writeMove } from '@/main/pipeline/operator/apply'
 
@@ -63,7 +62,7 @@ export async function applyItemDecision(ctx: StateWriteContext, params: ApplyIte
   if (!request.skipComment) {
     const body = commentBody(request, item, decisions, picks, headRefOid)
     if (body !== null) {
-      comment = await postComment(ctx, {
+      comment = await ctx.tracker.postComment({
         request: { repoId: entry.id, repo: entry.config.repo, kind: item.kind, number: request.number, body, action: request.decision, scratchDir },
         repoRoot: entry.path,
         auditDir,

@@ -4,6 +4,7 @@ import type { RepoId } from '@/utils/repos'
 import type { PipelineItemKind } from '@/types/github'
 import type { RepositoryState } from '@/types/state'
 import type { RunState } from '@/types/dispatch'
+import type { ItemRef } from '@/types/tracker'
 import type { FileResult } from '@/types/platform'
 import type { RunChange, TicketEvent } from '@/types/stage-labels'
 import type { WriteOutcome } from '@/types/writes'
@@ -109,7 +110,7 @@ export interface PipelineStateStore {
   /** Every ticket the repository holds, `null` while it is unseeded. */
   readonly tickets: (repoId: RepoId) => readonly Ticket[] | null
   readonly seed: (repoId: RepoId, state: Extract<RepositoryState, { readonly ok: true }>) => Promise<void>
-  readonly prune: (repoId: RepoId, closed: readonly number[]) => Promise<void>
+  readonly prune: (repoId: RepoId, closed: readonly ItemRef[]) => Promise<void>
   readonly recordMirror: (repoId: RepoId, ref: TicketRef, failure: MirrorFailure | null) => Promise<void>
   /** Runs the table on the ticket `ref` names and persists the result; `expectedRev` `null` skips the concurrency check. */
   readonly apply: (repoId: RepoId, ref: TicketRef, event: TicketEvent, expectedRev: number | null) => Promise<StoreApplyResult>

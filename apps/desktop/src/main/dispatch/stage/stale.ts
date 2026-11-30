@@ -5,6 +5,8 @@ import type { DispatchRecord, RepoDispatchStatus } from '@/types/dispatch'
 import type { ItemsByNumberFetch } from '@/types/github'
 import type { RepositoryState } from '@/types/state'
 import type { InterruptedStage } from '@/types/stage'
+import type { ItemRef } from '@/types/tracker'
+import { refKey, sameRef } from '@/utils/pipeline/item-ref'
 import { NETWORK_BACKOFF_MS } from '@/utils/pipeline/ticket'
 
 /** Past `resetsAt`, a usage-limit entry waits this long more before it resumes on its own. */
@@ -13,8 +15,8 @@ export const AUTO_RESUME_GRACE_MS = 60_000
 export interface StaleVerdict {
   /** Registry ids that have moved on. */
   readonly clear: readonly string[]
-  /** Numbers the open-only sweep no longer returns — the caller resolves them with one `ctx.tracker.readItemsByNumber`. */
-  readonly recheck: readonly number[]
+  /** Refs the open-only sweep no longer returns — the caller resolves them with one `ctx.tracker.readItemsByNumber`. */
+  readonly recheck: readonly ItemRef[]
 }
 
 interface StaleInput {
@@ -58,7 +60,7 @@ function cleanReadAfter(repo: RepositoryState, interruptedAt: string): repo is E
 /** `staleInterrupted({ entries, repo, recent })` — a blind, partial or too-old read clears nothing and rechecks nothing. */
 export function staleInterrupted(input: StaleInput): StaleVerdict {
   const clear: string[] = []
-  const recheck = new Set<number>()
+  const recheck = new Map<string, ItemRef>()
 
   input.entries.forEach((entry, index) => {
     if (hasNewerSession(entry, input.recent) || isSupersededByEntry(entry, index, input.entries)) {
@@ -68,18 +70,18 @@ export function staleInterrupted(input: StaleInput): StaleVerdict {
     const repo = input.repo
     if (!cleanReadAfter(repo, entry.interruptedAt)) return
     const item = repo.items.find((candidate) => candidate.kind === entry.kind && candidate.number === entry.number)
-    if (item === undefined) recheck.add(entry.number)
+    if (item === undefined) recheck.set(refKey(entry), { kind: entry.kind, number: entry.number })
     else if (item.ticket?.stage !== entry.stage || item.ticket.status.kind !== 'running') clear.push(entry.id)
   })
 
-  return { clear, recheck: [...recheck] }
+  return { clear, recheck: [...recheck.values()] }
 }
 
-/** `clearedByRecheck(entries, fetch)` — a number the live read resolves is merged, closed, or open outside the label sweep (so not in flight); all three clear. A failed read or an unresolvable number keeps the entry. */
+/** `clearedByRecheck(entries, fetch)` — a number the live read resolves is merged, closed, or open outside the label sweep (so not in flight); all three clear. A failed read or an unresolvable ref keeps the entry. The number match on `resolved` is deliberate: on GitHub a ref's kind is advisory. */
 export function clearedByRecheck(entries: readonly InterruptedStage[], fetch: ItemsByNumberFetch): readonly string[] {
   if (!fetch.ok) return []
   const resolved = new Set(fetch.resolved.map((item) => item.number))
-  return entries.filter((entry) => resolved.has(entry.number) && !fetch.unavailable.includes(entry.number)).map((entry) => entry.id)
+  return entries.filter((entry) => resolved.has(entry.number) && !fetch.unavailable.some((missing) => sameRef(missing, entry))).map((entry) => entry.id)
 }
 
 function mayAutoLaunch(status: readonly RepoDispatchStatus[], repoId: InterruptedStage['repoId']): boolean {
