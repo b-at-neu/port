@@ -1,6 +1,5 @@
 export const UNDO_LABEL = 'Undo'
 
-
 export const ALL_REPOSITORIES = 'All repositories'
 
 export const SEARCH_ACTION = 'Search'

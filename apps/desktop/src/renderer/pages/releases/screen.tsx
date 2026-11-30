@@ -16,7 +16,7 @@ import type { ReleaseGroupView } from '@/types/release'
 import { ReleaseGroup, releaseKey } from '@/renderer/pages/releases/release-group'
 import { ReleasePane } from '@/renderer/pages/releases/release-pane'
 import { buildReleaseGroup, refetchIntervalFor, releasesBody, staleSinceAt } from '@/renderer/pages/releases/model'
-import { NO_REPOSITORIES, REFRESH_LABEL, RELEASES_TITLE, currentVersionCopy } from '@/renderer/pages/releases/copy'
+import { NO_REPOSITORIES, REFRESH_LABEL, RELEASES_TITLE, TRY_AGAIN, currentVersionCopy } from '@/renderer/pages/releases/copy'
 
 export function ReleasesScreen() {
   const reposQuery = useIpcQuery('repos.list')
@@ -24,7 +24,7 @@ export function ReleasesScreen() {
   const now = new Date()
 
   const scopedRepo = useSearch({ from: ROUTE_IDS.releases }).repo ?? null
-  const body = releasesBody(reposQuery.data, scopedRepo)
+  const body = releasesBody(reposQuery.data, scopedRepo, reposQuery.isError ? (reposQuery.error?.message ?? 'the read was rejected') : null)
   const readyRepos = body.kind === 'repo' ? [body.repo] : []
   const queries = useQueries({
     queries: readyRepos.map((repo) => ({ ...ipcQueryOptions('release.status', { repoId: repo.id }), refetchInterval: refetchIntervalFor })),
@@ -72,6 +72,8 @@ export function ReleasesScreen() {
               <Skeleton className="h-5 w-full" />
               <Skeleton className="h-5 w-full" />
             </div>
+          ) : body.kind === 'error' ? (
+            <EmptyState icon={Tag} message={body.message} action={{ label: TRY_AGAIN, onClick: () => void reposQuery.refetch() }} className="px-4 py-6" />
           ) : body.kind === 'unknown-repo' ? (
             <EmptyState icon={Tag} message={unknownRepoCopy(body.repoId)} action={openRepositories} className="px-4 py-6" />
           ) : body.kind === 'not-ready' ? (

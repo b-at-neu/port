@@ -42,6 +42,10 @@ export function readFailureCopy(repo: string, message: string): string {
   return `Couldn't read releases for ${repo}: ${message}`
 }
 
+export function repoListFailureCopy(message: string): string {
+  return `Couldn't read the repository list: ${message}`
+}
+
 export function currentVersionCopy(version: string | null): string | null {
   return version === null ? null : `Current v${version}`
 }
