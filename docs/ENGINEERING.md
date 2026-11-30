@@ -178,7 +178,9 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
 - Labels are a display mirror written after the ticket record commits; no decision reads one.
 - Only the write adapter writes to GitHub, and never runs merge, close, `--delete-branch` or ready.
 - The GitHub token stays in main-process memory.
-- The Linear API key is encrypted at rest, read only in `main/linear/`, and never in config, a log line, an error or an IPC reply.
+- The Linear API key is encrypted at rest, read only in `main/linear/`, and never in config, a log line, an error or an IPC reply. It is refused on a plaintext or unknown keyring. `LINEAR_API_KEY` is the only fallback, used only when nothing is stored or the backend cannot hold a key.
+- A Linear repository dispatches only while its setup check passes, and a check that cannot complete never counts as a pass.
+- Port never renames, retypes or moves an existing Linear state or label, and creates only what the check reports missing.
 - Main holds exactly one clock.
 - A stall is a report, never proof, and is suppressed when its evidence is older than one poll plus grace.
 - The renderer never sets HTML from text, and links are `http(s)` only.

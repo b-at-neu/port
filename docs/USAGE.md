@@ -103,6 +103,18 @@ It deliberately leaves them **unassigned** — `work on #N` is what claims a tic
 
 Run this on a strong model. It is the highest-leverage thinking in the pipeline, and every later stage amplifies whatever it decides.
 
+## Taking tickets from Linear
+
+A repository can take its tickets from Linear instead of GitHub issues. Pull requests, CI and branches stay on GitHub.
+
+1. Open the repository's page in Settings → Repositories, then the **Tickets** tab.
+2. **Save key.** port checks the key with Linear, then stores it encrypted for every Linear repository. On Linux without a keyring, set `LINEAR_API_KEY` before starting port instead.
+3. **Choose a team**, then read the **Setup check**. **Create missing** adds missing states and labels. Fix anything else in Linear, because port never renames, retypes or moves one.
+4. Turn off the pull-request automations the check warns about in the team's Linear settings. Keep the one on merge.
+5. **Open config PR**, then merge it. New tickets come from Linear once the change is on the default branch. Finish the tickets already in flight first, since they stay GitHub issues.
+
+The terminal cockpit (`/port:pipeline`) does not run a Linear repository. `/port:scope` and the tracker CLI create Linear tickets when `LINEAR_API_KEY` is set. The reference is in [`LINEAR.md`](../plugins/port/docs/LINEAR.md).
+
 ## Standards
 
 `/port:analyze` reads the codebase and proposes an `ENGINEERING.md`: conventions it found, inconsistencies for you to settle, improvements to approve or drop. It shows you the whole rule set before writing anything.

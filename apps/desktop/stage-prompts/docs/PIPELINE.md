@@ -31,6 +31,8 @@ Throughout this document:
 
 Label names are written as their defaults (`ready`, `plan review`, …). A repository may rename any of them through `labels`, in which case the renamed string is what agents read and write.
 
+**On `tracker: "linear"`, tickets live on Linear and `<key>` is `ENG-N`.** Pull requests, CI and branches stay on GitHub, and a pull request links its ticket with `Closes <key>` and a branch starting `<token>-`. A stage agent never writes a state or a label.
+
 **One section is an optional subsystem**, marked at its heading and inert when its flag is false: "CI merge gate" (`modules.approvalGate`). When the module is off, its labels are never created, its queries never run, and the agents carry no instructions about it.
 
 ## CLAUDE.md overrides
@@ -264,7 +266,7 @@ Rule: **every stage agent's first action is swapping its trigger label for its i
 
 **Detection fails open on reporting a clear; exclusion fails closed on acting.** When any alias feeding this tick's read came back unavailable or truncated, a signature that has vanished is carried forward rather than announced cleared — an incomplete read must never claim an item is fixed. Exclusion from action has no such carve-out: a stalled item costs one visible line every tick, while acting through contradictory state risks a duplicate pull request or a silently lost stage label.
 
-**Duplicate open pull requests on one issue are flagged by the same predicate `impl-agent`'s own existing-work lookup uses** — `Closes #N` in the body, or the branch's leading `N-` prefix — restricted to pull requests based on `<integration>`, since a release pull request into `<production>` carries no pipeline labels at all. Reported the same change-only way, never resolved automatically: nothing here picks which of the two survives.
+**Duplicate open pull requests on one issue are flagged by the same predicate `impl-agent`'s own existing-work lookup uses** — `Closes <key>` in the body, or the branch's leading `<token>-` prefix — restricted to pull requests based on `<integration>`, since a release pull request into `<production>` carries no pipeline labels at all. Reported the same change-only way, never resolved automatically: nothing here picks which of the two survives.
 
 ### Issue labels
 
@@ -412,7 +414,7 @@ One string, one rendering, both surfaces — **`SESSION REQUIRED`**, with the re
 | Surface | Written by | Where |
 | --- | --- | --- |
 | **Issue** | `plan-agent` | The plan block's slot (see **Detection**) — first non-empty line under `## Implementation Plan`, before `## Overview` |
-| **Pull request** | `/port:implement` | The slot directly under `Closes #N` (see **Detection**) |
+| **Pull request** | `/port:implement` | The slot directly under `Closes <key>` (see **Detection**) |
 
 The literal string `SESSION REQUIRED` is the contract — **never reword it**; the reason after the colon is free text and is the part that generalizes. **There is deliberately no label.** The marker lives in the body on both surfaces, and the cockpit reads it from the `body` field of the trigger query it already runs, so the check costs no extra call and there is nothing to keep in sync.
 
@@ -421,7 +423,7 @@ The literal string `SESSION REQUIRED` is the contract — **never reword it**; t
 **Slot plus form, never a body-wide substring search.** An item is session-required only when its **marker slot** holds, as its first non-empty line, the canonical rendering `> **SESSION REQUIRED:** <reason>` at the start of the line, with a non-empty reason:
 
 - **Issue slot** — the first non-empty line of the plan block, directly under the `## Implementation Plan` heading. (The plan is *appended* below the human-authored ticket, so the body's own first line is never the plan's — "first line of the body" is the wrong test.)
-- **Pull request slot** — the first non-empty line after `Closes #N`.
+- **Pull request slot** — the first non-empty line after `Closes <key>`.
 
 **Both, or neither.** The words `SESSION REQUIRED` appearing anywhere else — prose explaining the mechanism, inline code, a fenced block, or the canonical rendering repeated further down — are not a marker. A ticket that *discusses* the marker (this one does) carries none at its slot and is not session-required.
 
