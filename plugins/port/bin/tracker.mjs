@@ -57,7 +57,8 @@ function defaultRun(bin, args) {
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
 
-export function createGithubBackend({ repo, run }) {  const gh = (verb, args) => {
+export function createGithubBackend({ repo, run }) {
+  const gh = (verb, args) => {
     const r = run('gh', args);
     if (r.stderr === 'ENOENT' && r.status === null) throw new TrackerError('`gh` is not on PATH');
     return { ...r, verb };

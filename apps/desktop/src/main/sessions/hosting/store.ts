@@ -31,7 +31,6 @@ import type {
   WorktreeChoice,
 } from '@/types/hosting'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
-import { linearSessionEnv } from '@/main/sessions/hosting/session-env'
 import { createHandleRegistry } from '@/main/sessions/hosting/handles'
 import { createHostingSettings } from '@/main/sessions/hosting/settings'
 import { readHistory } from '@/main/sessions/hosting/history'
@@ -52,13 +51,15 @@ export interface HostedStoreOptions {
   readonly onStatus?: (snapshot: HostedSessionSnapshot) => void
   /** Forwarded verbatim to every handle's own `onEntries`. */
   readonly onEntries?: (delta: SessionEntriesDelta) => void
+  /** The SDK `env` for a session started in `cwd`, or `null` to inherit the process environment. */
+  readonly sessionEnv: (cwd: string) => Promise<Readonly<Record<string, string | undefined>> | null>
 }
 
 function toSessionKey(n: number): SessionKey {
   return `hosted-${String(n)}` as SessionKey
 }
 
-export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 'fs' | 'clock' | 'claudeHome' | 'paths' | 'secrets' | 'env'>, options: HostedStoreOptions): HostedStore {
+export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 'fs' | 'clock' | 'claudeHome' | 'paths'>, options: HostedStoreOptions): HostedStore {
   const handles = createHandleRegistry()
   const settings = createHostingSettings(options.persistence, handles.list)
   const now = (): number => ctx.clock.now().getTime()
@@ -113,7 +114,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 
       editAllowRead,
       disabledPluginsRead,
       skillsRead,
-      linearSessionEnv(ctx, cwd),
+      options.sessionEnv(cwd),
     ])
     const sessionKey = toSessionKey(nextId)
     nextId += 1

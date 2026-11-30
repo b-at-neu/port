@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildSessionOptions } from '@/main/sessions/hosting/options'
-import { linearSessionEnv } from '@/main/sessions/hosting/session-env'
+import { linearSessionEnv } from '@/main/linear/session-env'
 import { createSecretStore } from '@/main/platform/secrets'
 import { DEFAULT_SESSION_DEFAULTS } from '@/types/hosting'
 import type { SecretBackend } from '@/types/linear'
