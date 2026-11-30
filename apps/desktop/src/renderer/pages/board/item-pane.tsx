@@ -21,6 +21,7 @@ import { openReviewDialog } from '@/renderer/actions/gate/controller'
 import { useItemAction } from '@/renderer/actions/item-action'
 import { CLOSE_DETAILS_LABEL, PAST_SESSIONS_UNREADABLE, WRITE_HISTORY_LABEL, YOUR_SESSIONS_LABEL } from '@/renderer/pages/board/copy'
 import { ACTION_BUTTON_LABELS, ACTION_PENDING_LABELS, DECISION_BUTTON_LABELS, OPEN_TICKET_LABEL, REVIEW_PLAN_LABEL, actionInProgressTooltip, openPrLinkLabel } from '@/renderer/pipeline/copy'
+import { mergeFirstNote, stackedOnPaneLine } from '@/renderer/pipeline/stack-copy'
 import { BlockedOnDetail } from '@/renderer/pages/board/blocked-on-detail'
 import { actionNoteFor, agentSummaryOf, decisionNoteFor, phaseLabelFor, phaseToneFor, stageTargetsOf } from '@/renderer/pipeline/row-model'
 import { itemDetailLines } from '@/renderer/pages/board/tick'
@@ -114,6 +115,17 @@ export function ItemPane({ row, report, owner, onClose }: ItemPaneProps) {
             </a>
           ) : null}
         </div>
+        {row.stack !== null ? (
+          <div className="text-small">
+            {row.stack.url !== null ? (
+              <a href={row.stack.url} target="_blank" rel="noreferrer" className="text-primary-text hover:underline">
+                {stackedOnPaneLine(row.stack)}
+              </a>
+            ) : (
+              <span className="text-muted-foreground">{stackedOnPaneLine(row.stack)}</span>
+            )}
+          </div>
+        ) : null}
       </div>
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
@@ -152,6 +164,7 @@ export function ItemPane({ row, report, owner, onClose }: ItemPaneProps) {
         </div>
         {note !== null ? <p className="text-small text-muted-foreground">{note}</p> : null}
         {decisionNote !== null ? <p className="text-small text-muted-foreground">{decisionNote}</p> : null}
+        {row.stack !== null && row.stack.mergeOrder !== null ? <p className="text-small text-muted-foreground">{mergeFirstNote(row.stack, ticket.ref.key)}</p> : null}
       </div>
       {row.blockedOn !== null ? <BlockedOnDetail blockedOn={row.blockedOn} number={ticket.ref.number} /> : null}
       <PhaseList

@@ -43,6 +43,7 @@ function row(overrides: { readonly repoId?: string; readonly number?: number; re
     viewer: null,
     autoApproving: false,
     blockedOn: overrides.blockedOn ?? null,
+    stack: null,
     held: null,
   }
 }

@@ -49,6 +49,8 @@ export interface ItemSeed {
   readonly blockers?: BlockerRead
   // A blocked issue's newest comments — defaults to none selected; ignored for pull requests.
   readonly blockerComments?: readonly { readonly body: string; readonly offsetMinutes: number }[]
+  // Defaults to none — the ticket this one is stacked on.
+  readonly stackedOn?: number
 }
 
 const CURRENCY_ESCALATION = [
@@ -149,6 +151,7 @@ const ATTENTION_ITEM_SEEDS: readonly ItemSeed[] = [
     title: 'Show the last sync time in the header',
     stageKey: 'reviewing',
     body: 'Closes #46',
+    stackedOn: 38,
     history: [
       { key: 'readyForReview', actor: 'port-bot', offsetMinutes: -90 },
       { key: 'reviewing', actor: 'port-bot', offsetMinutes: -80 },

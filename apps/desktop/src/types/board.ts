@@ -149,8 +149,19 @@ export interface BoardItemRow {
   readonly autoApproving: boolean
   /** What a blocked ticket is held on, `null` when it is not blocked. */
   readonly blockedOn: BlockedOn | null
+  /** The ticket this row is stacked on and what that means for merging; `null` when unstacked. */
+  readonly stack: RowStack | null
   /** This row's own tick holds, `null` when not held or the report is blind. */
   readonly held: RowHeld | null
+}
+
+/** A stacked row's base ticket; `mergeOrder` is set only for an approved row whose base has not merged. */
+export interface RowStack {
+  readonly on: number
+  readonly key: string
+  readonly title: string | null
+  readonly url: string | null
+  readonly mergeOrder: 'base-open' | 'base-needs-you' | null
 }
 
 /** A held row's tick entries and its repository's dispatch owner — the two inputs `heldDetailCopy` reads, so the card and the pane print the same sentence. */
