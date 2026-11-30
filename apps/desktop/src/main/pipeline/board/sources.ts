@@ -30,6 +30,7 @@ interface RefreshGithubParams {
   /** `branches.integration`, whose recent check history the integration-red gate compares against. */
   readonly integration: string
   readonly tracked?: readonly TrackedRef[] | null
+  readonly openHeads: boolean
   /** Read from whatever the worktree/session sources most recently returned — never re-fetched here; this primitive composes, it does not read a second source. */
   readonly worktreeEntries: readonly WorktreeEntry[]
   readonly agents: readonly AgentRecord[]
@@ -37,7 +38,7 @@ interface RefreshGithubParams {
 
 /** Fires the `ctx.tracker.readItemsByNumber` re-check itself whenever the fresh sweep leaves orphan numbers, so `itemStates` stays dependent on a GitHub refresh. */
 export async function refreshGithub(ctx: BoardReadContext, cache: SourceCache, params: RefreshGithubParams): Promise<RefreshOutcome> {
-  const fetch = await readBoard(ctx, { repo: params.repo, vocabulary: params.vocabulary, integration: params.integration, tracked: params.tracked })
+  const fetch = await readBoard(ctx, { repo: params.repo, vocabulary: params.vocabulary, integration: params.integration, tracked: params.tracked, openHeads: params.openHeads })
   const previous = cache.github.get(params.repoId) ?? null
   cache.github.set(params.repoId, projectOk(previous, fetch))
 

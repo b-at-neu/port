@@ -2,18 +2,6 @@
 import type { PipelineItemKind } from '@/types/github'
 import { keyPattern, patternFlags } from '@/utils/tickets/key'
 
-const CLOSING_KEYWORDS = 'close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved'
-
-/** `#0` is never a real issue/pull-request number here. A bare mention with no preceding closing keyword never links; only the first match in the body wins. */
-export function closingReference(body: string, prefix: string): number | null {
-  const pattern = new RegExp(`\\b(?:${CLOSING_KEYWORDS})\\s+${keyPattern(prefix)}\\b`, 'i')
-  const match = pattern.exec(body)
-  const raw = match?.[1]
-  if (raw === undefined) return null
-  const number = Number(raw)
-  return number > 0 ? number : null
-}
-
 /** The rendering of the SESSION REQUIRED marker. */
 export const SESSION_REQUIRED_PREFIX = '> **SESSION REQUIRED:** '
 

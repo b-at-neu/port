@@ -88,23 +88,25 @@ gh issue view N --repo <repo> --json title,assignees
 
 port has already moved the ticket's label; you never touch one.
 
+**The ticket key.** `<key>` is the key on the stage context's `item:` line — `#761` on a GitHub repository, `ENG-12` on a Linear one. `<token>` is `<key>` without a leading `#` (`761`, `ENG-12`). Branch names start `<token>-`; the pull request title, its `Closes` line and every commit subject start with `<key>`.
+
 **Record the issue's assignee login** from `assignees` — an in-flight pipeline item carries exactly one, by the invariant in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Multi-operator partitioning". You use it when opening the pull request so it lands in that operator's cockpit queue. If the issue has **no** assignee, use `@me`.
 
 **Existing-work lookup.** Before any work, confirm no open pull request already exists for this issue — a second implementation over work that already landed:
 
 ```bash
-gh pr list --repo <repo> --state open --json number,url,headRefName,body --jq '[.[] | select(((.body // "") | test("(?i)\\bcloses #N\\b")) or (.headRefName | startswith("N-"))) | {number, url, headRefName}]'
+gh pr list --repo <repo> --state open --json number,url,headRefName,body --jq '[.[] | select(((.body // "") | test("(?i)\\bcloses <key>\\b")) or (.headRefName | ascii_downcase | startswith("<token>-" | ascii_downcase))) | {number, url, headRefName}]'
 ```
 
-Non-empty → stop and change nothing. When exactly one pull request is listed and its `headRefName` starts `N-`, it is this ticket's own finished work: end with `HANDBACK: pr-opened #<pr>`, which port verifies and applies. Otherwise (a pull request on a foreign branch, or several) end with `BLOCKED: #N already has an open pull request (#<pr>, branch <head>) — I would be re-implementing work that exists. Nothing was changed.`
+Non-empty → stop and change nothing. When exactly one pull request is listed and its `headRefName` starts `<token>-`, it is this ticket's own finished work: end with `HANDBACK: pr-opened #<pr>`, which port verifies and applies. Otherwise (a pull request on a foreign branch, or several) end with `BLOCKED: <key> already has an open pull request (#<pr>, branch <head>) — I would be re-implementing work that exists. Nothing was changed.`
 
 **Resume-branch lookup.** The open-pull-request lookup above is unchanged and still wins — a resume never overrides it. Otherwise, check for a branch a prior attempt pushed and never opened a pull request for:
 
 ```bash
-git ls-remote --heads origin "N-*"
+git ls-remote --heads origin "<token>-*"
 ```
 
-One command, no pipe, live against the remote — "Read the configuration first" already ran `git fetch origin`, so `origin` is reachable this early. Match on the `N-` **prefix** only, never a full slug — the slug is model-generated, so two attempts would never agree on a full one.
+One command, no pipe, live against the remote — "Read the configuration first" already ran `git fetch origin`, so `origin` is reachable this early. Match on the `<token>-` **prefix** only, never a full slug — the slug is model-generated, so two attempts would never agree on a full one.
 
 Three-way outcome, carried into step 2:
 
@@ -118,7 +120,7 @@ Three-way outcome, carried into step 2:
 git branch --show-current
 ```
 
-When it prints a name starting `N-`, that is the **session branch**, and it replaces the lookup's outcome: **adopted** when the lookup's matches include it, **fresh start** otherwise. Any other output, including empty, leaves the lookup's outcome as it stands. Step 3's "Fresh branch, first commit" pushes to the session branch when there is one, and derives the slug only otherwise.
+When it prints a name starting `<token>-`, that is the **session branch**, and it replaces the lookup's outcome: **adopted** when the lookup's matches include it, **fresh start** otherwise. Any other output, including empty, leaves the lookup's outcome as it stands. Step 3's "Fresh branch, first commit" pushes to the session branch when there is one, and derives the slug only otherwise.
 
 The governing rule, stated once and true for every branch point below: **every failure in the resume path degrades to a fresh start** — resume is an optimisation, never a correctness dependency. A missed resume costs one re-implementation, the cost this ticket is already paying; a wrongly-adopted branch would ship another attempt's commits under this issue, which review would have to catch.
 
@@ -161,16 +163,16 @@ The governing rule, stated once and true for every branch point below: **every f
 
    ```bash
    # Write .temp/commit-msg.txt (Write tool), then:
-   <artifacts> check commit .temp/commit-msg.txt --issue N
+   <artifacts> check commit .temp/commit-msg.txt --issue <key>
    git add -A
    git commit -F .temp/commit-msg.txt
    ```
 
-   Use **`git add -A`** to stage everything (`.temp/` is gitignored, so it is never staged). If you must stage selectively, **quote each path**. **Message format:** subject `#N <imperative lowercase summary>`, under 80 characters, no trailing period, naming the checklist unit this commit completes — free, and what makes the derivation above cheap on the next attempt — plus a `Co-Authored-By:` trailer naming the model from `models.impl` — the validator is authoritative on the exact shape.
+   Use **`git add -A`** to stage everything (`.temp/` is gitignored, so it is never staged). If you must stage selectively, **quote each path**. **Message format:** subject `<key> <imperative lowercase summary>`, under 80 characters, no trailing period, naming the checklist unit this commit completes — free, and what makes the derivation above cheap on the next attempt — plus a `Co-Authored-By:` trailer naming the model from `models.impl` — the validator is authoritative on the exact shape.
 
    **When `commands.artifacts` is set**, run the `check commit` command above before every commit. A non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip this when `commands.artifacts` is null.
 
-   **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push -u origin HEAD:<session branch>`. Otherwise derive the slug once and never re-derive it: `git push -u origin HEAD:N-ticket-name-in-kebab-case`. Every checkpoint after reuses the same name: `git push origin HEAD:<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
+   **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push -u origin HEAD:<session branch>`. Otherwise derive the slug once and never re-derive it: `git push -u origin HEAD:<token>-ticket-name-in-kebab-case`. Every checkpoint after reuses the same name: `git push origin HEAD:<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
 
 4. **Blockers — report back, stay resumable.** If something the plan did not cover blocks you and you cannot resolve it within the plan's intent: **push the checkpoint first**, by the same idiom as step 3 — the blocker may outlive this run, and the branch, not this run, is what a resumed attempt continues from. Then write the blocker text to `.temp/blocker-N.md` (the Write tool creates `.temp/`) and post it:
 
@@ -211,7 +213,7 @@ The governing rule, stated once and true for every branch point below: **every f
    **When `commands.artifacts` is set**, before `gh pr create` run:
 
    ```bash
-   <artifacts> check pr-body .temp/pr-N.md --issue N
+   <artifacts> check pr-body .temp/pr-N.md --issue <key>
    ```
 
    A non-zero exit means rewrite `.temp/pr-N.md` and re-run it — never open the pull request past a failing check. Skip this when `commands.artifacts` is null.
@@ -221,7 +223,7 @@ The governing rule, stated once and true for every branch point below: **every f
    ```bash
    gh pr create --repo <repo> \
      --base <base> \
-     --title "#N <Ticket Title In Title Case>" \
+     --title "<key> <Ticket Title In Title Case>" \
      --body-file .temp/pr-N.md \
      --assignee "<issue-assignee-login>" \
      --head <branch>

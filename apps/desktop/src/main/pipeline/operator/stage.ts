@@ -14,6 +14,7 @@ import type { ItemRef } from '@/types/tracker'
 import { mirrorVocabularyOf } from '@/utils/labels/display'
 import { refKey, sameRef } from '@/utils/pipeline/item-ref'
 import type { Ticket } from '@/utils/pipeline/ticket'
+import { branchTicket } from '@/utils/tickets/pull-request'
 import type { StateWriteContext } from '@/main/pipeline/context'
 import { writeEvent } from '@/main/pipeline/state/writer'
 
@@ -99,8 +100,8 @@ export async function applyStageClaim(ctx: StateWriteContext, params: ApplyStage
   return stateMoved(outcome) ? { kind: 'applied' } : refusalOf(outcome)
 }
 
-function isOpenPullRequestOn(resolved: ResolvedItem | undefined, issueNumber: number): resolved is ResolvedItem {
-  return resolved !== undefined && resolved.kind === 'pull-request' && resolved.state === 'OPEN' && (resolved.headRefName ?? '').startsWith(`${String(issueNumber)}-`)
+function isOpenPullRequestOn(resolved: ResolvedItem | undefined, issueNumber: number, prefix: string): resolved is ResolvedItem {
+  return resolved !== undefined && resolved.kind === 'pull-request' && resolved.state === 'OPEN' && branchTicket(prefix, resolved.headRefName) === issueNumber
 }
 
 /** Rollback, hand-back and next-turn writes: a fresh read first, then the table. A `pr-opened` hand-back is verified against the pull request it names before anything is written. */
@@ -121,7 +122,7 @@ export async function applyStageTransition(ctx: StateWriteContext, params: Apply
   const resolved = itemsByRef.get(refKey(recordRef))
   if (resolved === undefined) return refused('write-failed', true, 'the item could not be read')
 
-  if (prRef !== null && !isOpenPullRequestOn(itemsByRef.get(refKey(prRef)), record.number)) return refused('pr-unverified', false)
+  if (prRef !== null && !isOpenPullRequestOn(itemsByRef.get(refKey(prRef)), record.number, entry.config.ticketPrefix)) return refused('pr-unverified', false)
 
   const ticketEvent = ticketEventOf(event, mode)
   if (ticketEvent === null) return { kind: 'applied' }
@@ -136,7 +137,7 @@ export async function applyStageTransition(ctx: StateWriteContext, params: Apply
   }
 
   const landed = landedOn(ticketEvent)
-  const incident = params.snapshot === undefined || landed === null ? null : stageHandbackIntent({ key: landed, action: actionOf(ticketEvent) }, record.agent, record.number, params.snapshot.item, params.snapshot.at)
+  const incident = params.snapshot === undefined || landed === null ? null : stageHandbackIntent({ key: landed, action: actionOf(ticketEvent) }, record.agent, record.number, params.snapshot.item, params.snapshot.at, entry.config.ticketPrefix)
   const outcome = await writeEvent(ctx, { request: requestFor(entry, record, ticketEvent, ticket, resolved, incident), repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, auditDir: params.auditDir })
   return stateMoved(outcome) ? { kind: 'applied' } : refusalOf(outcome)
 }

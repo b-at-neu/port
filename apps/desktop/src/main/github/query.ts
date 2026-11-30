@@ -80,10 +80,15 @@ function integrationHistoryField(integration: string): string {
   return `    integrationHistory: ${ref}`
 }
 
-/** The pull-request sweep page. Only page one carries `integrationHistory` and `deleteBranchOnMerge`, so neither costs a round trip of its own. */
-export function buildPullSweepQuery(vocabulary: DisplayVocabulary, page: SweepPage, integration: string): string {
+const OPEN_HEADS_FIELD = `    openHeads: pullRequests(states: OPEN, first: ${PAGE_SIZE}, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { number headRefName } pageInfo { hasNextPage } }`
+
+/** The pull-request sweep page. Only page one carries `integrationHistory`, `deleteBranchOnMerge` and, when asked for, `openHeads`, so none costs a round trip of its own. */
+export function buildPullSweepQuery(vocabulary: DisplayVocabulary, page: SweepPage, integration: string, openHeads: boolean): string {
   const first = page.after === null
-  return repositoryDocument([...(page.connection ? [sweepConnection('pullRequests', vocabulary, page, PULL_REQUEST_SWEEP_FIELDS)] : []), ...(first ? [integrationHistoryField(integration), '    deleteBranchOnMerge'] : [])])
+  return repositoryDocument([
+    ...(page.connection ? [sweepConnection('pullRequests', vocabulary, page, PULL_REQUEST_SWEEP_FIELDS)] : []),
+    ...(first ? [integrationHistoryField(integration), '    deleteBranchOnMerge', ...(openHeads ? [OPEN_HEADS_FIELD] : [])] : []),
+  ])
 }
 
 /** The sweep's own fields for tracked pull requests by number, so one whose labels are gone still reads. `<idx>` is the position in `numbers`. */

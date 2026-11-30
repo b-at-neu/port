@@ -16,6 +16,8 @@ interface ReadBoardParams {
   readonly integration: string
   /** The store's items: non-null makes them, not the swept labels, the set of items read. `null` is the label path. */
   readonly tracked?: readonly TrackedRef[] | null
+  /** Read the open pull request heads too: a Linear repository derives its tickets' closers from them. */
+  readonly openHeads: boolean
 }
 
 interface MergeBoardParams {
@@ -58,6 +60,7 @@ export function mergeBoard(params: MergeBoardParams): PipelineFetch {
     viewer: issues.viewer,
     integrationChecks: pulls.integrationChecks,
     deleteBranchOnMerge: pulls.deleteBranchOnMerge,
+    openHeads: pulls.openHeads,
     fetchedAt,
   }
 }
@@ -68,7 +71,7 @@ export async function readBoard(ctx: BoardReadContext, params: ReadBoardParams):
   const tracked = params.tracked ?? null
   const [issues, pulls] = await Promise.all([
     ctx.tracker.readBoardIssues({ repo: params.repo, vocabulary: params.vocabulary, tracked: tracked?.filter((ref) => ref.kind === 'issue') ?? null }),
-    fetchBoardPulls(ctx, { repo: params.repo, vocabulary: params.vocabulary, integration: params.integration, tracked: tracked?.filter((ref) => ref.kind === 'pull-request') ?? null }),
+    fetchBoardPulls(ctx, { repo: params.repo, vocabulary: params.vocabulary, integration: params.integration, tracked: tracked?.filter((ref) => ref.kind === 'pull-request') ?? null, openHeads: params.openHeads }),
   ])
   return mergeBoard({ issues, pulls, tracked, vocabulary: params.vocabulary, fetchedAt })
 }

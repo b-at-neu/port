@@ -4,7 +4,7 @@ import type { ItemsByNumberFetch, ResolvedItem } from '@/types/github'
 import type { PipelineView } from '@/types/pipeline-state'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import { NOW, queuedAt, ticketAt } from '../../../../support/tickets'
-import { agent, denialsOf, entry, fetchOf, item, reconcile, session, sessionsOf, worktreeEntry, worktreesOf } from './reconcile-fixtures'
+import { agent, denialsOf, entry, fetchOf, item, linearEntry, reconcile, session, sessionsOf, worktreeEntry, worktreesOf } from './reconcile-fixtures'
 
 const PORT = ['port'] as const
 const RUNNING = ['port', 'implementing'] as const
@@ -155,6 +155,42 @@ describe('reconcileRepository — linking', () => {
     expect(pr?.linked).toBe(79)
     expect(issue?.linked).toBe(196)
     expect(issue?.linkReason).toBeNull()
+  })
+})
+
+describe('reconcileRepository — Linear linkage', () => {
+  const reconcileLinear = (items: Parameters<typeof fetchOf>[0], fetchOverrides: Parameters<typeof fetchOf>[1] = {}, view?: PipelineView) =>
+    reconcileRepository({ entry: linearEntry(), pipelineFetch: fetchOf(items, fetchOverrides), itemsByNumberFetch: null, repoSessions: sessionsOf(), worktrees: worktreesOf(), denials: denialsOf(), view })
+  const linearIssue = item({ number: 12 })
+  const prOn = (headRefName: string | null, overrides: Parameters<typeof item>[0] = {}) => item({ kind: 'pull-request', number: 40, matchedKeys: ['port', 'reviewing'], body: 'no reference', headRefName, ...overrides })
+
+  it('a pull request found only by its branch links to the issue and back', () => {
+    const state = reconcileLinear([linearIssue, prOn('ENG-12-the-thing')])
+    if (!state.ok) throw new Error('unreachable')
+    expect(state.items.find((i) => i.number === 40)?.linked).toBe(12)
+    expect(state.items.find((i) => i.number === 12)?.linked).toBe(40)
+  })
+
+  it('a pull request found only by its title links to the issue', () => {
+    const state = reconcileLinear([linearIssue, prOn(null, { title: 'ENG-12 the thing' })])
+    if (!state.ok) throw new Error('unreachable')
+    expect(state.items.find((i) => i.number === 40)?.linked).toBe(12)
+  })
+
+  it.each([
+    ['derives closers from the open heads naming the issue', [{ number: 40, headRefName: 'ENG-12-a' }, { number: 41, headRefName: 'ENG-13-b' }], [{ number: 40, state: 'OPEN', headRefName: 'ENG-12-a' }]],
+    ['leaves closers null when the open heads were not read', null, null],
+  ])('an issue with no closing list %s', (_name, openHeads, expected) => {
+    const state = reconcileLinear([linearIssue], { openHeads })
+    if (!state.ok) throw new Error('unreachable')
+    expect(state.items[0]?.closingPullRequests).toEqual(expected)
+  })
+
+  it('a pull request that merged is counterpart-merged even though Linear lists no closers', () => {
+    const view = viewOf('issue', 12, ticketAt('review', queuedAt(), { ticket: 12, pr: { number: 40, approvedAt: null } }))
+    const state = reconcileLinear([linearIssue], { merged: [40], openHeads: [] }, view)
+    if (!state.ok) throw new Error('unreachable')
+    expect(state.items[0]?.linkReason).toBe('counterpart-merged')
   })
 })
 

@@ -3,7 +3,6 @@ import type { PipelineItemKind } from '@/types/github'
 import type { TicketRef, TrackedItem } from '@/types/pipeline-state'
 import type { DisplayKey, DisplayVocabulary } from '@/utils/labels/display'
 import type { Ticket } from '@/utils/pipeline/ticket'
-import { patternFlags, tokenPattern } from '@/utils/tickets/key'
 
 function numberOf(ticket: Ticket, kind: PipelineItemKind): number | null {
   return kind === 'issue' ? ticket.ticket : (ticket.pr?.number ?? null)
@@ -20,12 +19,6 @@ export function halvesOf(ticket: Ticket): TicketRef[] {
 /** One entry per tracked half. */
 export function itemsOf(ticket: Ticket): TrackedItem[] {
   return halvesOf(ticket).map((half) => ({ ...half, ticket }))
-}
-
-/** The ticket number a `<token>-…` branch names, `null` for any other branch. */
-export function issueNumberOfBranch(headRefName: string | null, prefix: string): number | null {
-  const match = new RegExp(`^${tokenPattern(prefix)}-`, patternFlags(prefix)).exec(headRefName ?? '')
-  return match === null ? null : Number(match[1])
 }
 
 export function displayNamesOf(vocabulary: DisplayVocabulary, keys: readonly DisplayKey[]): readonly string[] {

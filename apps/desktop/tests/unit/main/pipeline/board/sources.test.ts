@@ -32,7 +32,7 @@ const failGit = (): ((args: readonly string[], cwd: string) => Promise<CommandRe
 
 const REPO = { owner: 'o', name: 'r' }
 const VOCAB = { labels: [], disabled: [], problems: [] }
-const GITHUB = { repoId: REPO_1, repo: REPO, vocabulary: VOCAB, integration: 'dev', worktreeEntries: [], agents: [] }
+const GITHUB = { repoId: REPO_1, repo: REPO, vocabulary: VOCAB, integration: 'dev', openHeads: false, worktreeEntries: [], agents: [] }
 
 describe('refreshGithub — Decision 4', () => {
   it('a failing attempt keeps the previous good fetch in the cache', async () => {

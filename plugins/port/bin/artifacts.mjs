@@ -57,7 +57,18 @@ export const REBASE_REQUIRED_HEADING = '## Rebase required';
 export const CHANGES_REQUESTED_HEADING = '## Changes requested';
 export const INTEGRATION_RED_HEADING = '## Integration red';
 export const SHA_RE = /\b[0-9a-f]{7,40}\b/;
-export const COMMIT_SUBJECT = /^#\d+ [a-z]/;
+// A ticket key: `#N` on GitHub, `PREFIX-N` on a tracker with its own team key.
+const KEY_SOURCE = '#\\d+|[A-Za-z][A-Za-z0-9]*-\\d+';
+export const COMMIT_SUBJECT = new RegExp(`^(?:${KEY_SOURCE}) [a-z]`);
+const CLOSES_LINE = new RegExp(`^Closes (${KEY_SOURCE})$`);
+
+/** `N`, `#N` or `PREFIX-N` as the key a subject or `Closes` line carries; `null` for anything else. */
+export function normalizeIssue(issue) {
+  const m = /^(?:#?(\d+)|([A-Za-z][A-Za-z0-9]*-\d+))$/.exec(String(issue).trim());
+  if (!m) return null;
+  return m[1] !== undefined ? `#${m[1]}` : m[2];
+}
+const sameKey = (a, b) => a.toLowerCase() === b.toLowerCase();
 export const SCRATCH_PATHS = /^(\.temp|\.agents)\//;
 // A verification step only the operator can run — a checkbox item opening with the bolded
 // prefix. Never a bare substring search: a plan merely discussing the prefix is not marked.
@@ -117,8 +128,8 @@ function commitViolations(text, { issue } = {}) {
   const subject = ls[0] ?? '';
   if (!COMMIT_SUBJECT.test(subject)) {
     violations.push(fail(
-      `subject must match '#<issue> <imperative lowercase summary>', got ${JSON.stringify(subject)}`,
-      "'#<issue> <imperative lowercase summary>'",
+      `subject must match '<key> <imperative lowercase summary>' (a '#N' or 'PREFIX-N' key), got ${JSON.stringify(subject)}`,
+      "'<key> <imperative lowercase summary>'",
     ));
   }
   if (subject.length >= 80) {
@@ -128,9 +139,11 @@ function commitViolations(text, { issue } = {}) {
     violations.push(fail('subject must not end with a period', 'a subject with no trailing period'));
   }
   if (issue != null) {
-    const m = /^#(\d+)/.exec(subject);
-    if (!m || Number(m[1]) !== Number(issue)) {
-      violations.push(fail(`subject's issue number must be ${issue}, got ${JSON.stringify(subject)}`, `a subject starting '#${issue} '`));
+    const key = normalizeIssue(issue);
+    if (key === null) {
+      violations.push(fail(`--issue must be N, #N or PREFIX-N, got ${JSON.stringify(issue)}`, 'a ticket key'));
+    } else if (!sameKey(subject.split(' ')[0], key)) {
+      violations.push(fail(`subject's ticket key must be ${key}, got ${JSON.stringify(subject)}`, `a subject starting '${key} '`));
     }
   }
   if (ls.length > 1 && ls[1].trim() !== '') {
@@ -150,10 +163,12 @@ function checkCommit(text, opts = {}) {
 function checkPrBody(text, { issue } = {}) {
   const ls = lines(text);
   const first = (ls[0] ?? '').trim();
-  const m = /^Closes #(\d+)$/.exec(first);
-  if (!m) return fail(`first line must be 'Closes #<issue>', got ${JSON.stringify(first)}`, "'Closes #<issue>'");
-  if (issue != null && Number(m[1]) !== Number(issue)) {
-    return fail(`first line closes #${m[1]}, expected #${issue}`, `'Closes #${issue}'`);
+  const m = CLOSES_LINE.exec(first);
+  if (!m) return fail(`first line must be 'Closes <key>' (a '#N' or 'PREFIX-N' key), got ${JSON.stringify(first)}`, "'Closes <key>'");
+  if (issue != null) {
+    const key = normalizeIssue(issue);
+    if (key === null) return fail(`--issue must be N, #N or PREFIX-N, got ${JSON.stringify(issue)}`, 'a ticket key');
+    if (!sameKey(m[1], key)) return fail(`first line closes ${m[1]}, expected ${key}`, `'Closes ${key}'`);
   }
   for (const h of BODY_HEADINGS) {
     if (!has(ls, h)) return fail(`missing '${h}'`, `a '${h}' section`);
@@ -324,7 +339,7 @@ export const CHECKS = {
 };
 
 function runCheck(argv) {
-  const usage = `usage: node artifacts.mjs check <${Object.keys(CHECKS).join('|')}> <file> [--issue N] [--cycle N]`;
+  const usage = `usage: node artifacts.mjs check <${Object.keys(CHECKS).join('|')}> <file> [--issue N|#N|PREFIX-N] [--cycle N]`;
   const kind = argv[0];
   const file = argv[1];
   if (!kind || !CHECKS[kind]) die(`check does not recognize kind '${kind}'. ${usage}`);
@@ -333,8 +348,11 @@ function runCheck(argv) {
   const opts = { strict: true };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--issue') opts.issue = argv[++i];
-    else if (a === '--cycle') opts.cycle = argv[++i];
+    if (a === '--issue') {
+      const key = normalizeIssue(argv[++i] ?? '');
+      if (key === null) die(`--issue must be N, #N or PREFIX-N. ${usage}`);
+      opts.issue = key;
+    } else if (a === '--cycle') opts.cycle = argv[++i];
     else die(`unrecognized argument '${a}'. ${usage}`);
   }
 

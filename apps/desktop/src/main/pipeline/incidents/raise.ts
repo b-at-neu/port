@@ -60,10 +60,10 @@ export function budgetIntent(stage: string, headRefOid: string | null): Incident
 }
 
 /** A stage's hand-back write that leaves the ticket `blocked` or `needsHuman`. */
-export function stageHandbackIntent(landed: { readonly key: 'blocked' | 'needsHuman'; readonly action: string }, agent: StageAgent, ticket: number, snapshotItem: ReconciledItem | null, snapshotAt: string | null): IncidentIntent {
+export function stageHandbackIntent(landed: { readonly key: 'blocked' | 'needsHuman'; readonly action: string }, agent: StageAgent, ticket: number, snapshotItem: ReconciledItem | null, snapshotAt: string | null, prefix: string): IncidentIntent {
   const stage = landed.key
   const decision = { action: landed.action, detail: agent, intended: null }
-  const pullRequest = agent === 'impl' && snapshotItem !== null ? ownBranchPullRequestOf(snapshotItem) : null
+  const pullRequest = agent === 'impl' && snapshotItem !== null ? ownBranchPullRequestOf(snapshotItem, prefix) : null
   if (pullRequest !== null && snapshotItem !== null) {
     return { bucket: 'existing-work', stage, condition: 'pr-open', decision, inputs: { ...itemInputs(snapshotItem), issue: ticket, snapshotAt }, subject: { kind: 'pull-request', number: pullRequest.number } }
   }

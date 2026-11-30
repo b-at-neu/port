@@ -15,7 +15,7 @@ function claim(stage: Stage, overrides: Partial<TickClaim> = {}): TickClaim {
 }
 
 function adopt(items: readonly ReconciledItem[], claims: readonly TickClaim[]) {
-  return adoptionsOf({ items, claims, viewer: 'op' })
+  return adoptionsOf({ items, claims, viewer: 'op', prefix: '#' })
 }
 
 const event = (action: string, to: Event['to'], at: string): Event => ({ at, action, actor: null, to, legacy: null })
@@ -146,7 +146,17 @@ describe('heldVerdictOf', () => {
 describe('openPullRequestAdoption', () => {
   it('adopts the one open pull request on a queued issue’s own branch', () => {
     const queued = item({ number: 749, ticket: ticketAt('implement', queuedAt(), { ticket: 749 }), closingPullRequests: [{ number: 780, state: 'OPEN', headRefName: '749-the-thing' }] })
-    expect(openPullRequestAdoption(queued)?.handback).toEqual({ token: 'pr-opened', arg: '#780' })
+    expect(openPullRequestAdoption(queued, '#')?.handback).toEqual({ token: 'pr-opened', arg: '#780' })
+  })
+
+  it.each([
+    ['an ENG-prefixed head under ENG', 'ENG', 'ENG-12-the-thing', true],
+    ['a bare-number head under ENG', 'ENG', '12-the-thing', false],
+    ['an ENG-prefixed head under #', '#', 'ENG-12-the-thing', false],
+    ['another ticket’s head under ENG', 'ENG', 'ENG-123-the-thing', false],
+  ])('adopts %s: %s', (_name, prefix, headRefName, adopted) => {
+    const queued = item({ number: 12, ticket: ticketAt('implement', queuedAt(), { ticket: 12 }), closingPullRequests: [{ number: 780, state: 'OPEN', headRefName }] })
+    expect(openPullRequestAdoption(queued, prefix) !== null).toBe(adopted)
   })
 })
 

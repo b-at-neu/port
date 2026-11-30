@@ -5,7 +5,7 @@ import type { PipelineFetch, PipelineItem, QueriedLabel } from '@/types/github'
 import type { AgentRecord, SessionRecord } from '@/types/sessions'
 import { DEFAULT_POLL_POLICY, SOURCE_BASE_INTERVAL_MS } from '@/types/board'
 import type { BoardSnapshot, RepositoryHealth, SourceKind } from '@/types/board'
-import type { DenialEntry, DenialsRead, WorktreeEntry } from '@/types/local'
+import type { WorktreeEntry } from '@/types/local'
 import type { RepositoryState } from '@/types/state'
 import type { SessionKey } from '@/types/hosting'
 import type { InterruptedStage } from '@/types/stage'
@@ -18,12 +18,10 @@ import { displayNamesOf, itemsOf } from '@/main/pipeline/state/mirror'
 import { FIXTURE_REPOSITORIES, GADGETS_ID, GADGETS_VOCABULARY_REPORT, LEGACY_SITE_ID, WIDGETS_ID, WIDGETS_VOCABULARY_REPORT } from './repos'
 import type { RepoId } from '@/utils/repos'
 import type { FixtureScenario } from '@/types/fixtures'
+import { widgetsDenialsRead } from './board-denials'
+import { offsetMinutes } from './clock'
 import { VIEWER, itemSeedsFor } from './board-seeds'
 import type { ItemSeed, SeedPlace } from './board-seeds'
-
-function offsetMinutes(now: Date, minutes: number): string {
-  return new Date(now.getTime() + minutes * 60_000).toISOString()
-}
 
 export function widgetsEntry() {
   const entry = FIXTURE_REPOSITORIES.find((repository) => repository.id === WIDGETS_ID)
@@ -206,6 +204,7 @@ function readyRepositoryState(now: Date, scenario: FixtureScenario): RepositoryS
     viewer: VIEWER,
     integrationChecks: {},
     deleteBranchOnMerge: null,
+    openHeads: null,
     fetchedAt: now.toISOString(),
   }
 
@@ -280,33 +279,6 @@ function operatorSession(now: Date): SessionRecord {
   }
 }
 
-function denialEntry(raw: DenialEntry['raw'], timestamp: string, decision: DenialEntry['decision'], actor: DenialEntry['actor'], subject: string): DenialEntry {
-  return { raw, form: 'current', timestamp, decision, actor, subject }
-}
-
-/** The newest 8 lines of a longer log: one burst (three `impl-agent` denies on the same command), one unknown session, and a mix of misses/gate-clear/hook-error so the meta strip and both groupings have something to show. `capped: true` with `summary` counting a larger whole-file total than these entries alone. */
-function widgetsDenialsRead(now: Date, path: string): DenialsRead {
-  const entries: readonly DenialEntry[] = [
-    denialEntry('l1', offsetMinutes(now, -25), 'deny', { kind: 'stage-agent', agent: 'impl-agent' }, 'node scripts/checks.ts'),
-    denialEntry('l2', offsetMinutes(now, -24), 'deny', { kind: 'stage-agent', agent: 'impl-agent' }, 'node scripts/checks.ts'),
-    denialEntry('l3', offsetMinutes(now, -23), 'deny', { kind: 'stage-agent', agent: 'impl-agent' }, 'node scripts/checks.ts'),
-    denialEntry('l4', offsetMinutes(now, -20), 'miss', { kind: 'subagent', agentType: 'gh' }, 'gh pr list --repo acme/widgets'),
-    denialEntry('l5', offsetMinutes(now, -18), 'deny', { kind: 'session', sessionId: 'session-not-on-this-machine' }, 'git push origin main'),
-    denialEntry('l6', offsetMinutes(now, -12), 'miss', { kind: 'stage-agent', agent: 'review-agent' }, 'git status'),
-    denialEntry('l7', offsetMinutes(now, -6), 'gate-clear', { kind: 'stage-agent', agent: 'revise-agent' }, 'gh issue edit 44'),
-    denialEntry('l8', offsetMinutes(now, -2), 'hook-error', { kind: 'unattributed', raw: '' }, 'guard hook crashed'),
-  ]
-  return {
-    ok: true,
-    present: true,
-    path,
-    entries,
-    summary: { agentDenials: 10, railDenials: 3, misses: 15, gateClears: 2, hookErrors: 1, legacy: 0, malformed: 0, total: 31 },
-    capped: true,
-    readAt: now.toISOString(),
-  }
-}
-
 export function notReadyRepositoryState(): RepositoryState {
   const entry = legacySiteEntry()
   return { ok: false, repoId: entry.id, displayName: entry.displayName, reason: 'not-ready', problem: entry.problem }
@@ -332,6 +304,7 @@ export function gadgetsRepositoryState(now: Date): RepositoryState {
     viewer: VIEWER,
     integrationChecks: {},
     deleteBranchOnMerge: null,
+    openHeads: null,
     fetchedAt: now.toISOString(),
   }
 

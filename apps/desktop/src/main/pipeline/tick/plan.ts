@@ -92,6 +92,7 @@ interface TriggerParams {
   readonly concurrency: Concurrency
   readonly reviewCycleCap: number
   readonly repoId: RepoId
+  readonly ticketPrefix: string
   readonly unknownStreaks: UnknownStreaks
   readonly holdSessionRequired: boolean
   readonly forceDispatch: ForceDispatch | undefined
@@ -168,7 +169,7 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
 
     // An issue whose pull request is already open on its own branch is adopted, never dispatched a second time.
     if (agent === 'impl') {
-      const adoption = openPullRequestAdoption(item)
+      const adoption = openPullRequestAdoption(item, p.ticketPrefix)
       if (adoption !== null) {
         adoptions.push(adoption)
         continue
@@ -248,6 +249,7 @@ export function planTick(params: PlanTickParams): TickReport {
     concurrency: repository.concurrency,
     reviewCycleCap,
     repoId: repository.repoId,
+    ticketPrefix: repository.ticketPrefix,
     unknownStreaks,
     holdSessionRequired,
     forceDispatch: params.forceDispatch,
@@ -256,7 +258,7 @@ export function planTick(params: PlanTickParams): TickReport {
     integrationChecks: repository.integrationChecks,
   })
   const claims = claimsOf({ items: repository.items, repoId: repository.repoId, ticketPrefix: repository.ticketPrefix, runsOf: params.runsOf ?? (() => []), startedTasks, readAt, holdSessionRequired, stageLiveness })
-  const claimAdoptions = adoptionsOf({ items: repository.items, claims, viewer: repository.viewer })
+  const claimAdoptions = adoptionsOf({ items: repository.items, claims, viewer: repository.viewer, prefix: repository.ticketPrefix })
   const adopted = new Set(claimAdoptions.map((adoption) => adoption.number))
 
   const liveNumbers = new Set(startedTasks.map((description) => parseDescription(repository.ticketPrefix, description)?.number).filter((n): n is number => n !== undefined))

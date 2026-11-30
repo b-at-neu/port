@@ -41,6 +41,8 @@ interface GithubParams {
   readonly integration: string
   /** The store's tracked items; `null` or absent sweeps GitHub for the seed read. */
   readonly tracked?: readonly TrackedRef[] | null
+  /** Also read the open pull request heads: set on a Linear repository, whose issues carry no closing-pull-request list. */
+  readonly openHeads: boolean
 }
 
 type SearchParams = Pick<RunSearchParams, 'scan' | 'indexDir' | 'query' | 'scope'>
