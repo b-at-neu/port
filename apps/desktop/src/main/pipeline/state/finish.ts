@@ -57,6 +57,7 @@ async function retargetAfterClose(ctx: StateWriteContext, entry: ReadyEntry, fin
       const upperRef = refOf(move.upper)
       const restacked = await store.apply(entry.id, upperRef, { kind: 'restacked', stackedOn: move.stackedOn, dropOid: move.dropOid }, null)
       if (restacked.ok) await mirror(ctx, entry, upperRef, 'mirror-restacked', auditDir)
+      else keep.add(lower.pr.number)
     }
   }
   return keep
