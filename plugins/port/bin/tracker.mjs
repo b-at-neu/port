@@ -16,10 +16,18 @@ const BLOCK_MUTATION =
 
 class TrackerError extends Error {}
 
-/** Accepts a ticket key with or without the leading hash; returns the number, or null for anything else. */
-export function parseKey(text) {
-  const m = /^#?([1-9]\d*)$/.exec(String(text ?? '').trim());
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Accepts a ticket key under the prefix or a bare number; returns the number, or null for anything else. */
+export function parseKey(text, prefix = '#') {
+  const head = prefix === '#' ? '#' : `${escapeRegex(prefix)}-`;
+  const m = new RegExp(`^(?:${head})?([1-9]\\d*)$`, prefix === '#' ? '' : 'i').exec(String(text ?? '').trim());
   return m ? Number(m[1]) : null;
+}
+
+/** A hash and the number for the `#` prefix, otherwise the prefix, a dash and the number. */
+export function renderKey(prefix, n) {
+  return prefix === '#' ? `#${n}` : `${prefix}-${n}`;
 }
 
 /** Reads the issue number off the last non-blank line `gh issue create` printed. */
@@ -49,8 +57,7 @@ function defaultRun(bin, args) {
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
 }
 
-export function createGithubBackend({ repo, run }) {
-  const gh = (verb, args) => {
+export function createGithubBackend({ repo, run }) {  const gh = (verb, args) => {
     const r = run('gh', args);
     if (r.stderr === 'ENOENT' && r.status === null) throw new TrackerError('`gh` is not on PATH');
     return { ...r, verb };
@@ -101,14 +108,121 @@ export function createGithubBackend({ repo, run }) {
   };
 }
 
-export const BACKENDS = { github: createGithubBackend };
+const LINEAR_URL = 'https://api.linear.app/graphql';
+
+/** Replaces every occurrence of the key in a message. */
+export function redact(message, secret) {
+  return secret ? String(message).split(secret).join('[redacted]') : String(message);
+}
+
+const TEAM_QUERY = 'query($key: String!) { teams(filter: { key: { eq: $key } }, first: 2) { nodes { id key } } }';
+const ISSUE_QUERY = 'query($id: String!) { issue(id: $id) { id } }';
+const CREATE_MUTATION =
+  'mutation($teamId: String!, $title: String!, $description: String!) { issueCreate(input: { teamId: $teamId, title: $title, description: $description }) { success issue { identifier url } } }';
+const PARENT_MUTATION = 'mutation($id: String!, $parentId: String!) { issueUpdate(id: $id, input: { parentId: $parentId }) { success } }';
+const RELATION_MUTATION =
+  'mutation($issueId: String!, $relatedIssueId: String!) { issueRelationCreate(input: { issueId: $issueId, relatedIssueId: $relatedIssueId, type: blocks }) { success } }';
+
+export function createLinearBackend({ prefix, env, fetch }) {
+  let apiKey;
+  const secret = () => {
+    apiKey ??= String(env.LINEAR_API_KEY ?? '').trim();
+    if (!apiKey) {
+      throw new TrackerError('LINEAR_API_KEY is not set — add a Linear API key in port, or export LINEAR_API_KEY before running this');
+    }
+    return apiKey;
+  };
+  const fail = (message) => new TrackerError(redact(message, apiKey));
+  const uncertain = ` — check team ${prefix} before re-running, or you'll get a duplicate`;
+
+  async function call(document, variables) {
+    const key = secret();
+    let res;
+    try {
+      res = await fetch(LINEAR_URL, {
+        method: 'POST',
+        headers: { Authorization: key, 'Content-Type': 'application/json', 'User-Agent': 'port-tracker' },
+        body: JSON.stringify({ query: document, variables }),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch (e) {
+      const timedOut = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+      throw Object.assign(fail(timedOut ? 'linear — did not answer in time' : `linear — unreachable: ${e?.message ?? e}`), { uncertain: true });
+    }
+    let text = '';
+    let body = null;
+    try {
+      text = await res.text();
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+    const first = body?.errors?.[0];
+    const code = first?.extensions?.code;
+    if (res.status === 401 || code === 'AUTHENTICATION_ERROR') throw fail("linear — the API key was rejected; check it hasn't been revoked");
+    if (res.status === 429 || code === 'RATELIMITED') throw fail('linear — rate limit used up; try again later');
+    if (res.status === 403 || code === 'FORBIDDEN') {
+      throw fail(`linear — the API key isn't allowed to do this: ${first?.extensions?.userPresentableMessage ?? first?.message ?? 'forbidden'}`);
+    }
+    if (res.status >= 500) throw Object.assign(fail(`linear — unreachable: HTTP ${res.status}`), { uncertain: true });
+    if (body === null || typeof body !== 'object') throw Object.assign(fail("linear — reply wasn't in the expected shape"), { uncertain: true });
+    if (Array.isArray(body.errors) && body.errors.length > 0) throw fail(`linear — ${first?.extensions?.userPresentableMessage ?? first?.message ?? 'request failed'}`);
+    if (!body.data || typeof body.data !== 'object') throw Object.assign(fail("linear — reply wasn't in the expected shape"), { uncertain: true });
+    return body.data;
+  }
+
+  const idOf = async (n) => {
+    const data = await call(ISSUE_QUERY, { id: renderKey(prefix, n) });
+    if (!data.issue?.id) throw fail(`linear — no issue ${renderKey(prefix, n)}`);
+    return data.issue.id;
+  };
+  const succeeded = (payload, mutation) => {
+    if (payload?.success !== true) throw fail(`linear — ${mutation} returned success: false`);
+  };
+
+  return {
+    async createIssue({ title, bodyFile }) {
+      let description;
+      try {
+        description = readFileSync(bodyFile, 'utf8');
+      } catch (e) {
+        throw new TrackerError(`could not read --body-file '${bodyFile}': ${e.message}`);
+      }
+      const teams = await call(TEAM_QUERY, { key: prefix });
+      const team = teams.teams?.nodes?.[0];
+      if (!team?.id) throw fail(`linear — no team with key ${prefix} is visible to this API key`);
+      try {
+        const data = await call(CREATE_MUTATION, { teamId: team.id, title, description });
+        succeeded(data.issueCreate, 'issueCreate');
+        const { identifier, url } = data.issueCreate.issue ?? {};
+        if (!identifier) throw Object.assign(fail("linear — reply wasn't in the expected shape"), { uncertain: true });
+        return { key: identifier, url };
+      } catch (e) {
+        if (e?.uncertain) throw new TrackerError(`${e.message}${uncertain}`);
+        throw e;
+      }
+    },
+    async linkChild({ parent, child }) {
+      const childId = await idOf(child);
+      const parentId = await idOf(parent);
+      succeeded((await call(PARENT_MUTATION, { id: childId, parentId })).issueUpdate, 'issueUpdate');
+    },
+    async addBlockedBy({ blocked, by }) {
+      const blockedId = await idOf(blocked);
+      const byId = await idOf(by);
+      succeeded((await call(RELATION_MUTATION, { issueId: byId, relatedIssueId: blockedId })).issueRelationCreate, 'issueRelationCreate');
+    },
+  };
+}
+
+export const BACKENDS = { github: createGithubBackend, linear: createLinearBackend };
 
 /** The backend for `cfg.tracker` (default github), or `{ error }` for a vendor with none. */
-export function backendFor(cfg, run) {
+export function backendFor(cfg, io) {
   const vendor = cfg.tracker ?? 'github';
   const factory = BACKENDS[vendor];
   if (!factory) return { error: `tracker '${vendor}' has no backend in this script — supported: ${Object.keys(BACKENDS).join(', ')}` };
-  return { backend: factory({ repo: cfg.repo, run }) };
+  return { backend: factory({ repo: cfg.repo, prefix: cfg.ticketPrefix ?? '#', ...io }) };
 }
 
 function findRoot(startDir) {
@@ -132,34 +246,35 @@ function flags(argv, names) {
   return out;
 }
 
-function key(text, flag) {
-  const n = parseKey(text);
-  if (n === null) throw new TrackerError(`--${flag} '${text}' is not a ticket key — expected #123`);
+function key(text, flag, prefix) {
+  const n = parseKey(text, prefix);
+  if (n === null) throw new TrackerError(`--${flag} '${text}' is not a ticket key — expected ${renderKey(prefix, 123)}`);
   return n;
 }
 
-export function execute(argv, cfg, run) {
+export async function execute(argv, cfg, io) {
   const [verb, ...rest] = argv;
   if (!['create', 'link-child', 'block'].includes(verb ?? '')) throw new TrackerError(USAGE);
   const names = { create: ['title', 'body-file'], 'link-child': ['parent', 'child'], block: ['blocked', 'by'] }[verb];
   const f = flags(rest, names);
-  const keys = verb === 'create' ? {} : { a: key(f[names[0]], names[0]), b: key(f[names[1]], names[1]) };
+  const prefix = cfg.ticketPrefix ?? '#';
+  const keys = verb === 'create' ? {} : { a: key(f[names[0]], names[0], prefix), b: key(f[names[1]], names[1], prefix) };
   if (!cfg.repo) throw new TrackerError('.claude/port.config.json has no `repo`');
-  const { backend, error } = backendFor(cfg, run);
+  const { backend, error } = backendFor(cfg, io);
   if (error) throw new TrackerError(error);
   if (verb === 'create') {
-    const made = backend.createIssue({ title: f.title, bodyFile: f['body-file'] });
+    const made = await backend.createIssue({ title: f.title, bodyFile: f['body-file'] });
     return `ok    created ${made.key} ${made.url}`;
   }
   if (verb === 'link-child') {
-    backend.linkChild({ parent: keys.a, child: keys.b });
-    return `ok    linked #${keys.b} under #${keys.a}`;
+    await backend.linkChild({ parent: keys.a, child: keys.b });
+    return `ok    linked ${renderKey(prefix, keys.b)} under ${renderKey(prefix, keys.a)}`;
   }
-  backend.addBlockedBy({ blocked: keys.a, by: keys.b });
-  return `ok    #${keys.a} blocked by #${keys.b}`;
+  await backend.addBlockedBy({ blocked: keys.a, by: keys.b });
+  return `ok    ${renderKey(prefix, keys.a)} blocked by ${renderKey(prefix, keys.b)}`;
 }
 
-function main() {
+async function main() {
   const argv = process.argv.slice(2);
   try {
     if (argv.length === 0) {
@@ -169,7 +284,7 @@ function main() {
     const root = findRoot(process.cwd());
     if (!root) throw new TrackerError('.claude/port.config.json was not found in this or any parent directory — this repository is not port-managed.');
     const cfg = JSON.parse(readFileSync(join(root, '.claude/port.config.json'), 'utf8'));
-    process.stdout.write(`${execute(argv, cfg, defaultRun)}\n`);
+    process.stdout.write(`${await execute(argv, cfg, { run: defaultRun, fetch: globalThis.fetch, env: process.env })}\n`);
   } catch (e) {
     if (!(e instanceof TrackerError)) throw e;
     process.stdout.write(`FAIL  ${e.message}\n`);

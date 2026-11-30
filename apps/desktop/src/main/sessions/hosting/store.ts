@@ -31,6 +31,7 @@ import type {
   WorktreeChoice,
 } from '@/types/hosting'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
+import { linearSessionEnv } from '@/main/sessions/hosting/session-env'
 import { createHandleRegistry } from '@/main/sessions/hosting/handles'
 import { createHostingSettings } from '@/main/sessions/hosting/settings'
 import { readHistory } from '@/main/sessions/hosting/history'
@@ -57,7 +58,7 @@ function toSessionKey(n: number): SessionKey {
   return `hosted-${String(n)}` as SessionKey
 }
 
-export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 'fs' | 'clock' | 'claudeHome' | 'paths'>, options: HostedStoreOptions): HostedStore {
+export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 'fs' | 'clock' | 'claudeHome' | 'paths' | 'secrets' | 'env'>, options: HostedStoreOptions): HostedStore {
   const handles = createHandleRegistry()
   const settings = createHostingSettings(options.persistence, handles.list)
   const now = (): number => ctx.clock.now().getTime()
@@ -106,7 +107,14 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 
     const disabledPluginsRead: Promise<readonly string[]> = stageParams === null ? Promise.resolve([]) : readStageDisabledPlugins(ctx, cwd)
     const skillsRead: Promise<readonly string[]> = stageParams === null ? Promise.resolve([]) : readStageSkills(ctx, cwd, stageParams.tag.agent)
     const promptsDir = stagePromptsDir(ctx.paths.userData)
-    const [sdk, history, editAllow, disabledPlugins, skills] = await Promise.all([ctx.sdk.load(), readHistory(ctx, params.mode, promptsDir), editAllowRead, disabledPluginsRead, skillsRead])
+    const [sdk, history, editAllow, disabledPlugins, skills, env] = await Promise.all([
+      ctx.sdk.load(),
+      readHistory(ctx, params.mode, promptsDir),
+      editAllowRead,
+      disabledPluginsRead,
+      skillsRead,
+      linearSessionEnv(ctx, cwd),
+    ])
     const sessionKey = toSessionKey(nextId)
     nextId += 1
     const mode = params.mode
@@ -148,6 +156,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 
         onEntries,
         initialTitle,
         defaults: settings.sessionDefaults(),
+        env,
         history,
         stage,
       },

@@ -66,6 +66,8 @@ interface CreateHostedHandleParams {
   /** The restore path's own resolved title, `null` otherwise; set once and never overwritten. */
   readonly initialTitle: string | null
   readonly defaults: SessionDefaults
+  /** Non-null replaces the SDK's inherited environment; see `buildSessionOptions`. */
+  readonly env: Readonly<Record<string, string | undefined>> | null
   /** Fired exactly once, the first time `init` reports the real `claudeSessionId`. */
   readonly onSessionId?: (claudeSessionId: string) => void
   /** One delta per message that produced a visible change, plus one per `send()`. */
@@ -122,6 +124,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     canUseTool: broker.canUseTool,
     defaults: params.defaults,
     stage: params.stage,
+    env: params.env,
   })
   const startedAt = new Date(params.now()).toISOString()
   const projector = createSessionProjector({ cwd: params.cwd, stageInstructions: params.stage?.agent.selfContained === true ? params.stage.agent.definition.prompt : null })

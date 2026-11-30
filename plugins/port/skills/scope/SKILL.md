@@ -69,4 +69,4 @@ On any `FAIL` line, stop. Report the keys already created and the links already 
 
 List the created ticket keys — epic and sub-tickets, in dependency order. Then remind the human:
 
-> Nothing is opted in yet — in `/port:pipeline`, say "work on #N" to start a sub-ticket. The cockpit will warn if its blockers aren't merged.
+> Nothing is opted in yet — in `/port:pipeline`, say "work on <key>" (the key `create` printed) to start a sub-ticket. The cockpit will warn if its blockers aren't merged.
