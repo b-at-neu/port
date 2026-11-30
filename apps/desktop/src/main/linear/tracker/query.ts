@@ -94,7 +94,7 @@ export const COMMENT_UPDATE = `mutation CommentUpdate($id: String!, $input: Comm
   commentUpdate(id: $id, input: $input) { success }
 }`
 
-export const TEAM_CATALOGUE =`query TeamCatalogue($key: String!, $port: String!, $needsYou: String!) {
+export const TEAM_CATALOGUE = `query TeamCatalogue($key: String!, $port: String!, $needsYou: String!) {
   viewer { id }
   teams(filter: { key: { eq: $key } }, first: 2) {
     nodes { id states(first: 250) { nodes { id name type position } pageInfo { hasNextPage } } }
@@ -204,7 +204,7 @@ export const ledgerCommentsSchema = z.object({
 })
 export const commentUpdateSchema = z.object({ commentUpdate: z.object({ success: z.boolean() }) })
 
-export const catalogueSchema =z.object({
+export const catalogueSchema = z.object({
   viewer: z.object({ id: z.string() }),
   teams: z.object({
     nodes: z.array(z.object({ id: z.string(), states: z.object({ nodes: z.array(z.object({ id: z.string(), name: z.string(), type: z.string(), position: z.number() })), pageInfo: z.object({ hasNextPage: z.boolean() }) }) })),
