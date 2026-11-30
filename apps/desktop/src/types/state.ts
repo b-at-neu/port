@@ -6,7 +6,7 @@ import type { BoardSnapshot, SourceKind } from '@/types/board'
 // Renderer-safe reconciled shapes for the unified state model. No import here may reach a Node builtin — only `main/pipeline/board/` joins the four adapters. A condition a human or the environment could cause is a value, never a throw.
 import type { VocabularyReport } from '@/utils/labels/vocabulary'
 import type { MirrorFailure } from '@/types/pipeline-state'
-import type { BlockerRead, CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, Mergeable, PipelineFailureKind, PipelineItemKind, PullRequestCommentNode, RateLimitInfo, ReviewNode, TruncatedSet, UnavailableAlias } from '@/types/github'
+import type { BlockerRead, CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, Mergeable, PipelineFailureKind, PipelineItemKind, PullRequestCommentNode, RateLimitInfo, ReviewNode, StackBase, TruncatedSet, UnavailableAlias } from '@/types/github'
 import type { RepoDiagnostic, RepoId, RepoProblem } from '@/utils/repos'
 import type { DenialsRead, UnresolvedReason } from '@/types/local'
 import type { PortStageAgent, SessionScan } from '@/types/sessions'
@@ -111,6 +111,10 @@ export interface ReconciledItem {
   readonly claimedFiles: readonly string[] | null
   /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. Feeds `utils/pipeline/gates.ts`'s `cycleCapExceeded`/`zeroDiffGate`. */
   readonly headRefOid: string | null
+  /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. The branch a stack refresh rebases onto. */
+  readonly baseRefName: string | null
+  /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue or an unreadable base. Feeds `main/pipeline/tick/stack.ts`. */
+  readonly stackBase: StackBase | null
   /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. Feeds `utils/pipeline/gates.ts`'s `mergeabilityRoute`. */
   readonly mergeable: Mergeable
   readonly reviews: readonly ReviewNode[] | null
@@ -171,6 +175,8 @@ export type RepositoryState =
       readonly viewer: string | null
       /** The integration branch's check statuses off `PipelineFetch.integrationChecks` — `null` when its history was unreadable, which the integration-red gate holds on rather than refreshing. */
       readonly integrationChecks: IntegrationChecks | null
+      /** Whether GitHub deletes a merged pull request's head branch, off `PipelineFetch.deleteBranchOnMerge` — `null` when unread, which raises no warning. */
+      readonly deleteBranchOnMerge: boolean | null
       /** `entry.config.modules.approvalGate`, copied onto every item read so the ungated selection and `actionsFor` never need a second config read. */
       readonly approvalGate: boolean
       /** `entry.config.concurrency`, copied the same way `approvalGate` is, so `planTick`'s file-contention gate never needs a second config read. */

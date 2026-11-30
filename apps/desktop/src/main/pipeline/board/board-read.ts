@@ -57,6 +57,7 @@ export function mergeBoard(params: MergeBoardParams): PipelineFetch {
     rateLimit: mergeRateLimit(issues.rateLimit, pulls.rateLimit),
     viewer: issues.viewer,
     integrationChecks: pulls.integrationChecks,
+    deleteBranchOnMerge: pulls.deleteBranchOnMerge,
     fetchedAt,
   }
 }

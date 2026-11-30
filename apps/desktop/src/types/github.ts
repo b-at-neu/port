@@ -81,6 +81,12 @@ export interface CheckContext {
   readonly url: string | null
 }
 
+/** `status` is GitHub's comparison of the pull request's head to its base head: `AHEAD` and `IDENTICAL` mean the base head is in the pull request's history. */
+export interface StackBase {
+  readonly oid: string
+  readonly status: 'AHEAD' | 'IDENTICAL' | 'BEHIND' | 'DIVERGED'
+}
+
 /** `headRefOid`/`mergeable`/`reviews`/`comments` are `null` for an issue — only a pull request carries any of the four. */
 export interface PipelineItem {
   readonly repo: string
@@ -99,6 +105,11 @@ export interface PipelineItem {
   /** Raw `LABELED_EVENT` timeline nodes, newest-truncated at 20. */
   readonly labelEvents: readonly LabelEventNode[]
   readonly headRefOid: string | null
+  /** The branch the pull request targets; `null` for an issue. */
+  readonly baseRefName: string | null
+  readonly headRefName: string | null
+  /** The base head and how the pull request's head compares to it. `null` covers a deleted base, an unread or errored `baseRef`, an unknown status and an issue — never a guess. */
+  readonly stackBase: StackBase | null
   readonly mergeable: Mergeable
   readonly reviews: readonly ReviewNode[] | null
   readonly comments: readonly PullRequestCommentNode[] | null
@@ -208,6 +219,8 @@ export type PipelineFetch =
       readonly viewer: string | null
       /** The integration branch's latest concluded status per check name — `null`, never an empty record, when its history could not be read. */
       readonly integrationChecks: IntegrationChecks | null
+      /** Whether GitHub deletes a head branch once its pull request merges — `null` when it could not be read. */
+      readonly deleteBranchOnMerge: boolean | null
       readonly fetchedAt: string
     }
   | {
@@ -239,6 +252,7 @@ export type BoardPullsFetch =
       /** The pull requests among `closed` that merged. */
       readonly merged: readonly number[]
       readonly integrationChecks: IntegrationChecks | null
+      readonly deleteBranchOnMerge: boolean | null
     })
   | BoardHalfFailure
 

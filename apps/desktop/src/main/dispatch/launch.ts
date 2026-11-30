@@ -162,6 +162,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
       }
       if (stacked.kind === 'stacked') stackBase = stacked.branch
     }
+    const stackUpstream = candidate.stage === 'refresh' ? (ctx.stores.pipelineState.ticket(entry.id, { kind: 'pull-request', number: candidate.number })?.stackBaseOid ?? null) : null
     const claimed = await claim(ctx, entry, candidate, resolvedByNumber.get(candidate.number))
     if (!claimed) continue
     try {
@@ -178,6 +179,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
         target: targetOf(candidate.kind, resolvedByNumber.get(candidate.number)),
         review,
         stackBase,
+        stackUpstream,
       })
       if (result.ok) {
         if (isStopped()) {

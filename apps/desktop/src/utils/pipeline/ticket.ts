@@ -113,6 +113,8 @@ export const ticketSchema = z.object({
   pr: z.object({ number: z.int().positive(), approvedAt: timestamp.nullable() }).nullable(),
   /** The ticket whose pull request this one's impl branches from and targets. */
   stackedOn: z.int().positive().nullable().default(null),
+  /** The newest base head the board saw inside this pull request's history; the upstream of a `--onto` rebase while the base is stale. */
+  stackBaseOid: z.string().nullable().default(null),
   stage: stageSchema,
   status: statusSchema,
   autoPlan: z.boolean(),

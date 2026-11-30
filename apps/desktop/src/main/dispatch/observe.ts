@@ -49,7 +49,11 @@ function pushObserved(state: ObservationPassState, record: ObservationRecord): v
 }
 
 /** An adoption goes through the hand-back table and its verification, never a label plan of its own; a re-run is remembered per head whether or not it started, so one head is never re-run twice. */
-async function applyOwnWrite(ctx: ObservationContext, entry: ReadyEntry, observation: Extract<TickObservation, { readonly kind: 'adopt' | 'rerun-checks' }>): Promise<ObservationRecord['outcome']> {
+async function applyOwnWrite(ctx: ObservationContext, entry: ReadyEntry, observation: Extract<TickObservation, { readonly kind: 'adopt' | 'rerun-checks' | 'stack-base' }>): Promise<ObservationRecord['outcome']> {
+  if (observation.kind === 'stack-base') {
+    const result = await ctx.stores.pipelineState.apply(entry.id, { kind: 'pull-request', number: observation.number }, { kind: 'stack-base', oid: observation.oid }, null)
+    return result.ok ? 'written' : 'failed'
+  }
   if (observation.kind === 'rerun-checks') {
     const result = await rerunChecks(ctx, { entry, number: observation.number, runs: observation.runs, auditDir: ctx.paths.userData })
     ctx.live.memos.rerunMemo.set(entry.id, observation.number, observation.headRefOid)
@@ -81,7 +85,7 @@ export async function runObservationPass(
 
     const at = ctx.clock.now().toISOString()
     try {
-      if (observation.kind === 'adopt' || observation.kind === 'rerun-checks') {
+      if (observation.kind === 'adopt' || observation.kind === 'rerun-checks' || observation.kind === 'stack-base') {
         const outcome = await applyOwnWrite(ctx, entry, observation)
         state.observedWriteAt.set(observation.number, at)
         pushObserved(state, { kind: observation.kind, number: observation.number, itemKind: observation.itemKind, at, outcome, comment: 'none' })

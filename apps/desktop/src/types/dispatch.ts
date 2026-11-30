@@ -267,10 +267,12 @@ export interface StageLaunchRequest {
   readonly review: ReviewDispatchFacts | null
   /** The head branch of the stacked-on pull request; `null` starts from the integration branch. */
   readonly stackBase: string | null
+  /** The old base tip a stack refresh rebases past with `--onto`; `null` for every other stage and when none is recorded. */
+  readonly stackUpstream: string | null
 }
 
 /** Every `TickObservation` kind this module writes — excludes the one report-only kind, `refresh-deferred`. */
-export type WriteObservation = Exclude<TickObservation, { readonly kind: 'refresh-deferred' | 'adopt' | 'rerun-checks' }>
+export type WriteObservation = Exclude<TickObservation, { readonly kind: 'refresh-deferred' | 'adopt' | 'rerun-checks' | 'stack-base' }>
 
 export type TakeOwnershipResult = OwnershipWriteResult | { readonly ok: false; readonly kind: 'refused'; readonly verdict: Extract<OwnershipRead, { kind: 'unreadable' }>; readonly path: string }
 

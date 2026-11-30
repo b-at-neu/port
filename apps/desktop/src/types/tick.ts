@@ -104,7 +104,7 @@ export type TickBlind =
   | { readonly reason: 'stale-read'; readonly ageMs: number }
 
 /** The machine-observation write families this app ports from the cockpit's cadence, plus one report-only kind (`refresh-deferred`) that authorises no write of its own. `observe.ts`'s `observationsOf` is the only producer, except for `plan-missing`, which `main/pipeline/tick/repair.ts`'s `repairsOf` produces. */
-export type TickObservationKind = 'liveness-reset' | 'cycle-cap' | 'zero-diff' | 'integration-red' | 'refresh' | 'refresh-stuck' | 'refresh-deferred' | 'withdraw-approval' | 'plan-missing' | 'adopt' | 'rerun-checks'
+export type TickObservationKind = 'liveness-reset' | 'cycle-cap' | 'zero-diff' | 'integration-red' | 'refresh' | 'refresh-stuck' | 'refresh-deferred' | 'withdraw-approval' | 'plan-missing' | 'adopt' | 'rerun-checks' | 'stack-base'
 
 /** Which GitHub fact an adoption was read from. */
 export type AdoptionEvidence = 'plan' | 'pr' | 'review' | 'head-moved' | 'held-verdict'
@@ -125,7 +125,7 @@ export type TickObservation =
       readonly headRefOid: string
       readonly count: number
       /** `'integration-green'` is a refresh that resumes review, not one that clears a conflict, so it posts no `## Rebase required` comment. */
-      readonly cause: 'conflict' | 'integration-green'
+      readonly cause: 'conflict' | 'integration-green' | 'stack-base'
     })
   | (TickObservationBase & {
       readonly kind: 'refresh-stuck'
@@ -145,6 +145,7 @@ export type TickObservation =
   | (TickObservationBase & { readonly kind: 'plan-missing' })
   | (TickObservationBase & { readonly kind: 'adopt'; readonly agent: StageAgent; readonly stage: Stage; readonly handback: StageHandback; readonly evidence: AdoptionEvidence })
   | (TickObservationBase & { readonly kind: 'rerun-checks'; readonly runs: readonly { readonly check: string; readonly runId: string }[]; readonly headRefOid: string })
+  | (TickObservationBase & { readonly kind: 'stack-base'; readonly oid: string })
 
 /** One `autoPlan` issue at `planReview` alone, assigned to the viewer — the app's own auto-plan swap acts on this set while it owns the repository. */
 export interface TickAutoApproval {

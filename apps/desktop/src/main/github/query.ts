@@ -21,7 +21,7 @@ export const LABEL_EVENTS_FIELD = `timelineItems(last: ${LABEL_EVENT_PAGE_SIZE},
 export const ITEM_SWEEP_FIELDS = `number title url body state updatedAt assignees(first: ${ASSIGNEE_PAGE_SIZE}) { nodes { login } } labels(first: ${SWEEP_LABEL_PAGE_SIZE}) { totalCount nodes { name } }`
 
 // mergeable is the mergeability precondition mergeabilityRoute reads.
-const PULL_REQUEST_SWEEP_FIELDS = `${ITEM_SWEEP_FIELDS} mergedAt headRefOid mergeable`
+const PULL_REQUEST_SWEEP_FIELDS = `${ITEM_SWEEP_FIELDS} mergedAt headRefOid mergeable baseRefName headRefName`
 
 // reviews/comments page sizes bound the cycle cap and zero-diff gate.
 const PULL_REQUEST_DETAIL_FIELDS = `reviews(first: 30) { totalCount nodes { body submittedAt commit { oid } } } comments(last: 20) { totalCount nodes { body createdAt } } ${LABEL_EVENTS_FIELD}`
@@ -80,10 +80,10 @@ function integrationHistoryField(integration: string): string {
   return `    integrationHistory: ${ref}`
 }
 
-/** The pull-request sweep page. Only page one carries `integrationHistory`, so the integration-red gate costs no round trip of its own. */
+/** The pull-request sweep page. Only page one carries `integrationHistory` and `deleteBranchOnMerge`, so neither costs a round trip of its own. */
 export function buildPullSweepQuery(vocabulary: DisplayVocabulary, page: SweepPage, integration: string): string {
   const first = page.after === null
-  return repositoryDocument([...(page.connection ? [sweepConnection('pullRequests', vocabulary, page, PULL_REQUEST_SWEEP_FIELDS)] : []), ...(first ? [integrationHistoryField(integration)] : [])])
+  return repositoryDocument([...(page.connection ? [sweepConnection('pullRequests', vocabulary, page, PULL_REQUEST_SWEEP_FIELDS)] : []), ...(first ? [integrationHistoryField(integration), '    deleteBranchOnMerge'] : [])])
 }
 
 /** The sweep's own fields for tracked pull requests by number, so one whose labels are gone still reads. `<idx>` is the position in `numbers`. */
@@ -96,12 +96,19 @@ export function buildTrackedPullsQuery(numbers: readonly number[]): NumberedQuer
 export interface PullDetailRef {
   readonly number: number
   readonly rollup: boolean
+  /** The pull request's head branch, which the base compare is read against; `null` skips the compare. */
+  readonly head: string | null
+}
+
+/** Whether the pull request's base head is an ancestor of its own head. */
+function baseCompareFields(head: string): string {
+  return ` baseRef { target { oid } compare(headRef: ${graphqlStringLiteral(head)}) { status } }`
 }
 
 /** The heavy fields the sweep leaves out, one aliased lookup per pull request — priced per real item, not per page. */
 export function buildPullDetailsQuery(refs: readonly PullDetailRef[]): NumberedQuery {
   const aliases = refs.map((ref, idx) => ({ alias: `d${idx}`, number: ref.number }))
-  const fields = refs.map((ref, idx) => `  d${idx}: pullRequest(number: ${ref.number}) { ${PULL_REQUEST_DETAIL_FIELDS}${ref.rollup ? ' ...CheckRollupFields' : ''} }`)
+  const fields = refs.map((ref, idx) => `  d${idx}: pullRequest(number: ${ref.number}) { ${PULL_REQUEST_DETAIL_FIELDS}${ref.head === null ? '' : baseCompareFields(ref.head)}${ref.rollup ? ' ...CheckRollupFields' : ''} }`)
   // GraphQL rejects a document declaring a fragment nothing spreads.
   const usesCheckRollup = refs.some((ref) => ref.rollup)
   return { document: repositoryDocument(fields, [], usesCheckRollup ? ['', CHECK_ROLLUP_FRAGMENT] : []), aliases }

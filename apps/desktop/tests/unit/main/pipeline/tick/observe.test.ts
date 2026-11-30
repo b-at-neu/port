@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createRefreshMemo, createRerunMemo } from '@/main/pipeline/tick/ledger'
 import { observationsOf } from '@/main/pipeline/tick/observe'
+import type { StackBase } from '@/types/github'
 import type { TickClaim, TickHeld } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import { reconciledItem } from '../../../../support/board-snapshot'
+import { queuedAt, ticketAt } from '../../../../support/tickets'
 
 const REPO = 'repo-a' as RepoId
 const PR = { number: 7, kind: 'pull-request', stage: 'revise' } as const
@@ -37,6 +39,28 @@ describe('observationsOf — skipped candidates', () => {
     { name: 'a conflicting hold whose item is gone', input: { held: [held('conflicting')] } },
   ])('emits nothing for $name', ({ input }) => {
     expect(observe(input)).toEqual([])
+  })
+})
+
+describe('observationsOf — stacked pull requests', () => {
+  const stacked = (stackBase: StackBase) => pr({ number: 900, assignees: ['op'], headRefOid: 'sha1', stackBase, ticket: ticketAt('review', queuedAt(), { stackedOn: 1, stackBaseOid: 'old' }) })
+
+  it('refreshes a stale stacked pull request with the stack-base cause', () => {
+    expect(observe({ items: [stacked({ oid: 'new', status: 'DIVERGED' })] })).toEqual([
+      expect.objectContaining({ kind: 'refresh', number: 900, cause: 'stack-base', from: 'review' }),
+    ])
+  })
+
+  it('reports the same head twice as stuck instead of refreshing again', () => {
+    const refreshMemo = createRefreshMemo()
+    refreshMemo.set(REPO, 900, { sha: 'sha1', count: 1 })
+    const items = [reconciledItem(stacked({ oid: 'new', status: 'DIVERGED' }))]
+    const out = observationsOf({ repoId: REPO, items, claims: [], held: [], viewer: 'op', refreshMemo, checkDispositions: {}, adopted: new Set(), rerunMemo: createRerunMemo() })
+    expect(out).toEqual([expect.objectContaining({ kind: 'refresh-stuck', number: 900, reason: 'same-sha' })])
+  })
+
+  it('records an advanced base the pull request already contains', () => {
+    expect(observe({ items: [stacked({ oid: 'new', status: 'AHEAD' })] })).toEqual([{ kind: 'stack-base', number: 900, itemKind: 'pull-request', oid: 'new' }])
   })
 })
 

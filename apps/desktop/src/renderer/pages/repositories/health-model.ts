@@ -33,6 +33,8 @@ interface OverviewHealth {
   readonly labels: OverviewLabels | null
   readonly modules: readonly OverviewModuleFlag[]
   readonly overrides: readonly AppliedOverride[]
+  /** Stacking is on, but GitHub keeps a merged pull request's head branch, so the pull request above it is never retargeted. */
+  readonly stackingWarning: boolean
 }
 
 /** Keeps `utils/labels/labels.json`'s own declaration order, the same
@@ -78,5 +80,7 @@ export function overviewHealth(config: ResolvedRepoConfig, repoId: RepoId, snaps
 
   const modules: readonly OverviewModuleFlag[] = MODULE_FLAG_NAMES.map((name) => ({ name, on: config.modules[name] }))
 
-  return { sources, rateLimit, labels, modules, overrides: config.overrides }
+  const stackingWarning = config.concurrency.stacking && repoState?.deleteBranchOnMerge === false
+
+  return { sources, rateLimit, labels, modules, overrides: config.overrides, stackingWarning }
 }

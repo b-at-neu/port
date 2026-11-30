@@ -97,6 +97,7 @@ export function observationDetailCopy(observation: TickObservation): string | nu
     case 'refresh-stuck':
     case 'withdraw-approval':
     case 'plan-missing':
+    case 'stack-base':
       return null
   }
 }

@@ -1,7 +1,7 @@
 // Nodes → PipelineItem. matchedKeys is bucketed here, client-side, against the resolved vocabulary.
 import type { DisplayKey, DisplayVocabulary } from '@/utils/labels/display'
 import { integrationChecksOf } from '@/utils/pipeline/checks'
-import type { CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, ItemDetail, LabelEventNode, Mergeable, PipelineItem, PipelineItemKind, PullRequestCommentNode, ReviewNode } from '@/types/github'
+import type { CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, ItemDetail, LabelEventNode, Mergeable, PipelineItem, PipelineItemKind, PullRequestCommentNode, ReviewNode, StackBase } from '@/types/github'
 import type { BacklogLabel } from '@/types/backlog'
 import { isHexColor } from '@/utils/hex-color'
 import { toBlockerRead } from '@/main/github/blockers'
@@ -26,6 +26,9 @@ interface RawNode {
   readonly assignees?: unknown
   readonly labels?: unknown
   readonly headRefOid?: unknown
+  readonly baseRefName?: unknown
+  readonly headRefName?: unknown
+  readonly baseRef?: unknown
   readonly mergeable?: unknown
   readonly reviews?: unknown
   readonly comments?: unknown
@@ -79,6 +82,16 @@ export function labelsOf(value: unknown): readonly BacklogLabel[] {
 function mergeableOf(value: unknown): Mergeable {
   if (value === 'MERGEABLE' || value === 'CONFLICTING' || value === 'UNKNOWN') return value
   return null
+}
+
+/** The `baseRef` alias's head oid and compare status. `null` when the base is deleted, the path errored or was never selected, or the status is unknown. */
+function stackBaseOf(node: RawNode, errored: boolean): StackBase | null {
+  if (errored || typeof node.baseRef !== 'object' || node.baseRef === null) return null
+  const { target, compare } = node.baseRef as Record<string, unknown>
+  const oid = typeof target === 'object' && target !== null ? (target as Record<string, unknown>).oid : undefined
+  const status = typeof compare === 'object' && compare !== null ? (compare as Record<string, unknown>).status : undefined
+  if (typeof oid !== 'string') return null
+  return status === 'AHEAD' || status === 'IDENTICAL' || status === 'BEHIND' || status === 'DIVERGED' ? { oid, status } : null
 }
 
 /** `commit.oid` is flattened to `commitOid` here so nothing downstream reaches into a nested
@@ -243,6 +256,9 @@ function nodeToItem(node: RawNode, kind: PipelineItemKind, repo: string, vocabul
     matchedKeys,
     labelEvents: [],
     headRefOid: isPullRequest && typeof node.headRefOid === 'string' ? node.headRefOid : null,
+    baseRefName: isPullRequest && typeof node.baseRefName === 'string' ? node.baseRefName : null,
+    headRefName: isPullRequest && typeof node.headRefName === 'string' ? node.headRefName : null,
+    stackBase: null,
     mergeable: isPullRequest ? mergeableOf(node.mergeable) : null,
     reviews: isPullRequest ? [] : null,
     comments: isPullRequest ? [] : null,
@@ -282,6 +298,7 @@ export function applyItemDetails(items: readonly PipelineItem[], details: readon
     const commentsRead = !isPullRequest && 'comments' in node && !detail.erroredFields.includes('comments')
     return {
       ...item,
+      stackBase: isPullRequest ? stackBaseOf(node, detail.erroredFields.includes('baseRef')) : null,
       labelEvents: labelEventsOf(node.timelineItems),
       reviews: isPullRequest ? reviewNodesOf(node.reviews) : null,
       comments: isPullRequest ? commentNodesOf(node.comments) : null,

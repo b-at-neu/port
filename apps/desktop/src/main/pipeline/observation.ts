@@ -47,7 +47,7 @@ export function observationWrite(observation: WriteObservation, item: Reconciled
       return { move: { kind: 'escalate', detail: 'integration-red' }, action: 'observe-integration-red', comment }
     }
     case 'refresh': {
-      const comment = observation.cause === 'integration-green' ? null : rebaseRequiredComment(observation.headRefOid, integration)
+      const comment = observation.cause !== 'conflict' ? null : rebaseRequiredComment(observation.headRefOid, integration)
       return { move: { kind: 'refresh' }, action: 'observe-refresh', comment }
     }
     case 'refresh-stuck': {

@@ -37,6 +37,7 @@ const pullsHalf = (overrides: Partial<Extract<BoardPullsFetch, { ok: true }>> = 
   truncated: [],
   rateLimit: rate(3, 4985),
   integrationChecks: { build: 'green' },
+  deleteBranchOnMerge: null,
   ...overrides,
 })
 
