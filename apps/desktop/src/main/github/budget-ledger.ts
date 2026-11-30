@@ -1,6 +1,6 @@
 // Pure: the budget ledger, session-log and verdict logic, and the ledger's own shapes shared with its GitHub store and the gate.
 import type { LedgerRow } from '@/types/tracker'
-import { descriptionOf, keyPattern, parseDescription, patternFlags } from '@/utils/tickets/key'
+import { descriptionOf, parseDescription } from '@/utils/tickets/key'
 
 /** One dispatch in the local session log: `open` until its stage ends, `pending` until flushed to the ledger, then `closed`. */
 export interface SessionRow {
@@ -112,12 +112,6 @@ export function closeRows(
       .filter((row) => !live.has(desc(row)))
       .map((row): SessionRow => ({ ...row, seconds: elapsed(row.startedAt, nowMs), outcome: done.has(desc(row)) ? 'completed' : 'lost', state: 'pending' })),
   }
-}
-
-/** The `Closes <key>` grammar a pull-request body carries. */
-export function issueFromPrBody(body: string, prefix: string): number | null {
-  const m = new RegExp(`^Closes ${keyPattern(prefix)}$`, patternFlags(prefix)).exec(body.split('\n')[0]?.trim() ?? '')
-  return m?.[1] === undefined ? null : Number(m[1])
 }
 
 /** Absent (`undefined`/`null`) is unbounded; anything else malformed is fatal, never read as "no ceiling". */

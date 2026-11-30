@@ -1,6 +1,6 @@
 // The one writer every pipeline transition goes through: the table commit, then the display mirror of both halves of the ticket.
 import { displayOf } from '@/main/pipeline/state/display'
-import { displayNamesOf, halvesOf, issueNumberOfBranch, mirrorDiff, mirrorNamesOf } from '@/main/pipeline/state/mirror'
+import { displayNamesOf, halvesOf, mirrorDiff, mirrorNamesOf } from '@/main/pipeline/state/mirror'
 import { stateLabelsOf, UNSEEDED_MESSAGE } from '@/main/pipeline/state/labels'
 import { draftOf, refusedWriteIntent } from '@/main/pipeline/incidents/raise'
 import type { StateWriteContext } from '@/main/pipeline/context'
@@ -18,6 +18,7 @@ import { mirrorVocabularyOf, type MirrorVocabulary } from '@/utils/labels/displa
 import { sameRef } from '@/utils/pipeline/item-ref'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId } from '@/utils/repos'
+import { branchTicket } from '@/utils/tickets/pull-request'
 
 /** What one `writeEvent` call learned on the way, for the incident it may raise. */
 interface WriteFacts {
@@ -166,7 +167,7 @@ async function attemptWrite(ctx: StateWriteContext, params: WriteEventParams, wr
     return log(githubSide, { kind: 'precondition-failed', conflict: { kind: 'precondition-failed', expected: assignees.expected, observed: assignees.observed, readAt: read.fetchedAt } })
   }
 
-  const event = request.event.kind === 'gate' && request.event.issue === null ? { ...request.event, issue: issueNumberOfBranch(item.headRefName, params.ticketPrefix) } : request.event
+  const event = request.event.kind === 'gate' && request.event.issue === null ? { ...request.event, issue: branchTicket(params.ticketPrefix, item.headRefName) } : request.event
   const moved = await store.apply(request.repoId, target, event, request.expectedRev)
   if (!moved.ok) {
     if (moved.reason === 'persist-failed') return log(githubSide, { kind: 'state-unsaved', message: moved.message })

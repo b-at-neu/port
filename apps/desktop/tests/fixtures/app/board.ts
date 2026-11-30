@@ -206,6 +206,7 @@ function readyRepositoryState(now: Date, scenario: FixtureScenario): RepositoryS
     viewer: VIEWER,
     integrationChecks: {},
     deleteBranchOnMerge: null,
+    openHeads: null,
     fetchedAt: now.toISOString(),
   }
 
@@ -332,6 +333,7 @@ export function gadgetsRepositoryState(now: Date): RepositoryState {
     viewer: VIEWER,
     integrationChecks: {},
     deleteBranchOnMerge: null,
+    openHeads: null,
     fetchedAt: now.toISOString(),
   }
 

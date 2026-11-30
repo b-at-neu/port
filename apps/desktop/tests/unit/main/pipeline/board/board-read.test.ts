@@ -39,6 +39,7 @@ const pullsHalf = (overrides: Partial<Extract<BoardPullsFetch, { ok: true }>> = 
   rateLimit: rate(3, 4985),
   integrationChecks: { build: 'green' },
   deleteBranchOnMerge: null,
+  openHeads: null,
   ...overrides,
 })
 
@@ -91,6 +92,14 @@ describe('mergeBoard', () => {
     expect(result.ok && result.closed).toEqual([{ kind: 'pull-request', number: 7 }])
   })
 
+  it.each([
+    ['passes the open heads through', [{ number: 5, headRefName: 'ENG-1-x' }]],
+    ['stays null when the half read none', null],
+  ] as const)('%s', (_label, openHeads) => {
+    const result = merge(issuesHalf(), pullsHalf({ openHeads }))
+    expect(result.ok && result.openHeads).toEqual(openHeads)
+  })
+
   it('takes the viewer and the label list from the issue half, and the integration checks from the PR half', () => {
     const result = merge(issuesHalf({ viewer: 'someone', repoLabels: { ok: false, reason: 'truncated' } }), pullsHalf({ integrationChecks: null }))
     expect(result.ok && [result.viewer, result.vocabulary.verdict, result.integrationChecks]).toEqual(['someone', 'unverified', null])
@@ -116,7 +125,7 @@ describe('mergeBoard', () => {
 })
 
 describe('readBoard', () => {
-  const read = (board: ReturnType<typeof scriptedBoard>, tracked?: readonly TrackedRef[] | null) => readBoard(boardCtx(board.transport), { repo: REPO, vocabulary: VOCABULARY, integration: 'dev', tracked })
+  const read = (board: ReturnType<typeof scriptedBoard>, tracked?: readonly TrackedRef[] | null) => readBoard(boardCtx(board.transport), { repo: REPO, vocabulary: VOCABULARY, integration: 'dev', tracked, openHeads: false })
 
   it('reads both halves into one board: swept issues first, the label list verified, the budget summed', async () => {
     const board = scriptedBoard({
@@ -202,7 +211,7 @@ describe('readBoard — live', () => {
 
     const recorder = dryRunCostRecorder(githubHttp)
     const vocabulary = resolveDisplayVocabulary({})
-    const result = await readBoard(boardCtx(recorder.transport), { repo: { owner, name }, vocabulary, integration: 'dev' })
+    const result = await readBoard(boardCtx(recorder.transport), { repo: { owner, name }, vocabulary, integration: 'dev', openHeads: false })
 
     expect(result.ok).toBe(true)
     if (!result.ok) return

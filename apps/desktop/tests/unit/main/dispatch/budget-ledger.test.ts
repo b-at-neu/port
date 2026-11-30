@@ -6,7 +6,6 @@ import {
   exceededLine,
   formatDuration,
   holdLine,
-  issueFromPrBody,
   parseDescriptionList,
   parseLedger,
   parseSessionLog,
@@ -169,14 +168,7 @@ describe('ceilingSecondsFrom', () => {
   })
 })
 
-describe('issueFromPrBody / sessionLogName', () => {
-  it('reads Closes #N from the first line only', () => {
-    expect(issueFromPrBody('Closes #52\n\nbody', '#')).toBe(52)
-    expect(issueFromPrBody('intro\nCloses #52', '#')).toBeNull()
-    expect(issueFromPrBody('Closes ENG-52\n\nbody', 'ENG')).toBe(52)
-    expect(issueFromPrBody('Closes #52', 'ENG')).toBeNull()
-  })
-
+describe('sessionLogName', () => {
   it('names the session log, and refuses a malformed session', () => {
     expect(sessionLogName(undefined)).toBe('budget-session.tsv')
     expect(sessionLogName('desktop')).toBe('budget-session-desktop.tsv')

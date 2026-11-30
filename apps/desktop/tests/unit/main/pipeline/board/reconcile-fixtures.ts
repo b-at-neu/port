@@ -65,7 +65,7 @@ export function item(overrides: Partial<PipelineItem> = {}): PipelineItem {
   }
 }
 
-export function fetchOf(items: readonly PipelineItem[]): PipelineFetch {
+export function fetchOf(items: readonly PipelineItem[], overrides: Partial<Extract<PipelineFetch, { ok: true }>> = {}): PipelineFetch {
   return {
     ok: true,
     items,
@@ -80,8 +80,16 @@ export function fetchOf(items: readonly PipelineItem[]): PipelineFetch {
     viewer: 'op',
     integrationChecks: {},
     deleteBranchOnMerge: null,
+    openHeads: null,
     fetchedAt: '2026-01-01T00:00:00Z',
+    ...overrides,
   }
+}
+
+/** A repository whose tickets live on Linear under the `ENG` team key. */
+export function linearEntry(): Extract<RepositoryEntry, { status: 'ready' }> {
+  const base = entry()
+  return { ...base, config: { ...base.config, tracker: 'linear', ticketPrefix: 'ENG' } }
 }
 
 export function worktreesOf(entries: readonly WorktreeEntry[] = []): WorktreesRead {

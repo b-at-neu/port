@@ -71,7 +71,7 @@ export async function readPipelineState(ctx: BoardReadContext & Pick<Platform, '
     const sessions = cache.sessions
     const agents = sessions?.ok ? sessions.agents.filter((a) => a.repoId === entry.id) : []
     const repo = splitRepo(entry.config.repo)
-    await refreshGithub(ctx, cache, { repoId: entry.id, repo, vocabulary: entry.config.displayVocabulary, integration: entry.config.branches.integration, worktreeEntries, agents })
+    await refreshGithub(ctx, cache, { repoId: entry.id, repo, vocabulary: entry.config.displayVocabulary, integration: entry.config.branches.integration, openHeads: entry.config.tracker === 'linear', worktreeEntries, agents })
   }
 
   return projectFromCache(cache, params.repositories, now)

@@ -157,6 +157,12 @@ export interface ClosingPullRequest {
   readonly headRefName: string | null
 }
 
+/** One open pull request's head branch, read to derive a Linear ticket's closers. */
+export interface OpenHead {
+  readonly number: number
+  readonly headRefName: string
+}
+
 /** One entry per sweep connection named in a partial response's `errors[].path`. Never read as empty — excluded from any "nothing at this stage" claim. */
 export interface UnavailableAlias {
   readonly alias: SweepAlias
@@ -226,6 +232,8 @@ export type PipelineFetch =
       readonly integrationChecks: IntegrationChecks | null
       /** Whether GitHub deletes a head branch once its pull request merges — `null` when it could not be read. */
       readonly deleteBranchOnMerge: boolean | null
+      /** Open pull request heads, read only on a Linear repository — `null` when not requested, unreadable or truncated. */
+      readonly openHeads: readonly OpenHead[] | null
       readonly fetchedAt: string
     }
   | {
@@ -260,6 +268,7 @@ export type BoardPullsFetch =
       readonly closedPulls: readonly ClosedPull[]
       readonly integrationChecks: IntegrationChecks | null
       readonly deleteBranchOnMerge: boolean | null
+      readonly openHeads: readonly OpenHead[] | null
     })
   | BoardHalfFailure
 

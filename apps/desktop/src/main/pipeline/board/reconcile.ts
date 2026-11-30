@@ -3,6 +3,8 @@ import type { RepoSessionSlice } from '@/types/state'
 import type {
   ItemsByNumberFetch,
   PipelineFetch,
+  OpenHead,
+  PipelineItem,
 } from '@/types/github'
 import type { DenialsRead, UnresolvedReason, WorktreeEntry, WorktreesRead } from '@/types/local'
 import type { RepositoryEntry } from '@/utils/repos'
@@ -21,13 +23,14 @@ import type {
 } from '@/types/state'
 import type { PipelineView, TrackedItem } from '@/types/pipeline-state'
 import { attachAgents, attachSessions, attachWorktrees, collectOrphanNumbers, indexWorkSessions, workSessionsFor } from '@/main/pipeline/board/attach'
-import { closingReference, planPresentIn, sessionRequiredAt } from '@/main/pipeline/board/link'
+import { planPresentIn, sessionRequiredAt } from '@/main/pipeline/board/link'
 import { roleOfTicket, type StageRole } from '@/main/pipeline/board/stage'
 import { ticketOfDisplay } from '@/main/pipeline/state/seed'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import { CLAIM_SCAN_GRACE_MS } from '@/types/board'
 import { codeReviewCount } from '@/utils/pipeline/gates'
 import { parseFilesBlock } from '@/utils/pipeline/contention'
+import { branchTicket, ticketOfPullRequest } from '@/utils/tickets/pull-request'
 
 interface ReconcileRepositoryInput {
   readonly entry: Extract<RepositoryEntry, { status: 'ready' }>
@@ -85,6 +88,13 @@ function statusOf(
   return { status: 'stalled', statusEvidence: 'no-claimant' }
 }
 
+/** A Linear issue has no closing-pull-request list, so its closers are the open heads whose branch names it; unread heads leave them `null`. */
+function closersOf(item: PipelineItem, prefix: string, linear: boolean, openHeads: readonly OpenHead[] | null): PipelineItem {
+  if (!linear ||item.kind !== 'issue' || item.closingPullRequests !== null || openHeads === null) return item
+  const closingPullRequests = openHeads.filter((head) => branchTicket(prefix, head.headRefName) === item.number).map((head) => ({ number: head.number, state: 'OPEN' as const, headRefName: head.headRefName }))
+  return { ...item, closingPullRequests }
+}
+
 /** Whichever source named the number first. A failed re-check yields `recheck-unavailable`, never collapsed into `number-not-found`. */
 function resolveOrphan(number: number, fetch: ItemsByNumberFetch | null, worktreeEntries: readonly WorktreeEntry[]): OrphanItem {
   const from: OrphanItem['from'] = worktreeEntries.some((w) => w.correlation?.number === number) ? 'worktree' : 'agent'
@@ -101,6 +111,7 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
   const { entry, pipelineFetch, itemsByNumberFetch, repoSessions, worktrees, denials, view } = input
   const stored = new Map((view?.kind === 'store' ? view.items : []).map((item) => [`${item.kind}:${String(item.number)}`, item] as const))
   const repoId = entry.id
+  const prefix = entry.config.ticketPrefix
   const repo = entry.config.repo
   const displayName = entry.displayName
 
@@ -129,11 +140,11 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
   const orphanNumbers = collectOrphanNumbers(fetchedItems, worktreeEntries, repoSessions.agents)
   const workSessionIndex = indexWorkSessions(repoSessions.sessions, worktreeEntries)
 
-  // The closing-keyword join, both directions: a pull request's body names the issue it closes, and the issue's `linked` is the first pull request naming it back.
+  // The join, both directions: a pull request's body, branch or title names the ticket it belongs to, and the issue's `linked` is the first pull request naming it back.
   const prLinks = new Map<number, number>()
   for (const item of fetchedItems) {
     if (item.kind !== 'pull-request') continue
-    const ref = closingReference(item.body, entry.config.ticketPrefix)
+    const ref = ticketOfPullRequest(prefix, item)
     if (ref !== null) prLinks.set(item.number, ref)
   }
   const issueLinks = new Map<number, number>()
@@ -141,7 +152,8 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
     if (!issueLinks.has(issueNumber)) issueLinks.set(issueNumber, prNumber)
   }
 
-  const items: ReconciledItem[] = fetchedItems.map((item) => {
+  const items: ReconciledItem[] = fetchedItems.map((fetched) => {
+    const item = closersOf(fetched, prefix, entry.config.tracker === 'linear', pipelineFetch.openHeads)
     const own: TrackedItem | undefined = stored.get(`${item.kind}:${String(item.number)}`)
     const linked = item.kind === 'pull-request' ? (prLinks.get(item.number) ?? null) : (issueLinks.get(item.number) ?? null)
     const ticket =
@@ -160,7 +172,7 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
         ? null
         : item.kind === 'pull-request' || ticket?.pr === null || ticket === null
           ? 'no-closing-keyword'
-          : item.closingPullRequests?.some((pr) => pr.state === 'MERGED')
+          : item.closingPullRequests?.some((pr) => pr.state === 'MERGED') === true || pipelineFetch.merged.includes(ticket.pr.number)
             ? 'counterpart-merged'
             : 'counterpart-not-open'
 
