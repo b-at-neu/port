@@ -27,6 +27,8 @@ describe('operator moves', () => {
     const resumed = await callAction(app.ctx, 'item.action', { ...target, action: 'resume', expected: { stage: 'implement', status: { kind: 'held' } } })
     expect(resumed).toMatchObject({ ok: true, ended: false })
     expect(app.ticket(52)).toMatchObject({ stage: 'implement', status: { kind: 'queued', reason: 'retry' } })
+    await app.consider(tickReport({ actionable: [actionable(52, 'impl')] }))
+    expect(app.stage.launches).toHaveLength(1)
     app.ctx.clock.advance(SETTLE_GRACE_MS)
     await app.consider(tickReport({ actionable: [actionable(52, 'impl')] }))
     expect(app.stage.launches).toHaveLength(2)
