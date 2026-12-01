@@ -1,7 +1,7 @@
 // The operator's per-ticket moves over a ticket with a stage in flight: hold, resume and override each end the live session exactly once and leave the right agent to start.
 import { describe, expect, it } from 'vitest'
 import type { SessionKey } from '@/types/hosting'
-import { REDISPATCH_FLOOR_MS } from '@/main/dispatch/records'
+import { SETTLE_GRACE_MS } from '@/main/dispatch/records'
 import { callAction } from '../support/context'
 import { actionable, diskWith, SCENARIO_REPO, scenarioRig, tickReport } from '../support/scenario'
 import { ticketOf } from '../support/tickets'
@@ -27,7 +27,7 @@ describe('operator moves', () => {
     const resumed = await callAction(app.ctx, 'item.action', { ...target, action: 'resume', expected: { stage: 'implement', status: { kind: 'held' } } })
     expect(resumed).toMatchObject({ ok: true, ended: false })
     expect(app.ticket(52)).toMatchObject({ stage: 'implement', status: { kind: 'queued', reason: 'retry' } })
-    app.ctx.clock.advance(REDISPATCH_FLOOR_MS)
+    app.ctx.clock.advance(SETTLE_GRACE_MS)
     await app.consider(tickReport({ actionable: [actionable(52, 'impl')] }))
     expect(app.stage.launches).toHaveLength(2)
     expect(app.stage.launches[1]).toMatchObject({ agent: 'impl' })
