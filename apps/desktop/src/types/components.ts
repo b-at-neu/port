@@ -53,9 +53,9 @@ export interface SuggestionRow {
 
 export type PillStatus = 'working' | 'attention' | 'success' | 'danger' | 'idle'
 
-/** How a phase indicator paints: a palette (or `unstaged`), a ring for queued versus filled for in flight, and whether it pulses for the operator. */
+/** How a phase indicator paints: a palette, a ring for queued versus filled for in flight, and whether it pulses for the operator. */
 export interface PhaseTone {
-  readonly palette: Palette | 'unstaged'
+  readonly palette: Palette
   readonly fill: 'queued' | 'active'
   readonly pulse: boolean
 }

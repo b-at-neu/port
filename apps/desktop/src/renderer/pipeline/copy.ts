@@ -25,7 +25,7 @@ export const AUTO_APPROVING_PHASE_LABEL = 'Plan auto-approving'
 export const NO_TICKET_TAG_LABEL = 'No ticket'
 export const NO_TICKET_TAG_TITLE = "This PR doesn't close a ticket. Add `Closes #N` to its description to link it."
 
-const COLUMN_NAMES: Readonly<Record<BoardColumnKey, string>> = { queued: 'Queued', plan: 'Plan', implement: 'Implement', review: 'Review', revise: 'Revise', 'needs-you': 'Needs you' }
+const COLUMN_NAMES: Readonly<Record<BoardColumnKey, string>> = { plan: 'Plan', implement: 'Implement', review: 'Review', revise: 'Revise', merge: 'Ready to merge' }
 
 export function columnName(key: BoardColumnKey): string {
   return COLUMN_NAMES[key]

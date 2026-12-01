@@ -170,7 +170,7 @@ export function BoardScreen() {
       <div className={kanban ? 'flex min-h-0 flex-1 flex-col' : undefined}>
         {waitingSection !== undefined ? renderSection(waitingSection) : null}
         {banners}
-        {kanban ? <BoardKanban columns={columns} selection={selection} /> : otherSections.map(renderSection)}
+        {kanban ? <BoardKanban columns={columns} selection={selection} operatorJoined={(row) => operatorJoinedOf(recordsFor(row.item.repoId), row)} /> : otherSections.map(renderSection)}
       </div>
     </Page>
   )
