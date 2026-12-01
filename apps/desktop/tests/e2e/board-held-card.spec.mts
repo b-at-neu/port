@@ -36,6 +36,8 @@ test('shows why a held pull request is held on its kanban card and in the pane',
   await tag.hover()
   await expect(page.getByRole('tooltip')).toContainText(sentence)
 
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
   await page.locator('[data-slot="ticket-card"]').click()
   await expect(page.getByRole('complementary').getByText(sentence)).toBeVisible()
 })
