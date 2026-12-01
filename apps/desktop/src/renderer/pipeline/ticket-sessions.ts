@@ -39,6 +39,12 @@ function byTime(a: PlacedLink, b: PlacedLink): number {
   return Date.parse(a.link.at) - Date.parse(b.link.at)
 }
 
+function latest(a: string | null, b: string | null): string | null {
+  if (a === null) return b
+  if (b === null) return a
+  return Date.parse(a) >= Date.parse(b) ? a : b
+}
+
 function stageLinkOf(tag: StageTag, entry: SessionIndexEntry | null, snapshot: HostedSessionSnapshot | null): PlacedLink {
   const live = snapshot !== null && isRunningSession(snapshot.phase)
   const state: TicketSessionLink['state'] = live ? 'live' : entry === null ? 'started' : entry.endedAt !== null ? 'ended' : 'started'
@@ -48,6 +54,7 @@ function stageLinkOf(tag: StageTag, entry: SessionIndexEntry | null, snapshot: H
     state,
     at: entry?.startedAt ?? snapshot?.startedAt ?? '',
     endedAt: live ? null : (entry?.endedAt ?? null),
+    lastActiveAt: entry?.lastActiveAt ?? null,
     costUsd: live ? (snapshot.usage?.costUsd ?? entry?.costUsd ?? null) : (entry?.costUsd ?? null),
     operatorJoined: (entry?.operatorJoinedAt ?? snapshot?.operatorJoinedAt ?? null) !== null,
     title: entry?.title ?? snapshot?.title ?? null,
@@ -89,6 +96,7 @@ function stageLinks(params: TicketSessionsParams, liveById: ReadonlyMap<string, 
           state: 'seen',
           at: agent.lastActivityAt,
           endedAt: null,
+          lastActiveAt: agent.lastActivityAt,
           costUsd: null,
           operatorJoined: false,
           title: null,
@@ -133,6 +141,7 @@ function manualLinks(params: TicketSessionsParams, liveById: ReadonlyMap<string,
         state,
         at,
         endedAt: live ? null : (entry?.endedAt ?? null),
+        lastActiveAt: latest(entry?.lastActiveAt ?? null, work.lastActivityAt),
         costUsd: live ? (snapshot.usage?.costUsd ?? entry?.costUsd ?? null) : (entry?.costUsd ?? null),
         operatorJoined: false,
         title: work.title,

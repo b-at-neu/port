@@ -30,6 +30,7 @@ import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import { needsYouKindOf, phaseOf } from '@/utils/pipeline/stages'
 import { ticketSessionsFor } from '@/renderer/pipeline/ticket-sessions'
 import { useIpcQuery } from '@/renderer/data/query'
+import { useNow } from '@/renderer/lib/clock'
 import { prSuffixOf } from '@/utils/tickets/ticket'
 
 interface ItemPaneProps {
@@ -52,7 +53,7 @@ export function ItemPane({ row, report, owner, onClose }: ItemPaneProps) {
 
   const liveSessions = useIpcQuery('session.list')
   const sessionIndex = useIpcQuery('session.index')
-  const now = new Date()
+  const now = useNow()
   const ticketSessions = ticketSessionsFor({
     repoId: item.repoId,
     targets: stageTargetsOf(row),
