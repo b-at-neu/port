@@ -77,7 +77,7 @@ describe('boardPhaseGroups', () => {
     [
       'every phase, in reverse, in kanban order',
       [
-        row({ number: 1, at: at('merge', { kind: 'done' }) }),
+        row({ number: 1, at: at('merge', { kind: 'done', at: '2026-01-01T00:00:00Z' }) }),
         row({ number: 2, at: at('refresh') }),
         row({ number: 3, at: at('review') }),
         row({ number: 4, at: at('implement') }),

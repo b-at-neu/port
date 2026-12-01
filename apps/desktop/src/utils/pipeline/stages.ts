@@ -1,7 +1,7 @@
 import { gateSchema, queueReasonSchema, STAGES, STATUS_KINDS } from '@/utils/pipeline/ticket'
 import type { Gate, QueueReason, Stage, Status, StatusKind, Ticket } from '@/utils/pipeline/ticket'
 import { PHASE_KEYS } from '@/types/board'
-import type { BoardColumnKey,Palette, PhaseKey, PhaseSegment, RowNeedsYouKind } from '@/types/board'
+import type { BoardColumnKey, Palette, PhaseKey, PhaseSegment, RowNeedsYouKind } from '@/types/board'
 import type { StageAgent } from '@/types/tick'
 import type { AssertEqual } from '@/types/assert-type'
 
