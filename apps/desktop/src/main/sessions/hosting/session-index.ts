@@ -141,7 +141,8 @@ export function createSessionIndex(params: CreateSessionIndexParams): SessionInd
     const working = isWorking(snapshot.phase)
     const priorPhase = lastPhase.get(snapshot.sessionKey)
     const wasWorking = priorPhase !== undefined && isWorking(priorPhase)
-    lastPhase.set(snapshot.sessionKey, snapshot.phase)
+    if (ended) lastPhase.delete(snapshot.sessionKey)
+    else lastPhase.set(snapshot.sessionKey, snapshot.phase)
     const now = params.now()
     const previous = existing?.lastActiveAt ?? null
     const recent = previous !== null && now.getTime() - Date.parse(previous) < LAST_ACTIVE_RESOLUTION_MS

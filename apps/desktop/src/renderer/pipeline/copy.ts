@@ -319,8 +319,9 @@ export function sessionLinkMeta(link: TicketSessionLink, now: Date): string {
   if (timing.lastActiveAt !== null) segments.push(`last active ${formatAgoSince(timing.lastActiveAt, now)}`)
   if (link.costUsd !== null) segments.push(formatCost(link.costUsd))
   if (link.operatorJoined) segments.push('you joined')
-  if (segments.length === 0) return 'No activity recorded'
-  return `${segments[0].charAt(0).toUpperCase()}${segments[0].slice(1)}${segments.slice(1).map((segment) => ` · ${segment}`).join('')}`
+  const [first, ...rest] = segments
+  if (first === undefined) return 'No activity recorded'
+  return `${first.charAt(0).toUpperCase()}${first.slice(1)}${rest.map((segment) => ` · ${segment}`).join('')}`
 }
 
 export function sessionLinkAccessibleName(link: TicketSessionLink, now: Date): string {
