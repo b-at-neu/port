@@ -15,8 +15,8 @@ function Group({ label, lines }: { readonly label: string; readonly lines: reado
   return (
     <div className="flex flex-col gap-1">
       <span className="text-meta font-medium text-muted-foreground">{label}</span>
-      {lines.map((line) => (
-        <p key={line} className="text-small text-foreground-secondary">
+      {lines.map((line, index) => (
+        <p key={`${index}-${line}`} className="text-small text-foreground-secondary">
           {line}
         </p>
       ))}
