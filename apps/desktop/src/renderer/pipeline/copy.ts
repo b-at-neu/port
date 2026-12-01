@@ -11,6 +11,7 @@ import type { StageAgent, TickHeld } from '@/types/tick'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
 import { formatAgoSeconds, formatAgoSince, formatDuration, formatShortTime } from '@/renderer/lib/time'
 import { sessionTiming } from '@/renderer/pipeline/session-timing'
+import type { TicketTotals } from '@/renderer/pipeline/session-timing'
 import { formatCost } from '@/utils/hosting/usage'
 
 export const REFRESH_LABEL = 'Refresh'
@@ -293,18 +294,30 @@ export function blockedTagSummary(tag: BlockedOnTag): string {
 
 // --- Session links ------------------------------------------------------------
 
-const SESSION_LINK_NAME: Readonly<Record<StageAgent, string>> = { plan: 'Plan agent', impl: 'Implement agent', review: 'Review agent', revise: 'Revise agent' }
+export const SESSIONS_HEADING = 'Sessions'
+export const NO_SESSIONS = 'No sessions yet.'
+export const PAST_SESSIONS_UNREADABLE = "Couldn't load past sessions. Live sessions still show."
 
-/** A session link's own name: its agent, or `Your session`. */
+/** `Run time 1h 4m · 4 sessions · $4.15`; an unknown run time or cost is omitted, never zero. */
+export function sessionTotalsLine(totals: TicketTotals): string {
+  const segments: string[] = []
+  if (totals.runTimeMs !== null) segments.push(`Run time ${formatDuration(totals.runTimeMs)}`)
+  segments.push(totals.sessions === 1 ? '1 session' : `${String(totals.sessions)} sessions`)
+  if (totals.costUsd !== null) segments.push(formatCost(totals.costUsd))
+  return segments.join(' · ')
+}
+
+const SESSION_LINK_NAME: Readonly<Record<StageAgent, string>> = { plan: 'Plan', impl: 'Implement', review: 'Review', revise: 'Revise' }
+
+/** A session link's type chip label: its agent's stage, or `Your session`. */
 export function sessionLinkName(who: TicketSessionLink['who']): string {
   return who.kind === 'stage' ? SESSION_LINK_NAME[who.agent] : 'Your session'
 }
 
-/** `Live · 12m so far · last active just now · $0.42`, `14m · last active 2h ago · $1.18`; an unknown segment is omitted, never zero. */
+/** `12m so far · last active just now · $0.42`, `14m · last active 2h ago · $1.18`; an unknown segment is omitted, never zero. A live row carries its Live badge separately. */
 export function sessionLinkMeta(link: TicketSessionLink, now: Date): string {
   const timing = sessionTiming(link, now)
   const segments: string[] = []
-  if (timing.live) segments.push('Live')
   if (timing.durationMs !== null) segments.push(timing.live ? `${formatDuration(timing.durationMs)} so far` : formatDuration(timing.durationMs))
   if (timing.lastActiveAt !== null) segments.push(`last active ${formatAgoSince(timing.lastActiveAt, now)}`)
   if (link.costUsd !== null) segments.push(formatCost(link.costUsd))
@@ -315,7 +328,8 @@ export function sessionLinkMeta(link: TicketSessionLink, now: Date): string {
 }
 
 export function sessionLinkAccessibleName(link: TicketSessionLink, now: Date): string {
-  return `Open ${sessionLinkName(link.who)}, ${sessionLinkMeta(link, now)}`
+  const name = link.who.kind === 'stage' ? `${sessionLinkName(link.who).toLowerCase()} session` : 'your session'
+  return `Open ${name}, ${link.state === 'live' ? 'live, ' : ''}${sessionLinkMeta(link, now)}`
 }
 
 // --- Tick holds ---------------------------------------------------------------

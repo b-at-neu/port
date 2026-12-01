@@ -1,6 +1,6 @@
 // Pure: the tone a pipeline item's pill and dot paint, and the rows of the detail pane's phase list.
 import type { PhaseTone } from '@/types/components'
-import type { PhaseKey, PhaseSegment } from '@/types/board'
+import type { PhaseKey, PhaseSegment, TicketSessionLink } from '@/types/board'
 import { PHASE_TABLE, phaseSegmentsOf, stageNameOf, stageRowOf } from '@/utils/pipeline/stages'
 import type { TicketView } from '@/utils/pipeline/stages'
 
@@ -21,6 +21,11 @@ export function phaseTone({ view, active, waitingOnYou, operatorNeeded }: PhaseT
   const { palette } = stageRowOf(view)
   const queued = view.status.kind === 'queued' && !active
   return { palette, fill: queued ? 'queued' : 'active', pulse: waitingOnYou }
+}
+
+/** A session's type chip paints the phase it ran in; one no phase claims takes the neutral idle palette. */
+export function sessionTone(link: Pick<TicketSessionLink, 'phase'>): PhaseTone {
+  return { palette: link.phase === null ? 'refresh' : PHASE_TABLE[link.phase].palette, fill: 'active', pulse: false }
 }
 
 export interface PhaseListRow {
