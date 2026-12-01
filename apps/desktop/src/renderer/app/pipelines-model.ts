@@ -2,7 +2,7 @@
 // belong to none.
 import { isReadyRepo } from '@/utils/repos'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
-import { isRunningSession, isTurnActive } from '@/utils/stage/live'
+import { isRunningSession } from '@/utils/stage/live'
 import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
 import type { HostedSessionSnapshot, SessionMarks } from '@/types/hosting'
@@ -20,7 +20,7 @@ function statusTextOf(tone: PhaseTone, phaseName: string): string {
   return tone.palette === 'needs-you' ? 'Needs you' : phaseName
 }
 
-/** Every sidebar row is actively running, so its dot pulses in its phase colour. */
+/** Every sidebar row is a live session, so its dot pulses. */
 function runningTone(tone: PhaseTone): PhaseTone {
   return { ...tone, pulse: true }
 }
@@ -29,21 +29,18 @@ function operatorNeeded(session: HostedSessionSnapshot): boolean {
   return session.pendingPermissions.length > 0 || classifyHandbackText(session.lastResult?.text ?? '') !== null
 }
 
-function isRunning(session: HostedSessionSnapshot): boolean {
-  return isTurnActive(session.phase) && !operatorNeeded(session)
-}
-
 function sessionsFor(repoId: RepoId, index: TicketIndex, needsYouNumbers: ReadonlySet<number>): PipelineSessionRow[] {
   const rows: PipelineSessionRow[] = []
   for (const ticket of index.tickets) {
     const item = ticket.primary
     const view = ticketViewOfItem(item)
-    if (view === null || view.status.kind === 'waiting-on-you' || view.status.kind === 'done' || needsYouNumbers.has(ticket.ref.number)) continue
+    if (view === null || view.status.kind === 'done') continue
     const liveAgent = item.agents.find((a) => a.activity === 'active')
     const liveSession = item.sessions.find((s) => s.activity === 'active')
     if (liveAgent === undefined && liveSession === undefined) continue
 
-    const tone = runningTone(phaseTone({ view, active: true, waitingOnYou: false, operatorNeeded: false }))
+    const waits = view.status.kind === 'waiting-on-you' || needsYouNumbers.has(ticket.ref.number)
+    const tone = runningTone(phaseTone({ view, active: true, waitingOnYou: false, operatorNeeded: waits }))
     const transcript: PipelineSessionRow['transcript'] =
       liveAgent !== undefined ? { sessionId: liveAgent.sessionId, agentId: liveAgent.agentId } : liveSession !== undefined ? { sessionId: liveSession.sessionId, agentId: null } : null
 
@@ -99,7 +96,7 @@ function pillFor(snapshot: BoardSnapshot | undefined, repoId: RepoId, owner: Dis
   return { status: 'idle', label: 'Stopped' }
 }
 
-/** Lists only running sessions that do not need the operator, and their dots pulse. A not-`ready` repository gets a bare row with no menu; before the first read a ready row falls back to stopped. Every row carries its own user sessions, and the rest go to `otherSessions`. */
+/** Lists every live session, and their dots pulse — in red while the session needs the operator. A not-`ready` repository gets a bare row with no menu; before the first read a ready row falls back to stopped. Every row carries its own user sessions, and the rest go to `otherSessions`. */
 export function pipelinesModel(
   repos: readonly RepositoryEntry[],
   snapshot: BoardSnapshot | undefined,
@@ -136,7 +133,7 @@ function repoRows(
     const prefix = repoState !== undefined && repoState.ok ? repoState.ticketPrefix : '#'
     const index = ticketIndex(repoState !== undefined && repoState.ok ? repoState.items : [], prefix)
     const stageSessions = sessions.filter((s) => isRunningSession(s.phase) && s.stage !== null && s.repoId === entry.id)
-    const stageRows = stageSessions.filter(isRunning).map((s) => stageRowFor(entry.id, s, index, prefix))
+    const stageRows = stageSessions.map((s) => stageRowFor(entry.id, s, index, prefix))
     const ownSessions = userSessions.filter((session) => session.repoId === entry.id)
     if (!isReadyRepo(entry)) return { ready: false, repoId: entry.id, name: entry.displayName, sessions: stageRows, userSessions: ownSessions }
 
