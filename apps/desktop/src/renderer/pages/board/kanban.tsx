@@ -11,7 +11,7 @@ import type { BoardColumn, BoardItemRow } from '@/types/board'
 import type { useListSelection } from '@/renderer/app/list-selection'
 
 const KANBAN_COLUMNS = COLUMN_KEYS.length
-const KANBAN_COLUMN_MIN_PX = 240
+const KANBAN_COLUMN_MIN_PX = 144
 const KANBAN_GAP_PX = 16
 const KANBAN_PADDING_PX = 16
 
