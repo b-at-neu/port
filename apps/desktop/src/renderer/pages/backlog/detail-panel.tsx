@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/u
 import { useIpcQuery } from '@/renderer/data/query'
 import { exactTime, formatAgoSince } from '@/renderer/lib/time'
 import { blockedStateOf } from '@/renderer/pages/backlog/confirm'
-import { assigneeView,epicSummaryView, linkListView } from '@/renderer/pages/backlog/detail'
+import { assigneeView, epicSummaryView, linkListView } from '@/renderer/pages/backlog/detail'
 import {
   BACKLOG_DETAIL_CLOSE,
   BACKLOG_DETAIL_NONE,
