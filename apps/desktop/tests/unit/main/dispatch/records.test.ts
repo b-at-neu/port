@@ -9,10 +9,11 @@ const ago = (ms: number): string => new Date(NOW.getTime() - ms).toISOString()
 
 const OUTCOME: StageOutcome = { kind: 'completed', detail: null, costUsd: null, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: null }
 
-const CANDIDATE: TickActionable = { number: 7, kind: 'pr', stage: 'revise', mode: 'revise', agent: 'revise', unchecked: false, stackedOn: null, cycle: null } as TickActionable
+const CANDIDATE: TickActionable = { number: 7, kind: 'pull-request', stage: 'revise', mode: 'revise', agent: 'revise', unchecked: false, stackedOn: null, cycle: null }
 
 function record(overrides: Partial<StageRecord>): StageRecord {
-  return { runId: 'r', sessionKey: null, agent: 'revise', stage: 'revise', number: 7, kind: 'pr', state: 'ended', at: ago(10_000), endedAt: ago(1_000), detail: null, outcome: OUTCOME, claudeSessionId: null, operatorJoinedAt: null, ...overrides } as StageRecord
+  const base: StageRecord = { runId: 'r', sessionKey: null, agent: 'revise', stage: 'revise', number: 7, kind: 'pull-request', state: 'ended', at: ago(10_000), endedAt: ago(1_000), detail: null, outcome: OUTCOME, claudeSessionId: null, operatorJoinedAt: null }
+  return { ...base, ...overrides }
 }
 
 function kept(recent: readonly StageRecord[], pendingNumbers: ReadonlySet<number> = new Set()): boolean {
