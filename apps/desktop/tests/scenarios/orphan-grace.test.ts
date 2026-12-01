@@ -4,14 +4,16 @@ import type { SessionKey } from '@/types/hosting'
 import type { StageOutcome } from '@/types/stage-session'
 import { createInterruptedSweeper } from '@/main/dispatch/stage/sweep'
 import { ORPHAN_GRACE_MS } from '@/main/dispatch/stage/stale'
-import { actionable, SCENARIO_REPO, scenarioRig, snapshotWith, tickReport } from '../support/scenario'
+import { actionable, diskWith, SCENARIO_REPO, scenarioRig, snapshotWith, tickReport } from '../support/scenario'
+import { ticketOf } from '../support/tickets'
 
 const KEY = 'hosted-1' as SessionKey
 const COMPLETED: StageOutcome = { kind: 'completed', detail: null, costUsd: 1, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: { token: 'pr-opened', arg: '#8' } }
-const ITEMS = [{ number: 52, title: 't', labels: ['plan approved'], assignees: ['op'] }]
+const ITEMS = [{ number: 52, title: 't', labels: ['port', 'planApproved'], assignees: ['op'] }]
+const QUEUED = ticketOf({ repo: SCENARIO_REPO, ticket: 52, stage: 'implement', status: { kind: 'queued', reason: 'new', since: '2026-01-01T00:00:00.000Z' } })
 
 async function launched() {
-  const rig = await scenarioRig({ items: ITEMS })
+  const rig = await scenarioRig({ fs: await diskWith(QUEUED), items: ITEMS })
   await rig.consider(tickReport({ actionable: [actionable(52, 'impl')] }))
   expect(rig.stage.launches).toHaveLength(1)
   const sweeper = createInterruptedSweeper(rig.ctx)
