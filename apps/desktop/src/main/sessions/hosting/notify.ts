@@ -106,11 +106,11 @@ export function createNotifier(ctx: NotifierContext, prefs: () => Promise<Notifi
         )
       })
     },
-    showNeedsYou: ({ title, body, focus }) => {
+    showNeedsYou: ({ title, body, focus, repo }) => {
       if (ctx.notify.focused()) return
       void readPrefs(prefs).then((resolved) => {
         if (!resolved.needsYou) return
-        ctx.notify.show({ title, body }, () => ctx.emit('app.command', { kind: 'open-needs-you', focus }))
+        ctx.notify.show({ title, body }, () => ctx.emit('app.command', { kind: 'open-needs-you', focus, repo }))
       })
     },
   }

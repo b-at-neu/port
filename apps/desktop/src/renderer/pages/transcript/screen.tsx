@@ -77,7 +77,7 @@ export function TranscriptScreen() {
   function back(): void {
     const target = backTarget(search.from, search.item)
     if (target.to === 'search') void navigate({ to: ROUTE_IDS.search, search: {} })
-    else if (target.to === 'board') void navigate({ to: ROUTE_IDS.board, search: { item: target.item } })
+    else if (target.to === 'board') void navigate({ to: ROUTE_IDS.board, search: { item: target.item, repo: target.item?.repoId ?? null } })
     else void navigate({ to: ROUTE_IDS.history, search: {} })
   }
 

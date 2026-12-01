@@ -9,7 +9,7 @@ export interface KeyboardDeps {
   readonly liveSessionKeys: () => readonly SessionKey[]
   readonly currentSessionKey: () => SessionKey | null
   readonly selectSession: (key: SessionKey) => void
-  readonly openNeedsYou: (focus: string | null) => void
+  readonly openNeedsYou: (focus: string | null, repo: string | null) => void
   readonly toggleSidebar: () => void
   readonly startRename: () => void
   readonly checkForUpdates: () => void

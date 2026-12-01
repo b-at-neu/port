@@ -153,7 +153,7 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 
 ## 3. Layout
 
-**Window:** native title bar on every platform. Three columns: the sidebar, the main area, and an optional detail pane. The app restores the last screen, selection and collapsed state on launch.
+**Window:** native title bar on every platform. Three columns: the sidebar, the main area, and an optional detail pane. The app restores the last screen, selection and collapsed state on launch; with no saved screen it opens the first ready repository's Board.
 
 **Sidebar, top to bottom:**
 1. **Mark and wordmark,** then **New session**, **History** and **Hide sidebar** as icon buttons on the right.
@@ -163,10 +163,10 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
    - a red count of what waits on you, shown only above 0, so a collapsed group still signals;
    - its run-state `StatusPill` menu (§4).
 
-   Expanded, the group holds four screen rows, **Board**, **Needs you** (with the same count), **Backlog** and **Releases**, each opening that screen scoped to the repo with `?repo=`. The row for the open screen is drawn in `accent`. Under a `Sessions` label come the repo's stage sessions that are actively running and not waiting on you, labelled `#N <title>`, then your own live sessions in it. Each stage row has a `PhaseDot` in its phase colour, so the colour alone says which phase it is in; it pulses while the session runs. A session that needs you, sits idle or has reached a gate or "Ready to merge" leaves the list. The row for the session on screen is drawn in `selection`. If the group is collapsed, its header is drawn in `selection` instead, whether it holds the open screen or the open session.
+   Expanded, the group holds four screen rows, **Board**, **Needs you** (with the same count), **Backlog** and **Releases**, each opening that screen scoped to the repo with `?repo=`. The row for the open screen is drawn in `accent`. Directly under Releases, at the same indent as the screen rows, come the repo's stage sessions that are actively running and not waiting on you, labelled `#N <title>`, then your own live sessions in it; a repo with no sessions shows nothing below Releases. Each stage row has a `PhaseDot` in its phase colour, so the colour alone says which phase it is in; it pulses while the session runs. A session that needs you, sits idle or has reached a gate or "Ready to merge" leaves the list. The row for the session on screen is drawn in `selection`. If the group is collapsed, its header is drawn in `selection` instead, whether it holds the open screen or the open session.
 3. **Other sessions:** your live sessions in no registered repo, tagged with their folder. Hidden when empty.
 4. **Update notice:** a bordered card with the new version, a **Release notes** link and an **Update** button. It appears only when a newer release is available, and the collapsed rail shows an icon instead. On macOS and Linux `.deb`, clicking **Update** downloads the installer, with a progress bar, then opens it; a failed download offers **Try again** and the release page. On Windows and Linux AppImage, **Update** downloads the update in place and restarts port to install it, asking first when stage sessions are running; if that fails it falls back to the installer download.
-5. **Footer:** a Settings button across the full footer width, plus one status dot for the `claude` CLI and `gh`, red when either is missing or signed out. The dot opens a popover on hover, focus and click: one line per connection with its state and age, a line per repository read, and a link to Settings → Connections. Leaving closes it after 150ms, and Esc closes it.
+5. **Footer:** a Settings button across the full footer width, plus one status dot for the `claude` CLI, `gh` and every integration's reads. It is amber when a read is late (more than 2× its interval) or rate-limited, red when a read is failing, more than 5× late, or the CLI is missing or signed out, and grey when anything is unread or unchecked. The dot opens a popover on hover, focus and click: one line per connection with its state and age, a line per repository read, a line per local source, and a link to Settings → Connections. Leaving closes it after 150ms, and Esc closes it.
 
 **Collapsed rail (48px):** the expand button, then icons for the selected repo only, Board, Needs you (with a red dot when that repo has something waiting), Backlog and Releases, then the update button and Settings. The selected repo is the one on screen, else the one whose session is open, else the last one used, else the first. There are no per-repo icons.
 
@@ -175,9 +175,9 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 | Screen | Content |
 | --- | --- |
 | Needs you | Everything waiting on the operator, newest first, each with its action inline: plan reviews, PRs ready to merge, questions from stage sessions, needs-human escalations, blocked tickets with the decision they wait on |
-| Board | Grouped list: **Waiting on you**, **In progress**, **Blocked**, **Queued**, each grouped by phase, plus a repo filter; or a read-only kanban (List/Board toggle, `?view=`, remembered): Queued, Plan, Implement, Review, Revise, Needs you, with one collapsible swimlane per repository when several are visible |
-| Backlog | Open tickets not yet in a pipeline, with **Work on**: interactive plan review or auto-plan. Epics have no **Work on**; their sub-tickets do. Child epics nest inside their parent, indented, and wave numbers run on through them |
-| Releases | Per repo, the upcoming release (the PRs merged since the last release) with the one action its phase allows (**Cut release**, **Open PR**, **Publish**), then every previous release, whose notes open in the detail pane |
+| Board | Grouped list: **Waiting on you**, **In progress**, **Blocked**, **Queued**, each grouped by phase; or a read-only kanban (List/Board toggle, `?view=`, remembered): Queued, Plan, Implement, Review, Revise, Needs you |
+| Backlog | Open tickets not yet in a pipeline, with **Work on**: interactive plan review or auto-plan. Epics have no **Work on**; their sub-tickets do. Child epics nest inside their parent, indented, and wave numbers run on through them. The ticket count and label filter sit in the header |
+| Releases | The repository's upcoming release (the PRs merged since the last release) with the one action its phase allows (**Cut release**, **Open PR**, **Publish**), then every previous release, whose notes open in the detail pane. Its current version sits in the header |
 | Session | Conversation and composer. **Changes** opens the session's diff in the detail pane |
 | History | Past sessions and transcripts, with search |
 | Settings | Full width, with eight tabs of cards in a responsive grid, chosen by `?section=`: General (theme, notifications, keyboard shortcuts), Repositories (the repository list, and one page per repo with tabs Overview, Worktrees, Denials, Tickets, where the Linear key, team, setup check and config PR are handled), Connections (Claude Code, `gh`, the GitHub rate limit, each repository's last read), Pipeline (session limit, new-session defaults, a read-only view of each repository's config), Usage & storage (spend by repository and period, disk use), Audit log (every write port made to GitHub, newest first, filterable by repo and ticket), Incidents (every anomaly port recorded, grouped by signature with a count and the tickets it touched, expandable to its records, filterable by repo and exportable as one JSON file), About (version, update status, runtime versions, setup checklist, notices). The old `/repositories`, `/audit` and `/about` routes redirect here |
@@ -198,17 +198,10 @@ Scoping epics and analytics are out of scope for the first release.
 - the one next action as a link ("Review plan", "Open PR", "Refresh").
 
 **Board card anatomy, top to bottom** (kanban view):
-- ticket number (`muted-foreground`, mono, tabular), the muted `(PR#537)` suffix, a "No ticket" tag on an unlinked PR, then on the right 16px icons with tooltips for Auto-plan and Dispatched. The kanban never shows a repo tag, because the lane, or the filter, names the repository;
+- ticket number (`muted-foreground`, mono, tabular), the muted `(PR#537)` suffix, a "No ticket" tag on an unlinked PR, then on the right 16px icons with tooltips for Auto-plan and Dispatched. The kanban never shows a repo tag, because the screen shows one repository;
 - title, clamped to two lines;
 - phase pill, held tag on a held item only (`Held · <reason>`, full reason and its unblocking action in the tooltip), blocked-on tag on a blocked ticket only, stacked-on tag on a stacked ticket only (`Stacked on #N`, linking to it; an approved stacked PR's phase pill reads `Merge #N first` instead of Ready to merge), then the one next action as a link. An ungated PR in Needs you adds an `attention` "Ungated" tag and shows **Add gate label** in the action slot;
 - a 4px left edge in the card's own phase dot colour (`needs-you` red for a card that waits on you). Each column header is a `PhaseDot`, the name and a count over a 2px rule in the column's dot colour: Queued `idle`, then plan, implement, review, revise and `needs-you`. Column bodies stay on `background`.
-
-**Board lanes** (kanban view, All repositories, two or more ready repositories):
-- column headers stay pinned at the top and count every card across all lanes, collapsed ones included;
-- each lane is a band holding the six columns, under a 32px `sidebar` header with a chevron toggle and `Name · N`, the count covering every card in the lane;
-- a collapsed lane shows only its header, and the collapsed set is remembered per user;
-- one repository, or a repo filter, shows no lane header;
-- J / K move through the visible cards in lane order, skipping collapsed lanes.
 
 **Conversation:** document flow, not chat bubbles.
 - **Your messages:** `muted` blocks.
@@ -252,7 +245,6 @@ Scoping epics and analytics are out of scope for the first release.
 | `PhaseBar` | Five 10×4px segments with a 2px gap, for plan (including plan review), implement, review, revision, merge. Finished segments use `segment-past`, the current one the current stage's full phase dot colour, or `needs-you` when it waits on you, not-yet-reached ones `segment-future`; a merged item is every segment `done`. Tooltip names the phase |
 | `PhaseList` | Vertical version for the detail pane: an 8px dot per phase in the same colours as `PhaseBar`, with who and when ("Plan approved by you · 2h ago") and live cost and time on the current phase, and, under each phase, the sessions that ran it (agent or "Your session", when, state, cost), with a "Your sessions" group for ones no phase can claim |
 | `TicketRow`, `RepoGroup`, `SessionRow`, `NeedsYouItem` | The list rows (§3) |
-| `CollapsibleGroupHeader` | A 32px `sidebar` group header with a chevron toggle, a `Name · N` label and an optional trailing control; the Backlog's repository groups and the Board's kanban lanes |
 | `TicketCard` | The Board kanban's card (§3): `card` surface, 1px `border`, 8px radius, 8px padding, a 4px left edge in its own phase dot. Hover is `accent`, selected is the list row's `selection` and `ring`. A kanban column header is a `PhaseDot` plus a 2px rule in the same dot colour |
 | `MeterBar` | A 56×4px `border` track holding one or more flat segments, clipped by the track's full radius. `ContextMeter` fills it with `primary-text`. The Backlog epic bar fills done with `success`, then in progress with the `review` phase dot (the palette's only yellow; `attention` is caution-only), with the counts in text, aria label and tooltip |
 | `ToolCallRow`, `DiffView`, `Markdown`, `CodeBlock`, `Composer`, `ContextMeter` | Session pieces. `ContextMeter` is a `Context` label, a 56×4px bar and a percentage, with token counts in its tooltip. `ToolCallRow` carries a per-tool one-line summary and default-open rule (edits with a diff, TodoWrite, a running subagent, a failed Bash); its body delegates to `ToolCallDetail`'s Bash/TodoWrite/Task/lookup views. A subagent's children nest recursively under its row, indented with a `border-l` rule; an orphaned child (its parent row evicted from the window) carries the label "Subagent · parent call not shown" |
@@ -272,7 +264,7 @@ Scoping epics and analytics are out of scope for the first release.
 - **Loading:** `Skeleton` rows shaped like the real content. A spinner appears only inside a button whose action is running.
 - **Empty:** `EmptyState`, which is an icon, one sentence, and the single useful action.
 - **Error:** an `ErrorBanner` inside the affected region, saying what failed and how to fix it. A read failure never opens a dialog.
-- **Stale:** when a source stops refreshing, the screen header shows "Updated 3m ago" in `attention`. The Board header always shows its GitHub timing ("Checked GitHub 40s ago") and turns `attention` when a read fails or goes stale.
+- **Stale:** when a source stops refreshing, the screen header shows "Updated 3m ago" in `attention`. The footer status dot turns `attention`, then `danger`, as an integration's reads go stale; its popover names which one and when it last updated.
 
 **Actions:**
 - **Reversible actions apply immediately with a toast:** run, drain, retry. The toast offers Undo where possible.

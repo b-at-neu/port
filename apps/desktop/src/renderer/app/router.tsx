@@ -4,6 +4,7 @@ import { createHashHistory, createRootRoute, createRoute, createRouter, redirect
 import { ROUTE_IDS, auditSearchFromRaw, backlogSearchFromRaw, boardSearchFromRaw, historySearchFromRaw, needsYouSearchFromRaw, releasesSearchFromRaw, repoSearchFromRaw, searchSearchFromRaw, sessionSearchFromRaw, settingsSearchFromRaw, transcriptSearchFromRaw } from '@/renderer/app/routes'
 import type { AuditSearch, BacklogSearch, BoardSearch, HistorySearch, NeedsYouSearch, ReleasesSearch, RepoSearch, SearchSearch, SessionSearch, SettingsSearch, TranscriptSearch } from '@/types/router'
 import { bindRouter } from '@/renderer/app/navigation'
+import { repoScopeRedirect } from '@/renderer/app/repo-scope'
 import { SettingsScreen } from '@/renderer/pages/settings/screen'
 import { BacklogScreen } from '@/renderer/pages/backlog/screen'
 import { ReleasesScreen } from '@/renderer/pages/releases/screen'
@@ -37,6 +38,10 @@ const boardRoute = createRoute({
   path: ROUTE_IDS.board,
   component: BoardScreen,
   validateSearch: (search: Record<string, unknown>): BoardSearch => boardSearchFromRaw(search),
+  beforeLoad: async ({ search }) => {
+    const repo = await repoScopeRedirect(search.repo ?? null, [search.item?.repoId ?? null])
+    if (repo !== null) throw redirect({ to: ROUTE_IDS.board, search: { ...search, repo }, replace: true })
+  },
 })
 const reposRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -97,12 +102,20 @@ const backlogRoute = createRoute({
   path: ROUTE_IDS.backlog,
   component: BacklogScreen,
   validateSearch: (search: Record<string, unknown>): BacklogSearch => backlogSearchFromRaw(search),
+  beforeLoad: async ({ search }) => {
+    const repo = await repoScopeRedirect(search.repo ?? null, [])
+    if (repo !== null) throw redirect({ to: ROUTE_IDS.backlog, search: { ...search, repo }, replace: true })
+  },
 })
 const releasesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: ROUTE_IDS.releases,
   component: ReleasesScreen,
   validateSearch: (search: Record<string, unknown>): ReleasesSearch => releasesSearchFromRaw(search),
+  beforeLoad: async ({ search }) => {
+    const repo = await repoScopeRedirect(search.repo ?? null, [])
+    if (repo !== null) throw redirect({ to: ROUTE_IDS.releases, search: { ...search, repo }, replace: true })
+  },
 })
 const auditRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -117,6 +130,10 @@ const needsYouRoute = createRoute({
   path: ROUTE_IDS.needsYou,
   component: NeedsYouScreen,
   validateSearch: (search: Record<string, unknown>): NeedsYouSearch => needsYouSearchFromRaw(search),
+  beforeLoad: async ({ search }) => {
+    const repo = await repoScopeRedirect(search.repo ?? null, [])
+    if (repo !== null) throw redirect({ to: ROUTE_IDS.needsYou, search: { ...search, repo }, replace: true })
+  },
 })
 const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: ROUTE_IDS.setup, component: SetupScreen })
 const aboutRoute = createRoute({

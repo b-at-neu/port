@@ -5,31 +5,22 @@ import type { BoardView } from '@/types/router'
 import { defaultNameOf } from '@/utils/labels/display'
 
 export const BOARD_TITLE = 'Board'
-export const ALL_REPOSITORIES = 'All repositories'
 export const BOARD_LAYOUT_LABEL = 'Board layout'
 export const BOARD_UNREACHABLE = "Couldn't reach the main process to read the board. Restart port to try again."
 export const NO_REPOSITORIES_EMPTY = 'Add a repository to see its pipeline.'
 export const OPEN_REPOSITORIES_LABEL = 'Open Repositories'
-export const SHOW_ALL_REPOSITORIES_LABEL = 'Show all repositories'
 export const EMPTY_COLUMN_LABEL = 'No tickets'
 export const CLOSE_DETAILS_LABEL = 'Close details'
 export const PAST_SESSIONS_UNREADABLE = "Couldn't load past sessions. Live sessions still show."
 export const WRITE_HISTORY_LABEL = 'History of writes'
 export const YOUR_SESSIONS_LABEL = 'Your sessions'
 
-export function nothingAssignedEmpty(scoped: boolean): string {
-  return scoped ? "Nothing assigned to you in this repository's pipeline." : 'Nothing assigned to you in the pipeline.'
-}
+export const NOTHING_ASSIGNED_EMPTY = "Nothing assigned to you in this repository's pipeline."
 
 export const UNGATED_BANNER_NOTE = `These are not tracked by port and have no "${defaultNameOf('port')}" label, so CI can't tell them from a human pull request and the merge gate is inactive.`
 
 export function ungatedBannerHeading(count: number): string {
   return `Ungated pull requests · ${String(count)}`
-}
-
-/** The accessible name of a swimlane's collapse toggle. */
-export function laneToggleAria(name: string, collapsed: boolean): string {
-  return `${collapsed ? 'Expand' : 'Collapse'} ${name}`
 }
 
 export function boardViewLabel(view: BoardView): string {

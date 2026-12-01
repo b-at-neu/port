@@ -84,11 +84,12 @@ export function SetupScreen() {
   const anyErrored = preflightQuery.status === 'error' || ghQuery.status === 'error' || reposQuery.status === 'error'
   const model = setupModel(preflightQuery, probe, ghQuery, reposQuery)
 
+  const firstReady = reposQuery.data?.ok === true ? reposQuery.data.repositories.find(isReadyRepo) : undefined
+
   async function testSignIn(): Promise<void> {
     setProbeError(false)
     try {
-      const readyRepo = reposQuery.data?.ok === true ? reposQuery.data.repositories.find(isReadyRepo) : undefined
-      setProbe(await probeAction.run({ repoId: readyRepo !== undefined ? readyRepo.id : null }))
+      setProbe(await probeAction.run({ repoId: firstReady !== undefined ? firstReady.id : null }))
     } catch {
       setProbeError(true)
     }
@@ -125,7 +126,7 @@ export function SetupScreen() {
       </div>
       <div className="flex items-center gap-2 pt-2">
         {model.complete ? (
-          <Button onClick={() => void navigate({ to: ROUTE_IDS.board })}>{OPEN_BOARD}</Button>
+          <Button onClick={() => void navigate({ to: ROUTE_IDS.board, search: { repo: firstReady?.id ?? null } })}>{OPEN_BOARD}</Button>
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -138,7 +139,7 @@ export function SetupScreen() {
             <TooltipContent>{FINISH_STEPS_FIRST}</TooltipContent>
           </Tooltip>
         )}
-        <Button variant="ghost" onClick={() => void navigate({ to: ROUTE_IDS.board })}>
+        <Button variant="ghost" onClick={() => void navigate({ to: ROUTE_IDS.board, search: { repo: firstReady?.id ?? null } })}>
           {SKIP_FOR_NOW}
         </Button>
       </div>

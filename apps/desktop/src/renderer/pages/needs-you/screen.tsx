@@ -13,7 +13,7 @@ import { ROUTE_IDS } from '@/renderer/app/routes'
 import { belongsToRepo } from '@/renderer/pipeline/needs-you'
 import { listNavigatorRef } from '@/renderer/app/list-navigator'
 import { useListSelection } from '@/renderer/app/list-selection'
-import { SHOW_ALL_REPOSITORIES, UNDO_LABEL } from '@/renderer/lib/copy'
+import { UNDO_LABEL } from '@/renderer/lib/copy'
 import { DISMISS_ALL_LABEL, NEEDS_YOU_READ_ERROR, NEEDS_YOU_TITLE, NOTHING_NEEDS_YOU, REFRESH_LABEL, dismissedToast, needsYouLeadCopy, nothingInRepoCopy, restoredToast, showDismissedAction, showDismissedLabel, staleCopy } from '@/renderer/pages/needs-you/copy'
 import { DismissedSection } from '@/renderer/pages/needs-you/dismissed-section'
 import { dismiss, undismiss } from '@/renderer/pages/needs-you/dismissed'
@@ -36,12 +36,13 @@ export function NeedsYouScreen() {
 
   const scopedRepo = search.repo ?? null
   const allItems = useNeedsYouItems()
-  const items = scopedRepo === null ? allItems : allItems.filter((item) => belongsToRepo(item, scopedRepo))
+  // A null repo means no repository is ready, so nothing is listed.
+  const items = scopedRepo === null ? [] : allItems.filter((item) => belongsToRepo(item, scopedRepo))
   const reposQuery = useIpcQuery('repos.list')
   const scopedName = reposQuery.data?.ok === true ? reposQuery.data.repositories.find((entry) => entry.id === scopedRepo) : undefined
   const scopedLabel = scopedName === undefined ? (scopedRepo ?? '') : 'config' in scopedName ? scopedName.config.repo : scopedName.displayName
   const allDismissed = useDismissedNeedsYouItems()
-  const dismissedList = scopedRepo === null ? allDismissed : allDismissed.filter((item) => belongsToRepo(item, scopedRepo))
+  const dismissedList = scopedRepo === null ? [] : allDismissed.filter((item) => belongsToRepo(item, scopedRepo))
   const dismissedShown = showDismissed && dismissedList.length > 0
   const groups = groupNeedsYou(items)
   const ordered = groups.flatMap((group) => group.items)
@@ -78,7 +79,8 @@ export function NeedsYouScreen() {
 
   const staleMs = snapshotQuery.data === undefined ? null : staleForMs(snapshotQuery.dataUpdatedAt, now)
   const dismissedSection = dismissedShown ? <DismissedSection items={dismissedList} now={now} onRestore={restoreItems} /> : null
-  const emptyState = emptyStateOf({ scoped: scopedRepo !== null, dismissedCount: dismissedList.length, dismissedShown })
+  const emptyMessage = scopedRepo === null ? NOTHING_NEEDS_YOU : nothingInRepoCopy(scopedLabel)
+  const emptyState = emptyStateOf({ dismissedCount: dismissedList.length, dismissedShown })
 
   return (
     <Page
@@ -112,25 +114,13 @@ export function NeedsYouScreen() {
       onRetry={() => void snapshotQuery.refetch()}
       empty={
         <>
-          {emptyState === 'show-dismissed' ? (
-            <EmptyState
-              icon={Inbox}
-              message={scopedRepo === null ? NOTHING_NEEDS_YOU : nothingInRepoCopy(scopedLabel)}
-              action={{ label: showDismissedAction(dismissedList.length), onClick: () => setShowDismissed(true) }}
-              className="px-4 py-6"
-              data-slot="needs-you-empty"
-            />
-          ) : null}
-          {emptyState === 'all' ? <EmptyState icon={Inbox} message={NOTHING_NEEDS_YOU} className="px-4 py-6" data-slot="needs-you-empty" /> : null}
-          {emptyState === 'scoped' ? (
-            <EmptyState
-              icon={Inbox}
-              message={nothingInRepoCopy(scopedLabel)}
-              action={{ label: SHOW_ALL_REPOSITORIES, onClick: () => void navigate({ to: ROUTE_IDS.needsYou, search: { focus: null, repo: null } }) }}
-              className="px-4 py-6"
-              data-slot="needs-you-empty"
-            />
-          ) : null}
+          <EmptyState
+            icon={Inbox}
+            message={emptyMessage}
+            action={emptyState === 'show-dismissed' ? { label: showDismissedAction(dismissedList.length), onClick: () => setShowDismissed(true) } : undefined}
+            className="px-4 py-6"
+            data-slot="needs-you-empty"
+          />
           {dismissedSection}
         </>
       }

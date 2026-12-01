@@ -1,8 +1,8 @@
-// The Releases screen — per ready repository, the upcoming release with the one action its phase allows, then every published release. No `useEffect`: the 60s watch is a query `refetchInterval`.
+// The Releases screen — the repository's upcoming release with the one action its phase allows, then every published release. No `useEffect`: the 60s watch is a query `refetchInterval`.
 import { useQueries } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { RefreshCw, Tag } from 'lucide-react'
-import { OPEN_REPOSITORIES, SHOW_ALL_REPOSITORIES, releasesNotReadyCopy, unknownRepoCopy } from '@/renderer/lib/copy'
+import { OPEN_REPOSITORIES, releasesNotReadyCopy, unknownRepoCopy } from '@/renderer/lib/copy'
 import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { EmptyState } from '@/renderer/components/empty-state'
@@ -13,11 +13,10 @@ import { formatAgoSince } from '@/renderer/lib/time'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import { useListSelection } from '@/renderer/app/list-selection'
 import type { ReleaseGroupView } from '@/types/release'
-import { isReadyRepo } from '@/utils/repos'
 import { ReleaseGroup, releaseKey } from '@/renderer/pages/releases/release-group'
 import { ReleasePane } from '@/renderer/pages/releases/release-pane'
-import { buildReleaseGroup, refetchIntervalFor, staleSinceAt } from '@/renderer/pages/releases/model'
-import { NO_REPOSITORIES, REFRESH_LABEL, RELEASES_TITLE } from '@/renderer/pages/releases/copy'
+import { buildReleaseGroup, refetchIntervalFor, releasesBody, staleSinceAt } from '@/renderer/pages/releases/model'
+import { NO_REPOSITORIES, REFRESH_LABEL, RELEASES_TITLE, TRY_AGAIN, currentVersionCopy } from '@/renderer/pages/releases/copy'
 
 export function ReleasesScreen() {
   const reposQuery = useIpcQuery('repos.list')
@@ -25,11 +24,8 @@ export function ReleasesScreen() {
   const now = new Date()
 
   const scopedRepo = useSearch({ from: ROUTE_IDS.releases }).repo ?? null
-  const entries = reposQuery.data?.ok === true ? reposQuery.data.repositories : []
-  const readyRepos = entries.filter(isReadyRepo).filter((entry) => scopedRepo === null || entry.id === scopedRepo).map((entry) => ({ id: entry.id, repo: entry.config.repo }))
-  const unknownRepo = scopedRepo !== null && reposQuery.data?.ok === true && !entries.some((entry) => entry.id === scopedRepo) ? scopedRepo : null
-  const scopedEntry = entries.find((entry) => entry.id === scopedRepo)
-  const scopedLabel = scopedEntry === undefined ? '' : 'config' in scopedEntry ? scopedEntry.config.repo : scopedEntry.displayName
+  const body = releasesBody(reposQuery.data, scopedRepo, reposQuery.isError ? (reposQuery.error?.message ?? 'the read was rejected') : null)
+  const readyRepos = body.kind === 'repo' ? [body.repo] : []
   const queries = useQueries({
     queries: readyRepos.map((repo) => ({ ...ipcQueryOptions('release.status', { repoId: repo.id }), refetchInterval: refetchIntervalFor })),
   })
@@ -46,14 +42,19 @@ export function ReleasesScreen() {
 
   const stale = staleSinceAt(likes)
   const isFetching = queries.some((query) => query.isFetching)
-  const showAll = { label: SHOW_ALL_REPOSITORIES, onClick: () => void navigate({ to: ROUTE_IDS.releases, search: { repo: null } }) }
+  const openRepositories = { label: OPEN_REPOSITORIES, onClick: () => void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } }) }
+  const group = groups[0]
+  const currentVersion = group !== undefined && group.kind === 'loaded' ? currentVersionCopy(group.status.currentVersion) : null
 
   return (
     <Screen
       onMouseDown={selection.surfaceProps().onMouseDown}
       header={
         <ScreenHeader className="justify-between">
-          <span>{RELEASES_TITLE}</span>
+          <span>
+            {RELEASES_TITLE}
+            {currentVersion !== null ? <span className="ml-2 text-meta font-normal tabular-nums text-muted-foreground">{currentVersion}</span> : null}
+          </span>
           <div className="flex items-center gap-2">
             {stale !== null ? <span className="text-meta font-normal text-attention-dot">Updated {formatAgoSince(new Date(stale).toISOString(), now)}</span> : null}
             <Button variant="ghost" size="small" onClick={refreshAll} disabled={isFetching}>
@@ -66,20 +67,22 @@ export function ReleasesScreen() {
     >
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <ScreenBody variant="list" className="flex-1">
-          {reposQuery.status === 'pending' ? (
+          {body.kind === 'loading' ? (
             <div className="flex flex-col gap-1 px-4 py-2">
               <Skeleton className="h-5 w-full" />
               <Skeleton className="h-5 w-full" />
             </div>
-          ) : unknownRepo !== null ? (
-            <EmptyState icon={Tag} message={unknownRepoCopy(unknownRepo)} action={showAll} className="px-4 py-6" />
-          ) : readyRepos.length === 0 && scopedRepo !== null ? (
-            <EmptyState icon={Tag} message={releasesNotReadyCopy(scopedLabel)} action={showAll} className="px-4 py-6" />
-          ) : readyRepos.length === 0 ? (
-            <EmptyState icon={Tag} message={NO_REPOSITORIES} action={{ label: OPEN_REPOSITORIES, onClick: () => void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } }) }} className="px-4 py-6" />
-          ) : (
-            groups.map((group) => <ReleaseGroup key={group.repoId} group={group} now={now} rowProps={(key) => selection.rowProps(key)} />)
-          )}
+          ) : body.kind === 'error' ? (
+            <EmptyState icon={Tag} message={body.message} action={{ label: TRY_AGAIN, onClick: () => void reposQuery.refetch() }} className="px-4 py-6" />
+          ) : body.kind === 'unknown-repo' ? (
+            <EmptyState icon={Tag} message={unknownRepoCopy(body.repoId)} action={openRepositories} className="px-4 py-6" />
+          ) : body.kind === 'not-ready' ? (
+            <EmptyState icon={Tag} message={releasesNotReadyCopy(body.label)} action={openRepositories} className="px-4 py-6" />
+          ) : body.kind === 'no-repos' ? (
+            <EmptyState icon={Tag} message={NO_REPOSITORIES} action={openRepositories} className="px-4 py-6" />
+          ) : group !== undefined ? (
+            <ReleaseGroup group={group} now={now} rowProps={(key) => selection.rowProps(key)} />
+          ) : null}
         </ScreenBody>
         {selected !== null ? <ReleasePane release={selected.release} repoId={selected.repoId} now={now} onClose={() => selection.clear()} /> : null}
       </div>

@@ -7,8 +7,7 @@ import type { PhaseTone } from '@/types/components'
 import type { RepoId } from '@/utils/repos'
 
 interface BoardColumnsParams {
-  // null means every repository.
-  readonly repo: RepoId | null
+  readonly repo: RepoId
 }
 
 const COLUMN_KEYS: readonly BoardColumnKey[] = ['queued', 'plan', 'implement', 'review', 'revise', 'needs-you']
@@ -31,7 +30,7 @@ function pipelineRank(row: BoardItemRow): number {
 }
 
 export function boardColumns(rows: readonly BoardItemRow[], ungated: readonly BoardItemRow[], params: BoardColumnsParams): readonly BoardColumn[] {
-  const inRepo = (row: BoardItemRow): boolean => params.repo === null || row.item.repoId === params.repo
+  const inRepo = (row: BoardItemRow): boolean => row.item.repoId === params.repo
   const byColumn = new Map<BoardColumnKey, BoardColumnCard[]>(COLUMN_KEYS.map((key) => [key, []]))
 
   for (const row of ungated.filter(inRepo)) byColumn.get('needs-you')?.push({ row, ungated: true })

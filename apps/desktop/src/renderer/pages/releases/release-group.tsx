@@ -1,4 +1,4 @@
-// One repository's block on the Releases screen: its upcoming release with the one action its phase allows, then its published releases.
+// The Releases screen's body: the repository's upcoming release with the one action its phase allows, then its published releases.
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ExternalLink, Loader2, Tag } from 'lucide-react'
@@ -35,7 +35,6 @@ import {
   abandonedCopy,
   bumpedCopy,
   conflictCopy,
-  currentVersionCopy,
   hookFailureCopy,
   mutedLine,
   noMergedPrsCopy,
@@ -225,10 +224,6 @@ export function ReleaseGroup({ group, now, rowProps }: ReleaseGroupProps) {
 
   return (
     <div>
-      <div className="flex h-8 items-center justify-between bg-sidebar px-4 text-small font-medium text-foreground-secondary">
-        <span>{group.repo}</span>
-        {group.kind === 'loaded' ? <span className="font-normal tabular-nums text-muted-foreground">{currentVersionCopy(group.status.currentVersion)}</span> : null}
-      </div>
       {group.kind === 'loading' ? (
         <div className="flex flex-col gap-1 px-4 py-2">
           <Skeleton className="h-9 w-full" />

@@ -1,7 +1,6 @@
 // The pipeline's strings that more than one page or component reads. A union's copy is an exhaustive record or switch, so a new variant is a compile error rather than a blank row.
 import type { ItemStatus, RepositoryFreshness } from '@/types/state'
-import type { BlockedOnTag, BoardColumnKey, BoardSnapshot, SourceHealth, SourceKind, TicketSessionLink } from '@/types/board'
-import { SOURCE_KINDS, isDeferred } from '@/types/board'
+import type { BlockedOnTag, BoardColumnKey, SourceHealth, SourceKind, TicketSessionLink } from '@/types/board'
 import { defaultNameOf } from '@/utils/labels/display'
 import type { Event, Stage } from '@/utils/pipeline/ticket'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
@@ -9,8 +8,6 @@ import type { ActionRefusal, ItemActionResult, OperatorAction, OperatorDecision 
 import type { Conflict } from '@/types/writes'
 import type { DispatchOwner, HaltItemOutcome, HaltReport } from '@/types/dispatch'
 import type { StageAgent, TickHeld } from '@/types/tick'
-import { worstHealth } from '@/renderer/pipeline/project'
-import { readyRepositories } from '@/renderer/pipeline/repos'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
 import { formatAgoSeconds, formatAgoSince, formatShortTime } from '@/renderer/lib/time'
 import { formatCost } from '@/utils/hosting/usage'
@@ -60,56 +57,6 @@ export function rateLimitCopy(freshness: RepositoryFreshness | null, remaining: 
   void freshness
   if (remaining === null || resetAt === null) return null
   return `${remaining.toLocaleString()} API points left, resets ${formatShortTime(resetAt)}`
-}
-
-/** The earliest rate-limit deferral still in the future across every repository, `null` when none. */
-function earliestDeferral(snapshot: BoardSnapshot, now: Date): string | null {
-  const pending = snapshot.health.flatMap((h) => (isDeferred(h.github, now) && h.github.deferredUntil !== null ? [h.github.deferredUntil] : []))
-  if (pending.length === 0) return null
-  return pending.reduce((a, b) => (Date.parse(a) <= Date.parse(b) ? a : b))
-}
-
-type IndicatorTone = 'muted' | 'attention'
-
-/** The head of the Board header's label: GitHub's own state, first matching rule wins. A rate-limited read also counts as a failure, so the deferral is checked first. */
-function githubClause(snapshot: BoardSnapshot, github: SourceHealth, now: Date): { readonly text: string; readonly tone: IndicatorTone } {
-  const lastSuccessAt = github.lastSuccessAt
-  if (lastSuccessAt === null && github.consecutiveFailures === 0) return { text: 'Checking GitHub…', tone: 'muted' }
-
-  const deferredUntil = earliestDeferral(snapshot, now)
-  if (deferredUntil !== null) {
-    const wait = `waiting for GitHub's rate limit until ${formatShortTime(deferredUntil)}`
-    return { text: lastSuccessAt !== null ? `Checked GitHub ${ageCopy(lastSuccessAt, now)} · ${wait}` : `Checking GitHub — ${wait}`, tone: 'muted' }
-  }
-
-  if (github.consecutiveFailures > 0) {
-    const lastGood = lastSuccessAt !== null ? `last good ${ageCopy(lastSuccessAt, now)}` : 'never read'
-    return { text: `GitHub check failing — ${lastGood}`, tone: 'attention' }
-  }
-
-  if (lastSuccessAt === null) return { text: 'Checking GitHub…', tone: 'muted' }
-  const stale = now.getTime() - Date.parse(lastSuccessAt) > github.intervalMs * 2
-  return { text: `Checked GitHub ${ageCopy(lastSuccessAt, now)}`, tone: stale ? 'attention' : 'muted' }
-}
-
-/** The Board header's always-on timing label; `null` only when there is no repository health to read. */
-export function freshnessIndicator(snapshot: BoardSnapshot, now: Date): { readonly label: string; readonly tone: IndicatorTone; readonly lines: readonly string[] } | null {
-  const github = worstHealth(snapshot.health, 'github')
-  if (github === null) return null
-
-  const head = githubClause(snapshot, github, now)
-  const failing = SOURCE_KINDS.filter((kind) => kind !== 'github' && (worstHealth(snapshot.health, kind)?.consecutiveFailures ?? 0) > 0)
-  const label = failing.length > 0 ? `${head.text} · ${failing.map((kind) => SOURCE_NAMES[kind]).join(', ')} failing` : head.text
-  const tone = failing.length > 0 ? 'attention' : head.tone
-
-  const sourceLines = SOURCE_KINDS.map((kind) => {
-    const worst = worstHealth(snapshot.health, kind)
-    return worst !== null ? sourceHealthCopy(kind, worst, now) : null
-  }).filter((line): line is string => line !== null)
-  const rateLimit = readyRepositories(snapshot)[0]?.rateLimit ?? null
-  const rateLimitText = rateLimit !== null ? rateLimitCopy(null, rateLimit.remaining, rateLimit.resetAt) : null
-
-  return { label, tone, lines: rateLimitText !== null ? [...sourceLines, rateLimitText] : sourceLines }
 }
 
 // --- Phase history ----------------------------------------------------------
