@@ -13,6 +13,7 @@ function link(overrides: Partial<TicketSessionLink>): TicketSessionLink {
   return {
     key: 'k',
     who: { kind: 'you' },
+    phase: 'plan',
     state: 'ended',
     at: at(60),
     endedAt: at(30),

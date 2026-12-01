@@ -3,7 +3,6 @@ import type { DispatchOwner, RunStatesSnapshot } from '@/types/dispatch'
 import { STAGE_TABLE, stageNameOf } from '@/utils/pipeline/stages'
 import type { TicketView } from '@/utils/pipeline/stages'
 import type { TickActionable, TickClaim, TickObservation, TickReport } from '@/types/tick'
-import { heldDetailCopy } from '@/renderer/pipeline/copy'
 
 /** `null` unless the run-state store can't be read — the transient `unread` state needs no banner. The full path stays reachable in the sentence itself. */
 export function storeBannerCopy(store: RunStatesSnapshot['store']): string | null {
@@ -104,14 +103,10 @@ export function observationDetailCopy(observation: TickObservation): string | nu
   }
 }
 
-/** The same five sources, narrowed to one item — the Board's detail pane's
- *  own "Held" section (plan's own **UX states**: "this item's held, stalled,
- *  unchecked and cycle detail lines from its repo's tick report, omitted
- *  when there are none"). */
-export function itemDetailLines(report: TickReport, number: number, owner: DispatchOwner): readonly string[] {
+/** The tick report's unchecked, cycle, stalled and observation lines for one item — the hold footer's "Pipeline" notes. Held entries reach the pane through `row.held`. */
+export function itemNoteLines(report: TickReport, number: number, owner: DispatchOwner): readonly string[] {
   if (report.blind !== null) return []
   return [
-    ...report.held.filter((h) => h.number === number).map((h) => heldDetailCopy(h, owner)),
     ...report.actionable.filter((a) => a.number === number && a.unchecked).map(uncheckedDetailCopy),
     ...report.actionable.filter((a) => a.number === number).map(cycleDetailCopy),
     ...report.claims.filter((c) => c.number === number).map((c) => stalledDetailCopy(c, owner)),

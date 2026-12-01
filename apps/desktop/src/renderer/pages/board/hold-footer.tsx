@@ -1,0 +1,56 @@
+// The Board pane's last block: why the ticket is held and what it waits for, then the pipeline's own notes.
+import type { BoardItemRow } from '@/types/board'
+import { BlockedOnDetail } from '@/renderer/pages/board/blocked-on-detail'
+import { HELD_LABEL, PIPELINE_NOTES_LABEL, RECORD_HOLD_LINE, WAITING_ON_YOU_LABEL, waitingOnYouLine } from '@/renderer/pages/board/copy'
+import { holdReasonsOf } from '@/renderer/pages/board/model'
+import type { HoldReason } from '@/renderer/pages/board/model'
+import { heldDetailCopy } from '@/renderer/pipeline/copy'
+
+interface HoldFooterProps {
+  readonly row: BoardItemRow
+  readonly notes: readonly string[]
+}
+
+function Group({ label, lines }: { readonly label: string; readonly lines: readonly string[] }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-meta font-medium text-muted-foreground">{label}</span>
+      {lines.map((line) => (
+        <p key={line} className="text-small text-foreground-secondary">
+          {line}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+export function HoldFooter({ row, notes }: HoldFooterProps) {
+  const reasons = holdReasonsOf(row)
+  if (reasons.length === 0 && notes.length === 0) return null
+  const { number } = row.ticket.ref
+  const pr = row.ticket.pullRequest?.number ?? null
+
+  function lineOf(reason: Extract<HoldReason, { readonly kind: 'held' | 'tick' }>): string {
+    return reason.kind === 'held' ? RECORD_HOLD_LINE[reason.on] : heldDetailCopy(reason.held, reason.owner)
+  }
+
+  const heldLines = reasons.filter((reason) => reason.kind === 'held' || reason.kind === 'tick').map(lineOf)
+
+  return (
+    <div className="flex flex-col gap-3 border-t pt-3">
+      {reasons.map((reason) => {
+        switch (reason.kind) {
+          case 'blocked':
+            return <BlockedOnDetail key="blocked" blockedOn={reason.blockedOn} number={number} />
+          case 'waiting':
+            return <Group key="waiting" label={WAITING_ON_YOU_LABEL} lines={[waitingOnYouLine(reason.gate, number, pr)]} />
+          case 'held':
+          case 'tick':
+            return null
+        }
+      })}
+      {heldLines.length > 0 ? <Group label={HELD_LABEL} lines={heldLines} /> : null}
+      {notes.length > 0 ? <Group label={PIPELINE_NOTES_LABEL} lines={notes} /> : null}
+    </div>
+  )
+}

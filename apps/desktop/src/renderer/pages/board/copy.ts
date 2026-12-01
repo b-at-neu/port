@@ -2,6 +2,7 @@
 import type { RepositoryState } from '@/types/state'
 import type { RepoProblem } from '@/utils/repos'
 import type { BoardView } from '@/types/router'
+import type { Gate, Hold } from '@/utils/pipeline/ticket'
 
 export const BOARD_TITLE = 'Board'
 export const BOARD_LAYOUT_LABEL = 'Board layout'
@@ -10,9 +11,37 @@ export const NO_REPOSITORIES_EMPTY = 'Add a repository to see its pipeline.'
 export const OPEN_REPOSITORIES_LABEL = 'Open Repositories'
 export const EMPTY_COLUMN_LABEL = 'No tickets'
 export const CLOSE_DETAILS_LABEL = 'Close details'
-export const PAST_SESSIONS_UNREADABLE = "Couldn't load past sessions. Live sessions still show."
 export const WRITE_HISTORY_LABEL = 'History of writes'
-export const YOUR_SESSIONS_LABEL = 'Your sessions'
+export const WAITING_ON_YOU_LABEL = 'Waiting on you'
+export const HELD_LABEL = 'Held'
+export const PIPELINE_NOTES_LABEL = 'Pipeline'
+
+/** What the operator must do at a gate, leading with the action. `pr` is the pull request's number when it is known. */
+export function waitingOnYouLine(gate: Gate, number: number, pr: number | null): string {
+  switch (gate) {
+    case 'plan-approval':
+      return `Review the plan for #${String(number)}.`
+    case 'merge':
+      return pr !== null ? `Merge PR#${String(pr)} on GitHub.` : `Merge #${String(number)}'s PR on GitHub.`
+    case 'question':
+      return "Answer the agent's question in its session."
+    case 'permission':
+      return "Allow or deny the agent's request in Needs you."
+    case 'escalation':
+      return `Decide on #${String(number)} in Needs you. The pipeline escalated it to you.`
+    case 'interrupted':
+      return `Restart #${String(number)} from Needs you. Its session was interrupted.`
+  }
+}
+
+export const RECORD_HOLD_LINE: Readonly<Record<Hold, string>> = {
+  paused: 'Held by you. Resume queues it again.',
+  budget: 'Held while the repository is over its budget.',
+  capacity: 'Held until a session slot frees up.',
+  contention: 'Held until another ticket stops changing the same files.',
+  checks: 'Held until its checks finish.',
+  mergeability: 'Held until GitHub works out whether it merges cleanly.',
+}
 
 export const NOTHING_ASSIGNED_EMPTY = "Nothing assigned to you in this repository's pipeline."
 

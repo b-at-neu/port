@@ -1,16 +1,14 @@
 // The Board's detail pane content, inside the shared `DetailPane` shell:
-// header, actions and decisions, `PhaseList` with its session links, held detail.
+// header, actions and decisions, `PhaseList`, the flat `SessionList`, and the hold footer.
 import { Loader2, ScrollText } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@/renderer/components/ui/button'
-import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { DetailPane } from '@/renderer/components/detail-pane'
-import { ErrorBanner } from '@/renderer/components/error-banner'
 import { PaneCloseButton } from '@/renderer/components/pane-close-button'
 import { PhaseList } from '@/renderer/components/phase-list'
 import { PhasePill } from '@/renderer/components/phase-pill'
-import { SessionLinkRow } from '@/renderer/components/session-link-row'
+import { SessionList } from '@/renderer/components/session-list'
 import { OPERATOR_ACTIONS, OPERATOR_DECISIONS } from '@/types/actions'
 import type { BoardItemRow, TicketSessionLink } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
@@ -19,12 +17,12 @@ import { ROUTE_IDS } from '@/renderer/app/routes'
 import { openDecision } from '@/renderer/actions/decision/controller'
 import { openReviewDialog } from '@/renderer/actions/gate/controller'
 import { useItemAction } from '@/renderer/actions/item-action'
-import { CLOSE_DETAILS_LABEL, PAST_SESSIONS_UNREADABLE, WRITE_HISTORY_LABEL, YOUR_SESSIONS_LABEL } from '@/renderer/pages/board/copy'
+import { CLOSE_DETAILS_LABEL, WRITE_HISTORY_LABEL } from '@/renderer/pages/board/copy'
 import { ACTION_BUTTON_LABELS, ACTION_PENDING_LABELS, DECISION_BUTTON_LABELS, OPEN_TICKET_LABEL, REVIEW_PLAN_LABEL, actionInProgressTooltip, openPrLinkLabel } from '@/renderer/pipeline/copy'
 import { mergeFirstNote, stackedOnPaneLine } from '@/renderer/pipeline/stack-copy'
-import { BlockedOnDetail } from '@/renderer/pages/board/blocked-on-detail'
 import { actionNoteFor, agentSummaryOf, decisionNoteFor, phaseLabelFor, phaseToneFor, stageTargetsOf } from '@/renderer/pipeline/row-model'
-import { itemDetailLines } from '@/renderer/pages/board/tick'
+import { itemNoteLines } from '@/renderer/pages/board/tick'
+import { HoldFooter } from '@/renderer/pages/board/hold-footer'
 import { phaseDetailsFor } from '@/renderer/pipeline/phase-history'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import { needsYouKindOf, phaseOf } from '@/utils/pipeline/stages'
@@ -47,7 +45,7 @@ export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPane
   const { state, run } = useItemAction(row)
   const pendingAction = state?.kind === 'pending' ? state.action : null
 
-  const heldLines = report !== undefined ? itemDetailLines(report, item.number, owner) : []
+  const noteLines = report !== undefined ? itemNoteLines(report, item.number, owner) : []
   const availableActions = OPERATOR_ACTIONS.filter((action) => row.actions[action].available)
   const availableDecisions = OPERATOR_DECISIONS.filter((decision) => row.decisions[decision].available)
   const agentSummary = agentSummaryOf(item.agents, item.sessions)
@@ -65,7 +63,7 @@ export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPane
   })
   const view = ticketViewOfItem(item)
   const currentPhase = phaseOf(view)
-  const liveStageLink = currentPhase === null ? undefined : (ticketSessions.byPhase[currentPhase] ?? []).findLast((link) => link.state === 'live' && link.who.kind === 'stage')
+  const liveStageLink = currentPhase === null ? undefined : ticketSessions.links.findLast((link) => link.state === 'live' && link.who.kind === 'stage' && link.phase === currentPhase)
   const phaseDetails = phaseDetailsFor({
     history: item.ticket?.history ?? [],
     view,
@@ -168,36 +166,13 @@ export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPane
         {decisionNote !== null ? <p className="text-small text-muted-foreground">{decisionNote}</p> : null}
         {row.stack !== null && row.stack.mergeOrder !== null ? <p className="text-small text-muted-foreground">{mergeFirstNote(row.stack, ticket.ref.key)}</p> : null}
       </div>
-      {row.blockedOn !== null ? <BlockedOnDetail blockedOn={row.blockedOn} number={ticket.ref.number} /> : null}
-      <PhaseList
-        view={view}
-        details={phaseDetails}
-        extraCurrentLine={agentSummary}
-        sessions={ticketSessions.byPhase}
-        now={now}
-        onOpenSession={openSession}
-      />
-      {sessionIndex.isPending ? <Skeleton className="h-3 w-32" /> : null}
-      {sessionIndex.isError ? <ErrorBanner message={PAST_SESSIONS_UNREADABLE} /> : null}
-      {ticketSessions.unplaced.length > 0 ? (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-meta text-muted-foreground">{YOUR_SESSIONS_LABEL}</span>
-          {ticketSessions.unplaced.map((link) => (
-            <SessionLinkRow key={link.key} link={link} now={now} onOpen={openSession} />
-          ))}
-        </div>
-      ) : null}
+      <PhaseList view={view} details={phaseDetails} extraCurrentLine={agentSummary} />
+      <SessionList links={ticketSessions.links} now={now} loading={sessionIndex.isPending} error={sessionIndex.isError} onOpen={openSession} />
       <Button variant="ghost" size="small" className="self-start" onClick={() => void navigate({ to: ROUTE_IDS.settings, search: { section: 'audit', repo: item.repoId, number: item.number } })}>
         <ScrollText aria-hidden="true" className="size-3.5" />
         {WRITE_HISTORY_LABEL}
       </Button>
-      {heldLines.length > 0 ? (
-        <div className="flex flex-col gap-1 rounded-md bg-muted px-3 py-2 text-meta text-muted-foreground">
-          {heldLines.map((line) => (
-            <div key={line}>{line}</div>
-          ))}
-        </div>
-      ) : null}
+      <HoldFooter row={row} notes={noteLines} />
     </DetailPane>
   )
 }

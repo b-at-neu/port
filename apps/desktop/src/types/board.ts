@@ -308,6 +308,8 @@ export interface StageLinkTarget {
 export interface TicketSessionLink {
   readonly key: string
   readonly who: { readonly kind: 'stage'; readonly agent: StageAgent } | { readonly kind: 'you' }
+  /** The phase the session ran in; null for a manual session no phase claims. */
+  readonly phase: PhaseKey | null
   readonly state: 'live' | 'ended' | 'started' | 'seen'
   readonly at: string
   readonly endedAt: string | null
@@ -318,8 +320,7 @@ export interface TicketSessionLink {
   readonly open: { readonly kind: 'session'; readonly sessionKey: SessionKey } | { readonly kind: 'transcript'; readonly sessionId: string; readonly agentId: string | null }
 }
 
-/** `unplaced` holds the manual sessions no phase can claim. */
+/** Every session the ticket ran, in start order. */
 export interface TicketSessions {
-  readonly byPhase: Partial<Record<PhaseKey, readonly TicketSessionLink[]>>
-  readonly unplaced: readonly TicketSessionLink[]
+  readonly links: readonly TicketSessionLink[]
 }

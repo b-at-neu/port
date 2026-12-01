@@ -203,6 +203,14 @@ Scoping epics and analytics are out of scope for the first release.
 - phase pill, held tag on a held item only (`Held · <reason>`, full reason and its unblocking action in the tooltip), blocked-on tag on a blocked ticket only, stacked-on tag on a stacked ticket only (`Stacked on #N`, linking to it; an approved stacked PR's phase pill reads `Merge #N first` instead of Ready to merge), an "Operator joined" tag after it when the operator has joined, then the one next action as a link;
 - a 4px left edge in the card's own phase dot colour (`needs-you` red for a card that waits on you). Each column header is a `PhaseDot`, the name and its inline count at 12px/500, over a 2px rule in the column's dot colour: plan, implement, review, revise, then `done` for Ready to merge. The five columns share the page width equally with a 9rem minimum, and the board scrolls sideways only below that. The pinned header row scrolls with them. Column bodies stay on `background`.
 
+**Board pane anatomy, top to bottom** (the detail pane for a ticket):
+- header: title, key, repo and phase pill;
+- actions row;
+- `PhaseList`: the phase dots with who and when;
+- `SessionList`: every session the ticket ran, oldest first;
+- "History of writes";
+- hold footer, only when the ticket is held or waiting: a `border-t` block with a labelled group per reason, in this order: **Blocked on** (the dependencies, the agent's answer box, the ticket's reason), **Waiting on you** (the gate, leading with the action), **Held** (the record's hold, then each tick hold), **Pipeline** (unchecked, cycle, stalled and observation notes). It never uses a `muted` surface.
+
 **Conversation:** document flow, not chat bubbles.
 - **Your messages:** `muted` blocks.
 - **Claude's text:** full width, rendered markdown.
@@ -244,7 +252,8 @@ Scoping epics and analytics are out of scope for the first release.
 | `LabelChip` | A GitHub label as a full-radius pill: 11px/500, 1px `border` outline, max 8rem and truncating. Its fill is the label's own GitHub colour, which is repository data and not a design token, so this is the one place a hex reaches a component, applied through `style` from `renderer/lib/label-color.ts`. Text is black or white, whichever contrasts more with the fill. A missing or malformed colour falls back to `muted` with `foreground-secondary` text |
 | `PhasePill`, `PhaseDot` | A `StatusPill`'s anatomy as a solid fill from the phase palette (§1); its dot is drawn in the pill's text colour. `PhaseDot` is a ring while the stage is queued and filled while it is in flight, and pulses while the stage waits on you, or, for a running pipeline session in the sidebar, in its phase colour. The `needs-you` palette overrides the phase colour for anything that needs the operator |
 | `PhaseBar` | Five 10×4px segments with a 2px gap, for plan (including plan review), implement, review, revision, merge. Finished segments use `segment-past`, the current one the current stage's full phase dot colour, or `needs-you` when it waits on you, not-yet-reached ones `segment-future`; a merged item is every segment `done`. Tooltip names the phase |
-| `PhaseList` | Vertical version for the detail pane: an 8px dot per phase in the same colours as `PhaseBar`, with who and when ("Plan approved by you · 2h ago") and live cost and time on the current phase, and, under each phase, the sessions that ran it (agent or "Your session", when, state, cost), with a "Your sessions" group for ones no phase can claim |
+| `PhaseList` | Vertical version for the detail pane: an 8px dot per phase in the same colours as `PhaseBar`, with who and when ("Plan approved by you · 2h ago") and live cost and time on the current phase. It lists no sessions |
+| `SessionList` | The detail pane's sessions: a heading, a summary strip (run time, session count, cost; an unknown value is omitted), then one row per session in start order. Each row is a `PhasePill` type chip (Plan, Implement, Review, Revise, Your session) in the phase colour the session ran in, a `Live` badge (`working` status) while it runs, then its duration (`so far` while live), when it was last active and its cost. A "Your session" that no phase claims takes the `refresh` (idle) palette. The name is always text, never colour alone |
 | `TicketRow`, `RepoGroup`, `SessionRow`, `NeedsYouItem` | The list rows (§3) |
 | `TicketCard` | The Board kanban's card (§3): `card` surface, 1px `border`, 8px radius, 8px padding, a 4px left edge in its own phase dot. Hover is `accent`, selected is the list row's `selection` and `ring`. A kanban column header is a `PhaseDot` plus a 2px rule in the same dot colour |
 | `MeterBar` | A 56×4px `border` track holding one or more flat segments, clipped by the track's full radius. `ContextMeter` fills it with `primary-text`. The Backlog epic bar fills done with `success`, then in progress with the `review` phase dot (the palette's only yellow; `attention` is caution-only), with the counts in text, aria label and tooltip |
@@ -321,7 +330,7 @@ The markers `marker` and `autoPlan` are never shown as phases; `autoPlan` appear
 
 **Formats:**
 - Durations: `12m`, `1h 4m`.
-- Relative time: `2h ago`, with the exact time in a tooltip.
+- Relative time: `2h ago`, with the exact time in a tooltip. Session rows are the exception: they show relative time only, with no exact time.
 - Cost: `$0.92`.
 - Context: `42%`.
 
