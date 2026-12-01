@@ -10,7 +10,6 @@ import {
   needsYouKindOf,
   phaseOf,
   phaseSegmentsOf,
-  sectionOf,
   stageGroupOf,
   stageNameOf,
   stageRowOf,
@@ -26,7 +25,6 @@ const running = (stage: Stage) => view(stage, { kind: 'running' })
 const waiting = (stage: Stage, gate: (typeof gateSchema.options)[number]) => view(stage, { kind: 'waiting-on-you', gate })
 const blocked = (stage: Stage) => view(stage, { kind: 'blocked' })
 const MERGED = view('merge', { kind: 'done' })
-const CALM = { autoApproving: false, blocked: false }
 
 describe('stageRowOf', () => {
   it.each([
@@ -88,18 +86,6 @@ describe('columnOf', () => {
 
   it('a merged ticket is in merge', () => {
     expect(columnOf(MERGED)).toBe('merge')
-  })
-})
-
-describe('sectionOf', () => {
-  it.each([
-    [waiting('merge', 'merge'), { ...CALM, working: false }, 'waiting-on-you'],
-    [running('implement'), { autoApproving: false, blocked: true, working: true }, 'blocked'],
-    [waiting('plan', 'plan-approval'), { autoApproving: true, blocked: false, working: false }, 'in-progress'],
-    [running('implement'), { ...CALM, working: true }, 'in-progress'],
-    [queued('review'), { ...CALM, working: false }, 'queued'],
-  ] as const)('%#', (v, context, section) => {
-    expect(sectionOf(v, context)).toBe(section)
   })
 })
 

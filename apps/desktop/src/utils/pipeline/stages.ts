@@ -1,7 +1,7 @@
 import { gateSchema, queueReasonSchema, STAGES, STATUS_KINDS } from '@/utils/pipeline/ticket'
 import type { Gate, QueueReason, Stage, Status, StatusKind, Ticket } from '@/utils/pipeline/ticket'
 import { PHASE_KEYS } from '@/types/board'
-import type { BoardColumnKey, BoardSectionKey, Palette, PhaseKey, PhaseSegment, RowNeedsYouKind } from '@/types/board'
+import type { BoardColumnKey, Palette, PhaseKey, PhaseSegment, RowNeedsYouKind } from '@/types/board'
 import type { StageAgent } from '@/types/tick'
 import type { AssertEqual } from '@/types/assert-type'
 
@@ -138,19 +138,6 @@ export function waitsOnYou(view: TicketView | null, autoApproving: boolean): boo
 /** A ticket's kanban column is its stage's alone: no status, gate, block or session moves it. */
 export function columnOf(view: TicketView): BoardColumnKey {
   return STAGE_COLUMN[view.stage]
-}
-
-interface SectionContext {
-  readonly autoApproving: boolean
-  readonly blocked: boolean
-  readonly working: boolean
-}
-
-export function sectionOf(view: TicketView | null, { autoApproving, blocked, working }: SectionContext): BoardSectionKey {
-  if (waitsOnYou(view, autoApproving)) return 'waiting-on-you'
-  if (blocked) return 'blocked'
-  if (autoApproving || working) return 'in-progress'
-  return 'queued'
 }
 
 export function needsYouKindOf(view: TicketView | null, autoApproving: boolean): RowNeedsYouKind | null {

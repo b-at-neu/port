@@ -213,9 +213,6 @@ export interface BoardProjection {
 
 export type BoardColumnKey = 'plan' | 'implement' | 'review' | 'revise' | 'merge'
 
-/** The four section buckets the Board list splits rows into. */
-export type BoardSectionKey = 'waiting-on-you' | 'in-progress' | 'blocked' | 'queued'
-
 /** The row-level kinds a ticket's own stage can put in Needs you. */
 export type RowNeedsYouKind = 'plan-review' | 'ready-to-merge' | 'needs-human' | 'blocked'
 
