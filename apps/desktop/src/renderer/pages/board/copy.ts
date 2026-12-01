@@ -2,7 +2,6 @@
 import type { RepositoryState } from '@/types/state'
 import type { RepoProblem } from '@/utils/repos'
 import type { BoardView } from '@/types/router'
-import { defaultNameOf } from '@/utils/labels/display'
 
 export const BOARD_TITLE = 'Board'
 export const BOARD_LAYOUT_LABEL = 'Board layout'
@@ -16,12 +15,6 @@ export const WRITE_HISTORY_LABEL = 'History of writes'
 export const YOUR_SESSIONS_LABEL = 'Your sessions'
 
 export const NOTHING_ASSIGNED_EMPTY = "Nothing assigned to you in this repository's pipeline."
-
-export const UNGATED_BANNER_NOTE = `These are not tracked by port and have no "${defaultNameOf('port')}" label, so CI can't tell them from a human pull request and the merge gate is inactive.`
-
-export function ungatedBannerHeading(count: number): string {
-  return `Ungated pull requests · ${String(count)}`
-}
 
 export function boardViewLabel(view: BoardView): string {
   return view === 'board' ? 'Board' : 'List'

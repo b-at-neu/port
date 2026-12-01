@@ -39,6 +39,15 @@ describe('reconcileRepository — status table', () => {
     expect(state.items[0]?.ticket).toBeNull()
   })
 
+  it('marked follows the port marker key', () => {
+    const state = reconcile([item({ number: 1, matchedKeys: [...PORT] }), item({ number: 2, matchedKeys: [] })])
+    if (!state.ok) throw new Error('unreachable')
+    expect(state.items.map((i) => [i.number, i.marked])).toEqual([
+      [1, true],
+      [2, false],
+    ])
+  })
+
   it('in-flight, sessions unavailable → in-flight/sessions-unavailable', () => {
     const state = reconcile([item({ matchedKeys: [...RUNNING] })], { repoSessions: sessionsOf({ available: false, freshness: { unavailable: 'x' } }) })
     if (!state.ok) throw new Error('unreachable')

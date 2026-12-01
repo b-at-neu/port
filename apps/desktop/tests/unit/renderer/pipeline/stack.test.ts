@@ -6,6 +6,7 @@ import type { Ticket } from '@/types/ticket'
 import type { Stage, Status } from '@/utils/pipeline/ticket'
 import type { ReconciledItem } from '@/types/state'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
+import type { TicketView } from '@/utils/pipeline/stages'
 import { ticketIndex } from '@/utils/tickets/ticket'
 import { stackOf } from '@/renderer/pipeline/stack'
 import { nextActionFor } from '@/renderer/pipeline/row-model'
@@ -41,6 +42,7 @@ function rowOf(item: ReconciledItem, stack: RowStack | null): BoardItemRow {
   return {
     item,
     ticket: ticketIndex([item], 'ENG').tickets[0] as Ticket,
+    view: ticketViewOfItem(item) as TicketView,
     displayStatus: { status: 'waiting', staleGithub: false, githubAgeMs: null },
     liveStage: null,
     actions: NO_ACTIONS,

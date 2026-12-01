@@ -9,11 +9,6 @@ describe('phaseTone', () => {
   it('operatorNeeded overrides every phase with the red pulsing tone', () => {
     const view = ticketViewOf(ticketAt('implement', { kind: 'running', runId: null }))
     expect(phaseTone({ ...IDLE, view, active: true, operatorNeeded: true })).toEqual(NEEDS_YOU_TONE)
-    expect(phaseTone({ ...IDLE, view: null, operatorNeeded: true })).toEqual(NEEDS_YOU_TONE)
-  })
-
-  it('no view is the unstaged grey, never pulsing', () => {
-    expect(phaseTone({ ...IDLE, view: null })).toEqual({ palette: 'unstaged', fill: 'active', pulse: false })
   })
 
   it('a queued status is a ring, an active one filled', () => {
