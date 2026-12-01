@@ -205,7 +205,7 @@ Scoping epics and analytics are out of scope for the first release.
 
 **Board pane anatomy, top to bottom** (the detail pane for a ticket):
 - header: title, key, repo and phase pill;
-- actions row;
+- actions row: Hold or Resume, Override stage (a menu of the stages it can move to), Refresh on a PR waiting at review, revise or merge, and at most one decision button. Hold confirms only while a session is live; Override always confirms and names the session it ends;
 - `PhaseList`: the phase dots with who and when;
 - `SessionList`: every session the ticket ran, oldest first;
 - "History of writes";

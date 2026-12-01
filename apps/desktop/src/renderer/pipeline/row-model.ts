@@ -3,7 +3,7 @@
 import { OPERATOR_DECISIONS } from '@/types/actions'
 import type { ActionAvailability, OperatorAction, OperatorDecision } from '@/types/actions'
 import { waitsOnYou } from '@/renderer/pipeline/needs-you'
-import type { BoardItemRow } from '@/types/board'
+import type { BoardItemRow, LiveStage } from '@/types/board'
 import { operatorJoinedOf as operatorJoinedOfRecords } from '@/renderer/pipeline/stage-links'
 import type { DispatchRecord } from '@/types/dispatch'
 import type { AttachedAgent, AttachedSession } from '@/types/state'
@@ -29,6 +29,11 @@ export function phaseToneFor(row: BoardItemRow): PhaseTone {
 /** A live stage session exists but the label still says the item is only queued — the `Dispatched` window before the agent's first label swap. */
 export function isDispatchedRow(row: BoardItemRow): boolean {
   return row.liveStage !== null && row.item.status === 'waiting'
+}
+
+/** Hold ends a live session, so only then does it ask first; with nothing live Resume reverses it. */
+export function holdNeedsConfirm(row: BoardItemRow): row is BoardItemRow & { readonly liveStage: LiveStage } {
+  return row.liveStage !== null
 }
 
 export function phaseLabelFor(row: BoardItemRow): string {

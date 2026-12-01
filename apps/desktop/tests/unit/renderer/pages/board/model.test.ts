@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { OPERATOR_ACTIONS, OPERATOR_DECISIONS } from '@/types/actions'
-import type { ActionAvailability, DecisionAvailability, OperatorAction, OperatorDecision } from '@/types/actions'
+import type { ActionAvailability, DecisionAvailability, OperatorAction, OperatorDecision, OverrideAvailability } from '@/types/actions'
 import type { BlockedOn, BoardItemRow, RowHeld } from '@/types/board'
 import type { Ticket } from '@/types/ticket'
 import type { TickHeld } from '@/types/tick'
@@ -8,7 +8,7 @@ import type { Stage, Status } from '@/utils/pipeline/ticket'
 import { ticketIndex } from '@/utils/tickets/ticket'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import type { TicketView } from '@/utils/pipeline/stages'
-import { holdReasonsOf } from '@/renderer/pages/board/model'
+import { holdReasonsOf, paneControlsOf } from '@/renderer/pages/board/model'
 import { reconciledItem } from '../../../../support/board-snapshot'
 import { queuedAt, ticketAt } from '../../../../support/tickets'
 
@@ -28,22 +28,26 @@ function held(...reasons: TickHeld['reason'][]): RowHeld {
 interface Overrides {
   readonly stage?: Stage
   readonly status?: Status
+  readonly kind?: 'issue' | 'pull-request'
   readonly blockedOn?: BlockedOn
   readonly autoApproving?: boolean
   readonly held?: RowHeld
+  readonly actions?: Partial<Record<OperatorAction, ActionAvailability>>
+  readonly override?: OverrideAvailability
+  readonly decisions?: Partial<Record<OperatorDecision, DecisionAvailability>>
 }
 
 function row(overrides: Overrides): BoardItemRow {
-  const item = reconciledItem({ number: 1, ticket: ticketAt(overrides.stage ?? 'plan', overrides.status ?? queuedAt('new'), { ticket: 1 }) })
+  const item = reconciledItem({ number: 1, ...(overrides.kind === undefined ? {} : { kind: overrides.kind }), ticket: ticketAt(overrides.stage ?? 'plan', overrides.status ?? queuedAt('new'), { ticket: 1 }) })
   return {
     item,
     ticket: ticketIndex([item], '#').tickets[0] as Ticket,
     view: ticketViewOfItem(item) as TicketView,
     displayStatus: { status: 'waiting', staleGithub: false, githubAgeMs: null },
     liveStage: null,
-    actions: NO_ACTIONS,
-    override: { available: false, reason: 'not-applicable' },
-    decisions: NO_DECISIONS,
+    actions: { ...NO_ACTIONS, ...overrides.actions },
+    override: overrides.override ?? { available: false, reason: 'not-applicable' },
+    decisions: { ...NO_DECISIONS, ...overrides.decisions },
     viewer: null,
     autoApproving: overrides.autoApproving ?? false,
     blockedOn: overrides.blockedOn ?? null,
@@ -71,5 +75,30 @@ describe('holdReasonsOf', () => {
   it.each(cases)('$name', ({ row: input, expected }) => {
     const reasons = holdReasonsOf(input).map((reason) => (reason.kind === 'waiting' ? `waiting:${reason.gate}` : reason.kind === 'held' ? `held:${reason.on}` : reason.kind))
     expect(reasons).toEqual(expected)
+  })
+})
+
+const AVAILABLE: ActionAvailability = { available: true, plan: { move: null, addAssignees: [] } }
+const CONTEXT: DecisionAvailability = { available: true, context: { cyclesUsed: 1, cap: 2 } }
+const SOME_TARGETS: OverrideAvailability = { available: true, targets: ['plan', 'review'], addAssignees: [] }
+
+describe('paneControlsOf', () => {
+  const none = { toggle: null, overrideTargets: [], refresh: false, decision: null }
+  const cases: readonly { name: string; row: BoardItemRow; expected: Partial<ReturnType<typeof paneControlsOf>> }[] = [
+    { name: 'nothing available', row: row({}), expected: {} },
+    { name: 'hold available', row: row({ actions: { hold: AVAILABLE } }), expected: { toggle: 'hold' } },
+    { name: 'resume wins over hold', row: row({ actions: { hold: AVAILABLE, resume: AVAILABLE } }), expected: { toggle: 'resume' } },
+    { name: 'override with targets', row: row({ override: SOME_TARGETS }), expected: { overrideTargets: ['plan', 'review'] } },
+    { name: 'override refused', row: row({ override: { available: false, reason: 'not-applicable' } }), expected: {} },
+    { name: 'refresh available', row: row({ actions: { refresh: AVAILABLE } }), expected: { refresh: true } },
+    { name: 'issue at plan review', row: row({ status: PLAN_APPROVAL }), expected: { decision: { kind: 'review-plan' } } },
+    { name: 'plan review while auto-approving', row: row({ status: PLAN_APPROVAL, autoApproving: true }), expected: {} },
+    { name: 'pull request at plan review', row: row({ status: PLAN_APPROVAL, kind: 'pull-request' }), expected: {} },
+    { name: 'unblock and grant both available', row: row({ decisions: { unblock: CONTEXT, grant: CONTEXT } }), expected: { decision: { kind: 'decision', decision: 'unblock' } } },
+    { name: 'only grant', row: row({ decisions: { grant: CONTEXT } }), expected: { decision: { kind: 'decision', decision: 'grant' } } },
+  ]
+
+  it.each(cases)('$name', ({ row: input, expected }) => {
+    expect(paneControlsOf(input)).toEqual({ ...none, ...expected })
   })
 })
