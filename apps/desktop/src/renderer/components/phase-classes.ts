@@ -12,7 +12,6 @@ export const PHASE_PILL_CLASS: Readonly<Record<PhasePalette, string>> = {
   refresh: 'bg-phase-refresh-pill text-phase-refresh-pill-foreground',
   'needs-you': 'bg-phase-needs-you-pill text-phase-needs-you-pill-foreground',
   done: 'bg-phase-done-pill text-phase-done-pill-foreground',
-  unstaged: 'bg-idle-pill text-idle-pill-foreground',
 }
 
 export const PHASE_DOT_CLASS: Readonly<Record<PhasePalette, string>> = {
@@ -23,7 +22,6 @@ export const PHASE_DOT_CLASS: Readonly<Record<PhasePalette, string>> = {
   refresh: 'bg-phase-refresh-dot',
   'needs-you': 'bg-phase-needs-you-dot',
   done: 'bg-phase-done-dot',
-  unstaged: 'bg-idle-dot',
 }
 
 export const PHASE_RING_CLASS: Readonly<Record<PhasePalette, string>> = {
@@ -34,7 +32,6 @@ export const PHASE_RING_CLASS: Readonly<Record<PhasePalette, string>> = {
   refresh: 'border border-phase-refresh-dot',
   'needs-you': 'border border-phase-needs-you-dot',
   done: 'border border-phase-done-dot',
-  unstaged: 'border border-idle-dot',
 }
 
 /** A kanban column header's bottom rule. */
@@ -46,7 +43,6 @@ export const PHASE_RULE_CLASS: Readonly<Record<PhasePalette, string>> = {
   refresh: 'border-b-2 border-phase-refresh-dot',
   'needs-you': 'border-b-2 border-phase-needs-you-dot',
   done: 'border-b-2 border-phase-done-dot',
-  unstaged: 'border-b-2 border-idle-dot',
 }
 
 /** A kanban card's left edge. */
@@ -58,7 +54,6 @@ export const PHASE_EDGE_CLASS: Readonly<Record<PhasePalette, string>> = {
   refresh: 'border-l-4 border-l-phase-refresh-dot',
   'needs-you': 'border-l-4 border-l-phase-needs-you-dot',
   done: 'border-l-4 border-l-phase-done-dot',
-  unstaged: 'border-l-4 border-l-idle-dot',
 }
 
 export const PHASE_DOT_ON_PILL_CLASS = 'bg-current'

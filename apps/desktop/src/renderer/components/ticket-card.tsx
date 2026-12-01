@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { Send, Sparkles } from 'lucide-react'
 import { cn } from '@/renderer/lib/utils'
 import type { BoardItemRow } from '@/types/board'
-import { AUTO_PLAN_TAG_TITLE, DISPATCHED_TAG_TITLE, NO_TICKET_TAG_LABEL, NO_TICKET_TAG_TITLE } from '@/renderer/pipeline/copy'
+import { AUTO_PLAN_TAG_TITLE, DISPATCHED_TAG_TITLE, NO_TICKET_TAG_LABEL, NO_TICKET_TAG_TITLE, OPERATOR_JOINED_TAG_LABEL, OPERATOR_JOINED_TAG_TITLE } from '@/renderer/pipeline/copy'
 import { isDispatchedRow, phaseLabelFor, phaseToneFor } from '@/renderer/pipeline/row-model'
 import { prSuffixOf } from '@/utils/tickets/ticket'
 import { BlockedOnTag } from '@/renderer/components/blocked-on-tag'
@@ -17,6 +17,7 @@ import type { useListSelection } from '@/renderer/app/list-selection'
 
 interface TicketCardProps {
   readonly row: BoardItemRow
+  readonly operatorJoined?: boolean
   readonly rowProps: ReturnType<ReturnType<typeof useListSelection>['rowProps']>
 }
 
@@ -33,7 +34,7 @@ function IconTag({ label, children }: { readonly label: string; readonly childre
   )
 }
 
-export function TicketCard({ row, rowProps }: TicketCardProps) {
+export function TicketCard({ row, operatorJoined = false, rowProps }: TicketCardProps) {
   const ref = row.ticket.ref
   const prSuffix = prSuffixOf(ref)
   const tone = phaseToneFor(row)
@@ -48,7 +49,7 @@ export function TicketCard({ row, rowProps }: TicketCardProps) {
       role="button"
       {...rowProps}
       onKeyDown={handleKeyDown}
-      className={cn('flex flex-col gap-1 rounded-lg border border-border bg-card p-2 text-body hover:bg-accent', PHASE_EDGE_CLASS[tone.palette], rowProps.className)}
+      className={cn('flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-2 text-body hover:bg-accent', PHASE_EDGE_CLASS[tone.palette], rowProps.className)}
     >
       <div className="flex items-center gap-2">
         <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
@@ -80,6 +81,11 @@ export function TicketCard({ row, rowProps }: TicketCardProps) {
         {row.held !== null ? <HeldTag held={row.held} /> : null}
         {row.blockedOn !== null ? <BlockedOnTag blockedOn={row.blockedOn} /> : null}
         {row.stack !== null ? <StackedOnTag stack={row.stack} /> : null}
+        {operatorJoined ? (
+          <span title={OPERATOR_JOINED_TAG_TITLE} aria-label={OPERATOR_JOINED_TAG_TITLE} className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary">
+            {OPERATOR_JOINED_TAG_LABEL}
+          </span>
+        ) : null}
         <span className="flex-1" />
         <NextActionLink row={row} />
       </div>

@@ -18,7 +18,6 @@ export interface TicketView {
 export interface StageRow {
   readonly name: string
   readonly phase: PhaseKey | null
-  readonly column: BoardColumnKey
   readonly needsYou: RowNeedsYouKind | null
   readonly palette: Palette | null
   readonly agent: StageAgent | null
@@ -27,8 +26,8 @@ export interface StageRow {
 
 export const _statusAssignableToStageStatus: AssertEqual<[Status] extends [StageStatus] ? true : false, true> = true
 
-function row(name: string, phase: PhaseKey, column: BoardColumnKey, needsYou: RowNeedsYouKind | null, palette: Palette, agent: StageAgent | null, attention = false): StageRow {
-  return { name, phase, column, needsYou, palette, agent, attention }
+function row(name: string, phase: PhaseKey, needsYou: RowNeedsYouKind | null, palette: Palette, agent: StageAgent | null, attention = false): StageRow {
+  return { name, phase, needsYou, palette, agent, attention }
 }
 
 interface StageCells {
@@ -36,60 +35,55 @@ interface StageCells {
   readonly running: StageRow
   readonly waiting: StageRow
   readonly blocked: StageRow
-  readonly column: BoardColumnKey
 }
 
-function cellsOf({ queued, running, waiting, blocked, column }: StageCells): Record<StatusKind, StageRow> {
-  return { queued, held: queued, running, 'waiting-on-you': waiting, blocked, done: row('Merged', 'merge', column, null, 'done', null) }
+function cellsOf({ queued, running, waiting, blocked }: StageCells): Record<StatusKind, StageRow> {
+  return { queued, held: queued, running, 'waiting-on-you': waiting, blocked, done: row('Merged', 'merge', null, 'done', null) }
 }
 
 export const STAGE_TABLE: Readonly<Record<Stage, Readonly<Record<StatusKind, StageRow>>>> = {
   plan: cellsOf({
-    column: 'plan',
-    queued: row('Queued', 'plan', 'queued', null, 'plan', 'plan'),
-    running: row('Planning', 'plan', 'plan', null, 'plan', 'plan'),
-    waiting: row('Plan review', 'plan', 'plan', 'plan-review', 'plan', null),
-    blocked: row('Blocked', 'plan', 'queued', 'blocked', 'needs-you', null, true),
+    queued: row('Queued', 'plan', null, 'plan', 'plan'),
+    running: row('Planning', 'plan', null, 'plan', 'plan'),
+    waiting: row('Plan review', 'plan', 'plan-review', 'plan', null),
+    blocked: row('Blocked', 'plan', 'blocked', 'needs-you', null, true),
   }),
   implement: cellsOf({
-    column: 'implement',
-    queued: row('Plan approved', 'implement', 'implement', null, 'implement', 'impl'),
-    running: row('Implementing', 'implement', 'implement', null, 'implement', 'impl'),
-    waiting: row('Needs you', 'implement', 'implement', 'needs-human', 'needs-you', null, true),
-    blocked: row('Blocked', 'implement', 'queued', 'blocked', 'needs-you', null, true),
+    queued: row('Plan approved', 'implement', null, 'implement', 'impl'),
+    running: row('Implementing', 'implement', null, 'implement', 'impl'),
+    waiting: row('Needs you', 'implement', 'needs-human', 'needs-you', null, true),
+    blocked: row('Blocked', 'implement', 'blocked', 'needs-you', null, true),
   }),
   review: cellsOf({
-    column: 'review',
-    queued: row('Waiting for review', 'review', 'review', null, 'review', 'review'),
-    running: row('Reviewing', 'review', 'review', null, 'review', 'review'),
-    waiting: row('Needs you', 'review', 'review', 'needs-human', 'needs-you', null, true),
-    blocked: row('Blocked', 'review', 'queued', 'blocked', 'needs-you', null, true),
+    queued: row('Waiting for review', 'review', null, 'review', 'review'),
+    running: row('Reviewing', 'review', null, 'review', 'review'),
+    waiting: row('Needs you', 'review', 'needs-human', 'needs-you', null, true),
+    blocked: row('Blocked', 'review', 'blocked', 'needs-you', null, true),
   }),
   revise: cellsOf({
-    column: 'revise',
-    queued: row('Needs revision', 'revision', 'revise', null, 'revise', 'revise'),
-    running: row('Revising', 'revision', 'revise', null, 'revise', 'revise'),
-    waiting: row('Needs you', 'revision', 'revise', 'needs-human', 'needs-you', null, true),
-    blocked: row('Blocked', 'revision', 'queued', 'blocked', 'needs-you', null, true),
+    queued: row('Needs revision', 'revision', null, 'revise', 'revise'),
+    running: row('Revising', 'revision', null, 'revise', 'revise'),
+    waiting: row('Needs you', 'revision', 'needs-human', 'needs-you', null, true),
+    blocked: row('Blocked', 'revision', 'blocked', 'needs-you', null, true),
   }),
   refresh: cellsOf({
-    column: 'revise',
-    queued: row('Refreshing', 'revision', 'revise', null, 'refresh', 'revise'),
-    running: row('Refreshing', 'revision', 'revise', null, 'refresh', 'revise'),
-    waiting: row('Needs you', 'revision', 'revise', 'needs-human', 'needs-you', null, true),
-    blocked: row('Blocked', 'revision', 'queued', 'blocked', 'needs-you', null, true),
+    queued: row('Refreshing', 'revision', null, 'refresh', 'revise'),
+    running: row('Refreshing', 'revision', null, 'refresh', 'revise'),
+    waiting: row('Needs you', 'revision', 'needs-human', 'needs-you', null, true),
+    blocked: row('Blocked', 'revision', 'blocked', 'needs-you', null, true),
   }),
   merge: cellsOf({
-    column: 'needs-you',
-    queued: row('Ready to merge', 'merge', 'needs-you', null, 'done', null),
-    running: row('Ready to merge', 'merge', 'needs-you', null, 'done', null),
-    waiting: row('Ready to merge', 'merge', 'needs-you', 'ready-to-merge', 'done', null),
-    blocked: row('Blocked', 'merge', 'queued', 'blocked', 'needs-you', null, true),
+    queued: row('Ready to merge', 'merge', null, 'done', null),
+    running: row('Ready to merge', 'merge', null, 'done', null),
+    waiting: row('Ready to merge', 'merge', 'ready-to-merge', 'done', null),
+    blocked: row('Blocked', 'merge', 'blocked', 'needs-you', null, true),
   }),
 }
 
+export const STAGE_COLUMN: Readonly<Record<Stage, BoardColumnKey>> = { plan: 'plan', implement: 'implement', review: 'review', revise: 'revise', refresh: 'revise', merge: 'merge' }
+
 const QUEUE_REFINE: Readonly<Partial<Record<Stage, Readonly<Partial<Record<QueueReason, Partial<StageRow>>>>>>> = {
-  plan: { 'changes-requested': { name: 'Replanning', column: 'plan' } },
+  plan: { 'changes-requested': { name: 'Replanning' } },
 }
 
 const GATE_REFINE: Readonly<Record<Gate, Partial<StageRow>>> = {
@@ -109,7 +103,7 @@ export const PHASE_TABLE: Readonly<Record<PhaseKey, { readonly name: string; rea
   merge: { name: 'Ready to merge', palette: 'done' },
 }
 
-const UNSTAGED_ROW: StageRow = { name: 'Unstaged', phase: null, column: 'queued', needsYou: null, palette: null, agent: null, attention: false }
+const UNSTAGED_ROW: StageRow = { name: 'Unstaged', phase: null, needsYou: null, palette: null, agent: null, attention: false }
 
 export type StagedRow = StageRow & { readonly palette: Palette }
 
@@ -141,18 +135,14 @@ export function waitsOnYou(view: TicketView | null, autoApproving: boolean): boo
   return view?.status.kind === 'waiting-on-you' && !autoApproving
 }
 
-interface ColumnContext {
+/** A ticket's kanban column is its stage's alone: no status, gate, block or session moves it. */
+export function columnOf(view: TicketView): BoardColumnKey {
+  return STAGE_COLUMN[view.stage]
+}
+
+interface SectionContext {
   readonly autoApproving: boolean
   readonly blocked: boolean
-}
-
-export function columnOf(view: TicketView | null, { autoApproving, blocked }: ColumnContext): BoardColumnKey {
-  if (waitsOnYou(view, autoApproving)) return 'needs-you'
-  if (blocked) return 'queued'
-  return stageRowOf(view).column
-}
-
-interface SectionContext extends ColumnContext {
   readonly working: boolean
 }
 

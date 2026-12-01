@@ -211,7 +211,7 @@ export interface BoardProjection {
   readonly signature: string
 }
 
-export type BoardColumnKey = 'queued' | 'plan' | 'implement' | 'review' | 'revise' | 'needs-you'
+export type BoardColumnKey = 'plan' | 'implement' | 'review' | 'revise' | 'merge'
 
 /** The four section buckets the Board list splits rows into. */
 export type BoardSectionKey = 'waiting-on-you' | 'in-progress' | 'blocked' | 'queued'

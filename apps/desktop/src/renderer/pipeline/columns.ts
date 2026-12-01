@@ -1,4 +1,4 @@
-// The Board's kanban projection — each ticket lands in exactly one of six columns.
+// The Board's kanban projection — each ticket lands in its phase's column, one of five.
 import { columnName } from '@/renderer/pipeline/copy'
 import { columnOf, stageGroupOf } from '@/utils/pipeline/stages'
 import type { BoardColumn, BoardColumnCard, BoardColumnKey, BoardItemRow } from '@/types/board'
@@ -9,19 +9,18 @@ interface BoardColumnsParams {
   readonly repo: RepoId
 }
 
-const COLUMN_KEYS: readonly BoardColumnKey[] = ['queued', 'plan', 'implement', 'review', 'revise', 'needs-you']
+export const COLUMN_KEYS: readonly BoardColumnKey[] = ['plan', 'implement', 'review', 'revise', 'merge']
 
 const COLUMN_PALETTE: Readonly<Record<BoardColumnKey, PhaseTone['palette']>> = {
-  queued: 'unstaged',
   plan: 'plan',
   implement: 'implement',
   review: 'review',
   revise: 'revise',
-  'needs-you': 'needs-you',
+  merge: 'done',
 }
 
 function cardColumnOf(row: BoardItemRow): BoardColumnKey {
-  return columnOf(row.view, { autoApproving: row.autoApproving, blocked: row.blockedOn !== null })
+  return columnOf(row.view)
 }
 
 function pipelineRank(row: BoardItemRow): number {
