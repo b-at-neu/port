@@ -29,10 +29,10 @@ describe('orphan sweep grace window', () => {
     await sweep()
     rig.ctx.clock.advance(ORPHAN_GRACE_MS - 1)
     await sweep()
+    expect(rig.ctx.live.watcher.republish).not.toHaveBeenCalled()
     await rig.finish(KEY, COMPLETED)
     expect(rig.runs.list()).toEqual([])
     expect(rig.runs.runsOf(SCENARIO_REPO, 'issue', 52)).toMatchObject([{ interruption: null }])
-    expect(rig.ctx.live.watcher.republish).not.toHaveBeenCalled()
   })
 
   it('a session that died without a hand-back is marked after the grace window', async () => {
