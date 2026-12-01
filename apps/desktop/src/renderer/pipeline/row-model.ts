@@ -81,7 +81,7 @@ export function decisionNoteFor(row: BoardItemRow): string | null {
 }
 
 export function ownershipNoteFor(actions: Readonly<Record<OperatorAction, ActionAvailability>>, item: { readonly number: number; readonly assignees: readonly string[] }): string | null {
-  for (const action of ['pause', 'resume', 'retry', 'stop'] as const) {
+  for (const action of ['hold', 'resume'] as const) {
     const availability = actions[action]
     if (!availability.available && (availability.reason === 'not-owned' || availability.reason === 'viewer-unknown')) {
       return actionRefusalNote(availability.reason, item)
@@ -107,7 +107,7 @@ export function actionNoteFor(row: BoardItemRow, state: ItemActionState | undefi
       result: state.result,
       now: new Date(),
     })
-    if (state.action === 'stop' && state.result.ok && state.result.outcome.kind === 'applied') {
+    if (state.action === 'hold' && state.result.ok && state.result.outcome.kind === 'applied') {
       const attached = stopAttachedAgentNote(row)
       return attached !== null ? `${base} ${attached}` : base
     }

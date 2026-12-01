@@ -276,7 +276,7 @@ export const ACTION_LABELS = {
   unblock: 'Unblock',
   openTicket: 'Open ticket',
   dispatchAnyway: 'Dispatch anyway',
-  retry: 'Retry',
+  hold: 'Hold',
   answer: 'Answer',
   approve: 'Approve edit',
   deny: 'Deny',
@@ -423,11 +423,23 @@ export function resumeStartFailedTitle(number: number, message: string): string 
   return `Couldn't resume #${String(number)}: ${message}.`
 }
 
-export function labelActionDoneTitle(action: 'retry' | 'refresh', shown: string): string {
-  return `${action === 'retry' ? 'Retried' : 'Refreshed'} #${shown}.`
+export function labelActionDoneTitle(action: 'hold' | 'refresh', shown: string): string {
+  return `${action === 'hold' ? 'Held' : 'Refreshed'} #${shown}.`
 }
 
-export function labelActionFailedTitle(action: 'retry' | 'refresh', shown: string, reason: string): string {
+export function labelActionFailedTitle(action: 'hold' | 'refresh', shown: string, reason: string): string {
   return `Couldn't ${action} #${shown}: ${reason}.`
+}
+
+export function overrideRestartTitle(shown: string, stageName: string): string {
+  return `Restart #${shown} at "${stageName}"?`
+}
+
+export function overrideRestartDescription(shown: string): string {
+  return `Ends #${shown}'s session, if one is still open, and starts the stage again.`
+}
+
+export function overrideRestartedTitle(shown: string): string {
+  return `Restarted #${shown}.`
 }
 

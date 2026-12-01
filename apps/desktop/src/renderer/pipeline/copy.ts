@@ -99,8 +99,8 @@ export function decisionRefusalNote(reason: string, number: number): string | nu
   return null
 }
 
-export const ACTION_BUTTON_LABELS: Readonly<Record<OperatorAction, string>> = { pause: 'Pause', resume: 'Resume', retry: 'Retry', stop: 'Stop', gate: 'Add gate label', refresh: REFRESH_LABEL }
-export const ACTION_PENDING_LABELS: Readonly<Record<OperatorAction, string>> = { pause: 'Pausing…', resume: 'Resuming…', retry: 'Retrying…', stop: 'Stopping…', gate: 'Adding…', refresh: 'Refreshing…' }
+export const ACTION_BUTTON_LABELS: Readonly<Record<OperatorAction, string>> = { hold: 'Hold', resume: 'Resume', gate: 'Add gate label', refresh: REFRESH_LABEL }
+export const ACTION_PENDING_LABELS: Readonly<Record<OperatorAction, string>> = { hold: 'Holding…', resume: 'Resuming…', gate: 'Adding…', refresh: 'Refreshing…' }
 
 export function actionInProgressTooltip(number: number): string {
   return `Another action on #${String(number)} is already in progress.`
@@ -121,14 +121,10 @@ function appliedCopy(action: OperatorAction, number: number, currentStageName: s
   const n = String(number)
   const stage = currentStageName ?? 'its stage'
   switch (action) {
-    case 'pause':
-      return `Paused #${n} at "${stage}". No agent will pick it up now.`
-    case 'retry':
-      return `Retrying #${n} — queued at "${stage}" again. The next tick picks it up.`
+    case 'hold':
+      return `Held #${n} at "${stage}". Resume queues it again.`
     case 'resume':
       return `Resumed #${n} — back to "${stage}".`
-    case 'stop':
-      return `Stopped #${n} at "${stage}". Nothing will dispatch it now; Resume puts it back.`
     case 'gate':
       return `Gate label added to #${n}. The "labeled" event re-runs the approval check, so the gate is live on that run.`
     case 'refresh':
@@ -136,15 +132,9 @@ function appliedCopy(action: OperatorAction, number: number, currentStageName: s
   }
 }
 
-/** `pause`'s absent-key guard reads back as `not <name>` in the conflict's `expected` list. */
-function preconditionFailedCopy(action: OperatorAction, number: number, conflict: Conflict, now: Date): string {
+function preconditionFailedCopy(number: number, conflict: Conflict, now: Date): string {
   const n = String(number)
   if (conflict.kind === 'precondition-failed') {
-    const guard = action === 'pause' ? conflict.expected.find((entry) => entry.startsWith('not ')) : undefined
-    if (guard !== undefined) {
-      const claimed = guard.slice('not '.length)
-      return `"${claimed}" is already on it — a stage claimed #${n}, so pausing would only remove a trigger that already did its job. Stop it from the cockpit: stop #${n}.`
-    }
     const ageS = Math.max(0, Math.round((now.getTime() - Date.parse(conflict.readAt)) / 1000))
     return `#${n} moved while you were deciding. Expected ${conflict.expected.join(', ') || 'nothing'}; GitHub has ${conflict.observed.join(', ') || 'nothing'}, read ${String(ageS)}s ago. Nothing was written.`
   }
@@ -182,7 +172,7 @@ export function actionResultCopy(params: {
     case 'no-op':
       return `#${n} already reads that way. Nothing was written.`
     case 'precondition-failed':
-      return preconditionFailedCopy(action, number, outcome.conflict, now)
+      return preconditionFailedCopy(number, outcome.conflict, now)
     case 'ownership-unreadable':
       return `${outcome.path} can't be read — ${outcome.message}. Until it is valid or removed, this app stands down here — nothing will act on #${n}. Fix or delete the file.`
     case 'unresolvable-label':
@@ -238,7 +228,7 @@ export function haltItemLine(outcome: HaltItemOutcome, now: Date): string {
     case 'skipped':
       return skippedLine(outcome)
     case 'refused':
-      return `#${n} not stopped — ${actionResultCopy({ action: 'stop', number: outcome.number, currentStageName: null, result: outcome.result, now })}`
+      return `#${n} not stopped — ${actionResultCopy({ action: 'hold', number: outcome.number, currentStageName: null, result: outcome.result, now })}`
   }
 }
 

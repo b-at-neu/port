@@ -1,7 +1,7 @@
 // Pure types and constants for the board projection. No import here may reach a Node builtin or `src/main/`, so this file compiles under `typecheck:web`.
 import type { RepoId } from '@/utils/repos'
 import type { ItemStatus, PipelineState, ReconciledItem, RepositoryState } from '@/types/state'
-import type { ActionAvailability, DecisionAvailability, ItemActionResult, OperatorAction, OperatorDecision } from '@/types/actions'
+import type { ActionAvailability, DecisionAvailability, ItemActionResult, OperatorAction, OperatorDecision, OverrideAvailability } from '@/types/actions'
 import type { StageAgent, TickClaim, TickHeld, TickLabelRepair, TickReport } from '@/types/tick'
 import type { BudgetNote, DispatchOwner, DispatchRecord, RepoDispatchStatus, RunStatesSnapshot } from '@/types/dispatch'
 import type { SessionKey } from '@/types/hosting'
@@ -143,6 +143,7 @@ export interface BoardItemRow {
   readonly liveStage: LiveStage | null
   /** `actionsFor`'s own result for this item, so the row renders from one already-computed value, never a second derivation client-side. */
   readonly actions: Readonly<Record<OperatorAction, ActionAvailability>>
+  readonly override: OverrideAvailability
   /** `decisionsFor`'s own result for this item, same rule as `actions` above. */
   readonly decisions: Readonly<Record<OperatorDecision, DecisionAvailability>>
   /** This item's repository's own `RepositoryState.viewer`, copied onto the row so `phase-history.ts`'s "you" resolution never needs a second repository lookup. */

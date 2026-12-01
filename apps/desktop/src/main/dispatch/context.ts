@@ -37,7 +37,7 @@ export type AutoPlanContext = StateWriteContext &
 export type HaltContext = StateWriteContext &
   Pick<Platform, 'clock' | 'paths'> & {
     readonly stores: { readonly runStates: RunStateStore }
-    readonly live: { readonly dispatcher: Pick<Dispatcher, 'stopFor' | 'standDown'> }
+    readonly live: { readonly dispatcher: Pick<Dispatcher, 'stopFor' | 'status' | 'standDown'> }
   }
 
 export type StageLaunchContext = Pick<Platform, 'git' | 'fs' | 'clock' | 'paths'> & {
