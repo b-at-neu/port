@@ -1,7 +1,7 @@
 // The one `AuditEntry` → row mapping — pure, no DOM.
 import type { AuditEntry, AuditRowView, LabelAuditEntry, PurgeAuditEntry, ReclaimAuditEntry } from '@/types/writes'
 import type { ReleaseAuditEntry } from '@/types/release'
-import { isAllowAuditEntry, isLabelAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry } from '@/types/writes'
+import { isAllowAuditEntry, isLabelAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry } from '@/types/writes'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
 
 type Outcome = AuditRowView['outcome']
@@ -63,7 +63,7 @@ function releaseOutcome(result: ReleaseAuditEntry['result']): Outcome {
 export function outcomeOf(entry: AuditEntry): Outcome {
   if (isLabelAuditEntry(entry)) return labelOutcome(entry.result)
   if (isPurgeAuditEntry(entry)) return purgeOutcome(entry.result)
-  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry)) return releaseOutcome(entry.result)
+  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
   return isReleaseAuditEntry(entry) ? releaseOutcome(entry.result) : reclaimOutcome(entry.result)
 }
 
@@ -111,6 +111,10 @@ export function detailOf(entry: AuditEntry): string | null {
   if (isRetargetAuditEntry(entry)) {
     const moved = `Moved PR #${String(entry.number)} onto ${entry.base} after #${String(entry.closed)} closed.`
     return entry.failure === null ? moved : `${moved} ${entry.failure}`
+  }
+  if (isStackLinkAuditEntry(entry)) {
+    const linked = `Linked PR #${String(entry.number)} into a stack above #${String(entry.base)}.`
+    return entry.failure === null ? linked : `${linked} ${entry.failure}`
   }
   if (isReleaseAuditEntry(entry)) return entry.failure === null ? `Release v${entry.version}.` : `Release v${entry.version}. ${entry.failure}`
   if (!isLabelAuditEntry(entry)) {

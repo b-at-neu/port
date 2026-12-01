@@ -9,7 +9,7 @@ import { createRunStore } from '@/main/pipeline/state/run-store'
 import { createPipelineStateStore, PIPELINE_STATE_FILE } from '@/main/pipeline/state/store'
 import { pathOps } from '@/main/platform/paths'
 import { createRecentsStore } from '@/main/features/folders/recents'
-import { createForceDispatch, createRefreshMemo, createRerunMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
+import { createForceDispatch, createRefreshMemo, createRerunMemo, createStackLinkMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
 import type { PipelineMemos } from '@/main/pipeline/context'
 import { createWorkerEngine } from '@/main/worker/client'
 import { createAutoPlanner } from '@/main/dispatch/auto-plan'
@@ -171,7 +171,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     sessionEnv: (cwd) => linearSessionEnv(platform, cwd),
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
-  const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), forceDispatch: createForceDispatch() }
+  const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch() }
   const stageLauncher = createStageLauncher(ctx, stageBundleRoot({ isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }))
   const dispatcher = createDispatcher(ctx)
   const autoPlanner = createAutoPlanner(ctx)

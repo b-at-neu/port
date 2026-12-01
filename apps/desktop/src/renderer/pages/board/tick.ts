@@ -89,6 +89,8 @@ export function observationDetailCopy(observation: TickObservation): string | nu
       return `#${n} already finished on GitHub — moving it to ${adoptedPhaseName(observation)}.`
     case 'rerun-checks':
       return `#${n} retrying ${observation.runs.map((run) => run.check).join(', ')} on the reviewed head before reviewing again.`
+    case 'stack-link':
+      return `#${n} linking into a GitHub stack above #${String(observation.base)}.`
     case 'liveness-reset':
     case 'cycle-cap':
     case 'zero-diff':

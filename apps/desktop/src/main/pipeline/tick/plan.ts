@@ -1,4 +1,4 @@
-import type { UnknownStreaks, RefreshMemo, RerunMemo, ForceDispatch } from '@/types/tick'
+import type { UnknownStreaks, RefreshMemo, RerunMemo, StackLinkMemo, ForceDispatch } from '@/types/tick'
 
 // planTick — one RepositoryState to one TickReport. Pure: no gh, no timer, no write. This app
 // computes the decision and the report; it never writes the escalation itself.
@@ -56,6 +56,8 @@ interface PlanTickParams {
   readonly forceDispatch?: ForceDispatch
   /** The head each pull request's failed checks were last re-run on. `undefined` never re-runs a check. */
   readonly rerunMemo?: RerunMemo
+  /** The base pull request each stacked pull request was last linked above. `undefined` links no stack. */
+  readonly stackLinkMemo?: StackLinkMemo
 }
 
 function emptyReport(repoId: RepoId, displayName: string, blind: TickBlind): TickReport {
@@ -290,6 +292,8 @@ export function planTick(params: PlanTickParams): TickReport {
       checkDispositions,
       adopted,
       rerunMemo: params.rerunMemo,
+      stackLinkMemo: params.stackLinkMemo,
+      now: now(),
     }),
   ]
 

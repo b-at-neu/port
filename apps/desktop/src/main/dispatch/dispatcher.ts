@@ -70,7 +70,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     ctx.live.watcher.republish()
   }
 
-  function recordOutcome(repoId: RepoId, sessionKey: SessionKey, outcome: StageOutcome, plan: StagePlanFile | null): void {
+  function recordOutcome(repoId: RepoId, sessionKey: SessionKey, outcome: StageOutcome, plan: StagePlanFile | null, pushedHead: string | null = null): void {
     const records = runs.records(repoId)
     const existing = records.find((r) => r.sessionKey === sessionKey)
     if (existing === undefined) return
@@ -78,6 +78,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     ctx.live.watcher.republish()
     // A newer session on the same ticket owns it now, so this older outcome writes no label.
     if (records.some((r) => r.number === existing.number && r.state === 'started' && r.at > existing.at)) return
+    if (pushedHead !== null) ctx.live.memos.refreshMemo.landed(repoId, existing.number, pushedHead, ctx.clock.now().getTime())
     handoff.settle(repoId, { ...existing, sessionKey }, outcome, plan)
   }
   function recordResumedTurn(repoId: RepoId, sessionKey: SessionKey): void {

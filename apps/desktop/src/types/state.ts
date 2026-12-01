@@ -116,6 +116,8 @@ export interface ReconciledItem {
   readonly headRefOid: string | null
   /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. The branch a stack refresh rebases onto. */
   readonly baseRefName: string | null
+  /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. The branch a pull request stacked on this one targets. */
+  readonly headRefName: string | null
   /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue or an unreadable base. Feeds `main/pipeline/tick/stack.ts`. */
   readonly stackBase: StackBase | null
   /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. Feeds `utils/pipeline/gates.ts`'s `mergeabilityRoute`. */

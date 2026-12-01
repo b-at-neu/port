@@ -1,11 +1,11 @@
-import type { RefreshMemo, RerunMemo } from '@/types/tick'
+import type { RefreshMemo, RerunMemo, StackLinkMemo } from '@/types/tick'
 
 // Pure: turns the report pieces planTick already computed into the four machine-observation write
 // families. Every observation needs the viewer among the item's assignees.
 import type { RepoId } from '@/utils/repos'
 import type { Stage } from '@/utils/pipeline/ticket'
 import { actsOn } from '@/main/pipeline/tick/holds'
-import { stackRefreshOf } from '@/main/pipeline/tick/stack'
+import { stackLinkOf, stackRefreshOf } from '@/main/pipeline/tick/stack'
 import type { TrackedReconciled } from '@/main/pipeline/tick/holds'
 import type { ReconciledItem } from '@/types/state'
 import type { TickClaim, TickHeld, TickObservation } from '@/types/tick'
@@ -27,6 +27,9 @@ interface ObservationsOfParams {
   readonly adopted: ReadonlySet<number>
   /** `undefined` never re-runs a check, which fails toward the existing hold. */
   readonly rerunMemo?: RerunMemo
+  /** `undefined` links no stack, the same as an absent `rerunMemo`. */
+  readonly stackLinkMemo?: StackLinkMemo
+  readonly now: Date
 }
 
 function eligible(item: Pick<ReconciledItem, 'assignees'>, viewer: string): boolean {
@@ -134,7 +137,7 @@ function refreshCandidatesOf(held: readonly TickHeld[], items: readonly Reconcil
 
 const MAX_REFRESHES_PER_PASS = 5
 
-function refreshObservations(held: readonly TickHeld[], items: readonly ReconciledItem[], viewer: string, repoId: RepoId, refreshMemo: RefreshMemo, dispositions: Readonly<Record<string, Disposition>>): readonly TickObservation[] {
+function refreshObservations(held: readonly TickHeld[], items: readonly ReconciledItem[], viewer: string, repoId: RepoId, refreshMemo: RefreshMemo, dispositions: Readonly<Record<string, Disposition>>, nowMs: number): readonly TickObservation[] {
   const out: TickObservation[] = []
   const candidates = refreshCandidatesOf(held, items, viewer, dispositions)
   const { toRefresh, deferred } = capRefreshes(candidates, MAX_REFRESHES_PER_PASS)
@@ -144,7 +147,8 @@ function refreshObservations(held: readonly TickHeld[], items: readonly Reconcil
   }
 
   for (const candidate of toRefresh) {
-    const decision = refreshDecision(refreshMemo.get(repoId, candidate.number), candidate.headRefOid)
+    const decision = refreshDecision(refreshMemo.get(repoId, candidate.number), candidate.headRefOid, nowMs)
+    if (decision.action === 'wait') continue
     if (decision.action === 'refresh') {
       out.push({ kind: 'refresh', number: candidate.number, itemKind: candidate.itemKind, from: candidate.from, headRefOid: candidate.headRefOid, count: decision.count, cause: candidate.cause })
     } else {
@@ -189,6 +193,18 @@ function stackBaseObservations(items: readonly ReconciledItem[], viewer: string)
   return out
 }
 
+/** One `gh stack link` per stacked pull request and base, once GitHub already chains the pair. */
+function stackLinkObservations(items: readonly ReconciledItem[], viewer: string, repoId: RepoId, stackLinkMemo: StackLinkMemo | undefined): readonly TickObservation[] {
+  const out: TickObservation[] = []
+  if (stackLinkMemo === undefined) return out
+  for (const item of items) {
+    if (!eligible(item, viewer)) continue
+    const link = stackLinkOf(item, items, stackLinkMemo.get(repoId, item.number))
+    if (link !== null) out.push({ kind: 'stack-link', number: item.number, itemKind: item.kind, base: link.base, bottomBase: link.bottomBase })
+  }
+  return out
+}
+
 /** A `MERGEABLE` pull request clears its refresh memo so a later conflict refreshes again; a stale stacked one keeps
  *  it, or a refresh that pushes nothing would loop. */
 function clearResolvedRefreshMemos(items: readonly ReconciledItem[], repoId: RepoId, refreshMemo: RefreshMemo): void {
@@ -199,7 +215,7 @@ function clearResolvedRefreshMemos(items: readonly ReconciledItem[], repoId: Rep
 }
 
 export function observationsOf(params: ObservationsOfParams): readonly TickObservation[] {
-  const { repoId, items, claims, held, viewer, refreshMemo, checkDispositions, adopted, rerunMemo } = params
+  const { repoId, items, claims, held, viewer, refreshMemo, checkDispositions, adopted, rerunMemo, stackLinkMemo, now } = params
   const itemByNumber = new Map(items.map((item) => [item.number, item] as const))
 
   clearResolvedRefreshMemos(items, repoId, refreshMemo)
@@ -208,8 +224,9 @@ export function observationsOf(params: ObservationsOfParams): readonly TickObser
     ...livenessResetObservations(claims, itemByNumber, viewer, adopted),
     ...rerunObservations(held, itemByNumber, viewer, repoId, rerunMemo),
     ...escalationObservations(held, itemByNumber, viewer),
-    ...refreshObservations(held, items, viewer, repoId, refreshMemo, checkDispositions),
+    ...refreshObservations(held, items, viewer, repoId, refreshMemo, checkDispositions, now.getTime()),
     ...withdrawApprovalObservations(items, viewer, checkDispositions),
     ...stackBaseObservations(items, viewer),
+    ...stackLinkObservations(items, viewer, repoId, stackLinkMemo),
   ]
 }

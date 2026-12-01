@@ -12,7 +12,7 @@ import type { RunSearchParams, SearchResult } from '@/types/search'
 import type { ListSessionsResult, OpenTailParams, PollTailParams, CloseTailParams, SessionScan } from '@/types/sessions'
 import type { GithubPrecheckOutcome, PipelineState, RefreshOutcome } from '@/types/state'
 import type { RunStore } from '@/types/stage'
-import type { ForceDispatch, RefreshMemo, RerunMemo, UnknownStreaks } from '@/types/tick'
+import type { ForceDispatch, RefreshMemo, RerunMemo, StackLinkMemo, UnknownStreaks } from '@/types/tick'
 import type { DisplayVocabulary } from '@/utils/labels/display'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import type { TranscriptTailOpen, TranscriptTailPoll } from '@/utils/sessions/transcript'
@@ -93,6 +93,7 @@ export interface PipelineMemos {
   readonly unknownStreaks: UnknownStreaks
   readonly refreshMemo: RefreshMemo
   readonly rerunMemo: RerunMemo
+  readonly stackLinkMemo: StackLinkMemo
   readonly forceDispatch: ForceDispatch
 }
 

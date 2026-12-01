@@ -44,6 +44,7 @@ function reconciledItemBase(overrides: Partial<ReconciledItem>): ReconciledItem 
     claimedFiles: null,
     headRefOid: null,
     baseRefName: null,
+    headRefName: null,
     stackBase: null,
     mergeable: null,
     reviews: null,

@@ -128,6 +128,12 @@ export function handoffRefusalIntent(record: HandoffRefused, reason: HandoffRefu
   return { bucket: 'refused-write', stage: record.agent, condition: `handoff-${reason}`, decision: { action: 'stage-handback', detail: reason, intended: null }, inputs: { sessionKey: record.sessionKey, attempts, retryable, stage: record.stage } }
 }
 
+/** A `gh stack link` that did not apply. */
+export function stackLinkIntent(cause: 'extension-missing' | 'write-failed'): IncidentIntent {
+  const condition = cause === 'extension-missing' ? 'stack-link-extension-missing' : 'stack-link-failed'
+  return { bucket: 'refused-write', stage: 'stack', condition, decision: { action: 'observe-stack-link', detail: cause, intended: null }, inputs: {} }
+}
+
 /** A write `writeState` refused with no raising site of its own. */
 export function refusedWriteIntent(planned: { readonly add: readonly string[]; readonly remove: readonly string[]; readonly action: string }, outcomeKind: string, observed: { readonly labels: readonly string[]; readonly assignees: readonly string[] } | null, precondition: IncidentInputs): IncidentIntent {
   return {

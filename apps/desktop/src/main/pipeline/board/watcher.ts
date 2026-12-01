@@ -177,6 +177,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
           startedTasks: ctx.live.dispatcher.liveStages(repository.repoId),
           refreshMemo: ctx.live.memos.refreshMemo,
           rerunMemo: ctx.live.memos.rerunMemo,
+          stackLinkMemo: ctx.live.memos.stackLinkMemo,
           checkDispositions,
           holdSessionRequired: ctx.live.dispatcher.holdsSessionRequired(repository.repoId),
           stageLiveness: ctx.live.dispatcher.stageLiveness(repository.repoId),

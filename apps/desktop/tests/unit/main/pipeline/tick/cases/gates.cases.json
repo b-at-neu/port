@@ -7,6 +7,9 @@
     { "function": "mergeabilityRoute", "name": "UNKNOWN a second consecutive tick dispatches anyway", "input": ["UNKNOWN", 1], "expected": { "action": "dispatch", "unknownStreak": 0 } },
 
     { "function": "refreshDecision", "name": "same-SHA guard escalates instead of refreshing again", "input": [{ "sha": "abc123", "count": 1 }, "abc123"], "expected": { "action": "escalate", "reason": "same-sha", "count": 1 } },
+    { "function": "refreshDecision", "name": "a pushed head not yet visible waits inside the window", "input": [{ "sha": "abc123", "count": 1, "landed": { "head": "def456", "atMs": 1000 } }, "abc123", 1500], "expected": { "action": "wait" } },
+    { "function": "refreshDecision", "name": "a pushed head still invisible after the window escalates", "input": [{ "sha": "abc123", "count": 1, "landed": { "head": "def456", "atMs": 1000 } }, "abc123", 601000], "expected": { "action": "escalate", "reason": "same-sha", "count": 1 } },
+    { "function": "refreshDecision", "name": "a refresh that pushed nothing escalates at once", "input": [{ "sha": "abc123", "count": 1, "landed": { "head": "abc123", "atMs": 1000 } }, "abc123", 1500], "expected": { "action": "escalate", "reason": "same-sha", "count": 1 } },
     { "function": "refreshDecision", "name": "first refresh, no prior entry", "input": [null, "abc123"], "expected": { "action": "refresh", "count": 1 } },
     { "function": "refreshDecision", "name": "a fourth consecutive refresh escalates instead", "input": [{ "sha": "old", "count": 3 }, "newsha"], "expected": { "action": "escalate", "reason": "consecutive-cap", "count": 4 } },
 

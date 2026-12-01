@@ -230,6 +230,7 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
       claimedFiles,
       headRefOid: item.headRefOid,
       baseRefName: item.baseRefName,
+      headRefName: item.headRefName,
       stackBase: item.stackBase,
       mergeable: item.mergeable,
       reviews: item.reviews,
