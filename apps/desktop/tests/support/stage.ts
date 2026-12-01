@@ -22,7 +22,8 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
     launch: async (request) => {
       launches.push(request)
       const sessionKey = `hosted-${String(launches.length)}` as SessionKey
-      sessions.set(sessionKey, sessionSnapshot({ sessionKey, repoId, phase: 'streaming' }))
+      const worktree = `/wt/${String(launches.length)}`
+      sessions.set(sessionKey, sessionSnapshot({ sessionKey, repoId, phase: 'streaming', workspace: { folder: worktree, root: '/repo', worktree: { path: worktree, branch: null }, base: null } }))
       await runs.start(repoId, {
         id: `run-${String(launches.length)}`,
         stage: request.stage,
@@ -32,7 +33,7 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
         title: request.title,
         sessionKey,
         claudeSessionId: 'sdk-1',
-        worktree: { path: `/wt/${String(launches.length)}`, branch: null, baseSha: 'abc' },
+        worktree: { path: worktree, branch: null, baseSha: 'abc' },
         startedAt: now().toISOString(),
         endedAt: null,
         outcome: null,
