@@ -129,7 +129,7 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 | Group header height | 32px | "Waiting on you", "In progress", … |
 | Sidebar row height | 28px | Sidebar |
 | Sidebar width | 248px, collapsible | — |
-| Detail pane width | 290px | Right-hand pane |
+| Detail pane width | 400px default, resizable 320–640px | Right-hand pane. One width shared by every screen and restored on launch. It leaves the page 360px, or the kanban's column minimum on the Board |
 | Conversation column | max 680px, centred | Session view |
 | Control height | 26px small, 32px default | Buttons, inputs |
 | Radius | 6px controls · 8px cards, popovers, dialogs, diffs · 10px the composer · full for pills | — |
@@ -184,7 +184,7 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 
 Scoping epics and analytics are out of scope for the first release.
 
-**Detail pane rule.** Selecting an item in a list (a ticket, worktree, denial or release) opens it in the right-hand pane instead of navigating away. Esc closes it. Clicking the selected row again, or empty space on the page, deselects it and closes the pane; clicks on a control, inside the pane, or in a menu or dialog do not. Full-page navigation is only for screens and sessions. On the Backlog, J / K move the selection without opening the pane, since each open reads GitHub; a click or Space opens it.
+**Detail pane rule.** Selecting an item in a list (a ticket, worktree, denial or release) opens it in the right-hand pane instead of navigating away. Esc closes it. Clicking the selected row again, or empty space on the page, deselects it and closes the pane; clicks on a control, inside the pane, or in a menu or dialog do not. Its left edge is a resize handle: drag it, or focus it and use ← / → (Shift for larger steps), Home / End; double-click resets it. Full-page navigation is only for screens and sessions. On the Backlog, J / K move the selection without opening the pane, since each open reads GitHub; a click or Space opens it.
 
 **Board row anatomy, left to right:**
 - ticket number (`muted-foreground`, tabular);
@@ -225,6 +225,7 @@ Scoping epics and analytics are out of scope for the first release.
 | Esc | Close suggestions, else stop Claude's turn when the composer is focused; otherwise close the pane or dialog |
 | J / K, then Enter | Move through Board and Backlog rows, open the selected one |
 | Space | Open the selected Backlog row in the detail pane |
+| ← / → on the pane edge | Resize the detail pane |
 
 ## 4. Component treatments
 

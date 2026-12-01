@@ -24,7 +24,7 @@ import { pageState } from '@/renderer/components/page-state'
 import { BOARD_UNREACHABLE, NOTHING_ASSIGNED_EMPTY, NO_REPOSITORIES_EMPTY, OPEN_REPOSITORIES_LABEL } from '@/renderer/pages/board/copy'
 import { boardSections } from '@/renderer/pipeline/sections'
 import { boardColumns } from '@/renderer/pipeline/columns'
-import { BoardKanban, BoardKanbanSkeleton } from '@/renderer/pages/board/kanban'
+import { BoardKanban, BoardKanbanSkeleton, KANBAN_MIN_WIDTH_PX } from '@/renderer/pages/board/kanban'
 import { readBoardView, setBoardView } from '@/renderer/pages/board/prefs'
 import { operatorJoinedOf, rowKey } from '@/renderer/pipeline/row-model'
 import type { DispatchRecord } from '@/types/dispatch'
@@ -165,7 +165,7 @@ export function BoardScreen() {
       errorMessage={BOARD_UNREACHABLE}
       onRetry={() => void query.refetch()}
       empty={empty}
-      aside={selectedRow !== null ? <ItemPane row={selectedRow} report={report} owner={owner} onClose={() => selectRow(null)} /> : undefined}
+      aside={selectedRow !== null ? <ItemPane row={selectedRow} report={report} owner={owner} onClose={() => selectRow(null)} pageMinWidth={kanban ? KANBAN_MIN_WIDTH_PX : undefined} /> : undefined}
     >
       <div className={kanban ? 'flex min-h-0 flex-1 flex-col' : undefined}>
         {waitingSection !== undefined ? renderSection(waitingSection) : null}

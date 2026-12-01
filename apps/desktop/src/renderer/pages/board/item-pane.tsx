@@ -38,9 +38,10 @@ interface ItemPaneProps {
   readonly report: TickReport | undefined
   readonly owner: DispatchOwner
   readonly onClose: () => void
+  readonly pageMinWidth?: number
 }
 
-export function ItemPane({ row, report, owner, onClose }: ItemPaneProps) {
+export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPaneProps) {
   const { item, ticket } = row
   const navigate = useNavigate()
   const { state, run } = useItemAction(row)
@@ -90,7 +91,7 @@ export function ItemPane({ row, report, owner, onClose }: ItemPaneProps) {
   const prSuffix = prSuffixOf(ticket.ref)
 
   return (
-    <DetailPane onClose={onClose}>
+    <DetailPane onClose={onClose} pageMinWidth={pageMinWidth}>
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-2">
           <h2 className="text-title font-semibold text-foreground">{ticket.ref.title}</h2>
