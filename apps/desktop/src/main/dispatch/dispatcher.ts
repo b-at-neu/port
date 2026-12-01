@@ -198,7 +198,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
       const dispatchable = dispatchableFrom(tick, runState)
       const liveNumbers = new Set(records.filter((r) => r.state === 'started').map((r) => r.number))
       const notAlreadyLive = dispatchable.filter((c) => !liveNumbers.has(c.number))
-      const candidates = selectDispatches({ dispatchable: notAlreadyLive, recent: records, now: ctx.clock.now() })
+      const candidates = selectDispatches({ dispatchable: notAlreadyLive, recent: records, pendingNumbers: handoff.pendingNumbers(entry.id), now: ctx.clock.now() })
       if (candidates.length === 0) {
         report(entry.id, owner, activeOrIdle(records), runState)
         return
