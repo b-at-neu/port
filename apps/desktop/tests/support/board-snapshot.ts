@@ -52,6 +52,7 @@ function reconciledItemBase(overrides: Partial<ReconciledItem>): ReconciledItem 
     checkRollup: null,
     planPresent: null,
     blockers: null,
+    parent: null,
     blockerComments: null,
     closingPullRequests: null,
     ...overrides,

@@ -160,6 +160,7 @@ export function toPipelineItem(node: LinearBoardNode, ctx: MapContext, vocabular
     comments: null,
     checkRollup: null,
     blockers: openBlockersOf(node),
+    parent: { ok: true, number: node.parent?.number ?? null },
     blockerComments: matchedKeys.includes('needsYou') ? node.comments.nodes : null,
     closingPullRequests: null,
   }

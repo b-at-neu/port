@@ -59,6 +59,7 @@ export function item(overrides: Partial<PipelineItem> = {}): PipelineItem {
     comments: null,
     checkRollup: null,
     blockers: null,
+    parent: null,
     blockerComments: null,
     closingPullRequests: null,
     ...overrides,

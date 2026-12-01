@@ -16,10 +16,11 @@ interface GateCandidatesCase {
   readonly name: string
   readonly input: {
     readonly candidates: readonly ClaimedItem[]
-    readonly occupiedSet: readonly OccupiedEntry[]
+    readonly occupiedSet: readonly (Omit<OccupiedEntry, 'openPullRequest'> & { readonly openPullRequest?: boolean })[]
     readonly sharedFiles: readonly string[]
     readonly threshold: number
     readonly stacking: boolean
+    readonly epicStacks?: readonly (readonly [number, number])[]
   }
   readonly expected: { readonly dispatch: readonly GateDispatch[]; readonly held: readonly { readonly item: number; readonly blockers: readonly number[] }[] }
 }
@@ -43,8 +44,10 @@ describe('contention — shared case table', () => {
         expect(parseFilesBlock(row.input)).toEqual(row.expected)
         return
       }
-      const { candidates, occupiedSet, sharedFiles, threshold, stacking } = row.input
-      const result = gateCandidates(candidates, occupiedSet, sharedFiles, threshold, stacking)
+      const { candidates, sharedFiles, threshold, stacking } = row.input
+      // A row that omits `openPullRequest` has one exactly when it is stackable.
+      const occupiedSet = row.input.occupiedSet.map((o): OccupiedEntry => ({ ...o, openPullRequest: o.openPullRequest ?? o.stackable }))
+      const result = gateCandidates(candidates, occupiedSet, sharedFiles, threshold, stacking, new Map(row.input.epicStacks ?? []))
       expect({ dispatch: result.dispatch, held: result.held.map((h) => ({ item: h.item, blockers: h.blockers })) }).toEqual(row.expected)
     })
   }

@@ -13,6 +13,8 @@ export interface OccupiedEntry {
   readonly stackedOn: number | null
   /** Has an open pull request and isn't escalated, so a candidate can stack on it. */
   readonly stackable: boolean
+  /** Has an open pull request, escalated or not, so an epic sibling can stack on it. */
+  readonly openPullRequest: boolean
 }
 
 export interface GateHeld {
@@ -125,14 +127,18 @@ function heldBy(
   }
 }
 
-/** Dispatch, stack on the top of the one chain the candidate contends with, or hold. */
+/** Stack on the epic base when one is decided and nothing in the occupied set already stacked on it, else dispatch, stack on the top of the one chain the candidate contends with, or hold. */
 function gateCandidate(
+  item: number,
   candidatePaths: readonly string[],
   occupiedSet: readonly OccupiedEntry[],
   sharedFiles: readonly string[],
   threshold: number,
   stacking: boolean,
+  epicStacks: ReadonlyMap<number, number>,
 ): GateOutcome {
+  const epicBase = epicStacks.get(item)
+  if (epicBase !== undefined && !occupiedSet.some((o) => o.stackedOn === epicBase)) return { kind: 'stack', on: epicBase }
   const nonShared = excludeShared(candidatePaths, sharedFiles)
   const blockers = blockersOf(nonShared, occupiedSet, sharedFiles, threshold)
   const first = blockers[0]
@@ -151,11 +157,12 @@ export function gateCandidates(
   sharedFiles: readonly string[],
   threshold: number,
   stacking: boolean,
+  epicStacks: ReadonlyMap<number, number>,
 ): GateResult {
   const held: GateHeld[] = []
   const survivors: ClaimedItem[] = []
   for (const c of candidates) {
-    const outcome = gateCandidate(c.paths, occupiedSet, sharedFiles, threshold, stacking)
+    const outcome = gateCandidate(c.item, c.paths, occupiedSet, sharedFiles, threshold, stacking, epicStacks)
     if (outcome.kind === 'hold') held.push({ item: c.item, ...outcome.held })
     else survivors.push(c)
   }
@@ -174,14 +181,14 @@ export function gateCandidates(
   const dispatch: GateDispatch[] = []
   let growing = occupiedSet
   for (const c of ordered) {
-    const outcome = gateCandidate(c.paths, growing, sharedFiles, threshold, stacking)
+    const outcome = gateCandidate(c.item, c.paths, growing, sharedFiles, threshold, stacking, epicStacks)
     if (outcome.kind === 'hold') {
       held.push({ item: c.item, ...outcome.held })
       continue
     }
     const stackedOn = outcome.kind === 'stack' ? outcome.on : null
     dispatch.push({ item: c.item, stackedOn })
-    growing = [...growing, { item: c.item, label: 'dispatching', paths: c.paths, stackedOn, stackable: false }]
+    growing = [...growing, { item: c.item, label: 'dispatching', paths: c.paths, stackedOn, stackable: false, openPullRequest: false }]
   }
 
   return { dispatch, held }

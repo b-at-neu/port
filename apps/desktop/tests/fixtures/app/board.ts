@@ -171,6 +171,7 @@ function pipelineItemsFor(now: Date, vocabulary: DisplayVocabulary, seeds: reado
       comments: isPr ? (seed.comments ?? []).map((c) => ({ body: c.body, createdAt: offsetMinutes(now, c.offsetMinutes) })) : null,
       checkRollup: isPr ? [] : null,
       blockers: isPr ? null : (seed.blockers ?? { ok: true, open: [], shown: 0, total: 0 }),
+      parent: isPr ? null : { ok: true, number: seed.parent ?? null },
       blockerComments: isPr || seed.stageKey !== 'blocked' ? null : (seed.blockerComments ?? []).map((c) => ({ body: c.body, createdAt: offsetMinutes(now, c.offsetMinutes), url: `https://github.com/acme/widgets/issues/${String(seed.number)}#issuecomment-1` })),
       closingPullRequests: null,
     }

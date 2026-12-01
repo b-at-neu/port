@@ -1,7 +1,7 @@
 // Nodes → PipelineItem. matchedKeys is bucketed here, client-side, against the resolved vocabulary.
 import type { DisplayVocabulary } from '@/utils/labels/display'
 import { integrationChecksOf } from '@/utils/pipeline/checks'
-import type { CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, ItemDetail, LabelEventNode, Mergeable, PipelineItem, PipelineItemKind, PullRequestCommentNode, ReviewNode, StackBase } from '@/types/github'
+import type { CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, ItemDetail, LabelEventNode, Mergeable, ParentLink, PipelineItem, PipelineItemKind, PullRequestCommentNode, ReviewNode, StackBase } from '@/types/github'
 import type { BacklogLabel } from '@/types/backlog'
 import { isHexColor } from '@/utils/hex-color'
 import { matchedKeysOf } from '@/utils/labels/vocabulary'
@@ -36,6 +36,7 @@ interface RawNode {
   readonly commits?: unknown
   readonly timelineItems?: unknown
   readonly blockedBy?: unknown
+  readonly parent?: unknown
   readonly closedByPullRequestsReferences?: unknown
 }
 
@@ -49,6 +50,16 @@ function stringField(value: unknown, fallback = ''): string {
 
 function numberField(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined
+}
+
+/** A `parent` selection: `null` is no parent, an object with a numeric `number` is the epic, and a missing key, an errored field or a malformed node is unread. */
+export function parentLinkOf(node: RawNode, errored: boolean): ParentLink {
+  if (errored || !('parent' in node)) return { ok: false }
+  const { parent } = node
+  if (parent === null) return { ok: true, number: null }
+  if (typeof parent !== 'object') return { ok: false }
+  const number = numberField('number' in parent ? parent.number : undefined)
+  return number === undefined ? { ok: false } : { ok: true, number }
 }
 
 /** Reads `{ nodes: [{ <field>: string }] }`, filtering out non-strings — an unassigned item
@@ -259,6 +270,7 @@ function nodeToItem(node: RawNode, kind: PipelineItemKind, repo: string, vocabul
     comments: isPullRequest ? [] : null,
     checkRollup: null,
     blockers: null,
+    parent: null,
     blockerComments: null,
     closingPullRequests: null,
   }
@@ -299,6 +311,7 @@ export function applyItemDetails(items: readonly PipelineItem[], details: readon
       comments: isPullRequest ? commentNodesOf(node.comments) : null,
       checkRollup: isPullRequest ? checkRollupOf(node) : null,
       blockers: isPullRequest ? null : toBlockerRead(node.blockedBy, detail.erroredFields.includes('blockedBy')),
+      parent: isPullRequest ? null : parentLinkOf(node, detail.erroredFields.includes('parent')),
       blockerComments: commentsRead ? issueCommentsOf(node.comments) : null,
       closingPullRequests: isPullRequest ? null : closingPullRequestsOf(node.closedByPullRequestsReferences, detail.erroredFields.includes('closedByPullRequestsReferences')),
     }

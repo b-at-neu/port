@@ -23,6 +23,7 @@ import { partitionOwnership } from '@/utils/pipeline/classify'
 import { autoApprovalsOf } from '@/main/pipeline/tick/auto-plan'
 import { repairsOf } from '@/main/pipeline/tick/repair'
 import { claimsOf } from '@/main/pipeline/tick/claims'
+import { epicStacksOf } from '@/main/pipeline/tick/epic-stacks'
 import { actsOn, entryOf, escalatedAtOf, heldReasonOf, integrationRedHeld, mergeabilityHeld } from '@/main/pipeline/tick/holds'
 import type { TrackedReconciled } from '@/main/pipeline/tick/holds'
 
@@ -74,8 +75,9 @@ function occupiedSetOf(items: readonly ReconciledItem[]): readonly OccupiedEntry
     const { ticket } = item
     if (item.kind !== 'issue' || ticket === null) continue
     if (!((ticket.stage === 'implement' && ticket.status.kind === 'running') || ticket.pr !== null)) continue
-    const stackable = ticket.pr !== null && openPullRequests.has(ticket.pr.number) && stageRowOf(ticket).needsYou !== 'needs-human'
-    occupied.push({ item: item.number, label: stageNameOf(ticket), paths: item.claimedFiles ?? [], stackedOn: ticket.stackedOn, stackable })
+    const openPullRequest = ticket.pr !== null && openPullRequests.has(ticket.pr.number)
+    const stackable = openPullRequest && stageRowOf(ticket).needsYou !== 'needs-human'
+    occupied.push({ item: item.number, label: stageNameOf(ticket), paths: item.claimedFiles ?? [], stackedOn: ticket.stackedOn, stackable, openPullRequest })
   }
   return occupied
 }
@@ -188,6 +190,10 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
     structuredMeta.set(item.number, { kind: item.kind, stage, mode })
   }
 
+  const implCandidates = [...structuredCandidates.map((c) => c.item), ...ungated.filter((a) => a.unchecked).map((a) => a.number)]
+  const epicStacks = concurrency.stacking ? epicStacksOf(items, implCandidates, occupiedSet) : new Map<number, number>()
+  const ungatedStacked = ungated.map((a) => (a.unchecked ? { ...a, stackedOn: epicStacks.get(a.number) ?? null } : a))
+
   const forcedNumbers = new Set(structuredCandidates.filter((c) => forceDispatch?.has(repoId, c.item) ?? false).map((c) => c.item))
   const gateInput = structuredCandidates.filter((c) => !forcedNumbers.has(c.item))
 
@@ -198,9 +204,9 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
   }
 
   // Always `null` cycle: every structured candidate is an impl candidate over an issue.
-  const forcedActionable: TickActionable[] = [...forcedNumbers].map((number) => ({ number, ...metaOf(number, 'forceDispatch'), agent: 'impl', unchecked: false, stackedOn: null, cycle: null }))
+  const forcedActionable: TickActionable[] = [...forcedNumbers].map((number) => ({ number, ...metaOf(number, 'forceDispatch'), agent: 'impl', unchecked: false, stackedOn: epicStacks.get(number) ?? null, cycle: null }))
 
-  const gated = gateCandidates(gateInput, occupiedSet, concurrency.sharedFiles, concurrency.overlapThreshold, concurrency.stacking)
+  const gated = gateCandidates(gateInput, occupiedSet, concurrency.sharedFiles, concurrency.overlapThreshold, concurrency.stacking, epicStacks)
   const gatedActionable: TickActionable[] = gated.dispatch.map((d) => ({ number: d.item, ...metaOf(d.item, 'gateCandidates dispatched'), agent: 'impl', unchecked: false, stackedOn: d.stackedOn, cycle: null }))
 
   for (const h of gated.held) {
@@ -215,7 +221,7 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
 
   forceDispatch?.prune(repoId, new Set(structuredCandidates.map((c) => c.item)))
 
-  return { actionable: [...ungated, ...forcedActionable, ...gatedActionable], held, adoptions }
+  return { actionable: [...ungatedStacked, ...forcedActionable, ...gatedActionable], held, adoptions }
 }
 
 export function planTick(params: PlanTickParams): TickReport {

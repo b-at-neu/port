@@ -118,6 +118,8 @@ export interface PipelineItem {
   readonly checkRollup: readonly CheckContext[] | null
   /** Open `blockedBy` links, `null` for a pull request. An unreadable connection is `{ ok: false }`, never an empty list. */
   readonly blockers: BlockerRead | null
+  /** The parent epic, `null` for a pull request and before the detail read. */
+  readonly parent: ParentLink | null
   /** The newest issue comments, selected only for a `blocked` issue — `null` when not selected, unreadable, or a pull request. */
   readonly blockerComments: readonly IssueCommentNode[] | null
   /** Pull requests closing this issue, selected only for a `planApproved`, `inProgress`, `blocked` or `prOpened` issue — `null` when not selected or unreadable, never collapsed into `[]`. */
@@ -319,6 +321,9 @@ export interface ClaimBlocker {
 export type BlockerRead =
   | { readonly ok: true; readonly open: readonly ClaimBlocker[]; readonly shown: number; readonly total: number }
   | { readonly ok: false; readonly reason: string }
+
+/** An issue's parent epic. `number: null` is a real "no parent"; `ok: false` is an unread one, never collapsed into none. */
+export type ParentLink = { readonly ok: true; readonly number: number | null } | { readonly ok: false }
 
 /** `fetchClaimPreflight`'s resolved node — a pull request carries only its identity fields, since `classifyPreflight` refuses it before `labels`/`assignees`/`blockers` would ever matter. */
 export interface ClaimPreflightItem {

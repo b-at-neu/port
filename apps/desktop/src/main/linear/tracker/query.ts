@@ -14,6 +14,7 @@ export const ISSUES_BY_NUMBER = `query IssuesByNumber($key: String!, $numbers: [
 }`
 
 const BOARD_FIELDS = `${ISSUE_FIELDS}
+    parent { number }
     comments(last: 20) { nodes { body createdAt url } }`
 
 const RELATION_FIELDS = `inverseRelations(first: 50) { nodes { type issue { number title url state { type } } } pageInfo { hasNextPage } }
@@ -150,7 +151,7 @@ const relationsSchema = {
   relations: connection(z.object({ type: z.string(), relatedIssue: linkIssue })),
 }
 
-const boardNodeSchema = nodeSchema.extend({ comments: z.object({ nodes: z.array(z.object({ body: z.string(), createdAt: z.string(), url: z.string() })) }) })
+const boardNodeSchema = nodeSchema.extend({ parent: z.object({ number: z.number() }).nullable(), comments: z.object({ nodes: z.array(z.object({ body: z.string(), createdAt: z.string(), url: z.string() })) }) })
 
 const backlogNodeSchema = z.object({
   id: z.string(),

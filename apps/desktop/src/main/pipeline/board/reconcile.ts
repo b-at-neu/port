@@ -238,6 +238,7 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
       checkRollup: item.checkRollup,
       planPresent,
       blockers: item.blockers,
+      parent: item.parent,
       blockerComments: item.blockerComments,
       closingPullRequests: item.closingPullRequests,
       ...(own === undefined ? {} : { mirrorFailure: own.ticket.mirror.failure }),

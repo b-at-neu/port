@@ -361,7 +361,7 @@
         },
         "stacking": {
           "default": true,
-          "description": "Whether a contended candidate dispatches on top of the in-flight item it contends with instead of holding. Only when every item it contends with lies on one chain, and the top of that chain has an open pull request and isn't escalated. `false` holds exactly as before stacking existed.",
+          "description": "Whether a contended candidate dispatches on top of the in-flight item it contends with instead of holding. Only when every item it contends with lies on one chain, and the top of that chain has an open pull request and isn't escalated. A ticket whose open blockers are all epic siblings on one chain also dispatches on top of the chain's top once it has an open pull request, escalated or not. `false` holds exactly as before stacking existed.",
           "type": "boolean"
         }
       },

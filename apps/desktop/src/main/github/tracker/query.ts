@@ -43,7 +43,7 @@ export function buildIssueDetailsQuery(refs: readonly IssueDetailRef[]): Numbere
   const fields = refs.map((ref, idx) => {
     const comments = ref.blockerComments ? ` ${BLOCKER_COMMENTS_FIELD}` : ''
     const closing = ref.closingPullRequests ? ` ${CLOSING_PULL_REQUESTS_FIELD}` : ''
-    return `  d${idx}: issue(number: ${ref.number}) { ${LABEL_EVENTS_FIELD} ${blockedByField()}${comments}${closing} }`
+    return `  d${idx}: issue(number: ${ref.number}) { ${LABEL_EVENTS_FIELD} ${blockedByField()} parent { number }${comments}${closing} }`
   })
   return { document: repositoryDocument(fields), aliases }
 }

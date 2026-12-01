@@ -3,7 +3,7 @@ import { readBoardIssues } from '@/main/linear/tracker/board'
 import { issueNode, LINEAR_VOCABULARY, linearContext, linearSubject, reply } from '../../../../support/linear-issue'
 
 const params = { repo: { owner: 'o', name: 'a' }, vocabulary: LINEAR_VOCABULARY }
-const withComments = (node: ReturnType<typeof issueNode>) => ({ ...node, comments: { nodes: [] } })
+const withComments = (node: ReturnType<typeof issueNode>) => ({ ...node, parent: null, comments: { nodes: [] } })
 const labelsReply = reply({ teams: { nodes: [{ states: { nodes: [{ name: 'Planning' }], pageInfo: { hasNextPage: false } } }] }, issueLabels: { nodes: [], pageInfo: { hasNextPage: false } } })
 
 describe('readBoardIssues', () => {
