@@ -49,6 +49,8 @@ export interface BacklogItem {
   readonly blocking: BlockerRead
   readonly parent: ParentRead
   readonly children: ChildrenRead
+  // The ticket this row would stack on at dispatch; trackers always set `null` and the `backlog.list` action fills it in.
+  readonly stackOn: number | null
 }
 
 // `exclude` wins over `include`; a non-empty `include` keeps an item carrying any one of its names.
@@ -112,6 +114,7 @@ export interface BacklogRowView {
   readonly blocking: BlockerRead
   readonly parent: ParentRead
   readonly children: ChildrenRead
+  readonly stackOn: number | null
 }
 
 // A wave exists only when it lists at least one row.
@@ -201,9 +204,10 @@ export interface WorkOnReasons {
   readonly truncation: { readonly shown: number; readonly total: number } | null
 }
 
-// `null` is plainly unblocked; `unknown` is a truncated read with no open blocker visible.
+// `null` is plainly unblocked; `unknown` is a truncated read with no open blocker visible; `stackable` is blocked but port would stack it on `base`.
 export type BacklogBlockedState =
   | { readonly kind: 'blocked'; readonly blockers: readonly ClaimBlocker[]; readonly truncation: WorkOnReasons['truncation'] }
+  | { readonly kind: 'stackable'; readonly base: ClaimBlocker }
   | { readonly kind: 'unknown'; readonly shown: number; readonly total: number }
   | null
 

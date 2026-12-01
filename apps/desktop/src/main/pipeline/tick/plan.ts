@@ -70,7 +70,7 @@ function cycleOf(item: ReconciledItem, cap: number): { readonly count: number; r
 }
 
 /** Tickets holding the repository's working slot: an implementation running, or a pull request open. One entry per ticket, read off its issue half. */
-function occupiedSetOf(items: readonly ReconciledItem[]): readonly OccupiedEntry[] {
+export function occupiedSetOf(items: readonly ReconciledItem[]): readonly OccupiedEntry[] {
   const openPullRequests = new Set(items.filter((item) => item.kind === 'pull-request' && item.state === 'OPEN').map((item) => item.number))
   const occupied: OccupiedEntry[] = []
   for (const item of items) {

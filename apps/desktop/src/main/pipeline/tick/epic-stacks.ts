@@ -3,7 +3,7 @@ import type { OccupiedEntry } from '@/utils/pipeline/contention'
 import type { StackTicket } from '@/utils/pipeline/stackability'
 import { stackabilitiesOf } from '@/utils/pipeline/stackability'
 
-function stackTicketOf(item: ReconciledItem): StackTicket {
+export function stackTicketOf(item: ReconciledItem): StackTicket {
   const { parent, blockers } = item
   const epic = parent === null || !parent.ok ? 'unread' : parent.number
   const openBlockers = blockers === null || !blockers.ok || blockers.shown < blockers.total ? 'unread' : blockers.open.map((b) => b.number)

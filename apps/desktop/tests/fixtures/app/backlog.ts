@@ -131,6 +131,7 @@ export function fixtureBacklog(now: Date, repoId: RepoId): BacklogResponse {
       blocking: UNBLOCKED,
       parent: NO_PARENT,
       children: NO_CHILDREN,
+      stackOn: null,
     },
     {
       number: 41,
@@ -148,6 +149,7 @@ export function fixtureBacklog(now: Date, repoId: RepoId): BacklogResponse {
       blocking: UNBLOCKED,
       parent: NO_PARENT,
       children: EPIC_41_CHILDREN,
+      stackOn: null,
     },
     {
       number: 45,
@@ -161,6 +163,7 @@ export function fixtureBacklog(now: Date, repoId: RepoId): BacklogResponse {
       blocking: UNBLOCKED,
       parent: NO_PARENT,
       children: NO_CHILDREN,
+      stackOn: null,
     },
     {
       number: 43,
@@ -174,6 +177,7 @@ export function fixtureBacklog(now: Date, repoId: RepoId): BacklogResponse {
       blocking: BLOCKING_45,
       parent: PARENT_41,
       children: NO_CHILDREN,
+      stackOn: 39,
     },
     {
       number: 48,
@@ -187,6 +191,7 @@ export function fixtureBacklog(now: Date, repoId: RepoId): BacklogResponse {
       blocking: UNBLOCKED,
       parent: PARENT_41,
       children: EPIC_48_CHILDREN,
+      stackOn: null,
     },
     {
       number: 49,
@@ -200,6 +205,7 @@ export function fixtureBacklog(now: Date, repoId: RepoId): BacklogResponse {
       blocking: UNBLOCKED,
       parent: PARENT_48,
       children: NO_CHILDREN,
+      stackOn: null,
     },
     {
       number: 50,
@@ -213,6 +219,7 @@ export function fixtureBacklog(now: Date, repoId: RepoId): BacklogResponse {
       blocking: UNBLOCKED,
       parent: PARENT_48,
       children: NO_CHILDREN,
+      stackOn: null,
     },
   ]
   return { ok: true, items, scanned: 7, total: 7, viewer: VIEWER, fetchedAt: now.toISOString() }

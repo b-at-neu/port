@@ -11,7 +11,8 @@ import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { useIpcQuery } from '@/renderer/data/query'
 import { exactTime, formatAgoSince } from '@/renderer/lib/time'
-import { assigneeView, epicSummaryView, linkListView } from '@/renderer/pages/backlog/detail'
+import { blockedStateOf } from '@/renderer/pages/backlog/confirm'
+import { assigneeView,epicSummaryView, linkListView } from '@/renderer/pages/backlog/detail'
 import {
   BACKLOG_DETAIL_CLOSE,
   BACKLOG_DETAIL_NONE,
@@ -37,6 +38,8 @@ import {
   backlogEpicDoneCopy,
   backlogEpicInProgressCopy,
   backlogEpicTruncatedCopy,
+  backlogStackableMetaSuffix,
+  backlogStackableMetaTooltip,
 } from '@/renderer/pages/backlog/copy'
 import type { BacklogDetail, BacklogEpicGroup, BacklogLinkListView, BacklogRowView } from '@/types/backlog'
 
@@ -151,12 +154,15 @@ function failed(query: DetailQuery): boolean {
   return query.isError || query.data?.ok === false
 }
 
-function TicketMetaItems({ detail, now }: { readonly detail: BacklogDetail; readonly now: Date }) {
+function TicketMetaItems({ row, detail, now }: { readonly row: BacklogRowView; readonly detail: BacklogDetail; readonly now: Date }) {
   const assignee = assigneeView(detail.assignees)
+  const blocked = blockedStateOf(row)
+  const stackOn = blocked?.kind === 'stackable' ? blocked.base.number : null
   return (
     <>
-      <MetaItem icon={Ban} name={BACKLOG_META_BLOCKED_BY} field="blocked-by">
+      <MetaItem icon={Ban} name={BACKLOG_META_BLOCKED_BY} field="blocked-by" tooltip={stackOn === null ? undefined : backlogStackableMetaTooltip(stackOn)}>
         <LinkListValue view={linkListView(detail.blockedBy)} />
+        {stackOn === null ? null : <span>{backlogStackableMetaSuffix(stackOn)}</span>}
       </MetaItem>
       <MetaItem icon={ArrowRight} name={BACKLOG_META_BLOCKS} field="blocks">
         <LinkListValue view={linkListView(detail.blocking)} />
@@ -265,7 +271,7 @@ export function BacklogDetailPane({ row, epic, now, onClose }: BacklogDetailPane
           <EpicDetailItems query={query} now={now} />
         </MetaList>
       ) : isFailed ? null : (
-        <MetaList>{response?.ok === true ? <TicketMetaItems detail={response.detail} now={now} /> : <MetaSkeleton />}</MetaList>
+        <MetaList>{response?.ok === true ? <TicketMetaItems row={row} detail={response.detail} now={now} /> : <MetaSkeleton />}</MetaList>
       )}
       <div className="flex flex-col gap-3 border-t border-border pt-3">{isFailed ? <DetailError query={query} number={row.number} /> : response?.ok === true ? <DetailBody body={response.detail.body} /> : <BodySkeleton />}</div>
     </DetailPane>
