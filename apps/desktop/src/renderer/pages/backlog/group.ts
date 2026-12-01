@@ -34,6 +34,7 @@ export function buildBacklogGroup(repoId: RepoId, repo: string, query: BacklogQu
     blocking: item.blocking,
     parent: item.parent,
     children: item.children,
+    stackOn: item.stackOn,
   }))
   const truncatedNote = response.total > response.scanned ? backlogTruncatedCopy(response.scanned) : null
   const items = applyLabelFilter(rows, filter)

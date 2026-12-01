@@ -8,6 +8,8 @@ import {
   backlogBlockerLine,
   backlogBlockersUnknownCopy,
   backlogBlockerTruncatedCopy,
+  backlogStackableLabel,
+  backlogStackableTooltip,
 } from '@/renderer/pages/backlog/copy'
 import type { BacklogRowView } from '@/types/backlog'
 import { blockedStateOf } from '@/renderer/pages/backlog/confirm'
@@ -27,6 +29,30 @@ export function BlockedTag({ row }: { readonly row: BacklogRowView }) {
         </TooltipTrigger>
         <TooltipContent>
           <p>{backlogBlockersUnknownCopy(state.shown, state.total)}</p>
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
+  if (state.kind === 'stackable') {
+    const { base } = state
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <a
+            href={base.url}
+            target="_blank"
+            rel="noreferrer"
+            data-slot="backlog-stackable"
+            onMouseDown={(event) => event.stopPropagation()}
+            onFocus={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            className={`shrink-0 rounded-full ${FOCUS_RING}`}
+          >
+            <StatusPill status="idle" label={backlogStackableLabel(base.number)} />
+          </a>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p>{backlogStackableTooltip(base.number)}</p>
         </TooltipContent>
       </Tooltip>
     )
