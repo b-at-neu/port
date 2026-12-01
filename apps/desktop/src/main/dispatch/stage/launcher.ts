@@ -15,7 +15,7 @@ import { loadStageLaunch } from '@/main/dispatch/stage/instructions'
 import { pathOps } from '@/main/platform/paths'
 import { readStagePrompt, stagePromptsDir } from '@/main/sessions/hosting/stage-prompt-store'
 import { createStageWorktree, releaseStageBranch, sweepSessionBranches } from '@/main/repos/worktree/stage-worktree'
-import { removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
+import { headSha, removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
 import { isTransientNetworkFailure, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
 import { proposedRule } from '@/main/dispatch/stage/rule'
 import { LEGACY_STAGE_SYSTEM_PROMPT, loadStageAgentDefinition } from '@/main/dispatch/stage/bundle'
@@ -295,6 +295,8 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
       if (outcome.kind === 'completed') {
         await ctx.live.hostedStore.close(sessionKey)
         const plan = await readPlanFile(sessionKey, outcome)
+        const heldPath = tracked.get(sessionKey)?.path
+        const pushedHead = outcome.handback?.token === 'refreshed' && heldPath !== undefined ? await headSha(ctx.git, heldPath) : null
         const dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
         const held = tracked.get(sessionKey)
         if (dismissResult.ok && held !== undefined && held.branch !== null) await releaseStageBranch(ctx, { root: held.root, branch: held.branch, baseSha: held.baseSha })
@@ -303,7 +305,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
         const finished = { ...outcome, worktree }
         if (dismissResult.ok) await runs.ended(repoId, runId, finished)
         else await runs.interrupt(repoId, runId, { reason: 'cleanup-failed', detail: cleanupFailureDetail(dismissResult), resetsAt: null, costUsd: outcome.costUsd, outcome: finished })
-        ctx.live.dispatcher.recordOutcome(repoId, sessionKey, finished, plan)
+        ctx.live.dispatcher.recordOutcome(repoId, sessionKey, finished, plan, pushedHead)
         return
       }
 

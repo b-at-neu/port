@@ -12,7 +12,7 @@ export function hex6(random: () => string): string {
 
 export const defaultRandom = (): string => randomBytes(4).toString('hex')
 
-async function headSha(git: GitRunner, root: string): Promise<string | null> {
+export async function headSha(git: GitRunner, root: string): Promise<string | null> {
   const result = await git(['rev-parse', 'HEAD'], root)
   if (!result.ok) return null
   const sha = result.stdout.trim()

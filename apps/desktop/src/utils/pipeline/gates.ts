@@ -281,15 +281,22 @@ export function refreshWins({
 export interface RefreshMemoEntry {
   readonly sha: string
   readonly count: number
+  readonly landed?: { readonly head: string; readonly atMs: number }
 }
 
 export type RefreshDecisionResult =
   | { readonly action: 'escalate'; readonly reason: 'same-sha' | 'consecutive-cap'; readonly count: number }
   | { readonly action: 'refresh'; readonly count: number }
+  | { readonly action: 'wait' }
 
-/** Same-SHA guard: escalate rather than repeat a no-op. At most 3 consecutive refreshes; a 4th escalates too. */
-export function refreshDecision(memoEntry: RefreshMemoEntry | null | undefined, currentSha: string): RefreshDecisionResult {
+/** Milliseconds a pushed refresh head may stay invisible to reads before the same head counts as stuck. */
+export const REFRESH_VISIBLE_WAIT_MS = 600_000
+
+/** Same-SHA guard: escalate rather than repeat a no-op, but wait while a pushed head is not yet visible. At most 3 consecutive refreshes; a 4th escalates too. */
+export function refreshDecision(memoEntry: RefreshMemoEntry | null | undefined, currentSha: string, nowMs?: number): RefreshDecisionResult {
   if (memoEntry != null && memoEntry.sha === currentSha) {
+    const landed = memoEntry.landed
+    if (landed !== undefined && nowMs !== undefined && landed.head !== currentSha && nowMs - landed.atMs < REFRESH_VISIBLE_WAIT_MS) return { action: 'wait' }
     return { action: 'escalate', reason: 'same-sha', count: memoEntry.count }
   }
   const priorCount = memoEntry?.count ?? 0

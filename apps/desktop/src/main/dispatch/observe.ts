@@ -10,6 +10,8 @@ import type { StateWriteContext } from '@/main/pipeline/context'
 import { applyObservation } from '@/main/pipeline/operator/observe'
 import { rerunChecks } from '@/main/pipeline/operator/rerun'
 import { applyStageTransition } from '@/main/pipeline/operator/stage'
+import { draftOf, noRelated, stackLinkIntent } from '@/main/pipeline/incidents/raise'
+import { linkStack } from '@/main/github/writes/stack-link'
 import type { DispatchContext } from '@/main/dispatch/context'
 
 const OBSERVED_LIMIT = 20
@@ -48,8 +50,19 @@ function pushObserved(state: ObservationPassState, record: ObservationRecord): v
   state.observed = next.length > OBSERVED_LIMIT ? next.slice(next.length - OBSERVED_LIMIT) : next
 }
 
+/** The link is remembered per base whether or not it applied, so a failure is not retried every poll; a restart retries it. A failure raises an incident. */
+async function applyStackLink(ctx: ObservationContext, entry: ReadyEntry, observation: Extract<TickObservation, { readonly kind: 'stack-link' }>): Promise<ObservationRecord['outcome']> {
+  const result = await linkStack(ctx, { repo: entry.config.repo, repoId: entry.id, auditDir: ctx.paths.userData }, { number: observation.number, base: observation.base, bottomBase: observation.bottomBase, cwd: entry.path })
+  ctx.live.memos.stackLinkMemo.set(entry.id, observation.number, observation.base)
+  if (result.kind === 'applied') return 'written'
+  const draft = draftOf(stackLinkIntent(result.kind), { repo: entry.config.repo, kind: observation.itemKind, number: observation.number }, { kind: result.kind }, noRelated())
+  void ctx.stores.incidentLog.record(draft).catch(() => undefined)
+  return 'failed'
+}
+
 /** An adoption goes through the hand-back table and its verification, never a label plan of its own; a re-run is remembered per head whether or not it started, so one head is never re-run twice. */
-async function applyOwnWrite(ctx: ObservationContext, entry: ReadyEntry, observation: Extract<TickObservation, { readonly kind: 'adopt' | 'rerun-checks' | 'stack-base' }>): Promise<ObservationRecord['outcome']> {
+async function applyOwnWrite(ctx: ObservationContext, entry: ReadyEntry, observation: Extract<TickObservation, { readonly kind: 'adopt' | 'rerun-checks' | 'stack-base' | 'stack-link' }>): Promise<ObservationRecord['outcome']> {
+  if (observation.kind === 'stack-link') return applyStackLink(ctx, entry, observation)
   if (observation.kind === 'stack-base') {
     const result = await ctx.stores.pipelineState.apply(entry.id, { kind: 'pull-request', number: observation.number }, { kind: 'stack-base', oid: observation.oid }, null)
     return result.ok ? 'written' : 'failed'
@@ -85,7 +98,7 @@ export async function runObservationPass(
 
     const at = ctx.clock.now().toISOString()
     try {
-      if (observation.kind === 'adopt' || observation.kind === 'rerun-checks' || observation.kind === 'stack-base') {
+      if (observation.kind === 'adopt' || observation.kind === 'rerun-checks' || observation.kind === 'stack-base' || observation.kind === 'stack-link') {
         const outcome = await applyOwnWrite(ctx, entry, observation)
         state.observedWriteAt.set(observation.number, at)
         pushObserved(state, { kind: observation.kind, number: observation.number, itemKind: observation.itemKind, at, outcome, comment: 'none' })

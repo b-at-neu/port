@@ -1,29 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { createRefreshMemo, createRerunMemo } from '@/main/pipeline/tick/ledger'
+import { createRefreshMemo, createRerunMemo, createStackLinkMemo } from '@/main/pipeline/tick/ledger'
 import { observationsOf } from '@/main/pipeline/tick/observe'
 import type { StackBase } from '@/types/github'
-import type { TickClaim, TickHeld } from '@/types/tick'
+import type { StackLinkMemo, TickClaim, TickHeld } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import { reconciledItem } from '../../../../support/board-snapshot'
-import { queuedAt, ticketAt } from '../../../../support/tickets'
+import { NOW, queuedAt, ticketAt, ticketOf } from '../../../../support/tickets'
 
 const REPO = 'repo-a' as RepoId
 const PR = { number: 7, kind: 'pull-request', stage: 'revise' } as const
 const held = (reason: TickHeld['reason'], escalation: TickHeld['escalation'] = null, base: Pick<TickHeld, 'number' | 'kind' | 'stage'> = PR): TickHeld => ({ ...base, reason, contention: null, escalation })
 const claim = (number: number): TickClaim => ({ number, kind: 'issue', stage: 'implement', class: 'stalled-confirmed', retryable: true })
 
-function observe(over: { readonly items?: Parameters<typeof reconciledItem>[0][]; readonly claims?: TickClaim[]; readonly held?: TickHeld[] }) {
-  return observationsOf({
+function observeParams(items: Parameters<typeof reconciledItem>[0][], over: { readonly claims?: TickClaim[]; readonly held?: TickHeld[] } = {}) {
+  return {
     repoId: REPO,
-    items: (over.items ?? []).map((o) => reconciledItem(o)),
+    items: items.map((o) => reconciledItem(o)),
     claims: over.claims ?? [],
     held: over.held ?? [],
     viewer: 'op',
     refreshMemo: createRefreshMemo(),
     checkDispositions: {},
-    adopted: new Set(),
+    adopted: new Set<number>(),
     rerunMemo: createRerunMemo(),
-  })
+    now: new Date(NOW),
+  }
+}
+
+function observe(over: { readonly items?: Parameters<typeof reconciledItem>[0][]; readonly claims?: TickClaim[]; readonly held?: TickHeld[] }) {
+  return observationsOf(observeParams(over.items ?? [], over))
 }
 
 const pr = (over: Parameters<typeof reconciledItem>[0] = {}) => ({ kind: 'pull-request' as const, number: 7, ...over })
@@ -55,12 +60,34 @@ describe('observationsOf — stacked pull requests', () => {
     const refreshMemo = createRefreshMemo()
     refreshMemo.set(REPO, 900, { sha: 'sha1', count: 1 })
     const items = [reconciledItem(stacked({ oid: 'new', status: 'DIVERGED' }))]
-    const out = observationsOf({ repoId: REPO, items, claims: [], held: [], viewer: 'op', refreshMemo, checkDispositions: {}, adopted: new Set(), rerunMemo: createRerunMemo() })
+    const out = observationsOf({ repoId: REPO, items, claims: [], held: [], viewer: 'op', refreshMemo, checkDispositions: {}, adopted: new Set(), rerunMemo: createRerunMemo(), now: new Date(NOW) })
     expect(out).toEqual([expect.objectContaining({ kind: 'refresh-stuck', number: 900, reason: 'same-sha' })])
+  })
+
+  it('waits while the head a refresh pushed is not yet visible', () => {
+    const refreshMemo = createRefreshMemo()
+    refreshMemo.set(REPO, 900, { sha: 'sha1', count: 1 })
+    refreshMemo.landed(REPO, 900, 'sha2', Date.parse(NOW))
+    const items = [reconciledItem(stacked({ oid: 'new', status: 'DIVERGED' }))]
+    const out = observationsOf({ repoId: REPO, items, claims: [], held: [], viewer: 'op', refreshMemo, checkDispositions: {}, adopted: new Set(), rerunMemo: createRerunMemo(), now: new Date(NOW) })
+    expect(out).toEqual([])
   })
 
   it('records an advanced base the pull request already contains', () => {
     expect(observe({ items: [stacked({ oid: 'new', status: 'AHEAD' })] })).toEqual([{ kind: 'stack-base', number: 900, itemKind: 'pull-request', oid: 'new' }])
+  })
+})
+
+describe('observationsOf — stack links', () => {
+  const base = pr({ number: 800, assignees: ['op'], headRefName: '1-base', baseRefName: 'dev', ticket: ticketOf({ ticket: 1, stage: 'review', pr: { number: 800, approvedAt: null } }) })
+  const upper = pr({ number: 900, assignees: ['op'], baseRefName: '1-base', ticket: ticketAt('review', queuedAt(), { stackedOn: 1 }) })
+  const link = (memo: StackLinkMemo) => observationsOf({ ...observeParams([base, upper]), stackLinkMemo: memo })
+
+  it('links a chained pair once', () => {
+    const memo = createStackLinkMemo()
+    expect(link(memo)).toEqual([{ kind: 'stack-link', number: 900, itemKind: 'pull-request', base: 800, bottomBase: 'dev' }])
+    memo.set(REPO, 900, 800)
+    expect(link(memo)).toEqual([])
   })
 })
 
