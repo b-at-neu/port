@@ -1,4 +1,4 @@
-// The Board's own banners, below Waiting on you, in a fixed order: store
+// The Board's own banners, above the list or kanban, in a fixed order: store
 // error, Not reading, repository banners.
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import type { BoardProjection, BoardSnapshot } from '@/types/board'
