@@ -1,7 +1,7 @@
 // A side panel with one shared, resizable width. A callback ref focuses it on mount so onKeyDown catches
 // Escape — no global listener, no useEffect.
 import type { KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react'
-import { commitPaneWidth, setPaneWidth, usePaneWidth } from '@/renderer/components/detail-pane-width'
+import { commitPaneWidth, getPaneWidth, setPaneWidth, usePaneWidth } from '@/renderer/components/detail-pane-width'
 import { PAGE_MIN_WIDTH, PANE_DEFAULT_WIDTH, PANE_MAX_WIDTH, PANE_MIN_WIDTH, clampPaneWidth, keyStep } from '@/renderer/lib/pane-width'
 import { cn } from '@/renderer/lib/utils'
 
@@ -58,7 +58,7 @@ export function DetailPane({ onClose, children, className, pageMinWidth = PAGE_M
   function endDrag(event: PointerEvent<HTMLDivElement>): void {
     if (event.currentTarget.dataset.dragging === undefined) return
     delete event.currentTarget.dataset.dragging
-    commitPaneWidth(width)
+    commitPaneWidth(getPaneWidth())
   }
 
   function handleHandleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {

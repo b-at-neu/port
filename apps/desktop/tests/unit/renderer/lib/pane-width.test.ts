@@ -10,8 +10,8 @@ describe('clampPaneWidth', () => {
     { name: 'room smaller than the minimum', requested: 500, containerWidth: 600, pageMinWidth: 360, expected: 320 },
     { name: 'non-finite request', requested: Number.NaN, containerWidth: 1200, pageMinWidth: 360, expected: PANE_DEFAULT_WIDTH },
     { name: 'fractional request rounds', requested: 400.6, containerWidth: 1200, pageMinWidth: 360, expected: 401 },
-  ])('$name', ({ name: _name, expected, ...input }) => {
-    expect(clampPaneWidth(input)).toBe(expected)
+  ])('$name', (row) => {
+    expect(clampPaneWidth({ requested: row.requested, containerWidth: row.containerWidth, pageMinWidth: row.pageMinWidth })).toBe(row.expected)
   })
 })
 

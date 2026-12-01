@@ -23,6 +23,10 @@ export function usePaneWidth(): number {
   return useStore(widthStore)
 }
 
+export function getPaneWidth(): number {
+  return widthStore.get()
+}
+
 export function setPaneWidth(width: number): void {
   widthStore.set(width)
 }
