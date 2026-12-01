@@ -1,6 +1,5 @@
 // The Board screen — header, Waiting on you, banners, the remaining
 // sections, and the detail pane.
-import { useState } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
@@ -22,12 +21,11 @@ import { BoardHeader } from '@/renderer/pages/board/header'
 import { ItemPane } from '@/renderer/pages/board/item-pane'
 import { Page } from '@/renderer/components/page'
 import { pageState } from '@/renderer/components/page-state'
-import { BOARD_UNREACHABLE, NO_REPOSITORIES_EMPTY, OPEN_REPOSITORIES_LABEL, SHOW_ALL_REPOSITORIES_LABEL, nothingAssignedEmpty } from '@/renderer/pages/board/copy'
+import { BOARD_UNREACHABLE, NOTHING_ASSIGNED_EMPTY, NO_REPOSITORIES_EMPTY, OPEN_REPOSITORIES_LABEL } from '@/renderer/pages/board/copy'
 import { boardSections } from '@/renderer/pipeline/sections'
 import { boardColumns } from '@/renderer/pipeline/columns'
 import { BoardKanban, BoardKanbanSkeleton } from '@/renderer/pages/board/kanban'
-import { boardLanes, navigableLaneRows } from '@/renderer/pipeline/lanes'
-import { readBoardCollapsedLanes, readBoardView, setBoardLaneCollapsed, setBoardView } from '@/renderer/pages/board/prefs'
+import { readBoardView, setBoardView } from '@/renderer/pages/board/prefs'
 import { operatorJoinedOf, rowKey } from '@/renderer/pipeline/row-model'
 import type { DispatchRecord } from '@/types/dispatch'
 
@@ -53,7 +51,6 @@ export function BoardScreen() {
   const refresh = useActionMutation('board.refresh', {
     onResult: (fresh) => queryClient.setQueryData(ipcQueryOptions('board.snapshot').queryKey, fresh),
   })
-  const [collapsedLanes, setCollapsedLanes] = useState<ReadonlySet<RepoId>>(() => readBoardCollapsedLanes())
   const now = new Date()
 
   const snapshot = query.data ?? null
@@ -73,37 +70,21 @@ export function BoardScreen() {
 
   const projection = snapshot !== null ? projectBoard({ snapshot, now, sessions: sessions.data ?? [] }) : null
   const gatedRows = projection !== null ? projection.rows.filter((row) => !row.actions.gate.available) : []
+  // A null repo means no repository is ready, so nothing is listed.
   // The list's Ungated banner owns these rows, scoped to `repo` so J/K never reaches another repository's row.
-  const ungatedRows = projection !== null && !kanban ? (repo === null ? projection.ungated : projection.ungated.filter((row) => row.item.repoId === repo)) : []
-  const sections = projection !== null && !kanban ? boardSections(gatedRows, { repo }) : []
+  const ungatedRows = projection !== null && repo !== null && !kanban ? projection.ungated.filter((row) => row.item.repoId === repo) : []
+  const sections = projection !== null && repo !== null && !kanban ? boardSections(gatedRows, { repo }) : []
   const sectionRows = sections.flatMap((section) => section.subGroups.flatMap((g) => g.rows))
-  const columns = projection !== null && kanban ? boardColumns(gatedRows, projection.ungated, { repo }) : []
-  const readyRepos = snapshot !== null ? snapshot.state.repositories.flatMap((r) => (r.ok ? [{ repoId: r.repoId, name: r.displayName }] : [])) : []
-  const laned = kanban && repo === null && readyRepos.length > 1
-  const lanes = laned && projection !== null ? boardLanes(gatedRows, projection.ungated, readyRepos) : null
-  // Every card, collapsed lanes included — a `?item=` into a collapsed lane still opens the pane.
+  const columns = projection !== null && repo !== null && kanban ? boardColumns(gatedRows, projection.ungated, { repo }) : []
   const allRows = kanban ? columns.flatMap((column) => column.cards.map((card) => card.row)) : projection !== null ? [...ungatedRows, ...sectionRows] : []
-  const flatRows = lanes !== null ? navigableLaneRows(lanes, collapsedLanes) : allRows
 
   // An item that no longer matches any row closes the pane silently.
   const itemRef = search.item ?? null
   const selectedRow = itemRef !== null ? (allRows.find((row) => sameItem(row, itemRef)) ?? null) : null
 
-  function toggleLane(repoId: RepoId): void {
-    const collapsing = !collapsedLanes.has(repoId)
-    setCollapsedLanes((prev) => {
-      const next = new Set(prev)
-      if (collapsing) next.add(repoId)
-      else next.delete(repoId)
-      return next
-    })
-    setBoardLaneCollapsed(repoId, collapsing)
-    if (collapsing && selectedRow !== null && selectedRow.item.repoId === repoId) selectRow(null)
-  }
-
-  const selection = useListSelection(flatRows.map(rowKey), {
+  const selection = useListSelection(allRows.map(rowKey), {
     value: selectedRow !== null ? rowKey(selectedRow) : null,
-    onChange: (key) => selectRow(key !== null ? (flatRows.find((row) => rowKey(row) === key) ?? null) : null),
+    onChange: (key) => selectRow(key !== null ? (allRows.find((row) => rowKey(row) === key) ?? null) : null),
   })
 
   const navigatorRef = listNavigatorRef({
@@ -160,12 +141,7 @@ export function BoardScreen() {
           className="px-4 py-6"
         />
       ) : (
-        <EmptyState
-          icon={LayoutGrid}
-          message={nothingAssignedEmpty(repo !== null)}
-          action={repo !== null ? { label: SHOW_ALL_REPOSITORIES_LABEL, onClick: () => setSearch({ repo: null }) } : undefined}
-          className="px-4 py-6"
-        />
+        <EmptyState icon={LayoutGrid} message={NOTHING_ASSIGNED_EMPTY} className="px-4 py-6" />
       )}
     </>
   )
@@ -180,8 +156,6 @@ export function BoardScreen() {
           now={now}
           refreshing={refresh.pending}
           onRefresh={() => refresh.request({})}
-          repo={repo}
-          onRepoChange={(nextRepo: RepoId | null) => setSearch({ repo: nextRepo })}
           view={view}
           onViewChange={(nextView: BoardView) => {
             setSearch({ view: nextView })
@@ -201,7 +175,7 @@ export function BoardScreen() {
       <div className={kanban ? 'flex min-h-0 flex-1 flex-col' : undefined}>
         {waitingSection !== undefined ? renderSection(waitingSection) : null}
         {banners}
-        {kanban ? <BoardKanban columns={columns} lanes={lanes} collapsed={collapsedLanes} onToggleLane={toggleLane} selection={selection} /> : otherSections.map(renderSection)}
+        {kanban ? <BoardKanban columns={columns} selection={selection} /> : otherSections.map(renderSection)}
       </div>
     </Page>
   )

@@ -65,7 +65,7 @@ const IMPLEMENTING: At = { stage: 'implement', status: RUNNING }
 describe('boardSections', () => {
   it('puts a plan awaiting approval in Waiting on you, a running row in In progress, the rest in Queued', () => {
     const rows = [row({ number: 1, at: PLAN_REVIEW }), row({ number: 2, at: IMPLEMENTING }), row({ number: 3, at: QUEUED })]
-    const sections = boardSections(rows, { repo: null })
+    const sections = boardSections(rows, { repo: 'repo-a' as RepoId })
     expect(sections.map((s) => [s.key, s.count])).toEqual([
       ['waiting-on-you', 1],
       ['in-progress', 1],
@@ -74,12 +74,12 @@ describe('boardSections', () => {
   })
 
   it('puts an auto-approving plan-review row in In progress, never Waiting on you', () => {
-    const sections = boardSections([row({ number: 1, at: PLAN_REVIEW, autoApproving: true })], { repo: null })
+    const sections = boardSections([row({ number: 1, at: PLAN_REVIEW, autoApproving: true })], { repo: 'repo-a' as RepoId })
     expect(sections.map((s) => s.key)).toEqual(['in-progress'])
   })
 
   it('keeps a plan-review row that is not auto-approving in Waiting on you', () => {
-    const sections = boardSections([row({ number: 1, at: PLAN_REVIEW, autoApproving: false })], { repo: null })
+    const sections = boardSections([row({ number: 1, at: PLAN_REVIEW, autoApproving: false })], { repo: 'repo-a' as RepoId })
     expect(sections.map((s) => s.key)).toEqual(['waiting-on-you'])
   })
 
@@ -89,13 +89,13 @@ describe('boardSections', () => {
       displayStatus: { status: 'in-flight', staleGithub: false, githubAgeMs: null },
       liveStage: { agent: 'plan', sessionKey: 'hosted-1' as SessionKey },
     }
-    const sections = boardSections([dispatched], { repo: null })
+    const sections = boardSections([dispatched], { repo: 'repo-a' as RepoId })
     expect(sections.map((s) => s.key)).toEqual(['in-progress'])
   })
 
   it('puts a blocked row in Blocked, between In progress and Queued, and out of Waiting on you', () => {
     const rows = [row({ number: 1, at: QUEUED, blockedOn: HELD }), row({ number: 2, at: QUEUED }), row({ number: 3, at: IMPLEMENTING })]
-    const sections = boardSections(rows, { repo: null })
+    const sections = boardSections(rows, { repo: 'repo-a' as RepoId })
     expect(sections.map((s) => [s.key, s.name, s.count])).toEqual([
       ['in-progress', 'In progress', 1],
       ['blocked', 'Blocked', 1],
@@ -104,17 +104,17 @@ describe('boardSections', () => {
   })
 
   it('puts a running row with a live BLOCKED: session in Blocked', () => {
-    const sections = boardSections([row({ number: 1, at: IMPLEMENTING, blockedOn: HELD })], { repo: null })
+    const sections = boardSections([row({ number: 1, at: IMPLEMENTING, blockedOn: HELD })], { repo: 'repo-a' as RepoId })
     expect(sections.map((s) => s.key)).toEqual(['blocked'])
   })
 
   it('keeps an escalated row in Waiting on you even when a BLOCKED: session is live on it', () => {
-    const sections = boardSections([row({ number: 1, at: { stage: 'implement', status: waiting('escalation') }, blockedOn: HELD })], { repo: null })
+    const sections = boardSections([row({ number: 1, at: { stage: 'implement', status: waiting('escalation') }, blockedOn: HELD })], { repo: 'repo-a' as RepoId })
     expect(sections.map((s) => s.key)).toEqual(['waiting-on-you'])
   })
 
   it('omits an empty section entirely', () => {
-    const sections = boardSections([row({ number: 1, at: QUEUED })], { repo: null })
+    const sections = boardSections([row({ number: 1, at: QUEUED })], { repo: 'repo-a' as RepoId })
     expect(sections.map((s) => s.key)).toEqual(['queued'])
   })
 
@@ -124,19 +124,19 @@ describe('boardSections', () => {
       row({ number: 2, at: { stage: 'plan', status: RUNNING } }),
       row({ number: 3, at: { stage: 'refresh', status: RUNNING } }),
     ]
-    const inProgress = boardSections(rows, { repo: null }).find((s) => s.key === 'in-progress')
+    const inProgress = boardSections(rows, { repo: 'repo-a' as RepoId }).find((s) => s.key === 'in-progress')
     expect(inProgress?.subGroups.map((g) => g.key)).toEqual(['plan:running', 'review:running', 'refresh:running'])
   })
 
   it('a replanning row groups apart from a freshly queued one', () => {
     const rows = [row({ number: 1, at: { stage: 'plan', status: queuedAt('changes-requested') } }), row({ number: 2, at: QUEUED })]
-    const queued = boardSections(rows, { repo: null }).find((s) => s.key === 'queued')
+    const queued = boardSections(rows, { repo: 'repo-a' as RepoId }).find((s) => s.key === 'queued')
     expect(queued?.subGroups.map((g) => g.name)).toEqual(['Queued', 'Replanning'])
   })
 
   it('an untracked row gets its own trailing phase sub-group', () => {
     const rows = [row({ number: 1, at: null })]
-    const sections = boardSections(rows, { repo: null })
+    const sections = boardSections(rows, { repo: 'repo-a' as RepoId })
     expect(sections[0]?.subGroups).toEqual([{ key: 'unstaged', name: 'Unstaged', rows: [rows[0]] }])
   })
 

@@ -42,7 +42,7 @@ export function parseBoardItemRef(item: unknown): BoardItemRef | null {
   return null
 }
 
-/** `item=<repoId>:<number>` keeps the Board's selection in the URL. */
+/** `item=<repoId>:<number>` keeps the Board's selection in the URL; an absent `repo` is resolved by the route guard, never read as every repository. */
 export function boardSearchFromRaw(search: Readonly<Record<string, unknown>>): BoardSearch {
   const { item, repo, view } = search
   return {
@@ -85,19 +85,19 @@ export function auditSearchFromRaw(search: Readonly<Record<string, unknown>>): A
   return { repo: repoId, number: repoId !== null && typeof number === 'number' && Number.isSafeInteger(number) && number > 0 ? number : null }
 }
 
-/** `focus` and `repo` are each a non-empty string, else `null`. */
+/** `focus` and `repo` are each a non-empty string, else `null`; an absent `repo` is resolved by the route guard, never read as every repository. */
 export function needsYouSearchFromRaw(search: Readonly<Record<string, unknown>>): NeedsYouSearch {
   const { focus, repo } = search
   return { focus: typeof focus === 'string' && focus !== '' ? focus : null, repo: typeof repo === 'string' && repo !== '' ? (repo as RepoId) : null }
 }
 
-/** `repo` scopes Backlog to one repository; the parse is syntactic, and the route guard resolves a missing or unknown repo. */
+/** `repo` scopes Backlog to one repository; the parse is syntactic, and the route guard resolves a missing or unknown repo, never to every repository. */
 export function backlogSearchFromRaw(search: Readonly<Record<string, unknown>>): BacklogSearch {
   const { repo } = search
   return { repo: typeof repo === 'string' && repo !== '' ? (repo as RepoId) : null }
 }
 
-/** `repo` scopes Releases to one repository; the parse is syntactic, and the route guard resolves a missing or unknown repo. */
+/** `repo` scopes Releases to one repository; the parse is syntactic, and the route guard resolves a missing or unknown repo, never to every repository. */
 export function releasesSearchFromRaw(search: Readonly<Record<string, unknown>>): ReleasesSearch {
   const { repo } = search
   return { repo: typeof repo === 'string' && repo !== '' ? (repo as RepoId) : null }

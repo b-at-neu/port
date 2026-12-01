@@ -35,20 +35,7 @@ export function readBacklogFilters(storage: KeyValueStorage = window.localStorag
   return new Map(Object.entries(readAll(storage)) as [RepoId, BacklogLabelFilter][])
 }
 
-const COLLAPSED_KEY = 'port.backlogCollapsed.v1'
 const COLLAPSED_EPICS_KEY = 'port.backlogCollapsedEpics.v1'
-const HIDDEN_REPOS_KEY = 'port.backlogHiddenRepos.v1'
-
-export function readBacklogCollapsed(storage: KeyValueStorage = window.localStorage): ReadonlySet<RepoId> {
-  return readIdSet(storage, COLLAPSED_KEY)
-}
-
-export function setBacklogCollapsed(repoId: RepoId, collapsed: boolean, storage: KeyValueStorage = window.localStorage): void {
-  const next = new Set(readIdSet(storage, COLLAPSED_KEY))
-  if (collapsed) next.add(repoId)
-  else next.delete(repoId)
-  writeIdSet(storage, COLLAPSED_KEY, next)
-}
 
 export function readBacklogCollapsedEpics(storage: KeyValueStorage = window.localStorage): ReadonlySet<string> {
   return readIdSet<string>(storage, COLLAPSED_EPICS_KEY)
@@ -59,14 +46,6 @@ export function setBacklogCollapsedEpic(key: string, collapsed: boolean, storage
   if (collapsed) next.add(key)
   else next.delete(key)
   writeIdSet(storage, COLLAPSED_EPICS_KEY, next)
-}
-
-export function readBacklogHiddenRepos(storage: KeyValueStorage = window.localStorage): ReadonlySet<RepoId> {
-  return readIdSet(storage, HIDDEN_REPOS_KEY)
-}
-
-export function setBacklogHiddenRepos(hidden: ReadonlySet<RepoId>, storage: KeyValueStorage = window.localStorage): void {
-  writeIdSet(storage, HIDDEN_REPOS_KEY, hidden)
 }
 
 // An empty filter removes the repository's entry.

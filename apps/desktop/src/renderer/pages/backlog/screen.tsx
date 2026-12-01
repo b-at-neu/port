@@ -1,11 +1,10 @@
-// The Backlog screen — open, unclaimed issues per ready repo, with a detail pane for the clicked row; Work on claims at once, or after a confirmation for a blocked ticket, and reports by toast. No `useEffect`: the list navigator is registered directly in the render body.
+// The Backlog screen — open, unclaimed issues of the one repository, with a detail pane for the clicked row; Work on claims at once, or after a confirmation for a blocked ticket, and reports by toast. No `useEffect`: the list navigator is registered directly in the render body.
 import { useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { RefreshCw, ListTodo } from 'lucide-react'
-import { SHOW_ALL_REPOSITORIES, unknownRepoCopy } from '@/renderer/lib/copy'
-import { CollapsibleGroupHeader } from '@/renderer/components/collapsible-group-header'
+import { unknownRepoCopy } from '@/renderer/lib/copy'
 import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { ScreenHeader } from '@/renderer/components/screen-header'
@@ -23,17 +22,14 @@ import { formatAgo } from '@/renderer/lib/time'
 import type { BacklogGroupView, BacklogLabelFilter, BacklogRowView, RenderBacklogRow, WorkOnReasons } from '@/types/backlog'
 import type { PlanGateChoice } from '@/types/claim'
 import {
-  BACKLOG_ALL_HIDDEN,
   BACKLOG_FILTER_CLEAR,
   BACKLOG_NO_REPOS,
   BACKLOG_OPEN_REPOSITORIES,
   BACKLOG_REFRESH,
-  BACKLOG_REPO_FILTER_SHOW_ALL,
   BACKLOG_TITLE,
   backlogCountCopy,
   backlogEmptyGroupCopy,
   backlogFilteredEmptyCopy,
-  backlogGroupToggleAria,
   backlogNotReadyCopy,
   backlogUpdatedCopy,
 } from '@/renderer/pages/backlog/copy'
@@ -43,16 +39,15 @@ import { workOnConfirmSpec } from '@/renderer/pages/backlog/work-on-confirm'
 import { EMPTY_FILTER } from '@/renderer/pages/backlog/filter'
 import { backlogPageState, backlogView } from '@/renderer/pages/backlog/model'
 import type { BacklogBody } from '@/renderer/pages/backlog/model'
-import { readBacklogCollapsed, readBacklogCollapsedEpics, readBacklogFilters, readBacklogHiddenRepos, setBacklogCollapsed, setBacklogCollapsedEpic, setBacklogFilter, setBacklogHiddenRepos } from '@/renderer/pages/backlog/prefs'
-import { navigableRows, toggleHiddenRepo } from '@/renderer/pages/backlog/sections'
+import { readBacklogCollapsedEpics, readBacklogFilters, setBacklogCollapsedEpic, setBacklogFilter } from '@/renderer/pages/backlog/prefs'
+import { navigableRows } from '@/renderer/pages/backlog/sections'
 import { rowKey } from '@/renderer/pipeline/row-key'
 import { BacklogRow } from '@/renderer/pages/backlog/backlog-row'
 import { backlogRowPress, findEpicGroup } from '@/renderer/pages/backlog/detail'
 import { BacklogDetailPane } from '@/renderer/pages/backlog/detail-panel'
 import { EpicGroup } from '@/renderer/pages/backlog/epic-group'
 import { LabelFilterMenu } from '@/renderer/pages/backlog/label-filter-menu'
-import { RepoFilterMenu } from '@/renderer/pages/backlog/repo-filter-menu'
-import type { RepoId, RepositoryEntry } from '@/utils/repos'
+import type { RepoId } from '@/utils/repos'
 
 type RowProps = ReturnType<ReturnType<typeof useListSelection>['rowProps']>
 
@@ -64,24 +59,29 @@ interface PendingConfirm {
 }
 
 function BacklogHeader({
+  count,
   stale,
   now,
-  repoFilter,
+  labelFilter,
   isFetching,
   onRefresh,
 }: {
+  readonly count: string | null
   readonly stale: number | null
   readonly now: Date
-  readonly repoFilter: ReactNode
+  readonly labelFilter: ReactNode
   readonly isFetching: boolean
   readonly onRefresh: () => void
 }) {
   return (
     <ScreenHeader className="justify-between">
-      <span>{BACKLOG_TITLE}</span>
+      <span>
+        {BACKLOG_TITLE}
+        {count !== null ? <span className="text-meta font-normal text-muted-foreground"> · {count}</span> : null}
+      </span>
       <div className="flex items-center gap-2">
         {stale !== null ? <span className="text-meta font-normal text-attention-dot">{backlogUpdatedCopy(formatAgo(now.getTime() - stale))}</span> : null}
-        {repoFilter}
+        {labelFilter}
         <Button variant="ghost" size="small" onClick={onRefresh} disabled={isFetching}>
           <RefreshCw aria-hidden="true" className={isFetching ? 'size-3.5 animate-spin' : 'size-3.5'} />
           {BACKLOG_REFRESH}
@@ -91,65 +91,20 @@ function BacklogHeader({
   )
 }
 
-function NotReadyLines({ entries }: { readonly entries: readonly RepositoryEntry[] }) {
-  return (
-    <>
-      {entries.map((entry) => (
-        <p key={entry.id} className="px-4 py-1 text-meta text-muted-foreground">
-          {backlogNotReadyCopy(entry.displayName)}
-        </p>
-      ))}
-    </>
-  )
+function emptyMessageOf(body: Exclude<BacklogBody, { readonly kind: 'repo' }>): string {
+  switch (body.kind) {
+    case 'no-repos':
+      return BACKLOG_NO_REPOS
+    case 'unknown-repo':
+      return unknownRepoCopy(body.repoId)
+    case 'not-ready':
+      return backlogNotReadyCopy(body.entry.displayName)
+  }
 }
 
-function BacklogEmpty({
-  body,
-  notReadyRepos,
-  onShowAllRepositories,
-  onOpenRepositories,
-  onShowAllHidden,
-}: {
-  readonly body: BacklogBody
-  readonly notReadyRepos: readonly RepositoryEntry[]
-  readonly onShowAllRepositories: () => void
-  readonly onOpenRepositories: () => void
-  readonly onShowAllHidden: () => void
-}) {
-  return (
-    <div>
-      {body.kind === 'unknown-repo' ? <EmptyState icon={ListTodo} message={unknownRepoCopy(body.repoId)} action={{ label: SHOW_ALL_REPOSITORIES, onClick: onShowAllRepositories }} className="px-4 py-6" /> : null}
-      {body.kind === 'no-repos' ? <EmptyState icon={ListTodo} message={BACKLOG_NO_REPOS} action={{ label: BACKLOG_OPEN_REPOSITORIES, onClick: onOpenRepositories }} className="px-4 py-6" /> : null}
-      {body.kind === 'all-hidden' ? <EmptyState icon={ListTodo} message={BACKLOG_ALL_HIDDEN} action={{ label: BACKLOG_REPO_FILTER_SHOW_ALL, onClick: onShowAllHidden }} className="px-4 py-6" /> : null}
-      <NotReadyLines entries={notReadyRepos} />
-    </div>
-  )
-}
-
-function GroupHeader({
-  group,
-  filter,
-  collapsed,
-  onToggleCollapsed,
-  onFilterChange,
-}: {
-  readonly group: BacklogGroupView
-  readonly filter: BacklogLabelFilter
-  readonly collapsed: boolean
-  readonly onToggleCollapsed: () => void
-  readonly onFilterChange: (filter: BacklogLabelFilter) => void
-}) {
-  return (
-    <CollapsibleGroupHeader
-      label={group.kind === 'loaded' ? backlogCountCopy(group.repo, group.items.length, group.totalCount) : group.repo}
-      collapsed={collapsed}
-      onToggle={onToggleCollapsed}
-      toggleLabel={backlogGroupToggleAria(group.repo, collapsed)}
-      toggleSlot="backlog-group-toggle"
-    >
-      {group.kind === 'loaded' && group.labelOptions.length > 0 ? <LabelFilterMenu options={group.labelOptions} filter={filter} onChange={onFilterChange} /> : null}
-    </CollapsibleGroupHeader>
-  )
+function BacklogEmpty({ body, onOpenRepositories }: { readonly body: BacklogBody; readonly onOpenRepositories: () => void }) {
+  if (body.kind === 'repo') return null
+  return <EmptyState icon={ListTodo} message={emptyMessageOf(body)} action={{ label: BACKLOG_OPEN_REPOSITORIES, onClick: onOpenRepositories }} className="px-4 py-6" />
 }
 
 function GroupBody({
@@ -236,31 +191,19 @@ export function BacklogScreen() {
   const workOn = useWorkOn()
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null)
   const [filters, setFilters] = useState<ReadonlyMap<RepoId, BacklogLabelFilter>>(() => readBacklogFilters())
-  const [collapsed, setCollapsed] = useState<ReadonlySet<RepoId>>(() => readBacklogCollapsed())
   const [collapsedEpics, setCollapsedEpics] = useState<ReadonlySet<string>>(() => readBacklogCollapsedEpics())
   const [detailKey, setDetailKey] = useState<string | null>(null)
-  const [hidden, setHidden] = useState<ReadonlySet<RepoId>>(() => readBacklogHiddenRepos())
   const now = new Date()
 
   const scopedRepo = useSearch({ from: ROUTE_IDS.backlog }).repo ?? null
 
-  const view = backlogView({ reposData: reposQuery.data, scopedRepo, hidden })
-  const { readyRepos, notReadyRepos, shownRepos } = view
-  const { state, errorMessage } = backlogPageState(reposQuery, view)
+  const body = backlogView({ reposData: reposQuery.data, scopedRepo })
+  const shownRepos = body.kind === 'repo' ? [body.repo] : []
+  const { state, errorMessage } = backlogPageState(reposQuery, body)
   const queries = useQueries({
     queries: shownRepos.map((r) => ipcQueryOptions('backlog.list', { repoId: r.id })),
   })
 
-  function toggleCollapsed(repoId: RepoId): void {
-    const next = !collapsed.has(repoId)
-    setCollapsed((previous) => {
-      const updated = new Set(previous)
-      if (next) updated.add(repoId)
-      else updated.delete(repoId)
-      return updated
-    })
-    setBacklogCollapsed(repoId, next)
-  }
   function toggleEpic(key: string): void {
     const next = !collapsedEpics.has(key)
     setCollapsedEpics((previous) => {
@@ -270,10 +213,6 @@ export function BacklogScreen() {
       return updated
     })
     setBacklogCollapsedEpic(key, next)
-  }
-  function changeHidden(next: ReadonlySet<RepoId>): void {
-    setHidden(next)
-    setBacklogHiddenRepos(next)
   }
 
   const filterOf = (repoId: RepoId): BacklogLabelFilter => filters.get(repoId) ?? EMPTY_FILTER
@@ -297,7 +236,8 @@ export function BacklogScreen() {
     )
   })
 
-  const flatRows = navigableRows(groups, collapsed, collapsedEpics)
+  const group = groups[0]
+  const flatRows = navigableRows(groups, collapsedEpics)
   const flatKeys = flatRows.map((row) => rowKey(row.repoId, row.number))
   const selection = useListSelection(flatKeys)
   const detailRow = detailKey === null ? null : (flatRows.find((row) => rowKey(row.repoId, row.number) === detailKey) ?? null)
@@ -376,56 +316,42 @@ export function BacklogScreen() {
   )
   const isFetching = queries.some((q) => q.isFetching)
 
-  const repoFilter =
-    scopedRepo === null && readyRepos.length > 1 ? <RepoFilterMenu repos={readyRepos} hidden={hidden} onToggle={(id) => changeHidden(toggleHiddenRepo(hidden, id))} onShowAll={() => changeHidden(new Set())} /> : null
+  const count = group !== undefined && group.kind === 'loaded' ? backlogCountCopy(group.items.length, group.totalCount) : null
+  const labelFilter =
+    group !== undefined && group.kind === 'loaded' && group.labelOptions.length > 0 ? (
+      <LabelFilterMenu options={group.labelOptions} filter={filterOf(group.repoId)} onChange={(filter) => changeFilter(group.repoId, filter)} />
+    ) : null
 
   return (
     <>
       <Page
         ref={navigatorRef}
         onMouseDown={onSurfaceMouseDown}
-        header={<BacklogHeader stale={stale} now={now} repoFilter={repoFilter} isFetching={isFetching} onRefresh={refreshAll} />}
+        header={<BacklogHeader count={count} stale={stale} now={now} labelFilter={labelFilter} isFetching={isFetching} onRefresh={refreshAll} />}
         variant="list"
         state={state}
         errorMessage={errorMessage}
         onRetry={() => void reposQuery.refetch()}
-        empty={
-          <BacklogEmpty
-            body={view.body}
-            notReadyRepos={notReadyRepos}
-            onShowAllRepositories={() => void navigate({ to: ROUTE_IDS.backlog, search: { repo: null } })}
-            onOpenRepositories={() => void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } })}
-            onShowAllHidden={() => changeHidden(new Set())}
-          />
-        }
+        empty={<BacklogEmpty body={body} onOpenRepositories={() => void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } })} />}
         aside={detailRow !== null ? <BacklogDetailPane row={detailRow} epic={detailEpic} now={now} onClose={() => setDetailKey(null)} /> : undefined}
       >
-        <div>
-          {groups.map((group) => {
-            const isCollapsed = collapsed.has(group.repoId)
-            return (
-              <div key={group.repoId} data-slot="backlog-group" data-repo={group.repo} data-collapsed={isCollapsed}>
-                <GroupHeader group={group} filter={filterOf(group.repoId)} collapsed={isCollapsed} onToggleCollapsed={() => toggleCollapsed(group.repoId)} onFilterChange={(filter) => changeFilter(group.repoId, filter)} />
-                {isCollapsed ? null : (
-                  <GroupBody
-                    group={group}
-                    now={now}
-                    rowPropsFor={rowPropsFor}
-                    menuOpenKey={menuOpenKey}
-                    pendingKeys={workOn.pendingKeys}
-                    collapsedEpics={collapsedEpics}
-                    setMenuOpenKey={setMenuOpenKey}
-                    onToggleEpic={toggleEpic}
-                    onOpenDetail={openDetail}
-                    onPick={pick}
-                    onClearFilter={() => changeFilter(group.repoId, EMPTY_FILTER)}
-                  />
-                )}
-              </div>
-            )
-          })}
-          <NotReadyLines entries={notReadyRepos} />
-        </div>
+        {group === undefined ? null : (
+          <div data-slot="backlog-group" data-repo={group.repo}>
+            <GroupBody
+              group={group}
+              now={now}
+              rowPropsFor={rowPropsFor}
+              menuOpenKey={menuOpenKey}
+              pendingKeys={workOn.pendingKeys}
+              collapsedEpics={collapsedEpics}
+              setMenuOpenKey={setMenuOpenKey}
+              onToggleEpic={toggleEpic}
+              onOpenDetail={openDetail}
+              onPick={pick}
+              onClearFilter={() => changeFilter(group.repoId, EMPTY_FILTER)}
+            />
+          </div>
+        )}
       </Page>
       {confirm === null ? null : (
         <ConfirmDialog

@@ -1,32 +1,26 @@
 // The Board's own header — title, the always-on GitHub timing label, the
-// repo filter, and Refresh — all on one line.
+// view tabs, and Refresh — all on one line.
 import { Columns3, List, RefreshCw } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/renderer/components/ui/tabs'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/renderer/components/ui/select'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { ScreenHeader } from '@/renderer/components/screen-header'
 import { cn } from '@/renderer/lib/utils'
-import type { RepoId } from '@/utils/repos'
 import type { BoardSnapshot } from '@/types/board'
 import type { BoardView } from '@/types/router'
-import { ALL_REPOSITORIES, BOARD_LAYOUT_LABEL, BOARD_TITLE, boardViewLabel } from '@/renderer/pages/board/copy'
+import { BOARD_LAYOUT_LABEL, BOARD_TITLE, boardViewLabel } from '@/renderer/pages/board/copy'
 import { REFRESH_LABEL, freshnessIndicator } from '@/renderer/pipeline/copy'
-import { readyRepositories } from '@/renderer/pipeline/repos'
 
 interface BoardHeaderProps {
   readonly snapshot: BoardSnapshot | null
   readonly now: Date
   readonly refreshing: boolean
   readonly onRefresh: () => void
-  readonly repo: RepoId | null
-  readonly onRepoChange: (repo: RepoId | null) => void
   readonly view: BoardView
   readonly onViewChange: (view: BoardView) => void
 }
 
-export function BoardHeader({ snapshot, now, refreshing, onRefresh, repo, onRepoChange, view, onViewChange }: BoardHeaderProps) {
-  const readyRepos = snapshot !== null ? readyRepositories(snapshot) : []
+export function BoardHeader({ snapshot, now, refreshing, onRefresh, view, onViewChange }: BoardHeaderProps) {
   const indicator = snapshot !== null ? freshnessIndicator(snapshot, now) : null
 
   return (
@@ -61,19 +55,6 @@ export function BoardHeader({ snapshot, now, refreshing, onRefresh, repo, onRepo
             </TabsTrigger>
           </TabsList>
         </Tabs>
-        <Select value={repo ?? 'all'} onValueChange={(value) => onRepoChange(value === 'all' ? null : (value as RepoId))}>
-          <SelectTrigger className="w-44">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{ALL_REPOSITORIES}</SelectItem>
-            {readyRepos.map((r) => (
-              <SelectItem key={r.repoId} value={r.repoId}>
-                {r.displayName}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <Button variant="ghost" size="small" onClick={onRefresh} disabled={refreshing}>
           <RefreshCw aria-hidden="true" className={refreshing ? 'size-3.5 animate-spin' : 'size-3.5'} />
           {REFRESH_LABEL}
