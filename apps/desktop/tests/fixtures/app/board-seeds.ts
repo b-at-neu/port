@@ -47,6 +47,8 @@ export interface ItemSeed {
   readonly comments?: readonly { readonly body: string; readonly offsetMinutes: number }[]
   // An issue's open blocked-by links — defaults to none; ignored for pull requests.
   readonly blockers?: BlockerRead
+  // An issue's parent epic number — defaults to none; ignored for pull requests.
+  readonly parent?: number
   // A blocked issue's newest comments — defaults to none selected; ignored for pull requests.
   readonly blockerComments?: readonly { readonly body: string; readonly offsetMinutes: number }[]
   // Defaults to none — the ticket this one is stacked on.

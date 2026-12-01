@@ -7,7 +7,7 @@ import type { BoardSnapshot, SourceKind } from '@/types/board'
 // Renderer-safe reconciled shapes for the unified state model. No import here may reach a Node builtin — only `main/pipeline/board/` joins the four adapters. A condition a human or the environment could cause is a value, never a throw.
 import type { VocabularyReport } from '@/utils/labels/vocabulary'
 import type { MirrorFailure } from '@/types/pipeline-state'
-import type { BlockerRead, CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, Mergeable, PipelineFailureKind, PipelineItemKind, PullRequestCommentNode, RateLimitInfo, ReviewNode, StackBase, TruncatedSet, UnavailableAlias } from '@/types/github'
+import type { BlockerRead, CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, Mergeable, ParentLink, PipelineFailureKind, PipelineItemKind, PullRequestCommentNode, RateLimitInfo, ReviewNode, StackBase, TruncatedSet, UnavailableAlias } from '@/types/github'
 import type { RepoDiagnostic, RepoId, RepoProblem } from '@/utils/repos'
 import type { DenialsRead, UnresolvedReason } from '@/types/local'
 import type { PortStageAgent, SessionScan } from '@/types/sessions'
@@ -130,6 +130,8 @@ export interface ReconciledItem {
   readonly planPresent: boolean | null
   /** Copied straight off `PipelineItem` — the Board's "held on" dependency read, `null` for a pull request. */
   readonly blockers: BlockerRead | null
+  /** Copied straight off `PipelineItem` — the parent epic, `null` for a pull request and when not read. */
+  readonly parent: ParentLink | null
   /** Copied straight off `PipelineItem` — the newest comments of a blocked issue, `null` when not read. */
   readonly blockerComments: readonly IssueCommentNode[] | null
   /** Copied straight off `PipelineItem` — the pull requests closing this issue, `null` when unread or errored and for a pull request. Feeds `main/pipeline/tick/adopt.ts`. */

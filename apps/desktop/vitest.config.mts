@@ -8,6 +8,7 @@ const GATED = [
   'src/main/pipeline/runs.ts',
   'src/main/pipeline/state/display.ts',
   'src/utils/pipeline/stages.ts',
+  'src/utils/pipeline/stackability.ts',
   'src/main/pipeline/tick/**',
   'src/main/pipeline/board/reconcile.ts',
   'src/main/pipeline/handback.ts',

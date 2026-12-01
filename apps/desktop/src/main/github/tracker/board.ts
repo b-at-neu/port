@@ -9,8 +9,8 @@ import type { BoardIssuesFetch, BoardIssuesParams } from '@/types/tracker'
 import type { DisplayKey } from '@/utils/labels/display'
 import type { RepoLabels } from '@/utils/labels/vocabulary'
 
-// Only an issue alias's own blockedBy/comments/closedByPullRequestsReferences error is per-field: it costs a tag, never the board.
-const PER_FIELD_ERRORS: ReadonlySet<unknown> = new Set(['blockedBy', 'comments', 'closedByPullRequestsReferences'])
+// Only an issue alias's own blockedBy/parent/comments/closedByPullRequestsReferences error is per-field: it costs a tag, never the board.
+const PER_FIELD_ERRORS: ReadonlySet<unknown> = new Set(['blockedBy', 'parent', 'comments', 'closedByPullRequestsReferences'])
 
 /** The issue stages whose closing pull requests are read: one that already opened its pull request can be adopted instead of re-dispatched. */
 const CLOSING_READ_KEYS: readonly DisplayKey[] = ['implementing', 'reviewing', 'revising', 'approved', 'needsYou']
