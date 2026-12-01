@@ -1,7 +1,11 @@
-// Pure: why a Board item is held and what it waits for, as structured reasons the footer renders — no copy here.
+// Pure: why a Board item is held and what it waits for, as structured reasons the footer renders,
+// and which controls the item pane's actions row shows — no copy here.
+import { OPERATOR_DECISIONS } from '@/types/actions'
+import type { OperatorDecision, OverrideStage } from '@/types/actions'
 import type { BlockedOn, BoardItemRow } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
 import type { TickHeld } from '@/types/tick'
+import { needsYouKindOf } from '@/utils/pipeline/stages'
 import type { Gate, Hold } from '@/utils/pipeline/ticket'
 
 export type HoldReason =
@@ -25,4 +29,30 @@ export function holdReasonsOf(row: BoardItemRow): readonly HoldReason[] {
     for (const held of row.held.entries) reasons.push({ kind: 'tick', held, owner })
   }
   return reasons
+}
+
+export type PaneDecision = { readonly kind: 'review-plan' } | { readonly kind: 'decision'; readonly decision: OperatorDecision }
+
+export interface PaneControls {
+  readonly toggle: 'hold' | 'resume' | null
+  readonly overrideTargets: readonly OverrideStage[]
+  readonly refresh: boolean
+  readonly decision: PaneDecision | null
+}
+
+function paneDecisionOf(row: BoardItemRow): PaneDecision | null {
+  if (row.item.kind === 'issue' && needsYouKindOf(row.view, false) === 'plan-review' && !row.autoApproving) return { kind: 'review-plan' }
+  const decision = OPERATOR_DECISIONS.find((candidate) => row.decisions[candidate].available)
+  return decision === undefined ? null : { kind: 'decision', decision }
+}
+
+/** Which of the pane's four slots render: Hold or Resume, Override stage, Refresh, and at most one decision. */
+export function paneControlsOf(row: BoardItemRow): PaneControls {
+  const toggle = row.actions.resume.available ? 'resume' : row.actions.hold.available ? 'hold' : null
+  return {
+    toggle,
+    overrideTargets: row.override.available ? row.override.targets : [],
+    refresh: row.actions.refresh.available,
+    decision: paneDecisionOf(row),
+  }
 }

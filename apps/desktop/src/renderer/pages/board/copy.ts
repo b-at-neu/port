@@ -15,6 +15,7 @@ export const WRITE_HISTORY_LABEL = 'History of writes'
 export const WAITING_ON_YOU_LABEL = 'Waiting on you'
 export const HELD_LABEL = 'Held'
 export const PIPELINE_NOTES_LABEL = 'Pipeline'
+export const OVERRIDE_MENU_LABEL = 'Override stage'
 
 /** What the operator must do at a gate, leading with the action. `pr` is the pull request's number when it is known. */
 export function waitingOnYouLine(gate: Gate, number: number, pr: number | null): string {

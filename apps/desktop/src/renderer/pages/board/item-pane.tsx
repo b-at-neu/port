@@ -1,31 +1,27 @@
 // The Board's detail pane content, inside the shared `DetailPane` shell:
 // header, actions and decisions, `PhaseList`, the flat `SessionList`, and the hold footer.
-import { Loader2, ScrollText } from 'lucide-react'
+import { ScrollText } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@/renderer/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { DetailPane } from '@/renderer/components/detail-pane'
 import { PaneCloseButton } from '@/renderer/components/pane-close-button'
 import { PhaseList } from '@/renderer/components/phase-list'
 import { PhasePill } from '@/renderer/components/phase-pill'
 import { SessionList } from '@/renderer/components/session-list'
-import { OPERATOR_ACTIONS, OPERATOR_DECISIONS } from '@/types/actions'
 import type { BoardItemRow, TicketSessionLink } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
 import type { TickReport } from '@/types/tick'
 import { ROUTE_IDS } from '@/renderer/app/routes'
-import { openDecision } from '@/renderer/actions/decision/controller'
-import { openReviewDialog } from '@/renderer/actions/gate/controller'
-import { useItemAction } from '@/renderer/actions/item-action'
 import { CLOSE_DETAILS_LABEL, WRITE_HISTORY_LABEL } from '@/renderer/pages/board/copy'
-import { ACTION_BUTTON_LABELS, ACTION_PENDING_LABELS, DECISION_BUTTON_LABELS, OPEN_TICKET_LABEL, REVIEW_PLAN_LABEL, actionInProgressTooltip, openPrLinkLabel } from '@/renderer/pipeline/copy'
-import { mergeFirstNote, stackedOnPaneLine } from '@/renderer/pipeline/stack-copy'
-import { actionNoteFor, agentSummaryOf, decisionNoteFor, phaseLabelFor, phaseToneFor, stageTargetsOf } from '@/renderer/pipeline/row-model'
+import { PaneControls } from '@/renderer/pages/board/pane-controls'
+import { OPEN_TICKET_LABEL, openPrLinkLabel } from '@/renderer/pipeline/copy'
+import { stackedOnPaneLine } from '@/renderer/pipeline/stack-copy'
+import { agentSummaryOf, phaseLabelFor, phaseToneFor, stageTargetsOf } from '@/renderer/pipeline/row-model'
 import { itemNoteLines } from '@/renderer/pages/board/tick'
 import { HoldFooter } from '@/renderer/pages/board/hold-footer'
 import { phaseDetailsFor } from '@/renderer/pipeline/phase-history'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
-import { needsYouKindOf, phaseOf } from '@/utils/pipeline/stages'
+import { phaseOf } from '@/utils/pipeline/stages'
 import { ticketSessionsFor } from '@/renderer/pipeline/ticket-sessions'
 import { useIpcQuery } from '@/renderer/data/query'
 import { useNow } from '@/renderer/lib/clock'
@@ -42,12 +38,8 @@ interface ItemPaneProps {
 export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPaneProps) {
   const { item, ticket } = row
   const navigate = useNavigate()
-  const { state, run } = useItemAction(row)
-  const pendingAction = state?.kind === 'pending' ? state.action : null
 
   const noteLines = report !== undefined ? itemNoteLines(report, item.number, owner) : []
-  const availableActions = OPERATOR_ACTIONS.filter((action) => row.actions[action].available)
-  const availableDecisions = OPERATOR_DECISIONS.filter((decision) => row.decisions[decision].available)
   const agentSummary = agentSummaryOf(item.agents, item.sessions)
 
   const liveSessions = useIpcQuery('session.list')
@@ -84,8 +76,6 @@ export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPane
     })
   }
 
-  const note = actionNoteFor(row, state)
-  const decisionNote = decisionNoteFor(row)
   const prSuffix = prSuffixOf(ticket.ref)
 
   return (
@@ -127,45 +117,7 @@ export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPane
           </div>
         ) : null}
       </div>
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-2">
-          {availableActions.map((action) => (
-            <Tooltip key={action}>
-              <TooltipTrigger asChild>
-                <span>
-                  <Button variant="outline" size="small" disabled={pendingAction !== null} onClick={() => void run(action)}>
-                    {pendingAction === action ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : null}
-                    {pendingAction === action ? ACTION_PENDING_LABELS[action] : ACTION_BUTTON_LABELS[action]}
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              {pendingAction !== null && pendingAction !== action ? <TooltipContent>{actionInProgressTooltip(ticket.ref.number)}</TooltipContent> : null}
-            </Tooltip>
-          ))}
-          {availableDecisions.map((decision) => {
-            const availability = row.decisions[decision]
-            if (!availability.available) return null
-            return (
-              <Button
-                key={decision}
-                variant="outline"
-                size="small"
-                onClick={() => openDecision({ repoId: item.repoId, number: item.number, decision, expected: view, context: availability.context })}
-              >
-                {DECISION_BUTTON_LABELS[decision]}
-              </Button>
-            )
-          })}
-          {item.kind === 'issue' && needsYouKindOf(view, false) === 'plan-review' ? (
-            <Button variant="outline" size="small" onClick={() => openReviewDialog(item.repoId, item.number)}>
-              {REVIEW_PLAN_LABEL}
-            </Button>
-          ) : null}
-        </div>
-        {note !== null ? <p className="text-small text-muted-foreground">{note}</p> : null}
-        {decisionNote !== null ? <p className="text-small text-muted-foreground">{decisionNote}</p> : null}
-        {row.stack !== null && row.stack.mergeOrder !== null ? <p className="text-small text-muted-foreground">{mergeFirstNote(row.stack, ticket.ref.key)}</p> : null}
-      </div>
+      <PaneControls row={row} />
       <PhaseList view={view} details={phaseDetails} extraCurrentLine={agentSummary} />
       <SessionList links={ticketSessions.links} now={now} loading={sessionIndex.isPending} error={sessionIndex.isError} onOpen={openSession} />
       <Button variant="ghost" size="small" className="self-start" onClick={() => void navigate({ to: ROUTE_IDS.settings, search: { section: 'audit', repo: item.repoId, number: item.number } })}>

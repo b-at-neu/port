@@ -307,11 +307,11 @@ export function sessionTotalsLine(totals: TicketTotals): string {
   return segments.join(' · ')
 }
 
-const SESSION_LINK_NAME: Readonly<Record<StageAgent, string>> = { plan: 'Plan', impl: 'Implement', review: 'Review', revise: 'Revise' }
+export const STAGE_AGENT_NAMES: Readonly<Record<StageAgent, string>> = { plan: 'Plan', impl: 'Implement', review: 'Review', revise: 'Revise' }
 
 /** A session link's type chip label: its agent's stage, or `Your session`. */
 export function sessionLinkName(who: TicketSessionLink['who']): string {
-  return who.kind === 'stage' ? SESSION_LINK_NAME[who.agent] : 'Your session'
+  return who.kind === 'stage' ? STAGE_AGENT_NAMES[who.agent] : 'Your session'
 }
 
 /** `12m so far · last active just now · $0.42`, `14m · last active 2h ago · $1.18`; an unknown segment is omitted, never zero. A live row carries its Live badge separately. */
