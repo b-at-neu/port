@@ -152,8 +152,6 @@ export function BoardScreen() {
       onMouseDown={selection.surfaceProps().onMouseDown}
       header={
         <BoardHeader
-          snapshot={snapshot}
-          now={now}
           refreshing={refresh.pending}
           onRefresh={() => refresh.request({})}
           view={view}

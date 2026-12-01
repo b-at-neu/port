@@ -19,8 +19,8 @@ const DOT_CLASS: Readonly<Record<'success' | 'attention' | 'danger' | 'idle', st
 }
 
 export function StatusPopover() {
-  const { lines, preflight, gh } = useConnectionOverview()
-  const status = footerStatus(preflight, gh)
+  const { lines } = useConnectionOverview()
+  const status = footerStatus(lines)
   const [open, setOpen] = useState(false)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 

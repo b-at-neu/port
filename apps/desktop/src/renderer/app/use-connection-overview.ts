@@ -1,5 +1,6 @@
 // The one hook behind the Connections tab and the footer popover: four queries folded through the pure model.
 import { useIpcQuery } from '@/renderer/data/query'
+import { useNow } from '@/renderer/lib/clock'
 import { connectionOverview } from '@/renderer/app/connections-model'
 import type { BoardSnapshot } from '@/types/board'
 import type { ConnectionLine } from '@/types/settings'
@@ -20,6 +21,7 @@ export function useConnectionOverview(): ConnectionOverviewView {
   if (repos.data?.ok === true) {
     for (const entry of repos.data.repositories) displayNames[entry.id] = 'config' in entry ? entry.config.repo : entry.displayName
   }
-  const lines = connectionOverview({ preflight, gh, snapshot: board.data, displayNames, now: new Date() })
+  const now = useNow()
+  const lines = connectionOverview({ preflight, gh, snapshot: board.data, displayNames, now })
   return { lines, snapshot: board.data, preflight, gh }
 }

@@ -6,7 +6,7 @@ import { SettingsCard } from '@/renderer/components/settings-card'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { WIDE_CARD } from '@/renderer/lib/layout'
-import { CHECKING_LABEL, GITHUB_API_NOTE, GITHUB_API_TITLE, NO_REPOSITORY_READ, RECHECK_LABEL, REPOSITORY_READS_TITLE } from '@/renderer/pages/settings/copy'
+import { CHECKING_LABEL, GITHUB_API_NOTE, GITHUB_API_TITLE, LOCAL_READS_TITLE, NO_REPOSITORY_READ, RECHECK_LABEL, REPOSITORY_READS_TITLE } from '@/renderer/pages/settings/copy'
 import { GhSection } from '@/renderer/pages/settings/gh-section'
 import { RuntimeSection } from '@/renderer/pages/settings/runtime-section'
 import { useConnectionOverview } from '@/renderer/app/use-connection-overview'
@@ -19,6 +19,7 @@ export function ConnectionsTab() {
   const refresh = useActionMutation('board.refresh')
   const github = lines.find((line) => line.key === 'github')
   const repositoryLines = lines.filter((line) => line.key.startsWith('repo:'))
+  const sourceLines = lines.filter((line) => line.key.startsWith('source:'))
 
   const recheck = (
     <Button variant="outline" size="small" disabled={refresh.pending} onClick={() => void refresh.perform({ source: 'github' })}>
@@ -68,6 +69,18 @@ export function ConnectionsTab() {
           </div>
         )}
       </SettingsCard>
+      {sourceLines.length > 0 ? (
+        <SettingsCard title={LOCAL_READS_TITLE} className={WIDE_CARD}>
+          <div>
+            {sourceLines.map((line) => (
+              <div key={line.key} data-slot="connection-row" className="flex h-9 items-center gap-3 text-body">
+                <span className="min-w-0 flex-1 truncate text-foreground">{line.label}</span>
+                <StatusPill status={TONE_PILL[line.tone]} label={line.state} />
+              </div>
+            ))}
+          </div>
+        </SettingsCard>
+      ) : null}
     </>
   )
 }

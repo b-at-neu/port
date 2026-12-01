@@ -7,7 +7,7 @@ import type { RepoId } from '@/utils/repos'
 import { ticketAssignedTo, ticketIndex } from '@/utils/tickets/ticket'
 import type { ReconciledItem, RepositoryFreshness, RepositoryState } from '@/types/state'
 import { SOURCE_BASE_INTERVAL_MS, STALE_GRACE_MS } from '@/types/board'
-import type { BoardItemRow, BoardProjection, BoardRepositorySummary, BoardSnapshot, DisplayStatus, LiveStage, RepositoryHealth, RowHeld, SourceHealth, SourceKind } from '@/types/board'
+import type { BoardItemRow, BoardProjection, BoardRepositorySummary, BoardSnapshot, DisplayStatus, LiveStage, RepositoryHealth, RowHeld } from '@/types/board'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import { blockedOnOf } from '@/renderer/pipeline/blocked-on'
 import { stackOf } from '@/renderer/pipeline/stack'
@@ -39,24 +39,6 @@ export function displayStatus(item: { readonly status: string }, repoHealth: Rep
     return { status: 'stalled', staleGithub: false, githubAgeMs }
   }
   return { status: 'in-flight', staleGithub: true, githubAgeMs }
-}
-
-/** `a` is strictly worse than `b`: more consecutive failures first, then the older or never-succeeded last read. */
-function isWorseHealth(a: SourceHealth, b: SourceHealth): boolean {
-  if (a.consecutiveFailures !== b.consecutiveFailures) return a.consecutiveFailures > b.consecutiveFailures
-  const aAt = a.lastSuccessAt === null ? -Infinity : Date.parse(a.lastSuccessAt)
-  const bAt = b.lastSuccessAt === null ? -Infinity : Date.parse(b.lastSuccessAt)
-  return aAt < bAt
-}
-
-/** The worst `kind` health across every repository, `null` when there are none. */
-export function worstHealth(healths: readonly RepositoryHealth[], kind: SourceKind): SourceHealth | null {
-  let worst: SourceHealth | null = null
-  for (const h of healths) {
-    const candidate = h[kind]
-    if (worst === null || isWorseHealth(candidate, worst)) worst = candidate
-  }
-  return worst
 }
 
 function repoDisplayName(repo: ReadyRepositoryState): string {

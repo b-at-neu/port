@@ -6,7 +6,9 @@ import { RATE_LIMIT_FLOOR } from '@/types/board'
 import type { GhStatus } from '@/types/gh'
 import type { RuntimePreflight } from '@/types/runtime'
 import type { ConnectionLine } from '@/types/settings'
-import { formatAgoSince, formatHourMinute } from '@/renderer/lib/time'
+import { formatAgo, formatAgoSince, formatHourMinute } from '@/renderer/lib/time'
+import type { Freshness } from '@/renderer/app/freshness-model'
+import { freshnessTone, sourceFreshness, worstFreshness } from '@/renderer/app/freshness-model'
 
 type QueryLike<T> = Pick<QueryObserverResult<T>, 'status' | 'data'>
 
@@ -73,23 +75,51 @@ function rateLimitLine(snapshot: BoardSnapshot | undefined): ConnectionLine {
   return { key, label, state: points, age: null, tone: 'success' }
 }
 
+const SOURCE_LABELS: Readonly<Record<'sessions' | 'worktrees' | 'denials', string>> = { sessions: 'Sessions', worktrees: 'Worktrees', denials: 'Denials' }
+
+/** `GitHub read 3m ago · late` — `prefix` is the source's name where the line's label does not already carry it. */
+function freshnessState(freshness: Freshness, prefix: string): string {
+  const lead = prefix === '' ? '' : `${prefix} `
+  const read = (ageMs: number | null): string => (ageMs === null ? `${lead}never read` : `${lead}read ${formatAgo(ageMs)}`)
+  switch (freshness.kind) {
+    case 'never-read':
+      return `${lead}not read yet`
+    case 'fresh':
+      return read(freshness.ageMs)
+    case 'late':
+      return `${read(freshness.ageMs)} · late`
+    case 'stale':
+      return `${read(freshness.ageMs)} · not updating`
+    case 'failing':
+      return `${read(freshness.ageMs)} · failing`
+    case 'deferred':
+      return `${read(freshness.ageMs)} · rate-limited until ${formatHourMinute(freshness.until)}`
+  }
+}
+
 function repositoryLines(snapshot: BoardSnapshot | undefined, displayNames: Readonly<Record<string, string>>, now: Date): readonly ConnectionLine[] {
   if (snapshot === undefined) return []
   return snapshot.health.map((health) => {
-    const label = displayNames[health.repoId] ?? health.repoId
-    const { lastSuccessAt, consecutiveFailures } = health.github
-    const ago = lastSuccessAt !== null ? formatAgoSince(lastSuccessAt, now) : null
-    if (consecutiveFailures > 0) {
-      return { key: `repo:${health.repoId}`, label, state: ago !== null ? `last read ${ago} · failing` : 'never read · failing', age: null, tone: 'attention' as const }
-    }
-    if (ago === null) return { key: `repo:${health.repoId}`, label, state: 'never read', age: null, tone: 'idle' as const }
-    return { key: `repo:${health.repoId}`, label, state: `read ${ago}`, age: null, tone: 'success' as const }
+    const freshness = sourceFreshness(health.github, snapshot.policy.baseIntervalMs.github, now)
+    return { key: `repo:${health.repoId}`, label: displayNames[health.repoId] ?? health.repoId, state: freshnessState(freshness, 'GitHub'), age: null, tone: freshnessTone(freshness) }
   })
+}
+
+/** One line per machine-local source, each at the worst level across every repository's health. */
+function sourceLines(snapshot: BoardSnapshot | undefined, now: Date): readonly ConnectionLine[] {
+  if (snapshot === undefined) return []
+  const lines: ConnectionLine[] = []
+  for (const kind of ['sessions', 'worktrees', 'denials'] as const) {
+    const worst = worstFreshness(snapshot.health.map((health) => sourceFreshness(health[kind], snapshot.policy.baseIntervalMs[kind], now)))
+    if (worst === null) continue
+    lines.push({ key: `source:${kind}`, label: SOURCE_LABELS[kind], state: freshnessState(worst, ''), age: null, tone: freshnessTone(worst) })
+  }
+  return lines
 }
 
 export function connectionOverview(params: ConnectionOverviewParams): readonly ConnectionLine[] {
   const { preflight, gh, snapshot, displayNames, now } = params
-  return [claudeLine(preflight, now), ghLine(gh, now), rateLimitLine(snapshot), ...repositoryLines(snapshot, displayNames, now)]
+  return [claudeLine(preflight, now), ghLine(gh, now), rateLimitLine(snapshot), ...repositoryLines(snapshot, displayNames, now), ...sourceLines(snapshot, now)]
 }
 
 /** `Claude Code · ready · checked 2m ago` — the popover's and the tab's one line shape. */

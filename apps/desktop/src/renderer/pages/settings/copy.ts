@@ -110,6 +110,7 @@ export function checkedAgoLine(ago: string): string {
 export const GITHUB_API_TITLE = 'GitHub API'
 export const GITHUB_API_NOTE = 'One gh login serves every repository, so one rate-limit reading is shared.'
 export const REPOSITORY_READS_TITLE = 'Repository reads'
+export const LOCAL_READS_TITLE = 'Local reads'
 export const NO_REPOSITORY_READ = 'No repository has been read yet.'
 
 export const SPEND_TITLE = 'Spend'
