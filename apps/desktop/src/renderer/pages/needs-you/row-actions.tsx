@@ -10,6 +10,7 @@ import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { ipcQueryOptions } from '@/renderer/data/query'
 import { showActionToast } from '@/renderer/lib/background-action'
 import { needsYouItems } from '@/renderer/pipeline/needs-you'
+import { stageNameOf } from '@/utils/pipeline/stages'
 import { openDecision } from '@/renderer/actions/decision/controller'
 import { openReviewDialog } from '@/renderer/actions/gate/controller'
 import { openSession } from '@/renderer/app/navigation'
@@ -39,6 +40,9 @@ import {
   forceDispatchToastOf,
   intentOf,
   labelActionToastOf,
+  overrideConfirm,
+  overrideShownOf,
+  overrideToastOf,
   refreshedToastOf,
   restartConfirm,
   restartToastOf,
@@ -100,6 +104,16 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       pending: ({ id }) => restartPending(findInterrupted(items, id)?.number ?? null),
       id: ({ id }) => `restart:${id}`,
       result: (result, { id }) => restartToastOf(findInterrupted(items, id)?.number ?? null, result),
+    },
+    invalidates: ['board.snapshot'],
+  })
+
+  const override = useActionMutation('item.override', {
+    confirm: ({ repoId, number, expected }) => overrideConfirm(overrideShownOf(items, repoId, number), stageNameOf(expected)),
+    toast: {
+      pending: ({ repoId, number }) => restartPending(Number(overrideShownOf(items, repoId, number))),
+      id: ({ repoId, number }) => `override:${repoId}:${String(number)}`,
+      result: (result, { repoId, number }) => overrideToastOf(overrideShownOf(items, repoId, number), result, new Date()),
     },
     invalidates: ['board.snapshot'],
   })
@@ -226,12 +240,16 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
         return
       case 'label':
         void runLabel(key, intent)
+        return
+      case 'override':
+        override.request(intent.input)
     }
   }
 
   const dialogs = (
     <>
       {restart.confirmDialog}
+      {override.confirmDialog}
       {force.confirmDialog}
       {allowTarget === null ? null : (
         <AllowDialog

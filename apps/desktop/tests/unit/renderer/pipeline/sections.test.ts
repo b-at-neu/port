@@ -52,6 +52,7 @@ function row(overrides: {
     displayStatus: { status: at.status.kind === 'running' ? 'in-flight' : 'waiting', staleGithub: false, githubAgeMs: null },
     liveStage: null,
     actions: NO_ACTIONS,
+    override: { available: false, reason: 'not-applicable' },
     decisions: NO_DECISIONS,
     viewer: null,
     autoApproving: overrides.autoApproving ?? false,

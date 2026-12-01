@@ -102,7 +102,9 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'repos.add': () => ({ ok: true, outcome: 'cancelled' }),
     'repos.remove': () => ({ ok: true, repositories: fixtureRepositoriesFor(scenario) }),
 
-    'item.action': () => ({ ok: true, outcome: { kind: 'no-op' } }),
+    'item.action': () => ({ ok: true, outcome: { kind: 'no-op' }, ended: false }),
+
+    'item.override': () => ({ ok: true, outcome: { kind: 'no-op' }, ended: false, startsNow: false }),
 
     'item.decide': () => ({ ok: true, comment: null, labels: { kind: 'no-op' } }),
 

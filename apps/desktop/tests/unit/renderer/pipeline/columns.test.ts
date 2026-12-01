@@ -42,6 +42,7 @@ function row(overrides: { readonly repoId?: string; readonly number?: number; re
     displayStatus: { status: 'waiting', staleGithub: false, githubAgeMs: null },
     liveStage: null,
     actions: NO_ACTIONS,
+    override: { available: false, reason: 'not-applicable' },
     decisions: NO_DECISIONS,
     viewer: null,
     autoApproving: false,

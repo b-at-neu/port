@@ -1,6 +1,6 @@
 // Resume and Restart compositions for an interrupted stage session — operator-only, never called
 // from the dispatch loop itself. Nothing here restarts anything on its own.
-import { applyItemAction } from '@/main/pipeline/operator/apply'
+import { applyRetry } from '@/main/pipeline/operator/apply'
 import { readyEntryOf } from '@/main/pipeline/context'
 import { releaseStageBranch } from '@/main/repos/worktree/stage-worktree'
 import { removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
@@ -60,8 +60,8 @@ export async function restartStage(ctx: RecoverContext, id: string): Promise<Sta
   if (entry.worktree.branch !== null && root !== null) await releaseStageBranch(ctx, { root: root.path, branch: entry.worktree.branch, baseSha: entry.worktree.baseSha })
 
   const ready = await readyEntryOf(ctx, "'stage:restart'", entry.repoId, (message) => `'stage:restart' could not list repositories: ${message}`)
-  const retried = await applyItemAction(ctx, {
-    request: { repoId: entry.repoId, kind: entry.kind, number: entry.number, action: 'retry', expected: { stage: entry.stage, status: { kind: 'running' } } },
+  const retried = await applyRetry(ctx, {
+    request: { repoId: entry.repoId, kind: entry.kind, number: entry.number, expected: { stage: entry.stage, status: { kind: 'running' } } },
     snapshot: ctx.live.watcher.snapshot(),
     entry: ready,
     auditDir: ctx.paths.userData,
