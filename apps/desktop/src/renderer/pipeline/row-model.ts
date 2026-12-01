@@ -9,7 +9,6 @@ import type { DispatchRecord } from '@/types/dispatch'
 import type { AttachedAgent, AttachedSession } from '@/types/state'
 import type { PhaseTone } from '@/types/components'
 import { phaseTone } from '@/renderer/pipeline/phase-model'
-import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import { agentStageName, needsYouKindOf, stageNameOf } from '@/utils/pipeline/stages'
 import { mergeFirstLabel } from '@/renderer/pipeline/stack-copy'
 import type { ItemActionState, StageLinkTarget } from '@/types/board'
@@ -20,7 +19,7 @@ import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISI
 export function phaseToneFor(row: BoardItemRow): PhaseTone {
   const status = row.displayStatus.status
   return phaseTone({
-    view: ticketViewOfItem(row.item),
+    view: row.view,
     active: status === 'in-flight',
     waitingOnYou: waitsOnYou(row),
     operatorNeeded: status === 'interrupted' || status === 'stalled',
@@ -38,7 +37,7 @@ export function phaseLabelFor(row: BoardItemRow): string {
   if (row.autoApproving) return AUTO_APPROVING_PHASE_LABEL
   if (row.stack !== null && row.stack.mergeOrder !== null) return mergeFirstLabel(row.stack)
   if (row.liveStage !== null && isDispatchedRow(row)) return agentStageName(row.liveStage.agent)
-  return stageNameOf(ticketViewOfItem(row.item))
+  return stageNameOf(row.view)
 }
 
 /** Every (number, kind) the row's ticket answers to — its issue and its pull request. */
@@ -104,7 +103,7 @@ export function actionNoteFor(row: BoardItemRow, state: ItemActionState | undefi
     const base = actionResultCopy({
       action: state.action,
       number: row.ticket.ref.number,
-      currentStageName: row.item.ticket === null ? null : stageNameOf(ticketViewOfItem(row.item)),
+      currentStageName: stageNameOf(row.view),
       result: state.result,
       now: new Date(),
     })
@@ -125,7 +124,7 @@ type NextAction =
 // First hit wins: review the plan, open a ready-to-merge pull request, then
 // the first available decision.
 export function nextActionFor(row: BoardItemRow): NextAction | null {
-  const kind = needsYouKindOf(ticketViewOfItem(row.item), false)
+  const kind = needsYouKindOf(row.view, false)
   if (row.item.kind === 'issue' && kind === 'plan-review' && !row.autoApproving) {
     return { kind: 'review-plan', label: REVIEW_PLAN_LABEL }
   }

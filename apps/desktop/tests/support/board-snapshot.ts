@@ -25,6 +25,7 @@ function reconciledItemBase(overrides: Partial<ReconciledItem>): ReconciledItem 
     title: 'a ticket',
     url: 'https://github.com/o/a/issues/1',
     assignees: ['op'],
+    marked: true,
     ticket: null,
     status: 'waiting',
     statusEvidence: null,

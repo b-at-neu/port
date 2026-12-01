@@ -39,7 +39,7 @@ function ColumnCells({ columns, selection }: BoardKanbanProps) {
         <section key={column.key} aria-label={column.name} className="flex flex-col gap-2">
           {column.cards.length === 0 ? <span className="text-meta text-muted-foreground">{EMPTY_COLUMN_LABEL}</span> : null}
           {column.cards.map((card) => (
-            <TicketCard key={rowKey(card.row)} row={card.row} ungated={card.ungated} rowProps={selection.rowProps(rowKey(card.row))} />
+            <TicketCard key={rowKey(card.row)} row={card.row} rowProps={selection.rowProps(rowKey(card.row))} />
           ))}
         </section>
       ))}

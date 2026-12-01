@@ -14,11 +14,6 @@ import { formatCost } from '@/utils/hosting/usage'
 
 export const REFRESH_LABEL = 'Refresh'
 
-const MARKER_NAME = defaultNameOf('port')
-
-export const UNGATED_TAG_LABEL = 'Ungated'
-export const UNGATED_TAG_TITLE = `Not tracked by port and without "${MARKER_NAME}", so CI can't tell it from a human PR and the merge gate is inactive.`
-
 export const OPERATOR_JOINED_TAG_LABEL = 'Operator joined'
 export const OPERATOR_JOINED_TAG_TITLE = "A person typed into this ticket's stage session"
 export const DISPATCHED_TAG_LABEL = 'Dispatched'

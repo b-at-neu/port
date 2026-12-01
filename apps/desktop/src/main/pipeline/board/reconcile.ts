@@ -211,6 +211,7 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
       title: item.title,
       url: item.url,
       assignees: item.assignees,
+      marked: item.matchedKeys.includes('port'),
       ticket,
       status,
       statusEvidence,

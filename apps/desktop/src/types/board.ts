@@ -10,6 +10,7 @@ import type { StageDenial, InterruptedStage } from '@/types/stage'
 import type { Ticket, TicketRef } from '@/types/ticket'
 import type { PhaseTone } from '@/types/components'
 import type { BlockerRead, ClaimBlocker, PipelineItemKind } from '@/types/github'
+import type { TicketView } from '@/utils/pipeline/stages'
 
 /** The four sources the watcher polls independently; `itemStates` is a dependent re-check fired internally, never independently schedulable. */
 export const SOURCE_KINDS = ['github', 'sessions', 'worktrees', 'denials'] as const
@@ -136,6 +137,7 @@ export interface BoardItemRow {
   /** The ticket's status source — the pull request once it carries a stage label, else the issue. Every action and decision acts on this item; every display reads `ticket`. */
   readonly item: ReconciledItem
   readonly ticket: Ticket
+  readonly view: TicketView
   readonly displayStatus: DisplayStatus
   /** `null` when no live stage session matches this item's repository, kind and number. */
   readonly liveStage: LiveStage | null
@@ -203,8 +205,6 @@ export interface BoardProjection {
   readonly notReady: readonly Extract<RepositoryState, { readonly ok: false }>[]
   readonly repositorySummaries: readonly BoardRepositorySummary[]
   readonly totalItems: number
-  /** Every row whose `gate` action is available, from a repository with the `approvalGate` module on. Never populated when the module is off. */
-  readonly ungated: readonly BoardItemRow[]
   readonly emittedAt: string
   /** A compact string over every rendered field, deliberately excluding `emittedAt`, so a poll that changed nothing never triggers a rebuild. */
   readonly signature: string
@@ -220,8 +220,6 @@ export type RowNeedsYouKind = 'plan-review' | 'ready-to-merge' | 'needs-human' |
 
 export interface BoardColumnCard {
   readonly row: BoardItemRow
-  /** Carries a pipeline label but not the marker, so the merge gate is inactive. */
-  readonly ungated: boolean
 }
 
 export interface BoardColumn {

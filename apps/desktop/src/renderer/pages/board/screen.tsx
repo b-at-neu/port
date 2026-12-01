@@ -69,14 +69,11 @@ export function BoardScreen() {
   const kanban = view === 'board'
 
   const projection = snapshot !== null ? projectBoard({ snapshot, now, sessions: sessions.data ?? [] }) : null
-  const gatedRows = projection !== null ? projection.rows.filter((row) => !row.actions.gate.available) : []
   // A null repo means no repository is ready, so nothing is listed.
-  // The list's Ungated banner owns these rows, scoped to `repo` so J/K never reaches another repository's row.
-  const ungatedRows = projection !== null && repo !== null && !kanban ? projection.ungated.filter((row) => row.item.repoId === repo) : []
-  const sections = projection !== null && repo !== null && !kanban ? boardSections(gatedRows, { repo }) : []
+  const sections = projection !== null && repo !== null && !kanban ? boardSections(projection.rows, { repo }) : []
   const sectionRows = sections.flatMap((section) => section.subGroups.flatMap((g) => g.rows))
-  const columns = projection !== null && repo !== null && kanban ? boardColumns(gatedRows, projection.ungated, { repo }) : []
-  const allRows = kanban ? columns.flatMap((column) => column.cards.map((card) => card.row)) : projection !== null ? [...ungatedRows, ...sectionRows] : []
+  const columns = projection !== null && repo !== null && kanban ? boardColumns(projection.rows, { repo }) : []
+  const allRows = kanban ? columns.flatMap((column) => column.cards.map((card) => card.row)) : sectionRows
 
   // An item that no longer matches any row closes the pane silently.
   const itemRef = search.item ?? null
@@ -128,7 +125,7 @@ export function BoardScreen() {
   }
 
   const noRepositories = snapshot !== null && snapshot.state.repositories.length === 0
-  const banners = snapshot !== null && projection !== null ? <BoardBanners snapshot={snapshot} projection={projection} ungated={ungatedRows} selection={selection} /> : null
+  const banners = snapshot !== null && projection !== null ? <BoardBanners snapshot={snapshot} projection={projection} /> : null
 
   const empty = (
     <>

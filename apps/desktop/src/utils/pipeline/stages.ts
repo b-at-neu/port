@@ -111,6 +111,10 @@ export const PHASE_TABLE: Readonly<Record<PhaseKey, { readonly name: string; rea
 
 const UNSTAGED_ROW: StageRow = { name: 'Unstaged', phase: null, column: 'queued', needsYou: null, palette: null, agent: null, attention: false }
 
+export type StagedRow = StageRow & { readonly palette: Palette }
+
+export function stageRowOf(view: TicketView): StagedRow
+export function stageRowOf(view: TicketView | null): StageRow
 export function stageRowOf(view: TicketView | null): StageRow {
   if (view === null) return UNSTAGED_ROW
   const { stage, status } = view

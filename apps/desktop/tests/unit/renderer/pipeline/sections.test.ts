@@ -7,6 +7,8 @@ import type { SessionKey } from '@/types/hosting'
 import type { Ticket } from '@/types/ticket'
 import type { Stage, Status } from '@/utils/pipeline/ticket'
 import { ticketIndex } from '@/utils/tickets/ticket'
+import { ticketViewOfItem } from '@/utils/pipeline/stages'
+import type { TicketView } from '@/utils/pipeline/stages'
 import { boardSections } from '@/renderer/pipeline/sections'
 import { reconciledItem } from '../../../support/board-snapshot'
 import { queuedAt, ticketAt } from '../../../support/tickets'
@@ -27,13 +29,13 @@ const QUEUED: At = { stage: 'plan', status: queuedAt('new') }
 function row(overrides: {
   readonly repoId?: string
   readonly number?: number
-  readonly at?: At | null
+  readonly at?: At
   readonly autoApproving?: boolean
   readonly blockedOn?: BlockedOn
 }): BoardItemRow {
   const repoId = (overrides.repoId ?? 'repo-a') as RepoId
   const number = overrides.number ?? 1
-  const at = overrides.at === undefined ? QUEUED : overrides.at
+  const at = overrides.at ?? QUEUED
   const item = reconciledItem({
     repoId,
     repo: 'o/a',
@@ -41,12 +43,13 @@ function row(overrides: {
     url: 'https://example.com',
     assignees: [],
     waitingOn: null,
-    ticket: at === null ? null : ticketAt(at.stage, at.status, { ticket: number }),
+    ticket: ticketAt(at.stage, at.status, { ticket: number }),
   })
   return {
     item,
     ticket: ticketIndex([item], '#').tickets[0] as Ticket,
-    displayStatus: { status: at?.status.kind === 'running' ? 'in-flight' : 'waiting', staleGithub: false, githubAgeMs: null },
+    view: ticketViewOfItem(item) as TicketView,
+    displayStatus: { status: at.status.kind === 'running' ? 'in-flight' : 'waiting', staleGithub: false, githubAgeMs: null },
     liveStage: null,
     actions: NO_ACTIONS,
     decisions: NO_DECISIONS,
@@ -132,12 +135,6 @@ describe('boardSections', () => {
     const rows = [row({ number: 1, at: { stage: 'plan', status: queuedAt('changes-requested') } }), row({ number: 2, at: QUEUED })]
     const queued = boardSections(rows, { repo: 'repo-a' as RepoId }).find((s) => s.key === 'queued')
     expect(queued?.subGroups.map((g) => g.name)).toEqual(['Queued', 'Replanning'])
-  })
-
-  it('an untracked row gets its own trailing phase sub-group', () => {
-    const rows = [row({ number: 1, at: null })]
-    const sections = boardSections(rows, { repo: 'repo-a' as RepoId })
-    expect(sections[0]?.subGroups).toEqual([{ key: 'unstaged', name: 'Unstaged', rows: [rows[0]] }])
   })
 
   it('the repo filter applies before sectioning', () => {

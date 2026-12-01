@@ -90,6 +90,8 @@ export interface ReconciledItem {
   readonly title: string
   readonly url: string
   readonly assignees: readonly string[]
+  /** Wears the repository's resolved marker label, matched case-insensitively. Board display only; the tick never reads it. */
+  readonly marked: boolean
   /** The ticket record this item belongs to; `null` while the repository is unseeded or the item is untracked. Every decision reads it. */
   readonly ticket: Ticket | null
   readonly status: ItemStatus
