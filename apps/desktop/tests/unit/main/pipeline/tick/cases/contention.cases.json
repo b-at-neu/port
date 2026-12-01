@@ -202,6 +202,51 @@
         "stacking": true
       },
       "expected": { "dispatch": [{ "item": 53, "stackedOn": null }], "held": [] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "an epic stack overrides a file-overlap hold on an escalated base",
+      "input": {
+        "candidates": [{ "item": 53, "paths": ["a.ts"] }],
+        "occupiedSet": [{ "item": 52, "label": "needs human", "paths": ["a.ts"], "stackedOn": null, "stackable": false, "openPullRequest": true }],
+        "sharedFiles": [],
+        "threshold": 1,
+        "stacking": true,
+        "epicStacks": [[53, 52]]
+      },
+      "expected": { "dispatch": [{ "item": 53, "stackedOn": 52 }], "held": [] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "an epic base already taken in the occupied set falls through to the file gate",
+      "input": {
+        "candidates": [{ "item": 62, "paths": ["a.ts"] }],
+        "occupiedSet": [
+          { "item": 60, "label": "pr opened", "paths": ["a.ts"], "stackedOn": null, "stackable": true, "openPullRequest": true },
+          { "item": 61, "label": "needs human", "paths": ["a.ts"], "stackedOn": 60, "stackable": false, "openPullRequest": true }
+        ],
+        "sharedFiles": [],
+        "threshold": 1,
+        "stacking": true,
+        "epicStacks": [[62, 60]]
+      },
+      "expected": { "dispatch": [], "held": [{ "item": 62, "blockers": [60, 61] }] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "two candidates epic-stacked on one base: the first takes it, the second falls through to the file gate",
+      "input": {
+        "candidates": [
+          { "item": 70, "paths": ["x.ts"] },
+          { "item": 71, "paths": ["y.ts"] }
+        ],
+        "occupiedSet": [{ "item": 60, "label": "needs human", "paths": ["z.ts"], "stackedOn": null, "stackable": false, "openPullRequest": true }],
+        "sharedFiles": [],
+        "threshold": 1,
+        "stacking": true,
+        "epicStacks": [[70, 60], [71, 60]]
+      },
+      "expected": { "dispatch": [{ "item": 70, "stackedOn": 60 }, { "item": 71, "stackedOn": null }], "held": [] }
     }
   ]
 }

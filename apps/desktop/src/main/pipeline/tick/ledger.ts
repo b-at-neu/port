@@ -1,7 +1,7 @@
 // The process-scoped memos of the tick: each starts empty after a restart.
 import type { RepoId } from '@/utils/repos'
 import type { RefreshMemoEntry } from '@/utils/pipeline/gates'
-import type { RefreshMemo, RerunMemo, UnknownStreaks, ForceDispatch } from '@/types/tick'
+import type { RefreshMemo, RerunMemo, StackLinkMemo, UnknownStreaks, ForceDispatch } from '@/types/tick'
 
 /** The app's own equivalent of the cockpit's `tickState.unknownStreak` — a process-scoped map
  *  counting consecutive UNKNOWN mergeability ticks. `get` defaults to 0 for an item never recorded. */
@@ -51,6 +51,32 @@ export function createRefreshMemo(): RefreshMemo {
     },
     clear(repoId, number) {
       bucket(repoId).delete(number)
+    },
+    landed(repoId, number, head, atMs) {
+      const entry = bucket(repoId).get(number)
+      if (entry !== undefined) bucket(repoId).set(number, { ...entry, landed: { head, atMs } })
+    },
+  }
+}
+
+/** The base pull request each stacked pull request was linked above — a process-scoped map, same restart behaviour as `createRerunMemo`. */
+export function createStackLinkMemo(): StackLinkMemo {
+  const rows = new Map<RepoId, Map<number, number>>()
+
+  function bucket(repoId: RepoId): Map<number, number> {
+    const existing = rows.get(repoId)
+    if (existing) return existing
+    const created = new Map<number, number>()
+    rows.set(repoId, created)
+    return created
+  }
+
+  return {
+    get(repoId, number) {
+      return bucket(repoId).get(number)
+    },
+    set(repoId, number, base) {
+      bucket(repoId).set(number, base)
     },
   }
 }

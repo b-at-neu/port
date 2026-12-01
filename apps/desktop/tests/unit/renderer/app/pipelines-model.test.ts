@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import { pipelinesModel } from '@/renderer/app/pipelines-model'
+import type { NeedsYouItem } from '@/types/board'
+import type { HostedSessionSnapshot, PendingPermission } from '@/types/hosting'
+import type { ReconciledItem } from '@/types/state'
+import type { RepoId } from '@/utils/repos'
+import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
+import { readyEntry } from '../../../support/repo-config'
+import { stageSession } from '../../../support/session-snapshot'
+import { ticketAt } from '../../../support/tickets'
+
+const REPO = 'repo-a' as RepoId
+const NUMBER = 7
+const NUMBERS_NONE: readonly NeedsYouItem[] = []
+
+const permission: PendingPermission = {
+  permissionId: 'p1',
+  toolName: 'Bash',
+  input: {},
+  title: null,
+  displayName: null,
+  description: null,
+  decisionReason: null,
+  blockedPath: null,
+  protectedPath: null,
+  agentId: null,
+  requestedAt: '2026-01-01T00:00:00Z',
+  sessionGrant: null,
+  interaction: null,
+}
+
+const stageTag = { agent: 'impl', number: NUMBER, kind: 'issue' } as const
+const result = (text: string) => ({ subtype: 'success', isError: false, text, at: '2026-01-01T00:00:00Z' })
+const activeAgent = { sessionId: 'sdk-1', agentId: 'a1', activity: 'active' } as unknown as ReconciledItem['agents'][number]
+
+function itemWith(ticket: ReconciledItem['ticket'], overrides: Partial<ReconciledItem> = {}): ReconciledItem {
+  return reconciledItem({ number: NUMBER, ticket, agents: [activeAgent], ...overrides })
+}
+
+function rowsFor(items: readonly ReconciledItem[], sessions: readonly HostedSessionSnapshot[], needsYou: readonly NeedsYouItem[] = NUMBERS_NONE) {
+  return pipelinesModel([readyEntry({ id: REPO })], boardSnapshot([repositoryState(items)]), needsYou, sessions).repos[0]?.sessions ?? []
+}
+
+describe('sidebar stage session rows', () => {
+  it.each([
+    { name: 'streaming session', session: stageSession({ repoId: REPO, stage: stageTag }), present: true, needsYou: false },
+    { name: 'pending permission', session: stageSession({ repoId: REPO, stage: stageTag, pendingPermissions: [permission] }), present: true, needsYou: true },
+    { name: 'ready with questions hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('QUESTIONS FOR HUMAN: which?') }), present: true, needsYou: true },
+    { name: 'ready with blocked hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('BLOCKED: no access') }), present: true, needsYou: true },
+    { name: 'ready without hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready' }), present: true, needsYou: false },
+    { name: 'closing', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'closing' }), present: false, needsYou: false },
+    { name: 'ended', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ended' }), present: false, needsYou: false },
+  ])('$name', ({ session, present, needsYou }) => {
+    const rows = rowsFor([], [session])
+    expect(rows.map((row) => row.key)).toEqual(present ? [session.sessionKey] : [])
+    if (present) expect(rows[0]?.tone.palette === 'needs-you').toBe(needsYou)
+  })
+
+  it('lists a waiting stage session of a repository that is not ready', () => {
+    const session = stageSession({ repoId: REPO, stage: stageTag, pendingPermissions: [permission] })
+    const entry = { id: REPO, path: '/repo', displayName: 'repo', problem: { kind: 'directory-missing' as const }, diagnostics: [] }
+    const row = pipelinesModel([entry], undefined, NUMBERS_NONE, [session]).repos[0]
+    expect(row?.sessions.map((s) => s.key)).toEqual([session.sessionKey])
+  })
+})
+
+describe('sidebar item rows', () => {
+  const waitingOnYou = ticketAt('plan', { kind: 'waiting-on-you', gate: 'plan-approval', detail: '' }, { ticket: NUMBER })
+  const running = ticketAt('implement', { kind: 'running', runId: null }, { ticket: NUMBER })
+  const done = ticketAt('merge', { kind: 'done', at: '2026-01-01T00:00:00Z' }, { ticket: NUMBER })
+  const needsYouItem = { repoId: REPO, number: NUMBER, ticket: null } as unknown as NeedsYouItem
+
+  it.each([
+    { name: 'waiting-on-you ticket', ticket: waitingOnYou, needsYou: NUMBERS_NONE, present: true, red: true },
+    { name: 'ticket listed in needs you', ticket: running, needsYou: [needsYouItem], present: true, red: true },
+    { name: 'running ticket', ticket: running, needsYou: NUMBERS_NONE, present: true, red: false },
+    { name: 'done ticket', ticket: done, needsYou: NUMBERS_NONE, present: false, red: false },
+  ])('$name', ({ ticket, needsYou, present, red }) => {
+    const rows = rowsFor([itemWith(ticket)], [], needsYou)
+    expect(rows.map((row) => row.number)).toEqual(present ? [NUMBER] : [])
+    if (present) expect(rows[0]?.tone.palette === 'needs-you').toBe(red)
+  })
+})

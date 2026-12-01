@@ -10,19 +10,27 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
   const sessions = new Map<SessionKey, HostedSessionSnapshot>()
   const launches: StageLaunchRequest[] = []
 
-  // Only what the dispatcher reads: the sessions, the room for another, and closing one.
+  const closed: SessionKey[] = []
+
+  // Only what the dispatcher reads: the sessions, the room for another, and closing one, which ends it as the real store does.
   const store = {
     snapshotOf: (key: SessionKey) => sessions.get(key) ?? null,
     list: () => [...sessions.values()],
     capacity: () => Promise.resolve({ limit: 4, ceiling: 8 }),
-    close: () => Promise.resolve({ ok: true as const }),
+    close: (key: SessionKey) => {
+      closed.push(key)
+      const held = sessions.get(key)
+      if (held !== undefined) sessions.set(key, { ...held, phase: 'ended' })
+      return Promise.resolve({ ok: true as const })
+    },
   } as unknown as HostedStore
 
   const launcher: StageLauncher = {
     launch: async (request) => {
       launches.push(request)
       const sessionKey = `hosted-${String(launches.length)}` as SessionKey
-      sessions.set(sessionKey, sessionSnapshot({ sessionKey, repoId, phase: 'streaming' }))
+      const worktree = `/wt/${String(launches.length)}`
+      sessions.set(sessionKey, sessionSnapshot({ sessionKey, repoId, phase: 'streaming', workspace: { folder: worktree, root: '/repo', worktree: { path: worktree, branch: null }, base: null } }))
       await runs.start(repoId, {
         id: `run-${String(launches.length)}`,
         stage: request.stage,
@@ -32,7 +40,7 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
         title: request.title,
         sessionKey,
         claudeSessionId: 'sdk-1',
-        worktree: { path: `/wt/${String(launches.length)}`, branch: null, baseSha: 'abc' },
+        worktree: { path: worktree, branch: null, baseSha: 'abc' },
         startedAt: now().toISOString(),
         endedAt: null,
         outcome: null,
@@ -52,6 +60,8 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
     store,
     launcher,
     launches,
+    /** The keys closed through the hosted store, in order. */
+    closed,
     /** The session ends: its worktree stays, and nothing was handed back. */
     end: (key: SessionKey) => {
       const held = sessions.get(key)

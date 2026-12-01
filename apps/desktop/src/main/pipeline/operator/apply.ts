@@ -1,8 +1,9 @@
 import { mirrorVocabularyOf } from '@/utils/labels/display'
 import type { StateWriteContext } from '@/main/pipeline/context'
 import { writeEvent } from '@/main/pipeline/state/writer'
-import { actionsFor } from '@/utils/actions/plan'
-import type { ItemActionResult, OperatorMove } from '@/types/actions'
+import { actionsFor, addAssigneesOf, ownershipRefusal } from '@/utils/actions/plan'
+import type { ActionRefusal, ItemActionRefusal, ItemActionResult, OperatorMove } from '@/types/actions'
+import type { Dispatcher } from '@/types/dispatch'
 import { stageNameOf, ticketViewOf } from '@/utils/pipeline/stages'
 import type { TicketView } from '@/utils/pipeline/stages'
 import type { Ticket } from '@/utils/pipeline/ticket'
@@ -47,7 +48,7 @@ export function movedResult(expected: TicketView | null, observed: TicketView | 
 }
 
 /** Called only after ownership has passed, so `item.assignees` is always `[]` or exactly `[viewer]`. */
-function assigneesOf(item: Pick<ReconciledItem, 'assignees'>, viewer: string): AssigneeExpectation {
+export function assigneesOf(item: Pick<ReconciledItem, 'assignees'>, viewer: string): AssigneeExpectation {
   return item.assignees.length === 0 ? { kind: 'unassigned' } : { kind: 'exactly', logins: [viewer] }
 }
 
@@ -111,8 +112,20 @@ function writeGate(ctx: StateWriteContext, entry: ReadyEntry, request: ItemActio
   })
 }
 
-export async function applyItemAction(ctx: StateWriteContext, params: ApplyItemActionParams): Promise<ItemActionResult> {
-  const { request, snapshot, entry, auditDir } = params
+/** The ctx the operator writes need beyond the state writer: the dispatcher's way to end a live session, and its status for whether a queued ticket starts now. */
+export type OperatorWriteContext = StateWriteContext & { readonly live: { readonly dispatcher: Pick<Dispatcher, 'stopFor' | 'status'> } }
+
+export interface OperatorTarget {
+  readonly repoState: Extract<RepositoryState, { readonly ok: true }>
+  readonly item: ReconciledItem
+  /** The live store ticket, which the request's view already matched. */
+  readonly ticket: Ticket | null
+  readonly view: TicketView | null
+}
+
+/** The prelude every operator write shares: repository, item, then the live ticket checked against what the renderer saw — all before any session is touched. */
+export function resolveOperatorTarget(ctx: StateWriteContext, params: { readonly request: Pick<ItemActionRequest, 'kind' | 'number' | 'expected'>; readonly snapshot: BoardSnapshot; readonly entry: ReadyEntry }): OperatorTarget | ItemActionRefusal {
+  const { request, snapshot, entry } = params
   const repoState = findRepoState(snapshot, entry.id)
   if (repoState === null) return { ok: false, reason: 'repo-unavailable' }
 
@@ -121,20 +134,44 @@ export async function applyItemAction(ctx: StateWriteContext, params: ApplyItemA
 
   const ticket = liveTicketOf(ctx, entry.id, request.kind, request.number)
   if (!viewMatches(request.expected, ticket)) return movedResult(request.expected, ticket === null ? null : ticketViewOf(ticket))
+  return { repoState, item, ticket, view: ticket === null ? null : ticketViewOf(ticket) }
+}
 
-  const view = ticket === null ? null : ticketViewOf(ticket)
+/** Maps an unavailable plan to the typed refusal; `not-applicable` after the view matched is a client bug, not a race. */
+export function refusalOf(reason: ActionRefusal, item: ReconciledItem, what: string): ItemActionRefusal {
+  if (reason === 'viewer-unknown') return { ok: false, reason: 'viewer-unknown' }
+  if (reason === 'not-owned') return { ok: false, reason: 'not-owned', owners: item.assignees }
+  throw new Error(what)
+}
+
+/** Internal recovery's re-queue of a running ticket whose session already ended. Not an operator action, so it never closes a session and offers no availability. */
+export async function applyRetry(ctx: StateWriteContext, params: { readonly request: Pick<ItemActionRequest, 'kind' | 'number' | 'expected'> & { readonly repoId: RepoId }; readonly snapshot: BoardSnapshot; readonly entry: ReadyEntry; readonly auditDir: string }): Promise<ItemActionResult> {
+  const { request, snapshot, entry, auditDir } = params
+  const target = resolveOperatorTarget(ctx, { request, snapshot, entry })
+  if ('ok' in target) return target
+  const { repoState, item, ticket } = target
+  const refusal = ownershipRefusal(item, repoState.viewer)
+  if (refusal !== null) return refusalOf(refusal, item, 'unreachable')
+  if (ticket === null || ticket.status.kind !== 'running' || repoState.viewer === null) throw new Error(`'retry' is not applicable to ${request.kind} #${String(request.number)}`)
+
+  const outcome = await writeMove(ctx, { entry, kind: request.kind, number: request.number, ticket, move: { kind: 'retry' }, actor: repoState.viewer, assignees: assigneesOf(item, repoState.viewer), addAssignees: addAssigneesOf(item, repoState.viewer), auditDir })
+  return { ok: true, outcome, ended: false }
+}
+
+export async function applyItemAction(ctx: OperatorWriteContext, params: ApplyItemActionParams): Promise<ItemActionResult> {
+  const { request, snapshot, entry, auditDir } = params
+  const target = resolveOperatorTarget(ctx, { request, snapshot, entry })
+  if ('ok' in target) return target
+  const { repoState, item, ticket, view } = target
+
   const availability = actionsFor({ view, item: { ...item, ticket }, viewer: repoState.viewer, approvalGate: repoState.approvalGate })[request.action]
-  if (!availability.available) {
-    if (availability.reason === 'viewer-unknown') return { ok: false, reason: 'viewer-unknown' }
-    if (availability.reason === 'not-owned') return { ok: false, reason: 'not-owned', owners: item.assignees }
-    // 'not-applicable' here means a client bug, not a real race — stage drift was ruled out above.
-    throw new Error(`'${request.action}' is not applicable to ${request.kind} #${String(request.number)}`)
-  }
+  if (!availability.available) return refusalOf(availability.reason, item, `'${request.action}' is not applicable to ${request.kind} #${String(request.number)}`)
 
   const { move, addAssignees } = availability.plan
-  if (move === null) return { ok: true, outcome: await writeGate(ctx, entry, request, auditDir) }
+  if (move === null) return { ok: true, outcome: await writeGate(ctx, entry, request, auditDir), ended: false }
   if (ticket === null || repoState.viewer === null) throw new Error(`'${request.action}' needs a tracked ticket for ${request.kind} #${String(request.number)}`)
 
+  const ended = move.kind === 'hold' ? await ctx.live.dispatcher.stopFor(entry.id, request.number) : false
   const outcome = await writeMove(ctx, { entry, kind: request.kind, number: request.number, ticket, move, actor: repoState.viewer, assignees: assigneesOf(item, repoState.viewer), addAssignees, auditDir })
-  return { ok: true, outcome }
+  return { ok: true, outcome, ended }
 }

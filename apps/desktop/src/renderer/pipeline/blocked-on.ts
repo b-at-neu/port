@@ -1,4 +1,4 @@
-// The one "held on" derivation: the row tag, the Blocked section and the item pane all read `row.blockedOn`, never a second one.
+// The one "held on" derivation: the row tag and the item pane all read `row.blockedOn`, never a second one.
 import type { BlockedOn, BlockedOnTag } from '@/types/board'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { IssueCommentNode } from '@/types/github'

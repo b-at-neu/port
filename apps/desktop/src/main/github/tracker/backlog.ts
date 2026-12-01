@@ -115,6 +115,7 @@ export async function fetchBacklog(ctx: GitHubReadContext, params: BacklogListPa
       blockers: toBlockerRead(issue.blockedBy, nodeFieldErrored(errors, index, 'blockedBy')),
       blocking: toBlockerRead(issue.blocking, nodeFieldErrored(errors, index, 'blocking'), 'blocking'),
       parent: parentOf(issue, nodeFieldErrored(errors, index, 'parent')),
+      stackOn: null,
     })
   }
 

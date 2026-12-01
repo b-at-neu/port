@@ -76,7 +76,7 @@ Where a status colour says what is happening, a phase colour says which pipeline
 - **GitHub's label is the light dot.** Each palette's one label uses exactly its light-theme dot colour. `refresh` is an app-only phase, so on GitHub a refresh shows as Revising. The `port` marker stays neutral off the palette, in the app's navy accent.
 - **Waiting on you pulses.** A gate that needs the operator (`planReview`, `approved`) pulses in its own phase colour. In the sidebar, a running pipeline session's dot pulses in its phase colour.
 - **`needs-you` overrides.** A gate label, a stalled or interrupted item, and a live stage session waiting on a permission prompt, a question or a `BLOCKED:` hand-back show the `needs-you` palette and pulse, whatever phase they are in. Once the operator answers, the dot goes back to its phase colour.
-- **Blocked is held, not waiting.** A `blocked` ticket keeps the `needs-you` palette but does not pulse on the Board, because it sits in the Blocked section rather than Waiting on you. Only the sidebar dot of a live session with a `BLOCKED:` hand-back still pulses, since that marks the session, not the ticket's place in a queue.
+- **Blocked is held, not waiting.** A `blocked` ticket keeps the `needs-you` palette but does not pulse on the Board, because it is held, not waiting on the operator. Only the sidebar dot of a live session with a `BLOCKED:` hand-back still pulses, since that marks the session, not the ticket's place in a queue.
 - **Pills are solid.** A phase pill is a saturated fill with white or near-black text, the same in both themes; the dot inside it takes the text colour. Tinted pills are for status (`StatusPill`), not phases.
 - **Hues stay apart.** Plan purple, implement blue, review yellow, revise pink, needs-you red, done green: every phase sits ≥30° from every other, so nothing but `needs-you` reads as red and nothing but `done` as green.
 - **Review's light dot is the pill's yellow, darkened** (`#a68500`). Bright yellow measures under 2:1 on white, and a yellow dark enough for 3:1 can only be a deep gold, so the light-theme dot is deliberately darker than its pill. It keeps the pill's hue exactly, so it reads as the same yellow in shadow rather than a different colour. The dark theme's dot is the pill's own `#facc15`.
@@ -126,10 +126,10 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 | Panel padding | 16px | Every screen body, through the shared `Screen` layout (§4). The main area itself has no outer padding: headers and lists run edge to edge, and list rows carry their own 16px inset |
 | Screen header height | 44px | The bar at the top of each screen |
 | List row height | 36px | Board, Backlog, Needs you |
-| Group header height | 32px | "Waiting on you", "In progress", … |
+| Group header height | 32px | "Plan", "Implement", … |
 | Sidebar row height | 28px | Sidebar |
 | Sidebar width | 248px, collapsible | — |
-| Detail pane width | 290px | Right-hand pane |
+| Detail pane width | 400px default, resizable 320–640px | Right-hand pane. One width shared by every screen and restored on launch. It leaves the page 360px, or the kanban's column minimum on the Board |
 | Conversation column | max 680px, centred | Session view |
 | Control height | 26px small, 32px default | Buttons, inputs |
 | Radius | 6px controls · 8px cards, popovers, dialogs, diffs · 10px the composer · full for pills | — |
@@ -163,7 +163,7 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
    - a red count of what waits on you, shown only above 0, so a collapsed group still signals;
    - its run-state `StatusPill` menu (§4).
 
-   Expanded, the group holds four screen rows, **Board**, **Needs you** (with the same count), **Backlog** and **Releases**, each opening that screen scoped to the repo with `?repo=`. The row for the open screen is drawn in `accent`. Directly under Releases, at the same indent as the screen rows, come the repo's stage sessions that are actively running and not waiting on you, labelled `#N <title>`, then your own live sessions in it; a repo with no sessions shows nothing below Releases. Each stage row has a `PhaseDot` in its phase colour, so the colour alone says which phase it is in; it pulses while the session runs. A session that needs you, sits idle or has reached a gate or "Ready to merge" leaves the list. The row for the session on screen is drawn in `selection`. If the group is collapsed, its header is drawn in `selection` instead, whether it holds the open screen or the open session.
+   Expanded, the group holds four screen rows, **Board**, **Needs you** (with the same count), **Backlog** and **Releases**, each opening that screen scoped to the repo with `?repo=`. The row for the open screen is drawn in `accent`. Directly under Releases, at the same indent as the screen rows, come the repo's live stage sessions, labelled `#N <title>`, then your own live sessions in it; a repo with no sessions shows nothing below Releases. Each stage row has a `PhaseDot` in its phase colour, so the colour alone says which phase it is in; it pulses while the session runs. A session that waits on you keeps its row, with a red pulsing `needs-you` dot; a session leaves the list only once it closes or ends. The row for the session on screen is drawn in `selection`. If the group is collapsed, its header is drawn in `selection` instead, whether it holds the open screen or the open session.
 3. **Other sessions:** your live sessions in no registered repo, tagged with their folder. Hidden when empty.
 4. **Update notice:** a bordered card with the new version, a **Release notes** link and an **Update** button. It appears only when a newer release is available, and the collapsed rail shows an icon instead. On macOS and Linux `.deb`, clicking **Update** downloads the installer, with a progress bar, then opens it; a failed download offers **Try again** and the release page. On Windows and Linux AppImage, **Update** downloads the update in place and restarts port to install it, asking first when stage sessions are running; if that fails it falls back to the installer download.
 5. **Footer:** a Settings button across the full footer width, plus one status dot for the `claude` CLI, `gh` and every integration's reads. It is amber when a read is late (more than 2× its interval) or rate-limited, red when a read is failing, more than 5× late, or the CLI is missing or signed out, and grey when anything is unread or unchecked. The dot opens a popover on hover, focus and click: one line per connection with its state and age, a line per repository read, a line per local source, and a link to Settings → Connections. Leaving closes it after 150ms, and Esc closes it.
@@ -175,7 +175,7 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 | Screen | Content |
 | --- | --- |
 | Needs you | Everything waiting on the operator, newest first, each with its action inline: plan reviews, PRs ready to merge, questions from stage sessions, needs-human escalations, blocked tickets with the decision they wait on |
-| Board | Grouped list: **Waiting on you**, **In progress**, **Blocked**, **Queued**, each grouped by phase; or a read-only kanban (List/Board toggle, `?view=`, remembered): Queued, Plan, Implement, Review, Revise, Needs you |
+| Board | Grouped list or a read-only kanban (List/Board toggle, `?view=`, remembered), both by phase: Plan, Implement, Review, Revise, Ready to merge. The list shows one bar per phase that has rows. A ticket keeps its phase from claim to merge, and its state (queued, waiting on you, blocked) shows on the row's dot and pill or the card |
 | Backlog | Open tickets not yet in a pipeline, with **Work on**: interactive plan review or auto-plan. Epics have no **Work on**; their sub-tickets do. Child epics nest inside their parent, indented, and wave numbers run on through them. The ticket count and label filter sit in the header |
 | Releases | The repository's upcoming release (the PRs merged since the last release) with the one action its phase allows (**Cut release**, **Open PR**, **Publish**), then every previous release, whose notes open in the detail pane. Its current version sits in the header |
 | Session | Conversation and composer. **Changes** opens the session's diff in the detail pane |
@@ -184,7 +184,7 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 
 Scoping epics and analytics are out of scope for the first release.
 
-**Detail pane rule.** Selecting an item in a list (a ticket, worktree, denial or release) opens it in the right-hand pane instead of navigating away. Esc closes it. Clicking the selected row again, or empty space on the page, deselects it and closes the pane; clicks on a control, inside the pane, or in a menu or dialog do not. Full-page navigation is only for screens and sessions. On the Backlog, J / K move the selection without opening the pane, since each open reads GitHub; a click or Space opens it.
+**Detail pane rule.** Selecting an item in a list (a ticket, worktree, denial or release) opens it in the right-hand pane instead of navigating away. Esc closes it. Clicking the selected row again, or empty space on the page, deselects it and closes the pane; clicks on a control, inside the pane, or in a menu or dialog do not. Its left edge is a resize handle: drag it, or focus it and use ← / → (Shift for larger steps), Home / End; double-click resets it. Full-page navigation is only for screens and sessions. On the Backlog, J / K move the selection without opening the pane, since each open reads GitHub; a click or Space opens it.
 
 **Board row anatomy, left to right:**
 - ticket number (`muted-foreground`, tabular);
@@ -200,8 +200,16 @@ Scoping epics and analytics are out of scope for the first release.
 **Board card anatomy, top to bottom** (kanban view):
 - ticket number (`muted-foreground`, mono, tabular), the muted `(PR#537)` suffix, a "No ticket" tag on an unlinked PR, then on the right 16px icons with tooltips for Auto-plan and Dispatched. The kanban never shows a repo tag, because the screen shows one repository;
 - title, clamped to two lines;
-- phase pill, held tag on a held item only (`Held · <reason>`, full reason and its unblocking action in the tooltip), blocked-on tag on a blocked ticket only, stacked-on tag on a stacked ticket only (`Stacked on #N`, linking to it; an approved stacked PR's phase pill reads `Merge #N first` instead of Ready to merge), then the one next action as a link. An ungated PR in Needs you adds an `attention` "Ungated" tag and shows **Add gate label** in the action slot;
-- a 4px left edge in the card's own phase dot colour (`needs-you` red for a card that waits on you). Each column header is a `PhaseDot`, the name and a count over a 2px rule in the column's dot colour: Queued `idle`, then plan, implement, review, revise and `needs-you`. Column bodies stay on `background`.
+- phase pill, held tag on a held item only (`Held · <reason>`, full reason and its unblocking action in the tooltip), blocked-on tag on a blocked ticket only, stacked-on tag on a stacked ticket only (`Stacked on #N`, linking to it; an approved stacked PR's phase pill reads `Merge #N first` instead of Ready to merge), an "Operator joined" tag after it when the operator has joined, then the one next action as a link;
+- a 4px left edge in the card's own phase dot colour (`needs-you` red for a card that waits on you). Each column header is a `PhaseDot`, the name and its inline count at 12px/500, over a 2px rule in the column's dot colour: plan, implement, review, revise, then `done` for Ready to merge. The five columns share the page width equally with a 9rem minimum, and the board scrolls sideways only below that. The pinned header row scrolls with them. Column bodies stay on `background`.
+
+**Board pane anatomy, top to bottom** (the detail pane for a ticket):
+- header: title, key, repo and phase pill;
+- actions row: Hold or Resume, Override stage (a menu of the stages it can move to), Refresh on a PR waiting at review, revise or merge, and at most one decision button. Hold confirms only while a session is live; Override always confirms and names the session it ends;
+- `PhaseList`: the phase dots with who and when;
+- `SessionList`: every session the ticket ran, oldest first;
+- "History of writes";
+- hold footer, only when the ticket is held or waiting: a `border-t` block with a labelled group per reason, in this order: **Blocked on** (the dependencies, the agent's answer box, the ticket's reason), **Waiting on you** (the gate, leading with the action), **Held** (the record's hold, then each tick hold), **Pipeline** (unchecked, cycle, stalled and observation notes). It never uses a `muted` surface.
 
 **Conversation:** document flow, not chat bubbles.
 - **Your messages:** `muted` blocks.
@@ -225,6 +233,7 @@ Scoping epics and analytics are out of scope for the first release.
 | Esc | Close suggestions, else stop Claude's turn when the composer is focused; otherwise close the pane or dialog |
 | J / K, then Enter | Move through Board and Backlog rows, open the selected one |
 | Space | Open the selected Backlog row in the detail pane |
+| ← / → on the pane edge | Resize the detail pane |
 
 ## 4. Component treatments
 
@@ -241,9 +250,10 @@ Scoping epics and analytics are out of scope for the first release.
 | `Screen`, `ScreenBody` | The layout every screen is built from: a 44px `ScreenHeader`, then one body variant: `list` (edge to edge, rows inset themselves), `page` (16px padding), `form` (16px padding, 512px column), `conversation` (16px padding, centred 680px column). A screen never sets its own outer padding |
 | `StatusPill` | Dot, then label, using the status roles. With a menu it shows a chevron: the repo run state is `● Running ▾` with Run, Drain and Stop, each with a one-line hint (Drain "finish in-flight", Stop "stop now") |
 | `LabelChip` | A GitHub label as a full-radius pill: 11px/500, 1px `border` outline, max 8rem and truncating. Its fill is the label's own GitHub colour, which is repository data and not a design token, so this is the one place a hex reaches a component, applied through `style` from `renderer/lib/label-color.ts`. Text is black or white, whichever contrasts more with the fill. A missing or malformed colour falls back to `muted` with `foreground-secondary` text |
-| `PhasePill`, `PhaseDot` | A `StatusPill`'s anatomy as a solid fill from the phase palette (§1); its dot is drawn in the pill's text colour. `PhaseDot` is a ring while the stage is queued and filled while it is in flight, and pulses while the stage waits on you, or, for a running pipeline session in the sidebar, in its phase colour. Unstaged items use the `idle` role. The `needs-you` palette overrides the phase colour for anything that needs the operator |
+| `PhasePill`, `PhaseDot` | A `StatusPill`'s anatomy as a solid fill from the phase palette (§1); its dot is drawn in the pill's text colour. `PhaseDot` is a ring while the stage is queued and filled while it is in flight, and pulses while the stage waits on you, or, for a running pipeline session in the sidebar, in its phase colour. The `needs-you` palette overrides the phase colour for anything that needs the operator |
 | `PhaseBar` | Five 10×4px segments with a 2px gap, for plan (including plan review), implement, review, revision, merge. Finished segments use `segment-past`, the current one the current stage's full phase dot colour, or `needs-you` when it waits on you, not-yet-reached ones `segment-future`; a merged item is every segment `done`. Tooltip names the phase |
-| `PhaseList` | Vertical version for the detail pane: an 8px dot per phase in the same colours as `PhaseBar`, with who and when ("Plan approved by you · 2h ago") and live cost and time on the current phase, and, under each phase, the sessions that ran it (agent or "Your session", when, state, cost), with a "Your sessions" group for ones no phase can claim |
+| `PhaseList` | Vertical version for the detail pane: an 8px dot per phase in the same colours as `PhaseBar`, with who and when ("Plan approved by you · 2h ago") and live cost and time on the current phase. It lists no sessions |
+| `SessionList` | The detail pane's sessions: a heading, a summary strip (run time, session count, cost; an unknown value is omitted), then one row per session in start order. Each row is a `PhasePill` type chip (Plan, Implement, Review, Revise, Your session) in the phase colour the session ran in, a `Live` badge (`working` status) while it runs, then its duration (`so far` while live), when it was last active and its cost. A "Your session" that no phase claims takes the `refresh` (idle) palette. The name is always text, never colour alone |
 | `TicketRow`, `RepoGroup`, `SessionRow`, `NeedsYouItem` | The list rows (§3) |
 | `TicketCard` | The Board kanban's card (§3): `card` surface, 1px `border`, 8px radius, 8px padding, a 4px left edge in its own phase dot. Hover is `accent`, selected is the list row's `selection` and `ring`. A kanban column header is a `PhaseDot` plus a 2px rule in the same dot colour |
 | `MeterBar` | A 56×4px `border` track holding one or more flat segments, clipped by the track's full radius. `ContextMeter` fills it with `primary-text`. The Backlog epic bar fills done with `success`, then in progress with the `review` phase dot (the palette's only yellow; `attention` is caution-only), with the counts in text, aria label and tooltip |
@@ -314,13 +324,13 @@ Scoping epics and analytics are out of scope for the first release.
 | `blocked` | Blocked |
 | `refreshBranch` / `refreshing` | Refreshing |
 
-The markers `marker` and `autoPlan` are never shown as phases; `autoPlan` appears as an "Auto-plan" tag on the row. **Paused** is not a label role. It is shown when the app reports an item as paused, using the `idle` status. **Plan auto-approving** is not a label role either. It replaces Plan review on an auto-plan ticket the swap will act on, using the `working` status, and that ticket is In progress, not Waiting on you.
+The markers `marker` and `autoPlan` are never shown as phases; `autoPlan` appears as an "Auto-plan" tag on the row. **Paused** is not a label role. It is shown when the app reports an item as paused, using the `idle` status. **Plan auto-approving** is not a label role either. It replaces Plan review on an auto-plan ticket the swap will act on, using the `working` status, and it does not wait on the operator.
 
 **Every pipeline item is identified by its ticket.** A ticket is one row, `#464 Title`, and its open pull request follows as muted `(PR#537)` text, never as a row of its own. A pull request that closes no ticket is `PR#35 Title` with a "No ticket" tag. A stage session is titled `#464 Title`, and its phase shows on the status dot.
 
 **Formats:**
 - Durations: `12m`, `1h 4m`.
-- Relative time: `2h ago`, with the exact time in a tooltip.
+- Relative time: `2h ago`, with the exact time in a tooltip. Session rows are the exception: they show relative time only, with no exact time.
 - Cost: `$0.92`.
 - Context: `42%`.
 

@@ -5,13 +5,17 @@ import type { WriteObservation } from '@/types/dispatch'
 import type { RepositoryEntry, RepoId } from '@/utils/repos'
 import type { TicketView } from '@/utils/pipeline/stages'
 
-// Renderer-safe contract for the operator actions: pause, resume, retry, stop, gate. No import here may reach a Node builtin.
+// Renderer-safe contract for the operator actions: hold, resume, override, gate, refresh. No import here may reach a Node builtin.
 import type { WriteOutcome } from '@/types/writes'
 import type { IncidentIntent } from '@/types/incidents'
 
-/** Recorded verbatim as `AuditEntry.action`; `refresh` needs no comment or operator choice, so it stays out of `OperatorDecision` below. */
-export const OPERATOR_ACTIONS = ['pause', 'resume', 'retry', 'stop', 'gate', 'refresh'] as const
+/** Recorded verbatim as `AuditEntry.action`; `refresh` needs no comment or operator choice, so it stays out of `OperatorDecision` below. Override carries a target stage, so it has its own request. */
+export const OPERATOR_ACTIONS = ['hold', 'resume', 'gate', 'refresh'] as const
 export type OperatorAction = (typeof OPERATOR_ACTIONS)[number]
+
+/** The stages an operator may move a ticket to; `merge` only sets the stage, since it has no agent. */
+export const OVERRIDE_STAGES = ['plan', 'implement', 'review', 'revise', 'merge'] as const
+export type OverrideStage = (typeof OVERRIDE_STAGES)[number]
 
 /** The actions that need a comment: unblock also takes an operator choice of route, and grant posts only the cycle-grant comment. */
 export const OPERATOR_DECISIONS = ['unblock', 'revise', 'grant'] as const
@@ -23,10 +27,10 @@ export type UnblockRoute = (typeof UNBLOCK_ROUTES)[number]
 
 /** One typed operator write; `moves.ts` says what each does to a ticket. */
 export type OperatorMove =
-  | { readonly kind: 'pause' }
+  | { readonly kind: 'hold' }
   | { readonly kind: 'resume' }
   | { readonly kind: 'retry' }
-  | { readonly kind: 'stop' }
+  | { readonly kind: 'override'; readonly to: OverrideStage }
   | { readonly kind: 'refresh' }
   | { readonly kind: 'unblock'; readonly route: UnblockRoute }
   | { readonly kind: 'revise' }
@@ -89,13 +93,38 @@ export type ActionRefusal = 'not-applicable' | 'not-owned' | 'viewer-unknown'
 
 export type ActionAvailability = { readonly available: true; readonly plan: ActionPlan } | { readonly available: false; readonly reason: ActionRefusal }
 
-/** `'item:action'`'s response. Every `ok: false` arm is a refusal reached before `applyLabels` is called; `moved` is a stale renderer view, not the write-time race `precondition-failed` covers. */
-export type ItemActionResult =
-  | { readonly ok: true; readonly outcome: WriteOutcome }
+/** The refusals every operator write reaches before it touches a session or the record; `moved` is a stale renderer view, not the write-time race `precondition-failed` covers. */
+export type ItemActionRefusal =
   | { readonly ok: false; readonly reason: 'moved'; readonly expected: string; readonly observed: string }
   | { readonly ok: false; readonly reason: 'not-owned'; readonly owners: readonly string[] }
   | { readonly ok: false; readonly reason: 'viewer-unknown' }
   | { readonly ok: false; readonly reason: 'repo-unavailable' }
+
+/** `'item:action'`'s response. `ended` is true when a live session was closed before the write. */
+export type ItemActionResult = { readonly ok: true; readonly outcome: WriteOutcome; readonly ended: boolean } | ItemActionRefusal
+
+/** Which stages an override may move a ticket to, in `OVERRIDE_STAGES` order. */
+export type OverrideAvailability =
+  | { readonly available: true; readonly targets: readonly OverrideStage[]; readonly addAssignees: readonly string[] }
+  | { readonly available: false; readonly reason: ActionRefusal }
+
+export interface ItemOverrideRequest {
+  readonly repoId: RepoId
+  readonly kind: 'issue' | 'pull-request'
+  readonly number: number
+  readonly to: OverrideStage
+  readonly expected: TicketView | null
+}
+
+/** `startsNow`: the target has an agent and this app's dispatcher will run it on the next pass, rather than leaving it queued behind a gate. */
+export type ItemOverrideResult = { readonly ok: true; readonly outcome: WriteOutcome; readonly ended: boolean; readonly startsNow: boolean } | ItemActionRefusal
+
+export interface ApplyItemOverrideParams {
+  readonly request: ItemOverrideRequest
+  readonly snapshot: BoardSnapshot
+  readonly entry: ReadyEntry
+  readonly auditDir: string
+}
 
 /** `cycle-cap`: revise would only escalate straight back. `rebase-decisions`: an escalation whose decision blocks port can't parse. `agent-live`: a stage session is still waiting on this blocked issue, so the answer belongs in that session. */
 export type DecisionRefusal = ActionRefusal | 'cycle-cap' | 'rebase-decisions' | 'agent-live'

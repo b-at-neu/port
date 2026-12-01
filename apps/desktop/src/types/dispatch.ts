@@ -208,7 +208,7 @@ export interface Dispatcher {
   /** Stops new launches — called before `closeAll()` on quit. */
   shutdown(): void
   /** Records a stage launcher's hand-back classification against its matching record, by session key, and plans the label move it implies. A no-op if the key is not tracked. */
-  recordOutcome(repoId: RepoId, sessionKey: SessionKey, outcome: StageOutcome, plan: StagePlanFile | null): void
+  recordOutcome(repoId: RepoId, sessionKey: SessionKey, outcome: StageOutcome, plan: StagePlanFile | null, pushedHead?: string | null): void
   /** A blocked stage session's next turn began — the app clears the block. A no-op if the key is not tracked. */
   recordResumedTurn(repoId: RepoId, sessionKey: SessionKey): void
   /** `true` unless this app currently owns `repoId` — an unread repository (`'none'`) holds, the fail direction for `SESSION REQUIRED`. */
@@ -276,7 +276,7 @@ export interface StageLaunchRequest {
 }
 
 /** Every `TickObservation` kind this module writes — excludes the one report-only kind, `refresh-deferred`. */
-export type WriteObservation = Exclude<TickObservation, { readonly kind: 'refresh-deferred' | 'adopt' | 'rerun-checks' | 'stack-base' }>
+export type WriteObservation = Exclude<TickObservation, { readonly kind: 'refresh-deferred' | 'adopt' | 'rerun-checks' | 'stack-base' | 'stack-link' }>
 
 export type TakeOwnershipResult = OwnershipWriteResult | { readonly ok: false; readonly kind: 'refused'; readonly verdict: Extract<OwnershipRead, { kind: 'unreadable' }>; readonly path: string }
 

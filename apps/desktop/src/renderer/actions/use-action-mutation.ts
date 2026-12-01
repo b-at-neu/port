@@ -8,10 +8,14 @@ import { ConfirmDialog } from '@/renderer/components/confirm-dialog'
 import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
 
 interface ActionMutationOptions<N extends MutationName> {
-  readonly confirm?: (input: ActionInput<N>) => ConfirmSpec
+  readonly confirm?: (input: ActionInput<N>) => ConfirmSpec | null
   readonly toast?: ActionToastSpec<N>
   readonly invalidates?: readonly QueryName[]
   readonly onResult?: (output: ActionOutput<N>, input: ActionInput<N>) => void
+  /** Fires when the write actually begins, after any confirm. */
+  readonly onStart?: (input: ActionInput<N>) => void
+  /** Fires when the write ends, including as `'unreachable'`. */
+  readonly onSettled?: (output: ActionOutput<N> | 'unreachable', input: ActionInput<N>) => void
 }
 
 interface Requested<N extends MutationName> {
@@ -20,7 +24,7 @@ interface Requested<N extends MutationName> {
   readonly open: boolean
 }
 
-/** Every write button's one path. The caller renders `confirmDialog` once; request and perform are event-handler calls only. */
+/** Every write button's one path. The caller renders `confirmDialog` once; request and perform are event-handler calls only. A `confirm` that returns `null` runs without asking. */
 export function useActionMutation<N extends MutationName>(name: N, options: ActionMutationOptions<N> = {}) {
   const client = useQueryClient()
   const [requested, setRequested] = useState<Requested<N> | null>(null)
@@ -29,14 +33,17 @@ export function useActionMutation<N extends MutationName>(name: N, options: Acti
   })
 
   async function run(input: ActionInput<N>): Promise<ActionOutput<N> | 'unreachable'> {
+    options.onStart?.(input)
     const result = await mutation.mutateAsync(input)
     if (result !== 'unreachable') options.onResult?.(result, input)
+    options.onSettled?.(result, input)
     return result
   }
 
   function request(input: ActionInput<N>): void {
-    if (options.confirm === undefined) void run(input)
-    else setRequested({ input, spec: options.confirm(input), open: true })
+    const spec = options.confirm?.(input) ?? null
+    if (spec === null) void run(input)
+    else setRequested({ input, spec, open: true })
   }
 
   function close(): void {

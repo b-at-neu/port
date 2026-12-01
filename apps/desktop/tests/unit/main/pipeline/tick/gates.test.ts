@@ -53,8 +53,8 @@ interface RefreshWinsCase {
 interface RefreshDecisionCase {
   readonly function: 'refreshDecision'
   readonly name: string
-  readonly input: readonly [{ readonly sha: string; readonly count: number } | null, string]
-  readonly expected: { readonly action: string; readonly reason?: string; readonly count: number }
+  readonly input: readonly [{ readonly sha: string; readonly count: number; readonly landed?: { readonly head: string; readonly atMs: number } } | null, string, number?]
+  readonly expected: { readonly action: string; readonly reason?: string; readonly count?: number }
 }
 
 interface CapRefreshesCase {
@@ -130,8 +130,8 @@ describe('gates — shared case table', () => {
         return
       }
       if (row.function === 'refreshDecision') {
-        const [memoEntry, currentSha] = row.input
-        expect(refreshDecision(memoEntry ?? undefined, currentSha)).toEqual(row.expected)
+        const [memoEntry, currentSha, nowMs] = row.input
+        expect(refreshDecision(memoEntry ?? undefined, currentSha, nowMs)).toEqual(row.expected)
         return
       }
       if (row.function === 'capRefreshes') {

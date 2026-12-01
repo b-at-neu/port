@@ -36,6 +36,7 @@ export function backlogRow(number: number, overrides: Partial<BacklogRowView> = 
     blocking: NO_LINKS,
     parent: NO_PARENT,
     children: NO_CHILDREN,
+    stackOn: null,
     ...overrides,
   }
 }

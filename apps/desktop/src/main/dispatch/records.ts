@@ -6,7 +6,7 @@ import type { EndedStage, TickActionable } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import { descriptionOf } from '@/utils/tickets/key'
 
-/** The cockpit's own tick floor — a slow label swap must never look like "nothing sent yet" and double-dispatch the same candidate within one tick's worth of time. */
+/** The retry spacing after a failed launch, so a persistent failure does not relaunch on every pass. */
 export const REDISPATCH_FLOOR_MS = 270_000
 
 /** How long an ended session whose hand-back has not been classified still counts as live. Bounds a launcher that never reports an outcome. */
@@ -84,19 +84,34 @@ export function boundRecords(records: readonly StageRecord[], limit: number): re
 
 interface SelectDispatchesParams {
   readonly dispatchable: readonly TickActionable[]
-  /** This repository's own bounded recent list, every state — the floor applies to all three. */
+  /** This repository's own bounded recent list, every state. */
   readonly recent: readonly StageRecord[]
+  /** Numbers whose hand-back label write is still pending. */
+  readonly pendingNumbers: ReadonlySet<number>
   readonly now: Date
 }
 
-/** Drops any candidate already launched within `REDISPATCH_FLOOR_MS`. Everything else passes through in the candidates' own order. */
+/** An ended record with no outcome yet, still inside `SETTLE_GRACE_MS` of its end. */
+function classifying(record: StageRecord, now: Date): boolean {
+  const endedAt = record.endedAt === null ? Number.NaN : Date.parse(record.endedAt)
+  return record.state === 'ended' && record.outcome === null && !Number.isNaN(endedAt) && now.getTime() - endedAt < SETTLE_GRACE_MS
+}
+
+/** Whether a run's effects are still landing: it is started, its hand-back is being classified or written, or it failed within the retry spacing. */
+function unsettled(record: StageRecord, pendingNumbers: ReadonlySet<number>, now: Date): boolean {
+  if (record.state === 'started') return true
+  if (record.state === 'failed') return now.getTime() - Date.parse(record.at) < REDISPATCH_FLOOR_MS
+  return classifying(record, now) || pendingNumbers.has(record.number)
+}
+
+/** Drops any candidate whose newest run for the same agent and number is unsettled. Everything else passes through in the candidates' own order. */
 export function selectDispatches(params: SelectDispatchesParams): readonly TickActionable[] {
-  const { dispatchable, recent, now } = params
+  const { dispatchable, recent, pendingNumbers, now } = params
   return dispatchable.filter((candidate) => {
     const matches = recent.filter((r) => r.agent === candidate.agent && r.number === candidate.number)
     if (matches.length === 0) return true
     const newest = matches.reduce((a, b) => (Date.parse(a.at) > Date.parse(b.at) ? a : b))
-    return now.getTime() - Date.parse(newest.at) >= REDISPATCH_FLOOR_MS
+    return !unsettled(newest, pendingNumbers, now)
   })
 }
 
@@ -104,9 +119,7 @@ export function selectDispatches(params: SelectDispatchesParams): readonly TickA
 export function settlingDescriptions(prefix: string, records: readonly StageRecord[], pendingNumbers: ReadonlySet<number>, now: Date): readonly string[] {
   const out: string[] = []
   for (const record of records) {
-    const endedAt = record.endedAt === null ? Number.NaN : Date.parse(record.endedAt)
-    const classifying = record.state === 'ended' && record.outcome === null && !Number.isNaN(endedAt) && now.getTime() - endedAt < SETTLE_GRACE_MS
-    if (classifying || (record.state !== 'failed' && pendingNumbers.has(record.number))) out.push(descriptionOf(prefix, record.agent, record.number))
+    if (classifying(record, now) || (record.state !== 'failed' && pendingNumbers.has(record.number))) out.push(descriptionOf(prefix, record.agent, record.number))
   }
   return out
 }

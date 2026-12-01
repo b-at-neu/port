@@ -12,6 +12,7 @@ export interface SessionIndexEntry {
   readonly stage: StageTag | null
   readonly startedAt: string
   readonly endedAt: string | null
+  readonly lastActiveAt: string | null
   readonly costUsd: number | null
   readonly operatorJoinedAt: string | null
 }

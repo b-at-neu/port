@@ -10,7 +10,6 @@ import {
   needsYouKindOf,
   phaseOf,
   phaseSegmentsOf,
-  sectionOf,
   stageGroupOf,
   stageNameOf,
   stageRowOf,
@@ -26,34 +25,33 @@ const running = (stage: Stage) => view(stage, { kind: 'running' })
 const waiting = (stage: Stage, gate: (typeof gateSchema.options)[number]) => view(stage, { kind: 'waiting-on-you', gate })
 const blocked = (stage: Stage) => view(stage, { kind: 'blocked' })
 const MERGED = view('merge', { kind: 'done' })
-const CALM = { autoApproving: false, blocked: false }
 
 describe('stageRowOf', () => {
   it.each([
-    [queued('plan'), 'Queued', 'plan', 'queued', null, 'plan'],
-    [queued('plan', 'changes-requested'), 'Replanning', 'plan', 'plan', null, 'plan'],
-    [running('plan'), 'Planning', 'plan', 'plan', null, 'plan'],
-    [waiting('plan', 'plan-approval'), 'Plan review', 'plan', 'plan', 'plan-review', 'plan'],
-    [queued('implement'), 'Plan approved', 'implement', 'implement', null, 'implement'],
-    [running('implement'), 'Implementing', 'implement', 'implement', null, 'implement'],
-    [queued('review'), 'Waiting for review', 'review', 'review', null, 'review'],
-    [queued('revise', 'changes-requested'), 'Needs revision', 'revision', 'revise', null, 'revise'],
-    [running('revise'), 'Revising', 'revision', 'revise', null, 'revise'],
-    [queued('refresh'), 'Refreshing', 'revision', 'revise', null, 'refresh'],
-    [running('refresh'), 'Refreshing', 'revision', 'revise', null, 'refresh'],
-    [waiting('merge', 'merge'), 'Ready to merge', 'merge', 'needs-you', 'ready-to-merge', 'done'],
-    [waiting('implement', 'escalation'), 'Needs you', 'implement', 'implement', 'needs-human', 'needs-you'],
-    [waiting('review', 'escalation'), 'Needs you', 'review', 'review', 'needs-human', 'needs-you'],
-    [waiting('review', 'question'), 'Needs you', 'review', 'review', null, 'needs-you'],
-    [blocked('implement'), 'Blocked', 'implement', 'queued', 'blocked', 'needs-you'],
-    [blocked('review'), 'Blocked', 'review', 'queued', 'blocked', 'needs-you'],
-    [MERGED, 'Merged', 'merge', 'needs-you', null, 'done'],
-  ] as const)('%#: %s', (v, name, phase, column, needsYou, palette) => {
-    expect(stageRowOf(v)).toMatchObject({ name, phase, column, needsYou, palette })
+    [queued('plan'), 'Queued', 'plan', null, 'plan'],
+    [queued('plan', 'changes-requested'), 'Replanning', 'plan', null, 'plan'],
+    [running('plan'), 'Planning', 'plan', null, 'plan'],
+    [waiting('plan', 'plan-approval'), 'Plan review', 'plan', 'plan-review', 'plan'],
+    [queued('implement'), 'Plan approved', 'implement', null, 'implement'],
+    [running('implement'), 'Implementing', 'implement', null, 'implement'],
+    [queued('review'), 'Waiting for review', 'review', null, 'review'],
+    [queued('revise', 'changes-requested'), 'Needs revision', 'revision', null, 'revise'],
+    [running('revise'), 'Revising', 'revision', null, 'revise'],
+    [queued('refresh'), 'Refreshing', 'revision', null, 'refresh'],
+    [running('refresh'), 'Refreshing', 'revision', null, 'refresh'],
+    [waiting('merge', 'merge'), 'Ready to merge', 'merge', 'ready-to-merge', 'done'],
+    [waiting('implement', 'escalation'), 'Needs you', 'implement', 'needs-human', 'needs-you'],
+    [waiting('review', 'escalation'), 'Needs you', 'review', 'needs-human', 'needs-you'],
+    [waiting('review', 'question'), 'Needs you', 'review', null, 'needs-you'],
+    [blocked('implement'), 'Blocked', 'implement', 'blocked', 'needs-you'],
+    [blocked('review'), 'Blocked', 'review', 'blocked', 'needs-you'],
+    [MERGED, 'Merged', 'merge', null, 'done'],
+  ] as const)('%#: %s', (v, name, phase, needsYou, palette) => {
+    expect(stageRowOf(v)).toMatchObject({ name, phase, needsYou, palette })
   })
 
-  it('an absent view is unstaged: no phase, the queued column, no palette', () => {
-    expect(stageRowOf(null)).toMatchObject({ name: 'Unstaged', phase: null, column: 'queued', needsYou: null, palette: null })
+  it('an absent view is unstaged: no phase, no palette', () => {
+    expect(stageRowOf(null)).toMatchObject({ name: 'Unstaged', phase: null, needsYou: null, palette: null })
   })
 
   it('held copies the queued cell for every stage', () => {
@@ -75,28 +73,19 @@ describe('stageRowOf', () => {
 })
 
 describe('columnOf', () => {
-  it.each([
-    ['waits on you', waiting('plan', 'plan-approval'), CALM, 'needs-you'],
-    ['auto-approving plan review stays in Plan', waiting('plan', 'plan-approval'), { autoApproving: true, blocked: false }, 'plan'],
-    ['a blocked row goes to Queued', running('implement'), { autoApproving: false, blocked: true }, 'queued'],
-    ['waiting beats blocked', waiting('review', 'escalation'), { autoApproving: false, blocked: true }, 'needs-you'],
-    ['refresh is revise work', queued('refresh'), CALM, 'revise'],
-    ['merge work is the operator’s', queued('merge'), CALM, 'needs-you'],
-    ['unstaged', null, CALM, 'queued'],
-  ] as const)('%s', (_name, v, context, column) => {
-    expect(columnOf(v, context)).toBe(column)
-  })
-})
+  const EXPECTED: Readonly<Record<Stage, string>> = { plan: 'plan', implement: 'implement', review: 'review', revise: 'revise', refresh: 'revise', merge: 'merge' }
 
-describe('sectionOf', () => {
-  it.each([
-    [waiting('merge', 'merge'), { ...CALM, working: false }, 'waiting-on-you'],
-    [running('implement'), { autoApproving: false, blocked: true, working: true }, 'blocked'],
-    [waiting('plan', 'plan-approval'), { autoApproving: true, blocked: false, working: false }, 'in-progress'],
-    [running('implement'), { ...CALM, working: true }, 'in-progress'],
-    [queued('review'), { ...CALM, working: false }, 'queued'],
-  ] as const)('%#', (v, context, section) => {
-    expect(sectionOf(v, context)).toBe(section)
+  it('puts every stage, in every status, queue reason and gate, in its stage column', () => {
+    for (const stage of STAGES) {
+      const views: TicketView[] = [running(stage), blocked(stage), view(stage, { kind: 'held' }), view(stage, { kind: 'done' })]
+      for (const reason of queueReasonSchema.options) views.push(queued(stage, reason))
+      for (const gate of gateSchema.options) views.push(waiting(stage, gate))
+      for (const v of views) expect(columnOf(v)).toBe(EXPECTED[stage])
+    }
+  })
+
+  it('a merged ticket is in merge', () => {
+    expect(columnOf(MERGED)).toBe('merge')
   })
 })
 
@@ -115,7 +104,7 @@ describe('waitsOnYou and needsYouKindOf', () => {
     expect(needsYouKindOf(running('plan'), false)).toBeNull()
   })
 
-  it('every view agrees: a waiting ticket sits in Needs you and every staged view has a phase', () => {
+  it('every view agrees: every view of a stage shares one column and every staged view has a phase', () => {
     const views: TicketView[] = []
     for (const stage of STAGES) {
       for (const reason of queueReasonSchema.options) views.push(queued(stage, reason))
@@ -124,7 +113,7 @@ describe('waitsOnYou and needsYouKindOf', () => {
     }
     for (const v of views) {
       expect(phaseOf(v)).not.toBeNull()
-      if (v.status.kind === 'waiting-on-you') expect(columnOf(v, CALM)).toBe('needs-you')
+      expect(columnOf(v)).toBe(columnOf(view(v.stage, { kind: 'running' })))
       expect(stageNameOf(v)).toBe(stageRowOf(v).name)
     }
   })

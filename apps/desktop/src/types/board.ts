@@ -1,7 +1,7 @@
 // Pure types and constants for the board projection. No import here may reach a Node builtin or `src/main/`, so this file compiles under `typecheck:web`.
 import type { RepoId } from '@/utils/repos'
 import type { ItemStatus, PipelineState, ReconciledItem, RepositoryState } from '@/types/state'
-import type { ActionAvailability, DecisionAvailability, ItemActionResult, OperatorAction, OperatorDecision } from '@/types/actions'
+import type { ActionAvailability, DecisionAvailability, ItemActionResult, OperatorAction, OperatorDecision, OverrideAvailability } from '@/types/actions'
 import type { StageAgent, TickClaim, TickHeld, TickLabelRepair, TickReport } from '@/types/tick'
 import type { BudgetNote, DispatchOwner, DispatchRecord, RepoDispatchStatus, RunStatesSnapshot } from '@/types/dispatch'
 import type { SessionKey } from '@/types/hosting'
@@ -10,6 +10,7 @@ import type { StageDenial, InterruptedStage } from '@/types/stage'
 import type { Ticket, TicketRef } from '@/types/ticket'
 import type { PhaseTone } from '@/types/components'
 import type { BlockerRead, ClaimBlocker, PipelineItemKind } from '@/types/github'
+import type { TicketView } from '@/utils/pipeline/stages'
 
 /** The four sources the watcher polls independently; `itemStates` is a dependent re-check fired internally, never independently schedulable. */
 export const SOURCE_KINDS = ['github', 'sessions', 'worktrees', 'denials'] as const
@@ -136,11 +137,13 @@ export interface BoardItemRow {
   /** The ticket's status source — the pull request once it carries a stage label, else the issue. Every action and decision acts on this item; every display reads `ticket`. */
   readonly item: ReconciledItem
   readonly ticket: Ticket
+  readonly view: TicketView
   readonly displayStatus: DisplayStatus
   /** `null` when no live stage session matches this item's repository, kind and number. */
   readonly liveStage: LiveStage | null
   /** `actionsFor`'s own result for this item, so the row renders from one already-computed value, never a second derivation client-side. */
   readonly actions: Readonly<Record<OperatorAction, ActionAvailability>>
+  readonly override: OverrideAvailability
   /** `decisionsFor`'s own result for this item, same rule as `actions` above. */
   readonly decisions: Readonly<Record<OperatorDecision, DecisionAvailability>>
   /** This item's repository's own `RepositoryState.viewer`, copied onto the row so `phase-history.ts`'s "you" resolution never needs a second repository lookup. */
@@ -203,25 +206,18 @@ export interface BoardProjection {
   readonly notReady: readonly Extract<RepositoryState, { readonly ok: false }>[]
   readonly repositorySummaries: readonly BoardRepositorySummary[]
   readonly totalItems: number
-  /** Every row whose `gate` action is available, from a repository with the `approvalGate` module on. Never populated when the module is off. */
-  readonly ungated: readonly BoardItemRow[]
   readonly emittedAt: string
   /** A compact string over every rendered field, deliberately excluding `emittedAt`, so a poll that changed nothing never triggers a rebuild. */
   readonly signature: string
 }
 
-export type BoardColumnKey = 'queued' | 'plan' | 'implement' | 'review' | 'revise' | 'needs-you'
-
-/** The four section buckets the Board list splits rows into. */
-export type BoardSectionKey = 'waiting-on-you' | 'in-progress' | 'blocked' | 'queued'
+export type BoardColumnKey = 'plan' | 'implement' | 'review' | 'revise' | 'merge'
 
 /** The row-level kinds a ticket's own stage can put in Needs you. */
 export type RowNeedsYouKind = 'plan-review' | 'ready-to-merge' | 'needs-human' | 'blocked'
 
 export interface BoardColumnCard {
   readonly row: BoardItemRow
-  /** Carries a pipeline label but not the marker, so the merge gate is inactive. */
-  readonly ungated: boolean
 }
 
 export interface BoardColumn {
@@ -309,17 +305,19 @@ export interface StageLinkTarget {
 export interface TicketSessionLink {
   readonly key: string
   readonly who: { readonly kind: 'stage'; readonly agent: StageAgent } | { readonly kind: 'you' }
+  /** The phase the session ran in; null for a manual session no phase claims. */
+  readonly phase: PhaseKey | null
   readonly state: 'live' | 'ended' | 'started' | 'seen'
   readonly at: string
   readonly endedAt: string | null
+  readonly lastActiveAt: string | null
   readonly costUsd: number | null
   readonly operatorJoined: boolean
   readonly title: string | null
   readonly open: { readonly kind: 'session'; readonly sessionKey: SessionKey } | { readonly kind: 'transcript'; readonly sessionId: string; readonly agentId: string | null }
 }
 
-/** `unplaced` holds the manual sessions no phase can claim. */
+/** Every session the ticket ran, in start order. */
 export interface TicketSessions {
-  readonly byPhase: Partial<Record<PhaseKey, readonly TicketSessionLink[]>>
-  readonly unplaced: readonly TicketSessionLink[]
+  readonly links: readonly TicketSessionLink[]
 }

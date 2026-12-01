@@ -12,6 +12,16 @@ export type StackDecision =
 
 const NONE: StackDecision = { kind: 'none' }
 
+/** A pull request GitHub already chains onto its open base pull request, and that pair is not yet linked into a stack. */
+export function stackLinkOf(item: ReconciledItem, items: readonly ReconciledItem[], linked: number | undefined): { readonly base: number; readonly bottomBase: string } | null {
+  if (item.kind !== 'pull-request' || !actsOn(item) || item.ticket.stackedOn === null || item.baseRefName === null) return null
+  const stackedOn = item.ticket.stackedOn
+  const base = items.find((i) => i.kind === 'pull-request' && i.ticket?.ticket === stackedOn && i.state === 'OPEN')
+  if (base?.headRefName == null || base.baseRefName === null) return null
+  if (item.baseRefName !== base.headRefName || linked === base.number) return null
+  return { base: base.number, bottomBase: base.baseRefName }
+}
+
 export function stackRefreshOf(item: ReconciledItem): StackDecision {
   if (item.kind !== 'pull-request' || item.headRefOid === null || !actsOn(item)) return NONE
   const { ticket, stackBase } = item

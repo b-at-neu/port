@@ -1,15 +1,13 @@
 // Pure: the tone a pipeline item's pill and dot paint, and the rows of the detail pane's phase list.
 import type { PhaseTone } from '@/types/components'
-import type { PhaseKey, PhaseSegment } from '@/types/board'
+import type { PhaseKey, PhaseSegment, TicketSessionLink } from '@/types/board'
 import { PHASE_TABLE, phaseSegmentsOf, stageNameOf, stageRowOf } from '@/utils/pipeline/stages'
 import type { TicketView } from '@/utils/pipeline/stages'
 
 export const NEEDS_YOU_TONE: PhaseTone = { palette: 'needs-you', fill: 'active', pulse: true }
 
-const UNSTAGED_TONE: PhaseTone = { palette: 'unstaged', fill: 'active', pulse: false }
-
 interface PhaseToneInput {
-  readonly view: TicketView | null
+  readonly view: TicketView
   /** Work is running on the item right now. */
   readonly active: boolean
   /** The stage itself is one the operator must act on (a gate), so the dot pulses in its own colour. */
@@ -21,9 +19,13 @@ interface PhaseToneInput {
 export function phaseTone({ view, active, waitingOnYou, operatorNeeded }: PhaseToneInput): PhaseTone {
   if (operatorNeeded) return NEEDS_YOU_TONE
   const { palette } = stageRowOf(view)
-  if (palette === null) return UNSTAGED_TONE
-  const queued = view?.status.kind === 'queued' && !active
+  const queued = view.status.kind === 'queued' && !active
   return { palette, fill: queued ? 'queued' : 'active', pulse: waitingOnYou }
+}
+
+/** A session's type chip paints the phase it ran in; one no phase claims takes the neutral idle palette. */
+export function sessionTone(link: Pick<TicketSessionLink, 'phase'>): PhaseTone {
+  return { palette: link.phase === null ? 'refresh' : PHASE_TABLE[link.phase].palette, fill: 'active', pulse: false }
 }
 
 export interface PhaseListRow {

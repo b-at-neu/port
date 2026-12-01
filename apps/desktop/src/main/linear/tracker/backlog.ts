@@ -77,6 +77,7 @@ export async function listBacklog(ctx: LinearReadContext, subject: LinearSetupSu
       blocking: blockingOf(node),
       parent: parentOf(node),
       children: children.get(node.id) ?? EMPTY_CHILDREN,
+      stackOn: null,
     }),
   )
   return { ok: true, items, scanned: nodes.length, total: pageInfo.hasNextPage ? nodes.length + 1 : nodes.length, viewer, fetchedAt }

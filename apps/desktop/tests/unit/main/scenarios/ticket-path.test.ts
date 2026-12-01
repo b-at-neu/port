@@ -51,7 +51,7 @@ describe('a ticket moving from plan to merge', () => {
     const running = ticketAt('implement', { kind: 'running', runId: 'run-1' }, { ticket: 52 })
     expect(tickOver(issueItem(running)).actionable).toEqual([])
 
-    const paused = advance(ticketAt('implement', queuedAt(), { ticket: 52 }), { kind: 'pause' })
+    const paused = advance(ticketAt('implement', queuedAt(), { ticket: 52 }), { kind: 'hold' })
     const report = tickOver(issueItem(paused))
     expect(report.actionable).toEqual([])
     expect(paused.status).toMatchObject({ kind: 'held', on: 'paused' })

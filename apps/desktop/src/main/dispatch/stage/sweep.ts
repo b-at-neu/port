@@ -47,6 +47,7 @@ function restartFailure(result: Exclude<StageRestartResult, { readonly kind: 'ok
 export function createInterruptedSweeper(ctx: SweepContext): InterruptedSweeper {
   let chain: Promise<void> = Promise.resolve()
   const runs = ctx.stores.runs
+  const orphanSince = new Map<string, number>()
   const liveWorktreePaths = (): readonly string[] => ctx.live.hostedStore.list().flatMap((snapshot) => (snapshot.phase !== 'ended' && snapshot.workspace.worktree !== null ? [snapshot.workspace.worktree.path] : []))
 
   // The entry may have been resumed while this pass awaited GitHub; a running session's worktree must never go.
@@ -108,12 +109,18 @@ export function createInterruptedSweeper(ctx: SweepContext): InterruptedSweeper 
     return changed
   }
 
-  /** An open run no live session holds died without a hand-back; marking it makes it clearable and resumable. */
+  /** An open run no live session holds for the whole grace window died without a hand-back; marking it makes it clearable and resumable. Inside the window a hand-back may still land. */
   async function markOrphans(): Promise<boolean> {
     const open = runs.running()
-    const ids = orphanedRunning(open, liveWorktreePaths(), (a, b) => pathOps.samePath(a, b))
-    for (const entry of open.filter((e) => ids.includes(e.id))) await runs.interrupt(entry.repoId, entry.id, { reason: 'crash', detail: 'the session ended without a hand-back', resetsAt: null, costUsd: null, outcome: null })
-    return ids.length > 0
+    const now = ctx.clock.now().getTime()
+    const { orphaned, due } = orphanedRunning(open, liveWorktreePaths(), (a, b) => pathOps.samePath(a, b), orphanSince, now)
+    for (const id of orphanSince.keys()) if (!orphaned.includes(id)) orphanSince.delete(id)
+    for (const id of orphaned) if (!orphanSince.has(id)) orphanSince.set(id, now)
+    for (const entry of open.filter((e) => due.includes(e.id))) {
+      await runs.interrupt(entry.repoId, entry.id, { reason: 'crash', detail: 'the session ended without a hand-back', resetsAt: null, costUsd: null, outcome: null })
+      orphanSince.delete(entry.id)
+    }
+    return due.length > 0
   }
 
   /** Restarts a network entry that used up its retries. Local work GitHub cannot see is a real decision, so a dirty worktree becomes an error entry. */

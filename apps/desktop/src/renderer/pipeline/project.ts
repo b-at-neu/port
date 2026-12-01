@@ -1,7 +1,7 @@
 // The pure board projection — everything the screen decides lives here, testable under `environment: 'node'` with no jsdom dependency.
 import { isRunningSession, isTurnActive } from '@/utils/stage/live'
 import { inspectDenials } from '@/renderer/pipeline/denials/inspect'
-import { actionsFor } from '@/utils/actions/plan'
+import { actionsFor, overrideFor } from '@/utils/actions/plan'
 import { decisionsFor } from '@/utils/actions/decide'
 import type { RepoId } from '@/utils/repos'
 import { ticketAssignedTo, ticketIndex } from '@/utils/tickets/ticket'
@@ -137,8 +137,11 @@ export function projectBoard(params: ProjectBoardParams): BoardProjection {
       const item = ticket.primary
       const members = [ticket.issue, ticket.pullRequest].filter((member): member is ReconciledItem => member !== null)
       const view = ticketViewOfItem(item)
-      const actions = actionsFor({ view, item, viewer: repo.viewer, approvalGate: repo.approvalGate })
+      if (view === null) continue
       const found = newestLive(members.map((member) => liveStages.get(liveStageKey(repo.repoId, member.kind, member.number))))
+      if (!members.some((member) => member.marked) && found === undefined) continue
+      const actions = actionsFor({ view, item, viewer: repo.viewer, approvalGate: repo.approvalGate })
+      const override = overrideFor({ view, item, viewer: repo.viewer })
       const liveStage: LiveStage | null = found === undefined ? null : { agent: found.agent, sessionKey: found.sessionKey }
       const decisions = decisionsFor({ view, item, viewer: repo.viewer, reviewCycleCap: repo.reviewCycleCap, liveStage: liveStage !== null })
       let ds: DisplayStatus
@@ -146,14 +149,13 @@ export function projectBoard(params: ProjectBoardParams): BoardProjection {
       else if (found !== undefined && (item.status === 'stalled' || (found.working && item.status === 'waiting'))) ds = { status: 'in-flight', staleGithub: false, githubAgeMs: null }
       else ds = displayStatus(item, health, repo.freshness, now)
       const autoApproving = autoApprovingKeys.has(`${repo.repoId}:${String(item.number)}`)
-      const blockedOn = blockedOnOf({ ticket, blocked: view?.status.kind === 'blocked', sessions, repoId: repo.repoId })
+      const blockedOn = blockedOnOf({ ticket, blocked: view.status.kind === 'blocked', sessions, repoId: repo.repoId })
       const stackedOn = item.ticket?.stackedOn ?? null
       const stack = stackOf({ record: item.ticket, view, base: stackedOn === null ? undefined : index.byNumber.get(stackedOn), prefix: repo.ticketPrefix })
-      rows.push({ item, ticket, displayStatus: ds, liveStage, actions, decisions, viewer: repo.viewer, autoApproving, blockedOn, stack, held: rowHeldOf(reportByRepo.get(repo.repoId), ownerByRepo.get(repo.repoId), item) })
+      rows.push({ item, ticket, view, displayStatus: ds, liveStage, actions, override, decisions, viewer: repo.viewer, autoApproving, blockedOn, stack, held: rowHeldOf(reportByRepo.get(repo.repoId), ownerByRepo.get(repo.repoId), item) })
     }
   }
   rows.sort((a, b) => compareRows(a, b, displayNameOf))
-  const ungated = rows.filter((row) => row.actions.gate.available)
 
   const repositorySummaries: BoardRepositorySummary[] = readyRepos.map((repo) => {
     const repoRows = rows.filter((row) => row.item.repoId === repo.repoId)
@@ -168,7 +170,7 @@ export function projectBoard(params: ProjectBoardParams): BoardProjection {
     }
   })
 
-  const base = { rows, notReady, repositorySummaries, totalItems: rows.length, ungated }
+  const base = { rows, notReady, repositorySummaries, totalItems: rows.length }
   return { ...base, emittedAt: snapshot.emittedAt, signature: JSON.stringify(base) }
 }
 
@@ -179,6 +181,5 @@ export function boardSignature(projection: BoardProjection): string {
     notReady: projection.notReady,
     repositorySummaries: projection.repositorySummaries,
     totalItems: projection.totalItems,
-    ungated: projection.ungated,
   })
 }

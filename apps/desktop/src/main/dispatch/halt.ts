@@ -54,22 +54,20 @@ export async function haltDispatch(ctx: HaltContext, params: HaltDispatchParams)
         continue
       }
 
-      const availability = actionsFor({ view, item, viewer: repoState.viewer, approvalGate: repoState.approvalGate }).stop
+      const availability = actionsFor({ view, item, viewer: repoState.viewer, approvalGate: repoState.approvalGate }).hold
       if (!availability.available) {
         if (availability.reason === 'not-owned') {
           items.push({ kind: 'skipped', number: item.number, itemKind: item.kind, repoId: repoState.repoId, reason: 'not-owned', owner: item.assignees[0] ?? null })
         } else if (availability.reason === 'viewer-unknown') {
           items.push({ kind: 'skipped', number: item.number, itemKind: item.kind, repoId: repoState.repoId, reason: 'viewer-unknown', owner: null })
         }
-        // 'not-applicable' is never reachable here since 'in-flight' already guarantees stopPlan applies.
+        // 'not-applicable' is never reachable here since a running ticket always offers hold.
         continue
       }
 
-      // This app's own per-item stop, before the label write, so the session is asked to stop first.
-      const stoppedTask = await ctx.live.dispatcher.stopFor(repoState.repoId, item.number)
-
+      // The hold ends the live session itself, before the write.
       const result = await applyItemAction(ctx, {
-        request: { repoId: repoState.repoId, kind: item.kind, number: item.number, action: 'stop', expected: view },
+        request: { repoId: repoState.repoId, kind: item.kind, number: item.number, action: 'hold', expected: view },
         snapshot,
         entry,
         auditDir: ctx.paths.userData,
@@ -77,7 +75,7 @@ export async function haltDispatch(ctx: HaltContext, params: HaltDispatchParams)
 
       if (result.ok && (result.outcome.kind === 'applied' || result.outcome.kind === 'mirror-failed')) {
         const removedLabel = stageNameOf(view)
-        items.push({ kind: 'stopped', number: item.number, itemKind: item.kind, repoId: repoState.repoId, removedLabel, attachedAgent: attachedAgentName(item), stoppedTask })
+        items.push({ kind: 'stopped', number: item.number, itemKind: item.kind, repoId: repoState.repoId, removedLabel, attachedAgent: attachedAgentName(item), stoppedTask: result.ended })
       } else {
         items.push({ kind: 'refused', number: item.number, itemKind: item.kind, repoId: repoState.repoId, result })
       }

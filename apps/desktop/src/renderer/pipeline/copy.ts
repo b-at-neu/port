@@ -9,15 +9,12 @@ import type { Conflict } from '@/types/writes'
 import type { DispatchOwner, HaltItemOutcome, HaltReport } from '@/types/dispatch'
 import type { StageAgent, TickHeld } from '@/types/tick'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
-import { formatAgoSeconds, formatAgoSince, formatShortTime } from '@/renderer/lib/time'
+import { formatAgoSeconds, formatAgoSince, formatDuration, formatShortTime } from '@/renderer/lib/time'
+import { sessionTiming } from '@/renderer/pipeline/session-timing'
+import type { TicketTotals } from '@/renderer/pipeline/session-timing'
 import { formatCost } from '@/utils/hosting/usage'
 
 export const REFRESH_LABEL = 'Refresh'
-
-const MARKER_NAME = defaultNameOf('port')
-
-export const UNGATED_TAG_LABEL = 'Ungated'
-export const UNGATED_TAG_TITLE = `Not tracked by port and without "${MARKER_NAME}", so CI can't tell it from a human PR and the merge gate is inactive.`
 
 export const OPERATOR_JOINED_TAG_LABEL = 'Operator joined'
 export const OPERATOR_JOINED_TAG_TITLE = "A person typed into this ticket's stage session"
@@ -29,7 +26,7 @@ export const AUTO_APPROVING_PHASE_LABEL = 'Plan auto-approving'
 export const NO_TICKET_TAG_LABEL = 'No ticket'
 export const NO_TICKET_TAG_TITLE = "This PR doesn't close a ticket. Add `Closes #N` to its description to link it."
 
-const COLUMN_NAMES: Readonly<Record<BoardColumnKey, string>> = { queued: 'Queued', plan: 'Plan', implement: 'Implement', review: 'Review', revise: 'Revise', 'needs-you': 'Needs you' }
+const COLUMN_NAMES: Readonly<Record<BoardColumnKey, string>> = { plan: 'Plan', implement: 'Implement', review: 'Review', revise: 'Revise', merge: 'Ready to merge' }
 
 export function columnName(key: BoardColumnKey): string {
   return COLUMN_NAMES[key]
@@ -103,8 +100,8 @@ export function decisionRefusalNote(reason: string, number: number): string | nu
   return null
 }
 
-export const ACTION_BUTTON_LABELS: Readonly<Record<OperatorAction, string>> = { pause: 'Pause', resume: 'Resume', retry: 'Retry', stop: 'Stop', gate: 'Add gate label', refresh: REFRESH_LABEL }
-export const ACTION_PENDING_LABELS: Readonly<Record<OperatorAction, string>> = { pause: 'Pausing…', resume: 'Resuming…', retry: 'Retrying…', stop: 'Stopping…', gate: 'Adding…', refresh: 'Refreshing…' }
+export const ACTION_BUTTON_LABELS: Readonly<Record<OperatorAction, string>> = { hold: 'Hold', resume: 'Resume', gate: 'Add gate label', refresh: REFRESH_LABEL }
+export const ACTION_PENDING_LABELS: Readonly<Record<OperatorAction, string>> = { hold: 'Holding…', resume: 'Resuming…', gate: 'Adding…', refresh: 'Refreshing…' }
 
 export function actionInProgressTooltip(number: number): string {
   return `Another action on #${String(number)} is already in progress.`
@@ -125,14 +122,10 @@ function appliedCopy(action: OperatorAction, number: number, currentStageName: s
   const n = String(number)
   const stage = currentStageName ?? 'its stage'
   switch (action) {
-    case 'pause':
-      return `Paused #${n} at "${stage}". No agent will pick it up now.`
-    case 'retry':
-      return `Retrying #${n} — queued at "${stage}" again. The next tick picks it up.`
+    case 'hold':
+      return `Held #${n} at "${stage}". Resume queues it again.`
     case 'resume':
       return `Resumed #${n} — back to "${stage}".`
-    case 'stop':
-      return `Stopped #${n} at "${stage}". Nothing will dispatch it now; Resume puts it back.`
     case 'gate':
       return `Gate label added to #${n}. The "labeled" event re-runs the approval check, so the gate is live on that run.`
     case 'refresh':
@@ -140,15 +133,9 @@ function appliedCopy(action: OperatorAction, number: number, currentStageName: s
   }
 }
 
-/** `pause`'s absent-key guard reads back as `not <name>` in the conflict's `expected` list. */
-function preconditionFailedCopy(action: OperatorAction, number: number, conflict: Conflict, now: Date): string {
+function preconditionFailedCopy(number: number, conflict: Conflict, now: Date): string {
   const n = String(number)
   if (conflict.kind === 'precondition-failed') {
-    const guard = action === 'pause' ? conflict.expected.find((entry) => entry.startsWith('not ')) : undefined
-    if (guard !== undefined) {
-      const claimed = guard.slice('not '.length)
-      return `"${claimed}" is already on it — a stage claimed #${n}, so pausing would only remove a trigger that already did its job. Stop it from the cockpit: stop #${n}.`
-    }
     const ageS = Math.max(0, Math.round((now.getTime() - Date.parse(conflict.readAt)) / 1000))
     return `#${n} moved while you were deciding. Expected ${conflict.expected.join(', ') || 'nothing'}; GitHub has ${conflict.observed.join(', ') || 'nothing'}, read ${String(ageS)}s ago. Nothing was written.`
   }
@@ -186,7 +173,7 @@ export function actionResultCopy(params: {
     case 'no-op':
       return `#${n} already reads that way. Nothing was written.`
     case 'precondition-failed':
-      return preconditionFailedCopy(action, number, outcome.conflict, now)
+      return preconditionFailedCopy(number, outcome.conflict, now)
     case 'ownership-unreadable':
       return `${outcome.path} can't be read — ${outcome.message}. Until it is valid or removed, this app stands down here — nothing will act on #${n}. Fix or delete the file.`
     case 'unresolvable-label':
@@ -242,7 +229,7 @@ export function haltItemLine(outcome: HaltItemOutcome, now: Date): string {
     case 'skipped':
       return skippedLine(outcome)
     case 'refused':
-      return `#${n} not stopped — ${actionResultCopy({ action: 'stop', number: outcome.number, currentStageName: null, result: outcome.result, now })}`
+      return `#${n} not stopped — ${actionResultCopy({ action: 'hold', number: outcome.number, currentStageName: null, result: outcome.result, now })}`
   }
 }
 
@@ -307,36 +294,42 @@ export function blockedTagSummary(tag: BlockedOnTag): string {
 
 // --- Session links ------------------------------------------------------------
 
-const SESSION_LINK_NAME: Readonly<Record<StageAgent, string>> = { plan: 'Plan agent', impl: 'Implement agent', review: 'Review agent', revise: 'Revise agent' }
+export const SESSIONS_HEADING = 'Sessions'
+export const NO_SESSIONS = 'No sessions yet.'
+export const PAST_SESSIONS_UNREADABLE = "Couldn't load past sessions. Live sessions still show."
 
-/** A session link's own name: its agent, or `Your session`. */
-export function sessionLinkName(who: TicketSessionLink['who']): string {
-  return who.kind === 'stage' ? SESSION_LINK_NAME[who.agent] : 'Your session'
-}
-
-function stateSegment(link: TicketSessionLink, now: Date): string {
-  switch (link.state) {
-    case 'live':
-      return `Live · started ${formatAgoSince(link.at, now)}`
-    case 'ended':
-      return `Ended ${formatAgoSince(link.endedAt ?? link.at, now)}`
-    case 'started':
-      return `Started ${formatAgoSince(link.at, now)}`
-    case 'seen':
-      return `Last active ${formatAgoSince(link.at, now)}`
-  }
-}
-
-/** `Live · started 12m ago · $0.42`, `Ended 2h ago · $1.18`; the cost segment is omitted when unknown, never `$0.00`. */
-export function sessionLinkMeta(link: TicketSessionLink, now: Date): string {
-  const segments = [stateSegment(link, now)]
-  if (link.costUsd !== null) segments.push(formatCost(link.costUsd))
-  if (link.operatorJoined) segments.push('you joined')
+/** `Run time 1h 4m · 4 sessions · $4.15`; an unknown run time or cost is omitted, never zero. */
+export function sessionTotalsLine(totals: TicketTotals): string {
+  const segments: string[] = []
+  if (totals.runTimeMs !== null) segments.push(`Run time ${formatDuration(totals.runTimeMs)}`)
+  segments.push(totals.sessions === 1 ? '1 session' : `${String(totals.sessions)} sessions`)
+  if (totals.costUsd !== null) segments.push(formatCost(totals.costUsd))
   return segments.join(' · ')
 }
 
+export const STAGE_AGENT_NAMES: Readonly<Record<StageAgent, string>> = { plan: 'Plan', impl: 'Implement', review: 'Review', revise: 'Revise' }
+
+/** A session link's type chip label: its agent's stage, or `Your session`. */
+export function sessionLinkName(who: TicketSessionLink['who']): string {
+  return who.kind === 'stage' ? STAGE_AGENT_NAMES[who.agent] : 'Your session'
+}
+
+/** `12m so far · last active just now · $0.42`, `14m · last active 2h ago · $1.18`; an unknown segment is omitted, never zero. A live row carries its Live badge separately. */
+export function sessionLinkMeta(link: TicketSessionLink, now: Date): string {
+  const timing = sessionTiming(link, now)
+  const segments: string[] = []
+  if (timing.durationMs !== null) segments.push(timing.live ? `${formatDuration(timing.durationMs)} so far` : formatDuration(timing.durationMs))
+  if (timing.lastActiveAt !== null) segments.push(`last active ${formatAgoSince(timing.lastActiveAt, now)}`)
+  if (link.costUsd !== null) segments.push(formatCost(link.costUsd))
+  if (link.operatorJoined) segments.push('you joined')
+  const [first, ...rest] = segments
+  if (first === undefined) return 'No activity recorded'
+  return `${first.charAt(0).toUpperCase()}${first.slice(1)}${rest.map((segment) => ` · ${segment}`).join('')}`
+}
+
 export function sessionLinkAccessibleName(link: TicketSessionLink, now: Date): string {
-  return `Open ${sessionLinkName(link.who)}, ${sessionLinkMeta(link, now)}`
+  const name = link.who.kind === 'stage' ? `${sessionLinkName(link.who).toLowerCase()} session` : 'your session'
+  return `Open ${name}, ${link.state === 'live' ? 'live, ' : ''}${sessionLinkMeta(link, now)}`
 }
 
 // --- Tick holds ---------------------------------------------------------------

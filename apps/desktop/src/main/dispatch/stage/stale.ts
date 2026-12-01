@@ -12,6 +12,9 @@ import { NETWORK_BACKOFF_MS } from '@/utils/pipeline/ticket'
 /** Past `resetsAt`, a usage-limit entry waits this long more before it resumes on its own. */
 export const AUTO_RESUME_GRACE_MS = 60_000
 
+/** Covers the gap between a session's exit and its hand-back write. */
+export const ORPHAN_GRACE_MS = 60_000
+
 export interface StaleVerdict {
   /** Registry ids that have moved on. */
   readonly clear: readonly string[]
@@ -110,7 +113,19 @@ export function networkGivenUp(entries: readonly InterruptedStage[], status: rea
   return entries.filter((entry) => entry.reason === 'network' && (entry.networkRetries >= NETWORK_RETRY_LIMIT || entry.claudeSessionId === null) && mayAutoLaunch(status, entry.repoId)).map((entry) => entry.id)
 }
 
-/** Running entries whose worktree no live session holds: the session died without a hand-back. */
-export function orphanedRunning(running: readonly InterruptedStage[], liveWorktreePaths: readonly string[], samePath: (a: string, b: string) => boolean): readonly string[] {
-  return running.filter((entry) => !liveWorktreePaths.some((path) => samePath(path, entry.worktree.path))).map((entry) => entry.id)
+export interface OrphanVerdict {
+  /** Every open run whose worktree no live session holds. */
+  readonly orphaned: readonly string[]
+  /** The orphans seen for at least `ORPHAN_GRACE_MS`. */
+  readonly due: readonly string[]
+}
+
+/** Running entries whose worktree no live session holds. One is marked as died-without-a-hand-back only after it has stayed orphaned for the grace window. */
+export function orphanedRunning(running: readonly InterruptedStage[], liveWorktreePaths: readonly string[], samePath: (a: string, b: string) => boolean, firstSeen: ReadonlyMap<string, number>, now: number): OrphanVerdict {
+  const orphaned = running.filter((entry) => !liveWorktreePaths.some((path) => samePath(path, entry.worktree.path))).map((entry) => entry.id)
+  const due = orphaned.filter((id) => {
+    const seen = firstSeen.get(id)
+    return seen !== undefined && now - seen >= ORPHAN_GRACE_MS
+  })
+  return { orphaned, due }
 }

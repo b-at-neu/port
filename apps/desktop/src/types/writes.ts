@@ -188,6 +188,20 @@ export interface RetargetAuditEntry {
   readonly failure: string | null
 }
 
+/** One `gh stack link` of a stacked pull request above its base pull request, written once per attempt. */
+export interface StackLinkAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'observe-stack-link'
+  readonly number: number
+  /** The pull request below, which `number` is stacked above. */
+  readonly base: number
+  readonly call: readonly string[] | null
+  readonly result: 'applied' | 'failed'
+  readonly failure: string | null
+}
+
 /** The Tickets tab's config pull request, written once per attempt. */
 export interface LinearConnectAuditEntry {
   readonly at: string
@@ -215,7 +229,7 @@ export interface AllowWriteContext {
 
 export type ConfigPrResult = { readonly ok: true; readonly number: number; readonly url: string } | { readonly ok: false; readonly step: 'commit' | 'pr'; readonly message: string }
 
-export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | LinearConnectAuditEntry
+export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry
 
 const RELEASE_ACTIONS: readonly string[] = ['release-bump', 'release-pr', 'release-publish', 'release-hook']
 
@@ -228,6 +242,7 @@ export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
     entry.action !== 'linear-connect' &&
     entry.action !== 'observe-rerun-checks' &&
     entry.action !== 'observe-stack-retarget' &&
+    entry.action !== 'observe-stack-link' &&
     !RELEASE_ACTIONS.includes(entry.action)
   )
 }
@@ -238,6 +253,10 @@ export function isLinearConnectAuditEntry(entry: AuditEntry): entry is LinearCon
 
 export function isRetargetAuditEntry(entry: AuditEntry): entry is RetargetAuditEntry {
   return entry.action === 'observe-stack-retarget'
+}
+
+export function isStackLinkAuditEntry(entry: AuditEntry): entry is StackLinkAuditEntry {
+  return entry.action === 'observe-stack-link'
 }
 
 export function isRerunAuditEntry(entry: AuditEntry): entry is RerunAuditEntry {

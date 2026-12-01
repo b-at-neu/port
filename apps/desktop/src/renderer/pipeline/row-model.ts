@@ -3,13 +3,12 @@
 import { OPERATOR_DECISIONS } from '@/types/actions'
 import type { ActionAvailability, OperatorAction, OperatorDecision } from '@/types/actions'
 import { waitsOnYou } from '@/renderer/pipeline/needs-you'
-import type { BoardItemRow } from '@/types/board'
+import type { BoardItemRow, LiveStage } from '@/types/board'
 import { operatorJoinedOf as operatorJoinedOfRecords } from '@/renderer/pipeline/stage-links'
 import type { DispatchRecord } from '@/types/dispatch'
 import type { AttachedAgent, AttachedSession } from '@/types/state'
 import type { PhaseTone } from '@/types/components'
 import { phaseTone } from '@/renderer/pipeline/phase-model'
-import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import { agentStageName, needsYouKindOf, stageNameOf } from '@/utils/pipeline/stages'
 import { mergeFirstLabel } from '@/renderer/pipeline/stack-copy'
 import type { ItemActionState, StageLinkTarget } from '@/types/board'
@@ -20,7 +19,7 @@ import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISI
 export function phaseToneFor(row: BoardItemRow): PhaseTone {
   const status = row.displayStatus.status
   return phaseTone({
-    view: ticketViewOfItem(row.item),
+    view: row.view,
     active: status === 'in-flight',
     waitingOnYou: waitsOnYou(row),
     operatorNeeded: status === 'interrupted' || status === 'stalled',
@@ -32,13 +31,18 @@ export function isDispatchedRow(row: BoardItemRow): boolean {
   return row.liveStage !== null && row.item.status === 'waiting'
 }
 
+/** Hold ends a live session, so only then does it ask first; with nothing live Resume reverses it. */
+export function holdNeedsConfirm(row: BoardItemRow): row is BoardItemRow & { readonly liveStage: LiveStage } {
+  return row.liveStage !== null
+}
+
 export function phaseLabelFor(row: BoardItemRow): string {
   const status = row.displayStatus.status
   if (status === 'interrupted' || status === 'stalled') return STATUS_WORDS[status]
   if (row.autoApproving) return AUTO_APPROVING_PHASE_LABEL
   if (row.stack !== null && row.stack.mergeOrder !== null) return mergeFirstLabel(row.stack)
   if (row.liveStage !== null && isDispatchedRow(row)) return agentStageName(row.liveStage.agent)
-  return stageNameOf(ticketViewOfItem(row.item))
+  return stageNameOf(row.view)
 }
 
 /** Every (number, kind) the row's ticket answers to — its issue and its pull request. */
@@ -82,7 +86,7 @@ export function decisionNoteFor(row: BoardItemRow): string | null {
 }
 
 export function ownershipNoteFor(actions: Readonly<Record<OperatorAction, ActionAvailability>>, item: { readonly number: number; readonly assignees: readonly string[] }): string | null {
-  for (const action of ['pause', 'resume', 'retry', 'stop'] as const) {
+  for (const action of ['hold', 'resume'] as const) {
     const availability = actions[action]
     if (!availability.available && (availability.reason === 'not-owned' || availability.reason === 'viewer-unknown')) {
       return actionRefusalNote(availability.reason, item)
@@ -104,11 +108,11 @@ export function actionNoteFor(row: BoardItemRow, state: ItemActionState | undefi
     const base = actionResultCopy({
       action: state.action,
       number: row.ticket.ref.number,
-      currentStageName: row.item.ticket === null ? null : stageNameOf(ticketViewOfItem(row.item)),
+      currentStageName: stageNameOf(row.view),
       result: state.result,
       now: new Date(),
     })
-    if (state.action === 'stop' && state.result.ok && state.result.outcome.kind === 'applied') {
+    if (state.action === 'hold' && state.result.ok && state.result.outcome.kind === 'applied') {
       const attached = stopAttachedAgentNote(row)
       return attached !== null ? `${base} ${attached}` : base
     }
@@ -125,7 +129,7 @@ type NextAction =
 // First hit wins: review the plan, open a ready-to-merge pull request, then
 // the first available decision.
 export function nextActionFor(row: BoardItemRow): NextAction | null {
-  const kind = needsYouKindOf(ticketViewOfItem(row.item), false)
+  const kind = needsYouKindOf(row.view, false)
   if (row.item.kind === 'issue' && kind === 'plan-review' && !row.autoApproving) {
     return { kind: 'review-plan', label: REVIEW_PLAN_LABEL }
   }

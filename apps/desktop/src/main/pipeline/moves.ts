@@ -1,13 +1,11 @@
 // Pure: what each operator move makes of a ticket, keyed on the move and the status it leaves. A source the move does not name is `null`, which the table reports as `not-applicable`.
 import type { OperatorMove } from '@/types/actions'
+import { overrideNext } from '@/utils/actions/override'
+import type { MoveNext } from '@/utils/actions/override'
 import { queueReasonSchema } from '@/utils/pipeline/ticket'
-import type { QueueReason, Stage, Status, Ticket } from '@/utils/pipeline/ticket'
+import type { QueueReason, Status, Ticket } from '@/utils/pipeline/ticket'
 
-export interface MoveNext {
-  readonly stage: Stage
-  readonly status: Status
-  readonly pr?: Ticket['pr']
-}
+export type { MoveNext }
 
 type MoveOf<K extends OperatorMove['kind']> = Extract<OperatorMove, { readonly kind: K }>
 type MoveTable = { readonly [K in OperatorMove['kind']]: (ticket: Ticket, move: MoveOf<K>, at: string) => MoveNext | null }
@@ -30,13 +28,14 @@ export function refreshable(ticket: Ticket): boolean {
 }
 
 export const OPERATOR_MOVES: MoveTable = {
-  pause: ({ stage, status }) => {
+  hold: ({ stage, status }) => {
     if (status.kind === 'queued') return { stage, status: held(status.reason) }
+    if (status.kind === 'running' || status.kind === 'blocked') return { stage, status: held('retry') }
     return status.kind === 'held' && status.on !== 'paused' ? { stage, status: held(status.detail) } : null
   },
   resume: ({ stage, status }, _move, at) => (status.kind === 'held' && status.on === 'paused' ? { stage, status: queued(at, reasonOf(status.detail)) } : null),
   retry: ({ stage, status }, _move, at) => (status.kind === 'running' ? { stage, status: queued(at, 'retry') } : null),
-  stop: ({ stage, status }) => (status.kind === 'running' ? { stage, status: held('retry') } : null),
+  override: (ticket, { to }, at) => (ticket.status.kind === 'done' ? null : overrideNext(ticket, to, at)),
   refresh: (ticket, _move, at) => (refreshable(ticket) ? { stage: 'refresh', status: queued(at, 'new') } : null),
   unblock: ({ stage, status }, { route }, at) => {
     if (route === 'implementation') return stage === 'implement' && status.kind === 'blocked' ? { stage: 'implement', status: queued(at, 'new') } : null

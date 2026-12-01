@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { NEEDS_YOU_TONE, phaseListRows, phaseTone } from '@/renderer/pipeline/phase-model'
+import type { PhaseKey } from '@/types/board'
+import type { PhaseTone } from '@/types/components'
+import { NEEDS_YOU_TONE, phaseListRows, phaseTone, sessionTone } from '@/renderer/pipeline/phase-model'
 import { STAGE_TABLE, ticketViewOf } from '@/utils/pipeline/stages'
 import { queuedAt, ticketAt } from '../../../support/tickets'
 
@@ -9,11 +11,6 @@ describe('phaseTone', () => {
   it('operatorNeeded overrides every phase with the red pulsing tone', () => {
     const view = ticketViewOf(ticketAt('implement', { kind: 'running', runId: null }))
     expect(phaseTone({ ...IDLE, view, active: true, operatorNeeded: true })).toEqual(NEEDS_YOU_TONE)
-    expect(phaseTone({ ...IDLE, view: null, operatorNeeded: true })).toEqual(NEEDS_YOU_TONE)
-  })
-
-  it('no view is the unstaged grey, never pulsing', () => {
-    expect(phaseTone({ ...IDLE, view: null })).toEqual({ palette: 'unstaged', fill: 'active', pulse: false })
   })
 
   it('a queued status is a ring, an active one filled', () => {
@@ -48,5 +45,20 @@ describe('phaseListRows', () => {
 
   it('no view marks no phase current', () => {
     expect(phaseListRows(null).some((row) => row.isCurrent)).toBe(false)
+  })
+})
+
+describe('sessionTone', () => {
+  const cases: readonly { name: string; phase: PhaseKey | null; palette: PhaseTone['palette'] }[] = [
+    { name: 'a plan agent', phase: 'plan', palette: 'plan' },
+    { name: 'an implement agent', phase: 'implement', palette: 'implement' },
+    { name: 'a review agent', phase: 'review', palette: 'review' },
+    { name: 'a revise agent', phase: 'revision', palette: 'revise' },
+    { name: 'your session in merge', phase: 'merge', palette: 'done' },
+    { name: 'your session no phase claims', phase: null, palette: 'refresh' },
+  ]
+
+  it.each(cases)('$name', ({ phase, palette }) => {
+    expect(sessionTone({ phase })).toEqual({ palette, fill: 'active', pulse: false })
   })
 })

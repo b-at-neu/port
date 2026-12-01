@@ -1,5 +1,4 @@
-// The Board screen — header, Waiting on you, banners, the remaining
-// sections, and the detail pane.
+// The Board screen — header, banners, the list's phase groups or the kanban, and the detail pane.
 import type { QueryClient } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
@@ -22,9 +21,11 @@ import { ItemPane } from '@/renderer/pages/board/item-pane'
 import { Page } from '@/renderer/components/page'
 import { pageState } from '@/renderer/components/page-state'
 import { BOARD_UNREACHABLE, NOTHING_ASSIGNED_EMPTY, NO_REPOSITORIES_EMPTY, OPEN_REPOSITORIES_LABEL } from '@/renderer/pages/board/copy'
-import { boardSections } from '@/renderer/pipeline/sections'
+import { PhaseDot } from '@/renderer/components/phase-dot'
+import { boardPhaseGroups } from '@/renderer/pipeline/phase-groups'
+import type { BoardPhaseGroup } from '@/renderer/pipeline/phase-groups'
 import { boardColumns } from '@/renderer/pipeline/columns'
-import { BoardKanban, BoardKanbanSkeleton } from '@/renderer/pages/board/kanban'
+import { BoardKanban, BoardKanbanSkeleton, KANBAN_MIN_WIDTH_PX } from '@/renderer/pages/board/kanban'
 import { readBoardView, setBoardView } from '@/renderer/pages/board/prefs'
 import { operatorJoinedOf, rowKey } from '@/renderer/pipeline/row-model'
 import type { DispatchRecord } from '@/types/dispatch'
@@ -69,14 +70,11 @@ export function BoardScreen() {
   const kanban = view === 'board'
 
   const projection = snapshot !== null ? projectBoard({ snapshot, now, sessions: sessions.data ?? [] }) : null
-  const gatedRows = projection !== null ? projection.rows.filter((row) => !row.actions.gate.available) : []
   // A null repo means no repository is ready, so nothing is listed.
-  // The list's Ungated banner owns these rows, scoped to `repo` so J/K never reaches another repository's row.
-  const ungatedRows = projection !== null && repo !== null && !kanban ? projection.ungated.filter((row) => row.item.repoId === repo) : []
-  const sections = projection !== null && repo !== null && !kanban ? boardSections(gatedRows, { repo }) : []
-  const sectionRows = sections.flatMap((section) => section.subGroups.flatMap((g) => g.rows))
-  const columns = projection !== null && repo !== null && kanban ? boardColumns(gatedRows, projection.ungated, { repo }) : []
-  const allRows = kanban ? columns.flatMap((column) => column.cards.map((card) => card.row)) : projection !== null ? [...ungatedRows, ...sectionRows] : []
+  const groups = projection !== null && repo !== null && !kanban ? boardPhaseGroups(projection.rows, { repo }) : []
+  const groupRows = groups.flatMap((group) => group.rows)
+  const columns = projection !== null && repo !== null && kanban ? boardColumns(projection.rows, { repo }) : []
+  const allRows = kanban ? columns.flatMap((column) => column.cards.map((card) => card.row)) : groupRows
 
   // An item that no longer matches any row closes the pane silently.
   const itemRef = search.item ?? null
@@ -106,29 +104,23 @@ export function BoardScreen() {
     return status !== undefined && status.state.kind === 'active' ? status.state.recent : []
   }
 
-  const waitingSection = sections.find((section) => section.key === 'waiting-on-you')
-  const otherSections = sections.filter((section) => section.key !== 'waiting-on-you')
-
-  function renderSection(section: (typeof sections)[number]) {
+  function renderGroup(group: BoardPhaseGroup) {
     return (
-      <div key={section.key}>
-        <div className="bg-sidebar px-4 py-1 text-small font-medium text-foreground-secondary">
-          {section.name} · {section.count}
-        </div>
-        {section.subGroups.map((group) => (
-          <div key={group.key}>
-            <div className="px-4 py-0.5 text-meta text-muted-foreground">{group.name}</div>
-            {group.rows.map((row) => (
-              <TicketRow key={rowKey(row)} row={row} rowProps={selection.rowProps(rowKey(row))} operatorJoined={operatorJoinedOf(recordsFor(row.item.repoId), row)} />
-            ))}
-          </div>
+      <div key={group.key}>
+        <h3 className="flex items-center gap-1.5 bg-sidebar px-4 py-1 text-small font-medium text-foreground-secondary">
+          <PhaseDot tone={group.tone} />
+          {group.name}
+          <span className="tabular-nums text-muted-foreground">· {group.rows.length}</span>
+        </h3>
+        {group.rows.map((row) => (
+          <TicketRow key={rowKey(row)} row={row} rowProps={selection.rowProps(rowKey(row))} operatorJoined={operatorJoinedOf(recordsFor(row.item.repoId), row)} />
         ))}
       </div>
     )
   }
 
   const noRepositories = snapshot !== null && snapshot.state.repositories.length === 0
-  const banners = snapshot !== null && projection !== null ? <BoardBanners snapshot={snapshot} projection={projection} ungated={ungatedRows} selection={selection} /> : null
+  const banners = snapshot !== null && projection !== null ? <BoardBanners snapshot={snapshot} projection={projection} /> : null
 
   const empty = (
     <>
@@ -168,12 +160,11 @@ export function BoardScreen() {
       errorMessage={BOARD_UNREACHABLE}
       onRetry={() => void query.refetch()}
       empty={empty}
-      aside={selectedRow !== null ? <ItemPane row={selectedRow} report={report} owner={owner} onClose={() => selectRow(null)} /> : undefined}
+      aside={selectedRow !== null ? <ItemPane row={selectedRow} report={report} owner={owner} onClose={() => selectRow(null)} pageMinWidth={kanban ? KANBAN_MIN_WIDTH_PX : undefined} /> : undefined}
     >
       <div className={kanban ? 'flex min-h-0 flex-1 flex-col' : undefined}>
-        {waitingSection !== undefined ? renderSection(waitingSection) : null}
         {banners}
-        {kanban ? <BoardKanban columns={columns} selection={selection} /> : otherSections.map(renderSection)}
+        {kanban ? <BoardKanban columns={columns} selection={selection} operatorJoined={(row) => operatorJoinedOf(recordsFor(row.item.repoId), row)} /> : groups.map(renderGroup)}
       </div>
     </Page>
   )

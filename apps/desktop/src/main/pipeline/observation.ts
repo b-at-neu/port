@@ -28,7 +28,7 @@ function approvalWithdrawnComment(red: Extract<TickObservation, { readonly kind:
 }
 
 /** The write chokepoint's own request shape for one observation. `integration` is
- *  `branches.integration`, for the "Rebase required" comment's own `<base>`. */
+ *  `branches.integration`, the "Rebase required" comment's `<base>` when the pull request's own base is unread. */
 export function observationWrite(observation: WriteObservation, item: ReconciledItem, integration: string): ObservationWritePlan {
   switch (observation.kind) {
     case 'liveness-reset':
@@ -47,7 +47,7 @@ export function observationWrite(observation: WriteObservation, item: Reconciled
       return { move: { kind: 'escalate', detail: 'integration-red' }, action: 'observe-integration-red', comment }
     }
     case 'refresh': {
-      const comment = observation.cause !== 'conflict' ? null : rebaseRequiredComment(observation.headRefOid, integration)
+      const comment = observation.cause !== 'conflict' ? null : rebaseRequiredComment(observation.headRefOid, item.baseRefName ?? integration)
       return { move: { kind: 'refresh' }, action: 'observe-refresh', comment }
     }
     case 'refresh-stuck': {
