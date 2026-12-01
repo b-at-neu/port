@@ -9,7 +9,8 @@ import type { Conflict } from '@/types/writes'
 import type { DispatchOwner, HaltItemOutcome, HaltReport } from '@/types/dispatch'
 import type { StageAgent, TickHeld } from '@/types/tick'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
-import { formatAgoSeconds, formatAgoSince, formatShortTime } from '@/renderer/lib/time'
+import { formatAgoSeconds, formatAgoSince, formatDuration, formatShortTime } from '@/renderer/lib/time'
+import { sessionTiming } from '@/renderer/pipeline/session-timing'
 import { formatCost } from '@/utils/hosting/usage'
 
 export const REFRESH_LABEL = 'Refresh'
@@ -309,25 +310,18 @@ export function sessionLinkName(who: TicketSessionLink['who']): string {
   return who.kind === 'stage' ? SESSION_LINK_NAME[who.agent] : 'Your session'
 }
 
-function stateSegment(link: TicketSessionLink, now: Date): string {
-  switch (link.state) {
-    case 'live':
-      return `Live · started ${formatAgoSince(link.at, now)}`
-    case 'ended':
-      return `Ended ${formatAgoSince(link.endedAt ?? link.at, now)}`
-    case 'started':
-      return `Started ${formatAgoSince(link.at, now)}`
-    case 'seen':
-      return `Last active ${formatAgoSince(link.at, now)}`
-  }
-}
-
-/** `Live · started 12m ago · $0.42`, `Ended 2h ago · $1.18`; the cost segment is omitted when unknown, never `$0.00`. */
+/** `Live · 12m so far · last active just now · $0.42`, `14m · last active 2h ago · $1.18`; an unknown segment is omitted, never zero. */
 export function sessionLinkMeta(link: TicketSessionLink, now: Date): string {
-  const segments = [stateSegment(link, now)]
+  const timing = sessionTiming(link, now)
+  const segments: string[] = []
+  if (timing.live) segments.push('Live')
+  if (timing.durationMs !== null) segments.push(timing.live ? `${formatDuration(timing.durationMs)} so far` : formatDuration(timing.durationMs))
+  if (timing.lastActiveAt !== null) segments.push(`last active ${formatAgoSince(timing.lastActiveAt, now)}`)
   if (link.costUsd !== null) segments.push(formatCost(link.costUsd))
   if (link.operatorJoined) segments.push('you joined')
-  return segments.join(' · ')
+  const [first, ...rest] = segments
+  if (first === undefined) return 'No activity recorded'
+  return `${first.charAt(0).toUpperCase()}${first.slice(1)}${rest.map((segment) => ` · ${segment}`).join('')}`
 }
 
 export function sessionLinkAccessibleName(link: TicketSessionLink, now: Date): string {

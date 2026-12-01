@@ -7,6 +7,7 @@ import { createJsonStore } from '@/main/platform/json-store'
 
 const CURRENT_VERSION = 1
 export const SESSION_INDEX_CAP = 500
+const LAST_ACTIVE_RESOLUTION_MS = 30_000
 
 const indexFileSchema = z.object({ version: z.literal(CURRENT_VERSION), entries: z.array(z.unknown()) })
 
@@ -41,9 +42,14 @@ function isEntry(value: unknown): value is SessionIndexEntry {
     isNullableString(e.title) &&
     (e.stage === null || isStageTag(e.stage)) &&
     isNullableString(e.endedAt) &&
+    (e.lastActiveAt === undefined || isNullableString(e.lastActiveAt)) &&
     (e.costUsd === null || typeof e.costUsd === 'number') &&
     isNullableString(e.operatorJoinedAt)
   )
+}
+
+function isWorking(phase: HostedSessionSnapshot['phase']): boolean {
+  return phase === 'streaming' || phase === 'interrupting'
 }
 
 function capped(entries: readonly SessionIndexEntry[]): SessionIndexEntry[] {
@@ -63,6 +69,7 @@ export function createSessionIndex(params: CreateSessionIndexParams): SessionInd
   })
   let entries = new Map<string, SessionIndexEntry>()
   const costBases = new Map<string, number>()
+  const lastPhase = new Map<string, HostedSessionSnapshot['phase']>()
   let writing = false
   let loading = false
   let deferred = false
@@ -115,7 +122,9 @@ export function createSessionIndex(params: CreateSessionIndexParams): SessionInd
       return
     }
     const loaded = new Map<string, SessionIndexEntry>()
-    for (const entry of store.value().entries.filter(isEntry)) loaded.set(entry.claudeSessionId, entry)
+    for (const entry of store.value().entries.filter(isEntry)) {
+      loaded.set(entry.claudeSessionId, { ...entry, lastActiveAt: entry.lastActiveAt ?? null })
+    }
     // Anything observed before the load settled is newer than the file.
     for (const [id, entry] of entries) loaded.set(id, entry)
     entries = loaded
@@ -129,6 +138,16 @@ export function createSessionIndex(params: CreateSessionIndexParams): SessionInd
     const reading = snapshot.usage?.costUsd ?? null
     const costUsd = reading === null ? (existing?.costUsd ?? null) : (costBases.get(snapshot.sessionKey) ?? 0) + reading
     const ended = snapshot.phase === 'ended'
+    const working = isWorking(snapshot.phase)
+    const priorPhase = lastPhase.get(snapshot.sessionKey)
+    const wasWorking = priorPhase !== undefined && isWorking(priorPhase)
+    if (ended) lastPhase.delete(snapshot.sessionKey)
+    else lastPhase.set(snapshot.sessionKey, snapshot.phase)
+    const now = params.now()
+    const previous = existing?.lastActiveAt ?? null
+    const recent = previous !== null && now.getTime() - Date.parse(previous) < LAST_ACTIVE_RESOLUTION_MS
+    const stamp = working || wasWorking
+    const lastActiveAt = stamp && !(working && wasWorking && recent) ? now.toISOString() : previous
     const next: SessionIndexEntry = {
       claudeSessionId: id,
       repoId: snapshot.repoId,
@@ -137,7 +156,8 @@ export function createSessionIndex(params: CreateSessionIndexParams): SessionInd
       title: snapshot.title ?? existing?.title ?? null,
       stage: snapshot.stage ?? existing?.stage ?? null,
       startedAt: existing !== undefined && existing.startedAt < snapshot.startedAt ? existing.startedAt : snapshot.startedAt,
-      endedAt: ended ? (existing?.endedAt ?? params.now().toISOString()) : null,
+      endedAt: ended ? (existing?.endedAt ?? now.toISOString()) : null,
+      lastActiveAt,
       costUsd,
       operatorJoinedAt: existing?.operatorJoinedAt ?? snapshot.operatorJoinedAt,
     }

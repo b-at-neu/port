@@ -310,6 +310,7 @@ export interface TicketSessionLink {
   readonly state: 'live' | 'ended' | 'started' | 'seen'
   readonly at: string
   readonly endedAt: string | null
+  readonly lastActiveAt: string | null
   readonly costUsd: number | null
   readonly operatorJoined: boolean
   readonly title: string | null
