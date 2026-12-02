@@ -1,29 +1,20 @@
 // The repo page's Tickets tab: save the Linear key, choose a team, pass the setup check, then open the config PR.
 import { Button } from '@/renderer/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/renderer/components/ui/select'
-import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
-import { ErrorBanner } from '@/renderer/components/error-banner'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { useIpcQuery } from '@/renderer/data/query'
 import { LinearKeySection } from '@/renderer/pages/repositories/linear-key-section'
 import { LinearSetupSection } from '@/renderer/pages/repositories/linear-setup-section'
+import { LinearTeamSection } from '@/renderer/pages/repositories/linear-team-section'
 import {
-  CHOOSE_TEAM,
   CONNECT_CONFIRM,
   connectDescription,
   connectedLine,
   connectTitle,
   connectToastOf,
-  NO_TEAMS,
   OPEN_CONFIG_PR,
   OPENING_PR,
   SECTION_TITLES,
-  TEAM_LABEL,
-  teamItem,
-  TEAMS_TRUNCATED,
-  TICKETS_INVOKE_ERROR,
-  TRY_AGAIN,
   trackerSummary,
 } from '@/renderer/pages/repositories/tickets-copy'
 import { connectModel, teamChoice } from '@/renderer/pages/repositories/tickets-model'
@@ -62,38 +53,7 @@ export function TicketsTab({ config, repoId, team: searchTeam, onTeamChange }: T
         <p className="text-small text-foreground">{trackerSummary(config.repo, config.tracker, config.ticketPrefix)}</p>
       </section>
       <LinearKeySection />
-      {keyResolves ? (
-        <section className="flex flex-col gap-2">
-          <h3 className="text-small font-medium text-foreground">{SECTION_TITLES.team}</h3>
-          {teams.data === undefined ? (
-            teams.status === 'error' ? (
-              <ErrorBanner message={TICKETS_INVOKE_ERROR} action={{ label: TRY_AGAIN, onClick: () => void teams.refetch() }} />
-            ) : (
-              <Skeleton className="h-8 w-full" />
-            )
-          ) : !teams.data.ok ? (
-            <ErrorBanner message={teams.data.message} action={{ label: TRY_AGAIN, onClick: () => void teams.refetch() }} />
-          ) : list.length === 0 ? (
-            <p className="text-small text-muted-foreground">{NO_TEAMS}</p>
-          ) : (
-            <>
-              <Select value={team ?? undefined} onValueChange={onTeamChange}>
-                <SelectTrigger aria-label={TEAM_LABEL} className="w-72">
-                  <SelectValue placeholder={CHOOSE_TEAM} />
-                </SelectTrigger>
-                <SelectContent>
-                  {list.map((item) => (
-                    <SelectItem key={item.key} value={item.key}>
-                      {teamItem(item.key, item.name)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {teams.data.complete ? null : <p className="text-meta text-muted-foreground">{TEAMS_TRUNCATED}</p>}
-            </>
-          )}
-        </section>
-      ) : null}
+      {keyResolves ? <LinearTeamSection team={team} onTeamChange={onTeamChange} /> : null}
       {team === null ? null : <LinearSetupSection repoId={repoId} team={team} />}
       {connection === null || team === null ? null : (
         <section className="flex flex-col gap-2">

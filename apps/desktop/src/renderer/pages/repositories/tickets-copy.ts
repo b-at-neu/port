@@ -50,7 +50,15 @@ export function createTitle(states: number, labels: number, team: string): strin
 
 export const createDescription = (names: readonly string[], team: string): string => `port adds ${names.join(', ')} to team ${team}, states in the Started group. It never changes ones that already exist.`
 
-export const createdToast = (names: readonly string[], team: string): string => `Created ${names.join(', ')} on team ${team}.`
+export const SAVED_IN_KEYRING = 'Saved in keyring'
+export const REPLACE = 'Replace'
+
+export function missingSummary(states: number, labels: number): string {
+  const parts = [states > 0 ? plural(states, 'workflow state') : null, labels > 0 ? plural(labels, 'label') : null].filter((part) => part !== null)
+  return `${parts.join(' and ')} missing. Confirming creates ${states + labels === 1 ? 'it' : 'them'}.`
+}
+
+export const createdToast =(names: readonly string[], team: string): string => `Created ${names.join(', ')} on team ${team}.`
 
 export const AUTOMATIONS_TITLE = 'Pull request automations'
 export const AUTOMATIONS_ADVICE =

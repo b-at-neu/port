@@ -19,15 +19,18 @@ import {
   ADOPTING,
   ALREADY_MANAGED,
   CONFIRM_CREATE_AND_OPEN,
+  CONFIRM_LINEAR,
   CONFIRM_OPEN,
   FIX_FIELDS_FIRST,
+  GATE_COPY,
   introOf,
   NO_GITHUB_ORIGIN,
   RESCAN,
   TRY_AGAIN,
+  unreachableTeam,
 } from '@/renderer/pages/repositories/adopt/copy'
-import { confirmModel, draftOf, formOf } from '@/renderer/pages/repositories/adopt/model'
-import type { AdoptDraft } from '@/renderer/pages/repositories/adopt/model'
+import { confirmModel, draftOf, formOf, linearGate, linearPlan, teamOf } from '@/renderer/pages/repositories/adopt/model'
+import type { AdoptDraft, LinearGate } from '@/renderer/pages/repositories/adopt/model'
 import { problemCopy, REPO_INVOKE_ERROR } from '@/renderer/pages/repositories/copy'
 import type { AdoptionInspection } from '@/types/adoption'
 import { resolveDisplayVocabulary } from '@/utils/labels/display'
@@ -39,37 +42,53 @@ function openUrl(url: string): void {
   window.open(url, '_blank')
 }
 
+function gateReason(reason: Extract<LinearGate, { kind: 'blocked' }>['reason'], team: string | null): string {
+  return reason === 'unreachable' ? unreachableTeam(team ?? '') : GATE_COPY[reason]
+}
+
 interface AdoptFormProps {
   readonly inspection: AdoptionInspection
   readonly problem: RepoProblem
   readonly name: string
   readonly repoId: RepoId
+  readonly seedTeam: string | null
   readonly onRetry: () => void
 }
 
-function AdoptFormView({ inspection, problem, name, repoId, onRetry }: AdoptFormProps) {
+const CONFIRM_LABELS = { 'create-and-open': CONFIRM_CREATE_AND_OPEN, open: CONFIRM_OPEN, linear: CONFIRM_LINEAR } as const
+
+function AdoptFormView({ inspection, problem, name, repoId, seedTeam, onRetry }: AdoptFormProps) {
   const { prefill } = inspection
   const repo = prefill.repo ?? name
-  const [draft, setDraft] = useState<AdoptDraft>(() => draftOf(prefill))
-  const outcome = formOf(draft, prefill)
+  const [draft, setDraft] = useState<AdoptDraft>(() => draftOf(prefill, seedTeam))
+  const linear = draft.tracker === 'linear'
+
+  const status = useIpcQuery('linear.status', undefined, { enabled: linear })
+  const keyResolves = linear && status.data?.source !== null && status.data?.source !== undefined
+  const teams = useIpcQuery('linear.teams', undefined, { enabled: keyResolves })
+  const team = linear && keyResolves ? teamOf(draft, teams.data?.ok === true ? teams.data.teams : []) : null
+  const setup = useIpcQuery('linear.setup', { repoId, teamKey: team ?? undefined }, { enabled: team !== null })
+  const gate: LinearGate = linear ? linearGate({ keyResolves, team, reply: setup.data }) : { kind: 'ready' }
+  const outcome = formOf({ ...draft, team }, prefill)
 
   const adopt = useActionMutation('repos.adopt', {
     confirm: ({ form }) => {
-      const model = confirmModel(inspection.labels)
+      const model = confirmModel(inspection.labels, draft.tracker)
+      const plan = linear && setup.data?.ok === true ? linearPlan(setup.data.result) : null
       return {
         title: adoptTitle(repo),
-        description: <AdoptConfirmBody model={model} integration={form.integration} totalLabels={TOTAL_LABELS} />,
-        confirmLabel: model.confirm === 'open' ? CONFIRM_OPEN : CONFIRM_CREATE_AND_OPEN,
+        description: <AdoptConfirmBody model={model} linear={plan} integration={form.integration} totalLabels={TOTAL_LABELS} />,
+        confirmLabel: CONFIRM_LABELS[model.confirm],
         tone: 'default',
       }
     },
     toast: { pending: adoptingToast(repo), result: (result) => adoptToastOf(repo, result, openUrl) },
-    invalidates: ['repos.inspectAdoption', 'repos.list'],
+    invalidates: ['repos.inspectAdoption', 'repos.list', 'linear.setup'],
   })
 
-  const blocked = !outcome.ok || adopt.pending
-  const cards = { draft, problems: outcome.ok ? {} : outcome.problems, checkRows: outcome.ok ? [] : outcome.checkRows, repo: prefill.repo, onChange: setDraft }
-  const reason = prefill.repo === null ? NO_GITHUB_ORIGIN : FIX_FIELDS_FIRST
+  const blocked = !outcome.ok || gate.kind === 'blocked' || adopt.pending
+  const cards = { draft, problems: outcome.ok ? {} : outcome.problems, checkRows: outcome.ok ? [] : outcome.checkRows, repo: prefill.repo, repoId, team, keyResolves, onChange: setDraft }
+  const reason = prefill.repo === null ? NO_GITHUB_ORIGIN : gate.kind === 'blocked' ? gateReason(gate.reason, team) : FIX_FIELDS_FIRST
 
   return (
     <div data-slot="adopt-page" className="flex flex-col gap-4">
@@ -85,7 +104,7 @@ function AdoptFormView({ inspection, problem, name, repoId, onRetry }: AdoptForm
               </Button>
             </span>
           </TooltipTrigger>
-          {outcome.ok ? null : <TooltipContent>{reason}</TooltipContent>}
+          {outcome.ok && gate.kind === 'ready' ? null : <TooltipContent>{reason}</TooltipContent>}
         </Tooltip>
       </div>
       {inspection.githubProblem === null ? null : (
@@ -125,9 +144,10 @@ interface AdoptPageProps {
   readonly problem: RepoProblem
   readonly name: string
   readonly repoId: RepoId
+  readonly team: string | null
 }
 
-export function AdoptPage({ problem, name, repoId }: AdoptPageProps) {
+export function AdoptPage({ problem, name, repoId, team }: AdoptPageProps) {
   const client = useQueryClient()
   const query = useIpcQuery('repos.inspectAdoption', { repoId })
   const retry = { label: TRY_AGAIN, onClick: () => void query.refetch() }
@@ -151,7 +171,7 @@ export function AdoptPage({ problem, name, repoId }: AdoptPageProps) {
       ) : reply.inspection.status.kind !== 'unmanaged' ? (
         <ErrorBanner message={ALREADY_MANAGED} action={{ label: RESCAN, onClick: rescan }} />
       ) : (
-        <AdoptFormView key={repoId} inspection={reply.inspection} problem={problem} name={name} repoId={repoId} onRetry={retry.onClick} />
+        <AdoptFormView key={repoId} inspection={reply.inspection} problem={problem} name={name} repoId={repoId} seedTeam={team} onRetry={retry.onClick} />
       )}
     </ScreenBody>
   )

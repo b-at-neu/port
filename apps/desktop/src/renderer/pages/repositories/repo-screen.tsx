@@ -116,7 +116,7 @@ export function RepoScreen() {
           </ScreenBody>
         </Tabs>
       ) : null}
-      {entry !== null && !('config' in entry) && entry.problem.kind === 'not-port-managed' ? <AdoptPage problem={entry.problem} name={name} repoId={repoId as RepoId} /> : null}
+      {entry !== null && !('config' in entry) && entry.problem.kind === 'not-port-managed' ? <AdoptPage problem={entry.problem} name={name} repoId={repoId as RepoId} team={team} /> : null}
       {entry !== null && !('config' in entry) && entry.problem.kind !== 'not-port-managed' ? <OverviewTab entry={entry} repoId={repoId as RepoId} /> : null}
     </Page>
   )

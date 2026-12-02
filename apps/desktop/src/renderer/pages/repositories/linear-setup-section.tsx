@@ -21,6 +21,7 @@ import {
   createdToast,
   createTitle,
   FIX_IN_LINEAR,
+  missingSummary,
   SECTION_TITLES,
   TICKETS_INVOKE_ERROR,
 } from '@/renderer/pages/repositories/tickets-copy'
@@ -32,7 +33,7 @@ function warningsOf(result: LinearSetupResult): readonly string[] {
   return result.kind === 'unavailable' ? [] : result.warnings.map((warning) => warning.message)
 }
 
-export function LinearSetupSection({ repoId, team }: { readonly repoId: RepoId; readonly team: string }) {
+export function LinearSetupSection({ repoId, team, offerCreate = true }: { readonly repoId: RepoId; readonly team: string; readonly offerCreate?: boolean }) {
   const query = useIpcQuery('linear.setup', { repoId, teamKey: team })
   const [failure, setFailure] = useState<string | null>(null)
 
@@ -81,7 +82,9 @@ export function LinearSetupSection({ repoId, team }: { readonly repoId: RepoId; 
                   ))}
                 </ul>
               )}
-              {names.length === 0 ? null : (
+              {names.length === 0 ? null : !offerCreate ? (
+                <p className="text-small text-foreground">{missingSummary(states.length, names.length - states.length)}</p>
+              ) : (
                 <Button variant="outline" size="small" className="self-start" disabled={create.pending} onClick={() => create.request({ repoId, teamKey: team })}>
                   {createMissingLabel(names.length)}
                 </Button>

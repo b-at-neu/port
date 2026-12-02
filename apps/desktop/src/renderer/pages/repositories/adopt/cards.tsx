@@ -10,7 +10,7 @@ import { IconButton } from '@/renderer/components/icon-button'
 import { InfoTip } from '@/renderer/components/info-tip'
 import { SettingsCard } from '@/renderer/components/settings-card'
 import { WIDE_CARD } from '@/renderer/lib/layout'
-import type { AdoptDraft, BranchSetup, FormProblems } from '@/renderer/pages/repositories/adopt/model'
+import type { AdoptDraft, BranchSetup, FormProblems, Tracker } from '@/renderer/pages/repositories/adopt/model'
 import { withSetup } from '@/renderer/pages/repositories/adopt/model'
 import {
   ADD_CHECK,
@@ -24,14 +24,19 @@ import {
   PROBLEM_COPY,
   REMOVE_CHECK,
   SETUP_OPTIONS,
-  TRACKER_VALUE,
+  TRACKER_OPTIONS,
 } from '@/renderer/pages/repositories/adopt/copy'
+import { LinearFields } from '@/renderer/pages/repositories/adopt/linear-fields'
+import type { RepoId } from '@/utils/repos'
 
 interface CardsProps {
   readonly draft: AdoptDraft
   readonly problems: FormProblems
   readonly checkRows: readonly number[]
   readonly repo: string | null
+  readonly repoId: RepoId
+  readonly team: string | null
+  readonly keyResolves: boolean
   readonly onChange: (next: AdoptDraft) => void
 }
 
@@ -132,17 +137,25 @@ export function FeaturesCard({ draft, onChange }: CardsProps) {
   )
 }
 
-export function TicketsCard({ repo }: CardsProps) {
+export function TicketsCard({ draft, repo, repoId, team, keyResolves, onChange }: CardsProps) {
   return (
     <SettingsCard title={CARD_TITLES.tickets}>
-      <div className="flex flex-col gap-1">
-        <InfoTip label={FIELD_LABELS.tracker} tip={FIELD_TIPS.tracker} />
-        <p className="text-small text-foreground">{TRACKER_VALUE}</p>
-      </div>
+      <Field field="tracker" id="adopt-tracker">
+        <Select value={draft.tracker} onValueChange={(value) => onChange({ ...draft, tracker: value as Tracker })}>
+          <SelectTrigger id="adopt-tracker" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="github">{TRACKER_OPTIONS.github}</SelectItem>
+            <SelectItem value="linear">{TRACKER_OPTIONS.linear}</SelectItem>
+          </SelectContent>
+        </Select>
+      </Field>
       <div className="flex flex-col gap-1">
         <InfoTip label={FIELD_LABELS.repository} tip={FIELD_TIPS.repository} />
         <p className="font-mono text-small text-foreground">{repo ?? '—'}</p>
       </div>
+      {draft.tracker === 'linear' ? <LinearFields repoId={repoId} team={team} keyResolves={keyResolves} onTeamChange={(next) => onChange({ ...draft, team: next })} /> : null}
     </SettingsCard>
   )
 }
