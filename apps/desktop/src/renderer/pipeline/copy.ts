@@ -259,6 +259,9 @@ export function blockedUnreadableCopy(reason: string): string {
   return `Couldn't read this ticket's blocked-by links: ${reason}.`
 }
 
+/** The pill text for a questions hand-back with no question line. */
+export const QUESTIONS_TAG_FALLBACK = 'Has questions'
+
 /** The row tag's visible text. */
 export function blockedTagLabel(tag: BlockedOnTag): string {
   switch (tag.kind) {
@@ -268,6 +271,7 @@ export function blockedTagLabel(tag: BlockedOnTag): string {
       return `Waiting on #${String(first?.number ?? 0)}${more > 0 ? ` +${String(more)}` : ''}`
     }
     case 'session':
+      return tag.text ?? QUESTIONS_TAG_FALLBACK
     case 'comment':
       return tag.text
     case 'unreadable':
@@ -283,6 +287,7 @@ export function blockedTagSummary(tag: BlockedOnTag): string {
     case 'dependency':
       return `${BLOCKED_DEPENDENCY_HEADING} ${tag.open.map(blockedDependencyLine).join(', ')}`
     case 'session':
+      return tag.handback === 'questions' ? `Asking: ${tag.text ?? 'the agent has questions.'}` : `Blocked: ${tag.text ?? ''}`
     case 'comment':
       return `Blocked: ${tag.text}`
     case 'unreadable':

@@ -173,17 +173,18 @@ export interface RowHeld {
   readonly owner: DispatchOwner
 }
 
-/** Every source for what a blocked ticket is held on; the row tag shows the most specific, the pane shows all. */
+/** Every source for what a ticket is held on: a blocked status or an open agent hand-back; the row tag shows the most specific, the pane shows all. */
 export interface BlockedOn {
   readonly dependencies: BlockerRead | null
-  readonly session: { readonly text: string; readonly sessionKey: SessionKey } | null
+  /** `text` is `null` only for a questions hand-back with no line after the prefix. */
+  readonly session: { readonly kind: 'blocked' | 'questions'; readonly text: string | null; readonly sessionKey: SessionKey } | null
   readonly comment: { readonly text: string; readonly url: string } | null
 }
 
 /** The one thing a blocked row's tag names, resolved from a `BlockedOn` by `blockedOnTag`. */
 export type BlockedOnTag =
   | { readonly kind: 'dependency'; readonly open: readonly ClaimBlocker[]; readonly shown: number; readonly total: number }
-  | { readonly kind: 'session'; readonly text: string }
+  | { readonly kind: 'session'; readonly handback: 'blocked' | 'questions'; readonly text: string | null }
   | { readonly kind: 'comment'; readonly text: string }
   | { readonly kind: 'unreadable'; readonly reason: string }
   | { readonly kind: 'fallback' }

@@ -71,6 +71,16 @@ export function blockedReasonOf(line: string): string {
   return capHandbackText(line.slice(BLOCKED_PREFIX.length).trim())
 }
 
+/** The first question line after the `QUESTIONS FOR HUMAN:` prefix, trimmed and capped; `null` when the paragraph has none. */
+export function questionsReasonOf(text: string): string | null {
+  const body = lastParagraph(text).slice(QUESTIONS_PREFIX.length)
+  const line = body
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => l !== '')
+  return line === undefined ? null : capHandbackText(line)
+}
+
 /** Questions (last paragraph starts with the prefix) first, then a `HANDBACK:` last line, then a blocked line outside a fence, else `null`. */
 export function classifyHandbackText(text: string): HandbackText {
   if (lastParagraph(text).startsWith(QUESTIONS_PREFIX)) return { kind: 'questions' }

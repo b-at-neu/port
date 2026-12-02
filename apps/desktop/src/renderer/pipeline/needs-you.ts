@@ -5,7 +5,7 @@ import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { InterruptedStage, StageDenial } from '@/types/stage'
 import type { RepoId } from '@/utils/repos'
 import type { TickHeld } from '@/types/tick'
-import { isRunningSession } from '@/utils/stage/live'
+import { isRunningSession, openHandbackOf } from '@/utils/stage/live'
 import { failingDispatches } from '@/renderer/pipeline/dispatch-failures'
 import { projectBoard } from '@/renderer/pipeline/project'
 import { readyRepositories } from '@/renderer/pipeline/repos'
@@ -13,7 +13,7 @@ import { rowKey } from '@/renderer/pipeline/row-key'
 import { agentStage, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { needsYouKindOf, waitsOnYou as stagesWaitsOnYou } from '@/utils/pipeline/stages'
 import type { BoardItemRow, BoardSnapshot, NeedsYouItem } from '@/types/board'
-import { capHandbackText, classifyHandbackText } from '@/utils/stage/handback-text'
+import { capHandbackText } from '@/utils/stage/handback-text'
 
 /** A row is the operator's only when its stage is a gate and no auto-approval is about to clear it. */
 export function waitsOnYou(row: BoardItemRow): boolean {
@@ -143,10 +143,7 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
   }
 
   for (const session of sessions) {
-    if (session.stage === null || session.repoId === null || !isRunningSession(session.phase)) continue
-    if (session.lastResult === null || session.lastResult.isError) continue
-    const handback = classifyHandbackText(session.lastResult.text ?? '')
-    if (handback?.kind !== 'questions') continue
+    if (session.stage === null || session.repoId === null || openHandbackOf(session)?.kind !== 'questions') continue
     if (stageQuestionNumbers.has(rowKey(session.repoId, ticketNumberOf(session.repoId, session.stage.number)))) continue
     const matched = rowByKey.get(rowKey(session.repoId, session.stage.number)) ?? null
     items.push({
