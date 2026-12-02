@@ -35,7 +35,7 @@ interface Patch {
   readonly effort?: SessionEffort | null
 }
 
-const TRIGGER_CLASS = 'h-7 w-full text-small'
+const TRIGGER_CLASS = 'h-7 w-full min-w-0 text-small [&>span]:truncate'
 
 export function ControlsBox({ snapshot }: { readonly snapshot: HostedSessionSnapshot }) {
   const [pending, setPending] = useState<ControlField | null>(null)

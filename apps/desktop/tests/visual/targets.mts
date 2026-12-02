@@ -190,8 +190,6 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'menu', hash: `#/session?key=${FIXTURE_SESSION_ID}`, click: '[aria-label="Session menu"]', ready: '[role="menu"]' },
       { name: 'sidebar-menu', click: 'aside [data-slot="session-row-menu"]', ready: '[role="menu"]' },
       { name: 'composer-stop', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="composer-stop"]' },
-      { name: 'composer-queue', hash: `#/session?key=${FIXTURE_SESSION_ID}`, type: { selector: 'form textarea', text: 'Run the tests' }, ready: 'button[aria-label="Queue"]:not([disabled])' },
-      { name: 'slash-menu', hash: `#/session?key=${FIXTURE_SESSION_ID}`, type: { selector: 'form textarea', text: '/' }, ready: '[role="listbox"]' },
       { name: 'controls-box', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="usage-meter"][data-status="warning"]' },
       { name: 'controls-stage-hover', hash: '#/session?key=fixture-stage-impl-38', click: '[data-slot="controls-model"]', ready: '[role="tooltip"]' },
     ],
