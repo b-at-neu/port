@@ -94,6 +94,8 @@ function originFor(mode: SessionStartMode): SessionOrigin {
       return { kind: 'resumed', from: mode.sessionId }
     case 'fork':
       return { kind: 'forked', from: mode.sessionId, atMessageUuid: null }
+    case 'fork-at':
+      return { kind: 'forked', from: mode.sessionId, atMessageUuid: mode.messageUuid }
   }
 }
 

@@ -21,12 +21,13 @@ export type SessionKey = string & { readonly [sessionKeyBrand]: true }
 /** Every phase a hosted session's handle can report, driven entirely by what the stream itself says — never a guess. */
 export type SessionPhase = 'starting' | 'ready' | 'streaming' | 'interrupting' | 'closing' | 'ended'
 
-/** The four start modes: `claudeSessionId` is adopted only from the SDK's own `init` message, so the renderer never handles an id changing under it. */
+/** The five start modes: `claudeSessionId` is adopted only from the SDK's own `init` message, so the renderer never handles an id changing under it. */
 export type SessionStartMode =
   | { readonly kind: 'fresh' }
   | { readonly kind: 'resume'; readonly sessionId: string }
   | { readonly kind: 'resume-at'; readonly sessionId: string; readonly messageUuid: string; readonly resumeDropsTurn: string | null }
   | { readonly kind: 'fork'; readonly sessionId: string }
+  | { readonly kind: 'fork-at'; readonly sessionId: string; readonly messageUuid: string }
 
 /** Lineage as reported on the snapshot — `forked` carries `atMessageUuid` (`null` when the fork branched from the tip) so a continuation and a branch are distinguishable without inspecting `SessionStartMode`. */
 export type SessionOrigin =
@@ -333,6 +334,12 @@ export const SESSION_TITLE_MAX = 80
 // `not-ready` is a handle with no claudeSessionId yet; the title changes only after the rename lands.
 export type SessionRenameResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'not-ready' } | { readonly ok: false; readonly kind: 'rename-failed'; readonly message: string }
 
+/** `session.editResend`'s response — `sent` is the send into the new session, which can fail (a blocked command) after the start succeeded. `prompt-missing` is a fork point that can't be established, never a guess. */
+export type SessionEditResendResult =
+  | { readonly ok: true; readonly snapshot: HostedSessionSnapshot; readonly sent: SessionSendResult }
+  | Exclude<SessionStartResult, { readonly ok: true }>
+  | { readonly ok: false; readonly kind: 'unknown-session' | 'not-ready' | 'prompt-missing' }
+
 /** `'session:files'`'s response — `files` are forward-slashed, relative to `cwd`; a failed read is `unreadable`, never an empty list. */
 export type SessionFilesResult =
   | { readonly ok: true; readonly files: readonly string[]; readonly truncated: boolean }
@@ -484,6 +491,8 @@ export interface HostedStore extends StoreQueue {
   /** An empty or over-200-char id returns `invalid-session-id`, never thrown. */
   setMark(kind: 'pinned' | 'archived', sessionId: string, on: boolean): Promise<SessionMarkResult>
   stopTask(sessionKey: SessionKey, taskId: string): Promise<SessionTaskStopResult>
+  /** Forks this session from just before one of its prompts and sends the edited text into the fork. The source handle is never touched. */
+  editResend(sessionKey: SessionKey, messageUuid: string, text: string): Promise<SessionEditResendResult>
 }
 
 export interface StartSessionParams {
