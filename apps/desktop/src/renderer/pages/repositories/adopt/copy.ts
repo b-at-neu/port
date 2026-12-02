@@ -38,7 +38,7 @@ export const FIELD_LABELS = {
 export const FIELD_TIPS: Readonly<Record<keyof typeof FIELD_LABELS, string>> = {
   setup: 'Two branches: PRs merge into one branch, and a release promotes it to another. One branch: PRs merge into the branch you ship from.',
   integration: "The branch every ticket's PR targets. Agents start their work from it.",
-  production: 'The branch a release promotes Where PRs merge into, such as main. Only used with two branches.',
+  production: 'The branch a release promotes the Where PRs merge branch into, such as `main`. Only used with two branches.',
   approvalGate: 'Adds a CI check that blocks merging until the PR is approved. Leave it off unless a branch ruleset requires the check.',
   release: 'Offers the release flow, which promotes Where PRs merge to the Release branch and publishes a tagged release.',
   scope: 'Offers scoping, which breaks a large feature into an epic with ordered tickets.',
