@@ -35,7 +35,8 @@ import { createCapabilityTracker } from '@/main/sessions/hosting/capabilities'
 import { createTaskTracker } from '@/main/sessions/hosting/tasks'
 import { readRateLimit } from '@/main/sessions/hosting/rate-limit'
 import { readResult } from '@/main/sessions/hosting/result'
-import { readUsage, type UsageReading } from '@/main/sessions/hosting/usage'
+import { readUsage, withContextWindow, type UsageReading } from '@/main/sessions/hosting/usage'
+import { readContextWindow } from '@/main/sessions/hosting/context-window'
 
 import { promptTitle } from '@/main/sessions/hosting/title'
 import { buildUserContent } from '@/main/sessions/hosting/content'
@@ -227,7 +228,10 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
         controls.adoptApprovedMode('default')
       }
       emitStatus()
-      if (firstInit) params.onSessionId?.(message.session_id)
+      if (firstInit) {
+        params.onSessionId?.(message.session_id)
+        void refreshContextWindow()
+      }
       return
     }
     if (message.type === 'result') {
@@ -251,6 +255,13 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     })
   }
   if (params.stage !== null) pinDefaultMode()
+
+  async function refreshContextWindow(): Promise<void> {
+    const window = await readContextWindow(stream, params.sessionKey)
+    if (window === null || phase === 'ended') return
+    usageReading = withContextWindow(usageReading, window, new Date(params.now()).toISOString())
+    emitStatus()
+  }
   void capabilities.start(stream)
   void controls.start(stream)
 
@@ -375,7 +386,9 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     async setControls(patch) {
       if (phase === 'closing' || phase === 'ended') return { ok: false, kind: 'unknown-session' }
       if (claudeSessionId === null) return { ok: false, kind: 'not-ready' }
-      return controls.set(stream, patch)
+      const result = await controls.set(stream, patch)
+      if (result.ok && patch.model !== undefined) void refreshContextWindow()
+      return result
     },
     answerQuestion(permissionId, answers) {
       return broker.answerQuestion(permissionId, answers)

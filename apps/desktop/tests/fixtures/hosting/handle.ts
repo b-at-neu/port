@@ -20,6 +20,7 @@ interface FakeQuery {
   readonly applyFlagSettings: ReturnType<typeof vi.fn>
   readonly supportedModels: ReturnType<typeof vi.fn>
   readonly stopTask: ReturnType<typeof vi.fn>
+  readonly getContextUsage: ReturnType<typeof vi.fn>
   push(message: unknown): void
   finish(): void
   fail(error: Error): void
@@ -42,6 +43,7 @@ export function fakeQuery(options: { readonly commands?: readonly { name: string
   const applyFlagSettings = vi.fn(() => Promise.resolve())
   const supportedModels = vi.fn(() => Promise.resolve([]))
   const stopTask = vi.fn(() => Promise.resolve())
+  const getContextUsage = vi.fn(() => Promise.resolve({ rawMaxTokens: 200_000 }))
 
   const query: HostedQuery = {
     interrupt,
@@ -53,6 +55,7 @@ export function fakeQuery(options: { readonly commands?: readonly { name: string
     applyFlagSettings,
     supportedModels,
     stopTask,
+    getContextUsage,
     [Symbol.asyncIterator]() {
       return {
         next(): Promise<IteratorResult<unknown>> {
@@ -79,6 +82,7 @@ export function fakeQuery(options: { readonly commands?: readonly { name: string
     applyFlagSettings,
     supportedModels,
     stopTask,
+    getContextUsage,
     push(message: unknown) {
       if (pendingResolve) {
         const resolve = pendingResolve

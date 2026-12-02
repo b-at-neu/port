@@ -266,7 +266,7 @@ export type SessionInvokeResult =
   | { readonly ok: false; readonly kind: 'invalid-command'; readonly reason: string }
   | { readonly ok: false; readonly kind: 'unknown-command'; readonly name: string }
 
-/** A `rate_limit_event` narrowed structurally — `utilization` is deliberately not read, since its unit is undocumented and a wrong-unit percentage is misinformation. `observedAt` is this process's own clock. */
+/** A `rate_limit_event` narrowed structurally — `utilization` is not read: SDK 0.3.261 leaves its unit undocumented, so a usage bar shows the limit label and reset time only. `observedAt` is this process's own clock. */
 export interface SessionRateLimit {
   readonly status: 'allowed' | 'warning' | 'rejected'
   readonly window: 'five-hour' | 'weekly' | 'weekly-opus' | 'weekly-sonnet' | 'overage' | null
