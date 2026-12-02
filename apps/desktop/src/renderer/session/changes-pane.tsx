@@ -3,22 +3,22 @@ import { FileDiff as FileDiffIcon, RefreshCw } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
-import { DetailPane } from '@/renderer/components/detail-pane'
 import { DiffView } from '@/renderer/components/diff-view'
 import { EmptyState } from '@/renderer/components/empty-state'
-import { PaneCloseButton } from '@/renderer/components/pane-close-button'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { useIpcQuery } from '@/renderer/data/query'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { FileDiff } from '@/utils/sessions/transcript'
 import type { SessionChanges } from '@/types/workspace'
-import { CHANGES_BUTTON, CLOSE_CHANGES, REFRESH_CHANGES, binaryLine, changesEmpty, changesErrorCopy, changesHeader, changesTooLarge, numstatLine, untrackedLine } from '@/renderer/session/copy'
+import { PANE_FILES_LABEL } from '@/renderer/session/pane/copy'
+import { REFRESH_CHANGES, binaryLine, changesEmpty, changesErrorCopy, changesHeader, changesTooLarge, numstatLine, untrackedLine } from '@/renderer/session/copy'
 
 function sortedFiles(files: readonly FileDiff[]): readonly FileDiff[] {
   return [...files].sort((a, b) => a.path.localeCompare(b.path))
 }
 
-export function ChangesPane({ snapshot, onClose }: { readonly snapshot: HostedSessionSnapshot; readonly onClose: () => void }) {
+/** The session's diff against its base: header, refresh, and the file lists. The caller owns the pane around it. */
+export function ChangesBody({ snapshot }: { readonly snapshot: HostedSessionSnapshot }) {
   const sessionKey: SessionKey = snapshot.sessionKey
   const query = useIpcQuery('session.changes', { sessionKey }, { refetchInterval: 5000 })
   const data = query.data
@@ -26,7 +26,7 @@ export function ChangesPane({ snapshot, onClose }: { readonly snapshot: HostedSe
   const header = data?.ok === true ? changesHeader(data.base ?? { sha: '' }, snapshot.workspace.worktree?.branch ?? null) : null
 
   return (
-    <DetailPane onClose={onClose} data-slot="changes-pane">
+    <div data-slot="changes-pane" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 truncate text-small text-foreground-secondary">
           {header !== null ? (
@@ -36,7 +36,7 @@ export function ChangesPane({ snapshot, onClose }: { readonly snapshot: HostedSe
               {header.sha}
             </>
           ) : (
-            CHANGES_BUTTON
+            PANE_FILES_LABEL
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -48,7 +48,6 @@ export function ChangesPane({ snapshot, onClose }: { readonly snapshot: HostedSe
             </TooltipTrigger>
             <TooltipContent>{REFRESH_CHANGES}</TooltipContent>
           </Tooltip>
-          <PaneCloseButton label={CLOSE_CHANGES} onClick={onClose} />
         </div>
       </div>
       {query.isError ? (
@@ -62,13 +61,13 @@ export function ChangesPane({ snapshot, onClose }: { readonly snapshot: HostedSe
       ) : data.ok === false ? (
         <ErrorBanner message={changesErrorCopy(data, baseSha)} />
       ) : (
-        <ChangesBody changes={data} />
+        <ChangesView changes={data} />
       )}
-    </DetailPane>
+    </div>
   )
 }
 
-function ChangesBody({ changes }: { readonly changes: Extract<SessionChanges, { readonly ok: true }> }) {
+function ChangesView({ changes }: { readonly changes: Extract<SessionChanges, { readonly ok: true }> }) {
   const files = sortedFiles(changes.files)
   const hasUntracked = changes.untracked.length > 0
   const hasBinary = changes.binary.length > 0

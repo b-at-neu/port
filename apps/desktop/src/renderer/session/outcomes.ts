@@ -1,9 +1,9 @@
 // Pure mappers from a session write's result to the outcome or toast the operator sees.
-import type { SessionCloseResult, SessionDismissResult, SessionMarkResult, SessionSendResult, SessionStartResult, SessionTaskStopResult, WorktreeChoice } from '@/types/hosting'
+import type { SessionCloseResult, SessionMarkResult, SessionSendResult, SessionStartResult, SessionTaskStopResult, WorktreeChoice } from '@/types/hosting'
 import type { RenderableStartFailure, StartFailureCopy } from '@/types/session'
 import type { ActionToast } from '@/types/toast'
 import { UNDO_LABEL } from '@/renderer/lib/copy'
-import { ARCHIVE_UNAVAILABLE, archiveRemoveFailedToast, archiveSuccessToast, CLOSE_SUCCESS, CLOSE_UNKNOWN_SESSION, markFailureToast, markSuccessToast, START_UNREACHABLE, startFailureCopy, TASK_STOP_SUCCESS, TASK_STOP_UNKNOWN, TASK_STOP_UNKNOWN_SESSION, taskStopFailed } from '@/renderer/session/copy'
+import { CLOSE_REMOVE_FAILED, CLOSE_UNKNOWN_SESSION, closeSuccessToast, markFailureToast, markSuccessToast, START_UNREACHABLE, startFailureCopy, TASK_STOP_SUCCESS, TASK_STOP_UNKNOWN, TASK_STOP_UNKNOWN_SESSION, taskStopFailed } from '@/renderer/session/copy'
 
 export interface SendOutcome {
   readonly ok: boolean
@@ -31,15 +31,11 @@ export function startOutcome(result: SessionStartResult | 'unreachable'): StartI
   return { kind: 'failed', copy: startFailureCopy(result), result }
 }
 
-export function closeToast(result: SessionCloseResult): ActionToast {
-  return result.ok ? plain('success', CLOSE_SUCCESS) : plain('error', CLOSE_UNKNOWN_SESSION)
-}
-
-/** `null` for a dirty worktree: the archive dialog reopens instead of toasting. */
-export function dismissToast(result: SessionDismissResult, choice: WorktreeChoice): ActionToast | null {
-  if (result.ok) return plain('success', archiveSuccessToast(choice))
+/** `null` for a dirty worktree: the close dialog reopens instead of toasting. */
+export function closeToast(result: SessionCloseResult, choice: WorktreeChoice, stage: boolean): ActionToast | null {
+  if (result.ok) return plain('success', closeSuccessToast(choice, stage))
   if (result.kind === 'worktree-dirty') return null
-  return plain('error', result.kind === 'worktree-remove-failed' ? archiveRemoveFailedToast(result.message) : ARCHIVE_UNAVAILABLE)
+  return plain('error', result.kind === 'worktree-remove-failed' ? CLOSE_REMOVE_FAILED : CLOSE_UNKNOWN_SESSION)
 }
 
 export function taskStopToast(result: SessionTaskStopResult): ActionToast {

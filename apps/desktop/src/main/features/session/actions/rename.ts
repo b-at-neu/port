@@ -7,5 +7,9 @@ export const sessionRename = defineAction({
   name: 'session.rename',
   kind: 'mutation',
   input: z.object({ sessionKey, title: renameTitle }),
-  run: (ctx, input) => ctx.live.hostedStore.rename(input.sessionKey, input.title),
+  run: (ctx, input) => {
+    const snapshot = ctx.live.hostedStore.snapshotOf(input.sessionKey)
+    if (snapshot !== null && snapshot.stage !== null) throw new Error("'session:rename' cannot rename a stage session")
+    return ctx.live.hostedStore.rename(input.sessionKey, input.title)
+  },
 })

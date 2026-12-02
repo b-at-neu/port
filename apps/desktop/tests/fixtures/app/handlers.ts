@@ -126,7 +126,6 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.attach': (request) => fixtureSessionAttach(request.sessionKey, now, scenario),
     'session.permissionAnswer': () => ({ ok: false, kind: 'unknown-session' }),
     'session.invoke': () => ({ ok: false, kind: 'unknown-session' }),
-    'session.dismiss': () => ({ ok: false, kind: 'unknown-session' }),
     'session.restore': () => ({ ok: false, kind: 'unknown-restore' }),
     'session.restoreDiscard': () => ({ ok: true }),
 

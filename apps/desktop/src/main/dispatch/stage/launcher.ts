@@ -260,7 +260,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     }
     entry.lastSeenResultAt = resultAt
 
-    const outcome = classifyHandback({
+    let outcome = classifyHandback({
       lastResult: snapshot.lastResult,
       end: snapshot.end,
       rateLimit: snapshot.rateLimit,
@@ -269,6 +269,10 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       operatorJoinedAt: snapshot.operatorJoinedAt,
     })
     if (outcome === null) return
+    // An operator close ends the run whatever the last turn handed back.
+    if (atEnd && snapshot.end?.reason === 'closed' && (outcome.kind === 'questions' || outcome.kind === 'blocked')) {
+      outcome = { ...outcome, kind: 'interrupted', detail: snapshot.end.reason }
+    }
     entry.lastOutcome = outcome.kind
     entry.blockedIdle = outcome.kind === 'blocked' && snapshot.phase !== 'streaming'
 

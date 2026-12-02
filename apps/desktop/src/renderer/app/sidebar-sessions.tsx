@@ -64,7 +64,7 @@ export function LiveSessionEntry({ session, marks, selected, meta }: { readonly 
       tooltip={{ title: sessionTitle(session), line: dot.label }}
       selected={selected}
       onOpen={() => void navigate({ to: ROUTE_IDS.session, search: { key: session.sessionKey } })}
-      marks={{ sessionId: session.claudeSessionId, marks, onRename: () => setRenaming(session.sessionKey) }}
+      marks={{ sessionId: session.claudeSessionId, marks, onRename: session.stage === null ? () => setRenaming(session.sessionKey) : undefined }}
     />
   )
 }

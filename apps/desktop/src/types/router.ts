@@ -70,9 +70,11 @@ export interface SearchSearch {
 
 export interface SessionSearch {
   readonly key?: string | null
-  /** `pane=changes` opens the Changes pane; anything else reads as closed. */
-  readonly pane?: 'changes' | null
+  /** The pane tab that is open. Unknown values read as `activity`; the legacy `changes` reads as `files`. */
+  readonly pane?: SessionPaneTab
 }
+
+export type SessionPaneTab = 'activity' | 'files' | 'checks'
 
 export interface TranscriptSearch {
   readonly agentId: string | null
