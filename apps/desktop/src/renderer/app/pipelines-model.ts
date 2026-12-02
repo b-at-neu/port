@@ -2,7 +2,7 @@
 // belong to none.
 import { isReadyRepo } from '@/utils/repos'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
-import { isRunningSession } from '@/utils/stage/live'
+import { isRunningSession, openHandbackOf } from '@/utils/stage/live'
 import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
 import type { HostedSessionSnapshot, SessionMarks } from '@/types/hosting'
@@ -14,7 +14,6 @@ import type { PhaseTone, PillStatus } from '@/types/components'
 import type { PipelineRow, PipelineSessionRow, RunStateDisplay, SidebarModel } from '@/types/shell'
 import { agentStage, agentStageName, stageNameOf, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { phaseTone } from '@/renderer/pipeline/phase-model'
-import { classifyHandbackText } from '@/utils/stage/handback-text'
 
 function statusTextOf(tone: PhaseTone, phaseName: string): string {
   return tone.palette === 'needs-you' ? 'Needs you' : phaseName
@@ -26,7 +25,7 @@ function runningTone(tone: PhaseTone): PhaseTone {
 }
 
 function operatorNeeded(session: HostedSessionSnapshot): boolean {
-  const kind = classifyHandbackText(session.lastResult?.text ?? '')?.kind
+  const kind = openHandbackOf(session)?.kind
   return session.pendingPermissions.length > 0 || kind === 'questions' || kind === 'blocked'
 }
 

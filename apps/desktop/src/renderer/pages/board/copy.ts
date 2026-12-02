@@ -84,6 +84,7 @@ export function notReadyCopy(state: Extract<RepositoryState, { readonly ok: fals
 
 export const BLOCKED_SECTION_HEADING = 'Blocked on'
 export const BLOCKED_AGENT_SAYS = 'The agent says:'
+export const QUESTIONS_AGENT_ASKS = 'The agent asks:'
 export const BLOCKED_FROM_TICKET = 'From the ticket:'
 export const BLOCKED_OPEN_COMMENT = 'Open comment'
 export const BLOCKER_ANSWER_LABEL = 'Your answer'
