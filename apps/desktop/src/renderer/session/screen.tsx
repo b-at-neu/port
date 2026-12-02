@@ -196,6 +196,7 @@ function SessionLive({ snapshot, repoLabel, paneOpen }: { readonly snapshot: Hos
         baseIndex={entries.firstIndex}
         live={entries.live}
         focusIndex={null}
+        working={isWorking(snapshot.phase)}
         history={entries.history}
         historyDividerLabel={originDividerLabel(snapshot.origin)}
       />

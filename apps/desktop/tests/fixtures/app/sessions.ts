@@ -7,7 +7,7 @@ import type { SessionWorkspace } from '@/types/workspace'
 import type { SearchResult } from '@/types/search'
 import type { AgentRecord, SessionRecord, SessionScan } from '@/types/sessions'
 import { WIDGETS_ID } from './repos'
-import { fixtureAttachEntries, fixtureHistoryEntries } from './entries'
+import { fixtureAttachEntries, fixtureHistoryEntries, fixtureStageEntries } from './entries'
 
 /** Matches the board fixture's `fixture-stage-impl-38` dispatch record, so that item's current-phase line shows live elapsed time and cost. */
 export const STAGE_IMPL_38_KEY = 'fixture-stage-impl-38' as SessionKey
@@ -366,7 +366,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
 export function fixtureSessionAttach(sessionKey: SessionKey, now: Date, scenario: FixtureScenario = 'populated'): SessionAttachResult {
   const snapshot = [...fixtureSessionSnapshots(now, scenario), ...fixturePermissionSnapshots(now)].find((candidate) => candidate.sessionKey === sessionKey)
   if (snapshot === undefined) return { ok: false, kind: 'unknown-session' }
-  const entries = sessionKey === STREAMING_KEY ? fixtureAttachEntries(now) : []
+  const entries = sessionKey === STREAMING_KEY ? fixtureAttachEntries(now) : sessionKey === STAGE_IMPL_38_KEY ? fixtureStageEntries(now) : []
   const history: SessionHistory = sessionKey === RESUMED_KEY ? { kind: 'loaded', entries: fixtureHistoryEntries(now), omittedBefore: 0, sourceSessionId: 'fixture-history-1' } : { kind: 'none' }
   return { ok: true, snapshot, replay: [], droppedBefore: 0, entries, firstIndex: 0, partial: null, pendingSends: [], revision: entries.length, history }
 }

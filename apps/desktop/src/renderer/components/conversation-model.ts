@@ -1,8 +1,9 @@
 // Pure `TranscriptEntry` → view-model mapping, shared by the live session
 // view and the on-disk transcript view.
 import type { DiffHunk, FileDiff, Payload, TranscriptEntry } from '@/utils/sessions/transcript'
-import type { GroupedNode, PayloadView, RowView, ToolResultView } from '@/types/components'
+import type { GroupedNode, PayloadView, RowMarks, RowView, ToolResultView } from '@/types/components'
 import { STAGE_PROMPT_NAMES, parseStagePrompt } from '@/utils/stage/prompt'
+import { RUNNING } from '@/renderer/components/conversation-copy'
 
 export const PROMPT_CLAMP_LINES = 12
 
@@ -97,8 +98,9 @@ function pluralize(count: number, noun: string): string {
 }
 
 /** The tool row's own one-line result summary (right side, DESIGN §4). `stepCount` is a Task/Agent row's own nested child count. */
-export function toolSummary(row: Extract<RowView, { readonly kind: 'tool-call' }>, stepCount = 0): string {
+export function toolSummary(row: Extract<RowView, { readonly kind: 'tool-call' }>, marks: RowMarks, stepCount = 0): string {
   const detail = row.detail
+  if (row.uuid === marks.runningUuid && detail?.kind !== 'task') return RUNNING
   if (detail?.kind === 'bash') {
     if (detail.interrupted) return 'interrupted'
     if (detail.exitCode !== null) return `exit ${String(detail.exitCode)}`
@@ -125,9 +127,9 @@ export function toolSummary(row: Extract<RowView, { readonly kind: 'tool-call' }
   return row.result.kind === 'error' ? 'error' : 'ok'
 }
 
-/** Which tool cards start expanded (DESIGN §4): edits with a diff, TodoWrite, a running Task/Agent, and a failed Bash. */
-export function defaultOpen(row: Extract<RowView, { readonly kind: 'tool-call' }>): boolean {
-  if (row.diff !== null) return true
+/** Which tool cards start expanded (DESIGN §4): the newest edit, TodoWrite, a running Task/Agent, and a failed Bash. */
+export function defaultOpen(row: Extract<RowView, { readonly kind: 'tool-call' }>, marks: RowMarks): boolean {
+  if (row.diff !== null) return row.uuid === marks.newestEditUuid
   if (row.detail?.kind === 'todos') return true
   if (row.detail?.kind === 'task') return row.result.kind === 'none'
   if (row.detail?.kind === 'bash') return row.result.kind === 'error'
