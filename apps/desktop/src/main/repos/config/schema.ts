@@ -305,6 +305,8 @@ export const configSchema = z
     }
   })
 
+export const SCHEMA_ID = 'https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json'
+
 const SCHEMA_DRAFT = 'https://json-schema.org/draft/2020-12/schema'
 
 /** Kept in the published schema so the file stays the cross-language contract for the editors and `check-jsonschema`; the same rule is enforced above by the zod check. */
@@ -347,7 +349,7 @@ export function buildConfigJsonSchema(): Record<string, unknown> {
   const body = foldNullable(Object.fromEntries(entries.filter(([key]) => key !== '$schema'))) as Record<string, unknown>
   return {
     $schema: SCHEMA_DRAFT,
-    $id: 'https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json',
+    $id: SCHEMA_ID,
     title: 'port.config.json',
     description:
       'Per-repository configuration for the port agent pipeline. Committed at `.claude/port.config.json` and read at runtime by every stage agent and skill, so it travels into worktrees and is reviewable in pull requests. Only `repo` is required; every other field has a documented default. Note that `default` here is documentation, not behaviour — JSON Schema does not populate values, so each consumer applies these defaults itself when a key is absent.',

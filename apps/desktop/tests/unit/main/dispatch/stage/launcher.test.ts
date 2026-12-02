@@ -51,7 +51,7 @@ async function resumedLauncher() {
       dispatcher: { recordOutcome, recordResumedTurn: vi.fn() },
     },
   } as unknown as StageLaunchContext
-  const launcher = createStageLauncher(ctx, '/bundle')
+  const launcher = createStageLauncher(ctx, '/bundle', '/bundle/artifacts.mjs')
   const started = await launcher.resume({ entry: ENTRY, root: { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#' }, prompt: 'continue' })
   expect(started.ok).toBe(true)
   return { launcher, interrupt, close, recordOutcome }
