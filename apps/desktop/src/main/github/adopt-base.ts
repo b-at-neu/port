@@ -2,21 +2,15 @@
 import type { BranchHead } from '@/types/release'
 import type { GitHubRepoRef } from '@/types/github'
 import type { GitHubReadContext } from '@/main/github/context'
-import { headOf, parse, prOf } from '@/main/github/allow'
+import { headOf, isSafeRef, parse, prOf } from '@/main/github/allow'
 import { describeHttp } from '@/main/github/envelope'
 import { RAW_ACCEPT, restRequest } from '@/main/github/request'
-
-const SAFE_REF = /^[A-Za-z0-9._/-]+$/
 
 export const ADOPT_BRANCH = 'port/adopt'
 
 export type AdoptBaseRead =
   | { readonly ok: true; readonly head: BranchHead; readonly texts: Readonly<Record<string, string | null>>; readonly openPr: { readonly number: number; readonly url: string } | null }
   | { readonly ok: false; readonly message: string }
-
-export function isSafeRef(name: string): boolean {
-  return SAFE_REF.test(name)
-}
 
 /** A 404 on a file reads as `null`; any other failure fails the read, naming the path. */
 export async function readAdoptBase(ctx: GitHubReadContext, params: { readonly repo: GitHubRepoRef; readonly integration: string; readonly paths: readonly string[] }): Promise<AdoptBaseRead> {

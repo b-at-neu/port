@@ -102,7 +102,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'repos.add': () => ({ ok: true, outcome: 'cancelled' }),
     'repos.remove': () => ({ ok: true, repositories: fixtureRepositoriesFor(scenario) }),
     'repos.adopt': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
-    'repos.inspectAdoption':() => ({ ok: false, kind: 'uninspectable', message: 'Not available in fixture mode.' }),
+    'repos.inspectAdoption': () => ({ ok: false, kind: 'uninspectable', message: 'Not available in fixture mode.' }),
 
     'item.action': () => ({ ok: true, outcome: { kind: 'no-op' }, ended: false }),
 

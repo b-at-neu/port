@@ -8,6 +8,10 @@ import { CONFIG_PATH, SETTINGS_PATH } from '@/main/repos/config/paths'
 
 const SAFE_REF = /^[A-Za-z0-9._/-]+$/
 
+export function isSafeRef(name: string): boolean {
+  return SAFE_REF.test(name)
+}
+
 export function parse(text: string): unknown {
   try {
     return JSON.parse(text)
@@ -34,7 +38,7 @@ export function prOf(list: unknown): { readonly number: number; readonly url: st
 
 /** `readAllowBase({ repo, integration, branch })` — files are read at the head's oid, never the branch name, so they and the commit's parent agree. A 404 on `.claude/settings.json` reads as `null`. */
 export async function readAllowBase(ctx: GitHubReadContext, params: ReadAllowBaseParams): Promise<AllowBaseRead> {
-  if (!SAFE_REF.test(params.integration)) return { ok: false, message: `${params.integration} isn't a branch name port will read` }
+  if (!isSafeRef(params.integration)) return { ok: false, message: `${params.integration} isn't a branch name port will read` }
   const github = ctx.githubHttp
   const slug = `${params.repo.owner}/${params.repo.name}`
 
