@@ -63,7 +63,7 @@ function counted(tally: LabelMigrationTally, op: LabelOp): LabelMigrationTally {
 }
 
 /** Runs the operations in order and stops at the first failure. A create that finds the label already there counts as applied: something else made it between the read and the write. */
-export async function applyLabelOps(ctx: GitHubWriteContext,request: LabelOpsRequest, ops: readonly LabelOp[]): Promise<LabelOpsOutcome> {
+export async function applyLabelOps(ctx: GitHubWriteContext, request: LabelOpsRequest, ops: readonly LabelOp[]): Promise<LabelOpsOutcome> {
   let tally = EMPTY_TALLY
   for (const op of ops) {
     const argv = argvOf(op, request.repo)
