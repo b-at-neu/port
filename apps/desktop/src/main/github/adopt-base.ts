@@ -2,11 +2,11 @@
 import type { BranchHead } from '@/types/release'
 import type { GitHubRepoRef } from '@/types/github'
 import type { GitHubReadContext } from '@/main/github/context'
-import { headOf, isSafeRef, parse, prOf } from '@/main/github/allow'
+import { headOf, parse, prOf } from '@/main/github/allow'
+import { isSafeRef } from '@/utils/adoption'
 import { describeHttp } from '@/main/github/envelope'
 import { RAW_ACCEPT, restRequest } from '@/main/github/request'
 
-export const ADOPT_BRANCH = 'port/adopt'
 export const UPGRADE_BRANCH = 'port/upgrade'
 
 export type AdoptBaseRead =

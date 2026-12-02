@@ -19,7 +19,7 @@ export function problemCopy(problem: RepoProblem): string {
     case 'not-port-managed':
       return problem.carriedBy.length > 0
         ? `Not port-managed on ${problem.ref}. ${problem.carriedBy.join(', ')} carry the harness — merge one into the default branch, then rescan.`
-        : "Not port-managed. There's no .claude/port.config.json on any branch here. Run /port:init in this repository to adopt the pipeline."
+        : "Not port-managed. There's no .claude/port.config.json on any branch here. Adopt it from its page in Settings › Repositories."
     case 'config-ref-unreadable':
       return `Can't read the default branch at origin/HEAD — ${problem.message}. Stage agents read their config there, so port won't act on this repository until it can. Run \`git fetch origin\` in it, then rescan.`
     case 'config-malformed':

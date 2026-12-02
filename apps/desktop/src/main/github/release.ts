@@ -24,8 +24,7 @@ import { readMergedPrs } from '@/main/github/release-prs'
 import { BUMP_BRANCH_DIR, versionOfBumpBranch } from '@/utils/release/format'
 import { resolvePhase } from '@/main/github/release-phase'
 import { normalizeVersion, parseVersion, stripPrerelease } from '@/utils/release/version'
-
-const SAFE_REF = /^[A-Za-z0-9._/-]+$/
+import { isSafeRef } from '@/utils/adoption'
 
 function failure(message: string, readAt: string): ReleaseRead {
   return { ok: false, message, readAt }
@@ -145,7 +144,7 @@ export async function fetchReleaseStatus(ctx: GitHubReadContext, params: FetchRe
   }
   const guard = resolvePhase(base)
   if (guard.kind !== 'idle' || production === null) return guardStatus(params, guard, readAt)
-  if (![integration, production, ...config.versionFiles].every((ref) => SAFE_REF.test(ref))) {
+  if (![integration, production, ...config.versionFiles].every(isSafeRef)) {
     return failure('A branch or version file name in the config has characters port will not put in a GitHub query.', readAt)
   }
 

@@ -2,7 +2,6 @@
 import type { AppContext } from '@/main/app/context'
 import { labelMigrationPlan, runLabelMigration } from '@/main/features/repos/label-migration'
 import { readAdoptBase, UPGRADE_BRANCH, type AdoptBaseRead } from '@/main/github/adopt-base'
-import { isSafeRef } from '@/main/github/allow'
 import { appendAudit } from '@/main/github/writes/audit'
 import { proposeUpgrade } from '@/main/github/writes/upgrade'
 import { TRACKER_SCRIPT_PATH } from '@/main/repos/adopt/assets'
@@ -16,6 +15,7 @@ import type { ReadyEntry } from '@/types/actions'
 import type { LabelMigrationPlan, LabelMigrationTally } from '@/types/label-migration'
 import type { UpgradeChange, UpgradePlanReply, UpgradeResult } from '@/types/upgrade'
 import type { UpgradeAuditEntry } from '@/types/writes'
+import { isSafeRef } from '@/utils/adoption'
 import type { PortVersion, RepoId } from '@/utils/repos'
 
 type UpgradeContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths'>

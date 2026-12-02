@@ -19,3 +19,12 @@ export const adoptFormSchema = z.strictObject({
 })
 
 export type AdoptForm = z.infer<typeof adoptFormSchema>
+
+/** The branch the adoption PR is opened from. */
+export const ADOPT_BRANCH = 'port/adopt'
+
+const SAFE_REF =/^[A-Za-z0-9._/-]+$/
+
+export function isSafeRef(name: string): boolean {
+  return SAFE_REF.test(name)
+}

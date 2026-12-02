@@ -15,6 +15,7 @@ import { fixtureBacklogDetail } from './backlog-detail'
 import { fixtureReleaseIssues, fixtureReleaseStatus } from './releases'
 import { fixtureClaimPreflight, fixtureGatePreflight } from './dialogs'
 import { fixtureFolders, fixtureSessionChanges } from './folders'
+import { fixtureInspectionFor } from './adoption'
 import { fixtureRepositoriesFor } from './repos'
 import { fixtureAttachEntries } from './entries'
 import { fixturePermissionSnapshots, fixtureSearchResult, fixtureSessionAttach, fixtureSessionsScan, fixtureSessionSnapshots, STREAMING_KEY } from './sessions'
@@ -104,7 +105,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'repos.adopt': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
     'repos.upgradePlan': () => ({ ok: false, kind: 'refused', message: 'Not available in fixture mode.' }),
     'repos.upgrade': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
-    'repos.inspectAdoption': () => ({ ok: false, kind: 'uninspectable', message: 'Not available in fixture mode.' }),
+    'repos.inspectAdoption': (request) => fixtureInspectionFor(request.repoId),
 
     'item.action': () => ({ ok: true, outcome: { kind: 'no-op' }, ended: false }),
 
