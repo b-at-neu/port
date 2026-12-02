@@ -4,15 +4,11 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { PaneCloseButton } from '@/renderer/components/pane-close-button'
+import { focusElement } from '@/renderer/lib/focus-element'
 import { PANE_DEFAULT_WIDTH } from '@/renderer/lib/pane-width'
 import type { SessionPaneTab } from '@/types/router'
 import { PANE_CLOSE_LABEL, PANE_RAIL_LABEL } from '@/renderer/session/pane/copy'
 import { PANE_TABS } from '@/renderer/session/pane/model'
-
-// Module-level so its identity is stable and React calls it only on attach.
-function focusOnMount(el: HTMLDivElement | null): void {
-  el?.focus()
-}
 
 /** `children` is the body of the selected tab, shown in the overlay while it is open. */
 export function PaneRail({ tab, onSelect, children }: { readonly tab: SessionPaneTab; readonly onSelect: (tab: SessionPaneTab) => void; readonly children: ReactNode }) {
@@ -61,7 +57,7 @@ export function PaneRail({ tab, onSelect, children }: { readonly tab: SessionPan
       ))}
       {open ? (
         <div
-          ref={focusOnMount}
+          ref={focusElement}
           role="complementary"
           aria-label={selected?.label}
           data-slot="pane-overlay"

@@ -231,11 +231,11 @@ Scoping epics and analytics are out of scope for the first release.
 | Ctrl/Cmd+1…9 | Jump to session |
 | Ctrl/Cmd+Tab | Next session |
 | Ctrl/Cmd+B | Toggle sidebar |
-| F2 | Rename session |
+| F2 | Rename your own session; stage sessions cannot be renamed |
 | Enter / Shift+Enter | Send / new line in the composer |
 | Shift+Tab | Cycle the permission mode in the composer |
 | ↑ / ↓ | Previous / next sent prompt when the composer is empty |
-| Esc | Close suggestions, else stop Claude's turn when the composer is focused; otherwise close the pane or dialog |
+| Esc | Close suggestions, else stop Claude's turn when the composer is focused; otherwise close the pane overlay (the session page's icon rail, returning focus to its icon) or the dialog |
 | J / K, then Enter | Move through Board and Backlog rows, open the selected one |
 | Space | Open the selected Backlog row in the detail pane |
 | ← / → on the pane edge | Resize the detail pane |

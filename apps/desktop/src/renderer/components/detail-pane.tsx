@@ -2,6 +2,7 @@
 // Escape — no global listener, no useEffect.
 import type { KeyboardEvent, MouseEvent, PointerEvent, ReactNode } from 'react'
 import { commitPaneWidth, getPaneWidth, setPaneWidth, usePaneWidth } from '@/renderer/components/detail-pane-width'
+import { focusElement } from '@/renderer/lib/focus-element'
 import { PAGE_MIN_WIDTH, PANE_DEFAULT_WIDTH, PANE_MAX_WIDTH, PANE_MIN_WIDTH, clampPaneWidth, keyStep } from '@/renderer/lib/pane-width'
 import { cn } from '@/renderer/lib/utils'
 
@@ -18,11 +19,6 @@ interface DetailPaneProps {
   readonly 'aria-label'?: string
   readonly 'data-slot'?: string
   readonly 'data-ticket'?: number
-}
-
-// Module-level so its identity is stable and React calls it only on attach.
-function focusElement(el: HTMLDivElement | null): void {
-  el?.focus()
 }
 
 interface Measured {
