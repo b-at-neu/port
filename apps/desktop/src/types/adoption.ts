@@ -57,6 +57,20 @@ export interface AdoptionInspection {
   readonly githubProblem: string | null
 }
 
+/** What an adoption attempt created in the tracker, which is never rolled back. */
+export interface AdoptCreated {
+  /** Names created on GitHub this attempt. */
+  readonly githubLabels: readonly string[]
+  /** State and label names created in Linear this attempt. */
+  readonly linear: readonly string[]
+}
+
+export type AdoptResult =
+  | { readonly kind: 'proposed' | 'already-proposed'; readonly number: number; readonly url: string; readonly created: AdoptCreated; readonly linear: LinearSetupResult | null }
+  /** Nothing was written. */
+  | { readonly kind: 'refused'; readonly reason: string }
+  | { readonly kind: 'failed'; readonly step: 'read' | 'labels' | 'linear' | 'commit' | 'pr'; readonly message: string; readonly created: AdoptCreated }
+
 export type AdoptionInspectionReply =
   | { readonly ok: true; readonly inspection: AdoptionInspection }
   | { readonly ok: false; readonly kind: 'unlistable' | 'not-registered' | 'uninspectable' | 'unreadable'; readonly message: string }

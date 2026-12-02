@@ -8,7 +8,7 @@ import { CONFIG_PATH, SETTINGS_PATH } from '@/main/repos/config/paths'
 
 const SAFE_REF = /^[A-Za-z0-9._/-]+$/
 
-function parse(text: string): unknown {
+export function parse(text: string): unknown {
   try {
     return JSON.parse(text)
   } catch {
@@ -20,14 +20,14 @@ function obj(value: unknown): Readonly<Record<string, unknown>> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Readonly<Record<string, unknown>>) : null
 }
 
-function headOf(body: unknown): BranchHead | null {
+export function headOf(body: unknown): BranchHead | null {
   const commit = obj(body)
   const oid = commit?.sha
   const tree = obj(obj(commit?.commit)?.tree)?.sha
   return typeof oid === 'string' && typeof tree === 'string' ? { oid, tree } : null
 }
 
-function prOf(list: unknown): { readonly number: number; readonly url: string } | null {
+export function prOf(list: unknown): { readonly number: number; readonly url: string } | null {
   const first = Array.isArray(list) ? obj(list[0] as unknown) : null
   return typeof first?.number === 'number' && typeof first.html_url === 'string' ? { number: first.number, url: first.html_url } : null
 }

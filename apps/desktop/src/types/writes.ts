@@ -214,6 +214,20 @@ export interface LinearConnectAuditEntry {
   readonly failure: string | null
 }
 
+/** One adoption attempt that reached the write phase; `call` is the last argv that ran. */
+export interface AdoptAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'repo-adopt'
+  readonly githubLabels: readonly string[]
+  readonly linear: readonly string[]
+  readonly number: number | null
+  readonly call: readonly string[] | null
+  readonly result: 'applied' | 'failed'
+  readonly failure: string | null
+}
+
 export interface RerunContext {
   readonly repo: string
   readonly repoId: RepoId
@@ -229,17 +243,18 @@ export interface AllowWriteContext {
 
 export type ConfigPrResult = { readonly ok: true; readonly number: number; readonly url: string } | { readonly ok: false; readonly step: 'commit' | 'pr'; readonly message: string }
 
-export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry
+export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | AdoptAuditEntry
 
 const RELEASE_ACTIONS: readonly string[] = ['release-bump', 'release-pr', 'release-publish', 'release-hook']
 
-// The worktree, release, allow, linear-connect, re-run and retarget actions are the only `action` values `LabelAuditEntry` never takes.
+// The worktree, release, allow, linear-connect, adopt, re-run and retarget actions are the only `action` values `LabelAuditEntry` never takes.
 export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
   return (
     entry.action !== 'worktree-reclaim' &&
     entry.action !== 'worktree-purge' &&
     entry.action !== 'allow-propose' &&
     entry.action !== 'linear-connect' &&
+    entry.action !== 'repo-adopt' &&
     entry.action !== 'observe-rerun-checks' &&
     entry.action !== 'observe-stack-retarget' &&
     entry.action !== 'observe-stack-link' &&
@@ -249,6 +264,10 @@ export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
 
 export function isLinearConnectAuditEntry(entry: AuditEntry): entry is LinearConnectAuditEntry {
   return entry.action === 'linear-connect'
+}
+
+export function isAdoptAuditEntry(entry: AuditEntry): entry is AdoptAuditEntry {
+  return entry.action === 'repo-adopt'
 }
 
 export function isRetargetAuditEntry(entry: AuditEntry): entry is RetargetAuditEntry {
