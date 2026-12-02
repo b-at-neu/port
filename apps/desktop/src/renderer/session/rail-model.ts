@@ -1,9 +1,8 @@
 // #103: pure decision logic for the session rail — row ordering, row status,
-// capacity, the usage notice, and the fallback selection after a dismiss.
+// capacity, and the fallback selection after a dismiss.
 // No DOM here; `rail.ts` renders from these.
-import type { HostedSessionSnapshot, SessionKey, SessionRateLimit } from '@/types/hosting'
+import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import { END_COPY } from '@/renderer/session/copy'
-import type { UsageNotice } from '@/types/session'
 import { aggregateUsage, type SessionUsage, type UsageTotals } from '@/utils/hosting/usage'
 
 interface RailRowStatus {
@@ -55,23 +54,6 @@ export function capacityLine(open: number, limit: number): string {
   if (open < limit) return `${String(open)} of ${String(limit)} open`
   if (open === limit) return `${String(open)} of ${String(limit)} open — close one to start another`
   return `${String(open)} of ${String(limit)} open — close ${String(open - limit)} to start another`
-}
-
-/** The newest reading by `observedAt` across every session — every open
- *  session draws on the same shared usage limit, so one reading speaks for
- *  all of them. Returns a notice only for `warning`/`rejected`; a newer
- *  `allowed` reading, or a `resetsAt` already in the past relative to `now`,
- *  both clear it — a stale warning is worse than none. */
-export function usageNotice(snapshots: readonly HostedSessionSnapshot[], now: Date): UsageNotice | null {
-  let newest: SessionRateLimit | null = null
-  for (const snapshot of snapshots) {
-    const reading = snapshot.rateLimit
-    if (reading === null) continue
-    if (newest === null || reading.observedAt > newest.observedAt) newest = reading
-  }
-  if (newest === null || newest.status === 'allowed') return null
-  if (newest.resetsAt !== null && new Date(newest.resetsAt).getTime() <= now.getTime()) return null
-  return { status: newest.status, window: newest.window, resetsAt: newest.resetsAt }
 }
 
 /** The newest still-open session other than `removedKey` — `null` when none

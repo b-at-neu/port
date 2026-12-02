@@ -1,13 +1,15 @@
 const FILL = { primary: 'bg-primary-text', success: 'bg-success-dot', progress: 'bg-phase-review-dot' } as const
 
+const SIZE = { compact: 'h-1 w-14', full: 'h-1.5 w-full' } as const
+
 export interface MeterSegment {
   readonly percent: number
   readonly fill: keyof typeof FILL
 }
 
-export function MeterBar({ segments }: { readonly segments: readonly MeterSegment[] }) {
+export function MeterBar({ segments, size = 'compact' }: { readonly segments: readonly MeterSegment[]; readonly size?: keyof typeof SIZE }) {
   return (
-    <span className="flex h-1 w-14 shrink-0 overflow-hidden rounded-full bg-border">
+    <span className={`flex shrink-0 overflow-hidden rounded-full bg-border ${SIZE[size]}`}>
       {segments
         .filter((segment) => segment.percent > 0)
         .map((segment) => (

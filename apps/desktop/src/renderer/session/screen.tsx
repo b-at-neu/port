@@ -19,21 +19,19 @@ import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { PlanDecision } from '@/utils/hosting/controls'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import { openNewSessionDialog } from '@/renderer/app/stores'
-import { setDraft, clearDraftAttachments } from '@/renderer/session/drafts'
+import { setDraft, clearDraftAttachments, useDraft, useDraftAttachments } from '@/renderer/session/drafts'
 import { useCloseSession, useSendMessage } from '@/renderer/session/actions'
 import { SessionHeader } from '@/renderer/session/header'
 import { EndPanel } from '@/renderer/session/end-panel'
-import { CommandStrip } from '@/renderer/session/command-strip'
 import { RestoreBanner } from '@/renderer/session/restore-banner'
 import { CloseDialog } from '@/renderer/session/close-dialog'
-import { ControlsBar } from '@/renderer/session/controls-bar'
 import { QuestionCard } from '@/renderer/session/question-card'
 import { PlanCard } from '@/renderer/session/plan-card'
 import { modeLabel, nextMode } from '@/renderer/session/controls-model'
-import { closeFlowOf, composerState, controlsDisabledReason, isWorking, oldestInteraction, repoLabelFor, sendErrorOf, sessionPageOf } from '@/renderer/session/model'
+import { closeFlowOf, composerActions, composerState, isWorking, oldestInteraction, repoLabelFor, sendErrorOf, sessionPageOf } from '@/renderer/session/model'
 import { PromptInput } from '@/renderer/session/prompt-input'
 import { BackgroundTasksPanel } from '@/renderer/session/background-tasks'
-import { COMPOSER_HINT, EMPTY_TITLE, interruptNote, modeToast, NEW_SESSION_BUTTON, originDividerLabel, QUESTION_SKIPPED_MESSAGE, RECONNECTING, SESSIONS_UNREACHABLE, WINDOW_NOTE } from '@/renderer/session/copy'
+import { EMPTY_TITLE, interruptNote, modeToast, NEW_SESSION_BUTTON, originDividerLabel, QUESTION_SKIPPED_MESSAGE, QUEUE_LABEL, RECONNECTING, SEND_LABEL, SESSIONS_UNREACHABLE, WINDOW_NOTE } from '@/renderer/session/copy'
 
 const EMPTY_TRANSCRIPT: Pick<SessionReady, 'entries' | 'firstIndex' | 'live' | 'history'> = { entries: [], firstIndex: 0, live: null, history: { kind: 'none' } }
 
@@ -93,7 +91,6 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
   const controlsSet = useActionMutation('session.controlsSet')
   const [sendError, setSendError] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
-  const [interruptNoteText, setInterruptNoteText] = useState<string | null>(null)
   const [sessionGone, setSessionGone] = useState(false)
   const [questionError, setQuestionError] = useState<string | null>(null)
   const [planError, setPlanError] = useState<string | null>(null)
@@ -101,7 +98,9 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
   const interactionEntry = oldestInteraction(snapshot.pendingPermissions)
   const interaction = interactionEntry?.interaction ?? null
   const composer = composerState(snapshot.phase, sessionGone, interaction)
-  const controlsReason = controlsDisabledReason(snapshot.phase)
+  const draft = useDraft(key)
+  const draftAttachments = useDraftAttachments(key)
+  const actions = composerActions(snapshot.phase, draft.trim() !== '' || draftAttachments.length > 0)
   const closeFlow = closeFlowOf(snapshot)
 
   async function handleSend(text: string, attachments: readonly ComposerAttachment[]): Promise<void> {
@@ -121,7 +120,8 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
   async function handleStop(): Promise<void> {
     const result = await interrupt.perform({ sessionKey: key })
     if (result === 'unreachable') return
-    setInterruptNoteText(interruptNote(result.ok ? result.queuedAfterInterrupt : null))
+    const note = interruptNote(result.ok ? result.queuedAfterInterrupt : null)
+    if (note !== null) toast(note)
   }
 
   function handleCloseClick(): void {
@@ -176,7 +176,6 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
       {snapshot.phase === 'ended' && snapshot.end !== null ? (
         <EndPanel end={snapshot.end} onNewSession={() => openNewSessionDialog({ kind: 'path', path: snapshot.workspace.root ?? snapshot.workspace.folder })} />
       ) : null}
-      {snapshot.repoId !== null && snapshot.stage === null ? <CommandStrip snapshot={snapshot} /> : null}
       <BackgroundTasksPanel sessionKey={key} tasks={snapshot.backgroundTasks} />
       {interaction !== null && interaction.kind === 'question' ? (
         <QuestionCard questions={interaction.questions} sending={questionAnswer.pending} error={questionError} onSend={(answers) => void handleQuestionSend(answers)} onSkip={() => void handleQuestionSkip()} />
@@ -196,21 +195,12 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
             void handleStop()
           }
         }}
-        onShiftTab={() => void handleShiftTab()}
+        onShiftTab={snapshot.stage === null ? () => void handleShiftTab() : undefined}
         disabled={composer.disabled}
         placeholder={composer.placeholder}
-        sendLabel={composer.sendLabel}
+        sendLabel={actions.send === null ? null : actions.send === 'send' ? SEND_LABEL : QUEUE_LABEL}
+        stop={actions.stop === null ? undefined : { state: actions.stop, onStop: () => void handleStop() }}
       />
-      <ControlsBar
-        sessionKey={key}
-        controls={snapshot.controls}
-        models={snapshot.models}
-        usage={snapshot.usage}
-        disabled={controlsReason !== null}
-        disabledReason={controlsReason}
-      />
-      {interruptNoteText !== null ? <p className="text-meta text-muted-foreground">{interruptNoteText}</p> : null}
-      <p className="text-meta text-muted-foreground">{COMPOSER_HINT}</p>
     </Page>
   )
 }

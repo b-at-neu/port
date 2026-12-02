@@ -1,28 +1,32 @@
 // Every string the Session page and its components render.
-import type { HostedSessionSnapshot, SessionCapabilities, SessionEnd, SessionEndReason, SessionInvokeResult, SessionPhase, SessionRateLimit } from '@/types/hosting'
-import type { RenderableStartFailure, StartFailureCopy, UsageNotice } from '@/types/session'
+import type { HostedSessionSnapshot, SessionCapabilities, SessionEnd, SessionEndReason, SessionPhase } from '@/types/hosting'
+import type { RenderableStartFailure, StartFailureCopy } from '@/types/session'
 import type { SessionChangesFailureKind } from '@/types/workspace'
 import { RUNTIME_COPY } from '@/renderer/lib/runtime-copy'
 import { formatClock } from '@/renderer/lib/time'
 import { MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_PDF_BYTES, MAX_TEXT_BYTES, MAX_TOTAL_BYTES } from '@/utils/hosting/attachments'
-import { contextPercent, formatCost, formatTokens, type SessionUsage, type UsageTotals } from '@/utils/hosting/usage'
+import { formatCost, formatTokens, type UsageTotals } from '@/utils/hosting/usage'
 
 interface PhaseCopy {
   readonly composerDisabled: boolean
   readonly composerPlaceholder: string
-  readonly sendLabel: string | null
 }
 
 const WORKING_PLACEHOLDER = 'Claude is working — this message runs next.'
 
 export const PHASE_COPY: Readonly<Record<SessionPhase, PhaseCopy>> = {
-  starting: { composerDisabled: false, composerPlaceholder: 'Message Claude…', sendLabel: 'Send' },
-  ready: { composerDisabled: false, composerPlaceholder: 'Message Claude…', sendLabel: 'Send' },
-  streaming: { composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER, sendLabel: 'Queue' },
-  interrupting: { composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER, sendLabel: 'Queue' },
-  closing: { composerDisabled: true, composerPlaceholder: '', sendLabel: null },
-  ended: { composerDisabled: true, composerPlaceholder: 'This session has ended.', sendLabel: null },
+  starting: { composerDisabled: false, composerPlaceholder: 'Message Claude…' },
+  ready: { composerDisabled: false, composerPlaceholder: 'Message Claude…' },
+  streaming: { composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER },
+  interrupting: { composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER },
+  closing: { composerDisabled: true, composerPlaceholder: '' },
+  ended: { composerDisabled: true, composerPlaceholder: 'This session has ended.' },
 }
+
+export const SEND_LABEL = 'Send'
+export const QUEUE_LABEL = 'Queue'
+export const STOP_LABEL = 'Stop'
+export const STOPPING_LABEL = 'Stopping…'
 
 interface EndCopy {
   readonly title: string
@@ -79,10 +83,6 @@ export const SEND_FAILED_UNKNOWN_SESSION = 'Port no longer has this session. It 
 export const SEND_FAILED_UNREACHABLE = "Couldn't reach the main process. Your message wasn't sent."
 export const START_UNREACHABLE = "Couldn't reach the main process."
 export const WINDOW_NOTE = "Earlier messages aren't shown here. The full conversation is in this session's transcript under Repositories → Transcripts."
-export const COMPOSER_HINT = 'Enter to send · Shift+Enter for a new line'
-export const CONTROLS_STARTING_REASON = 'Waiting for the session to start.'
-export const CONTROLS_CLOSING_REASON = 'This session is closing.'
-export const CONTROLS_ENDED_REASON = 'This session has ended.'
 
 export const NEW_SESSION_BUTTON = 'New session'
 export const CLOSE_BUTTON = 'Close session'
@@ -143,7 +143,6 @@ export function removeAttachmentLabel(name: string): string {
   return `Remove ${name}`
 }
 
-export const AGENTS_DISCLOSURE_NOTE = 'Stage agents are started by the pipeline, never from here.'
 export const PIPELINE_SEND_BLOCKED = '/port:pipeline runs in a terminal session, not in port. Start it with `claude` in the repository.'
 export const STAGE_COMMAND_BLOCKED = "port commands don't run inside a stage session. Start them from a new session."
 
@@ -180,15 +179,9 @@ export function modelLoadFailed(message: string): string {
   return `Couldn't read the model list: ${message}`
 }
 
-export function controlsChangeFailed(reason: string): string {
-  return `Couldn't change the model: ${reason}.`
-}
-
 export function modeToast(label: string): string {
   return `Mode: ${label}`
 }
-
-export const MODELS_LOADING = 'Loading models…'
 
 export function sidebarDotLabel(interactionKind: 'question' | 'plan'): string {
   return interactionKind === 'question' ? 'Claude is asking a question' : 'Plan ready for review'
@@ -197,24 +190,6 @@ export function sidebarDotLabel(interactionKind: 'question' | 'plan'): string {
 function joinWithAnd(items: readonly string[]): string {
   if (items.length <= 2) return items.join(' and ')
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
-}
-
-export function chipCopy(capabilities: SessionCapabilities): string {
-  if (capabilities.kind === 'pending') return '◌ Pipeline · loading commands…'
-  if (capabilities.kind === 'unavailable') return '⚠ Pipeline commands unavailable'
-
-  const { plugin } = capabilities
-
-  switch (plugin.kind) {
-    case 'unconfirmed':
-      return '◌ port · confirmed on the first turn'
-    case 'missing':
-      return "⚠ port didn't load"
-    case 'duplicate':
-      return '⚠ Two port plugins loaded'
-    case 'loaded':
-      return plugin.version === null ? '✓ port' : `✓ port ${plugin.version}`
-  }
 }
 
 interface CapabilitiesBanner {
@@ -237,19 +212,6 @@ export function bannerCopy(capabilities: SessionCapabilities): CapabilitiesBanne
   }
 
   return null
-}
-
-export const INVOKE_REJECTED = "Couldn't reach the main process. The command wasn't sent."
-
-export function invokeFailureCopy(name: string, result: Extract<SessionInvokeResult, { readonly ok: false }>): string {
-  switch (result.kind) {
-    case 'invalid-command':
-      return `Port didn't send /${name}: ${result.reason}.`
-    case 'unknown-command':
-      return `/${result.name} isn't available in this session any more.`
-    case 'unknown-session':
-      return SEND_FAILED_UNKNOWN_SESSION
-  }
 }
 
 export function shortSha(sha: string): string {
@@ -311,41 +273,6 @@ export function changesErrorCopy(failure: { readonly kind: SessionChangesFailure
 
 export const DISMISS_BUTTON = 'Dismiss'
 
-const WINDOW_NAMES: Readonly<Record<'five-hour' | 'weekly' | 'weekly-opus' | 'weekly-sonnet' | 'overage' | 'unknown', string>> = {
-  'five-hour': '5-hour',
-  weekly: 'weekly',
-  'weekly-opus': 'weekly Opus',
-  'weekly-sonnet': 'weekly Sonnet',
-  overage: 'extra usage',
-  unknown: 'usage',
-}
-
-function windowName(window: SessionRateLimit['window']): string {
-  return WINDOW_NAMES[window ?? 'unknown']
-}
-
-function capitalize(text: string): string {
-  return text.length === 0 ? text : `${text.charAt(0).toUpperCase()}${text.slice(1)}`
-}
-
-function resetsSuffix(resetsAt: string | null, now: Date): string {
-  return resetsAt === null ? '' : ` · resets ${formatClock(resetsAt, now)}`
-}
-
-interface UsageNoticeLines {
-  readonly main: string
-  readonly sub: string
-}
-
-export function usageNoticeLines(notice: UsageNotice, now: Date): UsageNoticeLines {
-  const window = windowName(notice.window)
-  const resets = resetsSuffix(notice.resetsAt, now)
-  if (notice.status === 'warning') {
-    return { main: `⚠ Nearing your ${window} usage limit${resets}`, sub: 'Every open session draws on the same limit.' }
-  }
-  return { main: `⛔ ${capitalize(window)} usage limit reached${resets}`, sub: 'New turns in every session will fail until then.' }
-}
-
 export function restoreBannerLine(count: number): string {
   const verb = count === 1 ? 'was' : 'were'
   return `${String(count)} session${count === 1 ? '' : 's'} ${verb} open when Port last closed.`
@@ -372,8 +299,6 @@ export const USAGE_HEADING = 'Usage'
 export const USAGE_THIS_SESSION = 'This session'
 export const USAGE_ALL_SESSIONS = 'All sessions'
 export const USAGE_NONE = 'No usage reported yet.'
-export const CONTEXT_UNKNOWN = 'No context reading yet.'
-export const CONTEXT_METER_LABEL = 'Context'
 
 export function usageValue(totals: UsageTotals): string {
   return `${formatCost(totals.costUsd)} · ${formatTokens(totals.totalTokens)} tokens`
@@ -381,11 +306,6 @@ export function usageValue(totals: UsageTotals): string {
 
 export function usageSessionsLine(count: number): string {
   return `${String(count)} session${count === 1 ? '' : 's'} with a reading`
-}
-
-export function contextMeterLabel(usage: SessionUsage | null): string {
-  if (usage === null || contextPercent(usage) === null) return CONTEXT_UNKNOWN
-  return `${formatTokens(usage.contextTokens)} of ${formatTokens(usage.contextWindow)} tokens in context`
 }
 
 type MarkKind = 'pinned' | 'archived'

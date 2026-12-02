@@ -15,5 +15,8 @@ export const sessionControlsSet = defineAction({
       effort: z.enum(SESSION_EFFORTS).nullable().optional(),
     })
     .refine((value) => value.permissionMode !== undefined || value.model !== undefined || value.effort !== undefined, { message: "needs at least one of 'permissionMode', 'model' or 'effort'" }),
-  run: (ctx, input) => ctx.live.hostedStore.setControls(input.sessionKey, { permissionMode: input.permissionMode, model: input.model, effort: input.effort }),
+  run: (ctx, input) => {
+    if ((ctx.live.hostedStore.snapshotOf(input.sessionKey)?.stage ?? null) !== null) throw new Error("'session:controls:set' cannot change a stage session's controls")
+    return ctx.live.hostedStore.setControls(input.sessionKey, { permissionMode: input.permissionMode, model: input.model, effort: input.effort })
+  },
 })

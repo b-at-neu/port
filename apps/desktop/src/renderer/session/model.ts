@@ -6,12 +6,10 @@ import type { PendingInteraction } from '@/utils/hosting/controls'
 import { agentPhase, PHASE_TABLE } from '@/utils/pipeline/stages'
 import { folderLabel } from '@/utils/workspace/label'
 import { NEEDS_YOU_TONE } from '@/renderer/pipeline/phase-model'
+import { CONTROLS_CLOSING_REASON, CONTROLS_ENDED_REASON, CONTROLS_STAGE_REASON, CONTROLS_STARTING_REASON } from '@/renderer/session/controls-copy'
 import {
   COMPOSER_PLAN_PLACEHOLDER,
   COMPOSER_QUESTION_PLACEHOLDER,
-  CONTROLS_CLOSING_REASON,
-  CONTROLS_ENDED_REASON,
-  CONTROLS_STARTING_REASON,
   NEEDS_YOU_PILL,
   PHASE_COPY,
   PIPELINE_SEND_BLOCKED,
@@ -95,18 +93,39 @@ export function closeFlowOf(snapshot: Pick<HostedSessionSnapshot, 'stage' | 'pha
 interface ComposerState {
   readonly disabled: boolean
   readonly placeholder: string
-  readonly sendLabel: string | null
 }
 
 /** `sessionGone` disables the composer whatever the phase says, since nothing tells the phase machine the session died. */
 export function composerState(phase: SessionPhase, sessionGone: boolean, interaction: PendingInteraction | null): ComposerState {
   const copy = PHASE_COPY[phase]
   const disabled = copy.composerDisabled || sessionGone || interaction !== null
-  if (interaction === null) return { disabled, placeholder: copy.composerPlaceholder, sendLabel: copy.sendLabel }
-  return { disabled, placeholder: interaction.kind === 'question' ? COMPOSER_QUESTION_PLACEHOLDER : COMPOSER_PLAN_PLACEHOLDER, sendLabel: copy.sendLabel }
+  if (interaction === null) return { disabled, placeholder: copy.composerPlaceholder }
+  return { disabled, placeholder: interaction.kind === 'question' ? COMPOSER_QUESTION_PLACEHOLDER : COMPOSER_PLAN_PLACEHOLDER }
 }
 
-export function controlsDisabledReason(phase: SessionPhase): string | null {
+interface ComposerActions {
+  readonly send: 'send' | 'queue' | null
+  readonly stop: 'enabled' | 'stopping' | null
+}
+
+/** Send, Queue and Stop from the phase alone: a working session offers Stop, and Queue only once there is a draft. */
+export function composerActions(phase: SessionPhase, hasDraft: boolean): ComposerActions {
+  switch (phase) {
+    case 'starting':
+    case 'ready':
+      return { send: 'send', stop: null }
+    case 'streaming':
+      return { send: hasDraft ? 'queue' : null, stop: 'enabled' }
+    case 'interrupting':
+      return { send: hasDraft ? 'queue' : null, stop: 'stopping' }
+    case 'closing':
+    case 'ended':
+      return { send: null, stop: null }
+  }
+}
+
+export function controlsDisabledReason(phase: SessionPhase, stage: HostedSessionSnapshot['stage']): string | null {
+  if (stage !== null) return CONTROLS_STAGE_REASON
   if (phase === 'starting') return CONTROLS_STARTING_REASON
   if (phase === 'closing') return CONTROLS_CLOSING_REASON
   if (phase === 'ended') return CONTROLS_ENDED_REASON
@@ -117,9 +136,4 @@ export function sendErrorOf(error: string | null, inStage: boolean): string {
   if (error === 'unknown-session') return SEND_FAILED_UNKNOWN_SESSION
   if (error === 'blocked-command') return inStage ? STAGE_COMMAND_BLOCKED : PIPELINE_SEND_BLOCKED
   return SEND_FAILED_UNREACHABLE
-}
-
-/** A hint starting with `<` names a required argument; prose or an empty hint never holds `Run` back. */
-export function argumentRequired(hint: string): boolean {
-  return hint.startsWith('<')
 }

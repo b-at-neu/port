@@ -1,4 +1,4 @@
-// The background-task panel — sits between CommandStrip and Composer, rendered only when the snapshot carries at least one task.
+// The background-task panel — sits above the Composer, rendered only when the snapshot carries at least one task.
 import { Bot, SquareTerminal, Wrench } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
