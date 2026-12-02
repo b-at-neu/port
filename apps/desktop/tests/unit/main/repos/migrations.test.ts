@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MIGRATIONS, migrationTableViolations } from '@/main/repos/config/migrations'
+import { MIGRATIONS, migrationTableViolations, pendingMigrations } from '@/main/repos/config/migrations'
 import type { Migration } from '@/main/repos/config/migrations'
 import { appPortVersion } from '@/main/repos/config/version'
 import pkg from '../../../../package.json'
@@ -16,6 +16,19 @@ describe('migrationTableViolations', () => {
     ['a duplicate key', [step('1.2'), step('1.2')], ['out-of-order']],
   ])('%s trips %j', (_name, table, rules) => {
     expect(migrationTableViolations(table, '1.6').map((violation) => violation.rule)).toEqual(rules)
+  })
+})
+
+describe('pendingMigrations', () => {
+  const table = [step('1.2'), step('1.4'), step('1.6')]
+
+  it.each<[string, Migration['version'], Migration['version'], readonly string[]]>([
+    ['from is excluded, to is included', '1.2', '1.6', ['1.4', '1.6']],
+    ['everything from legacy', '0.0', '1.6', ['1.2', '1.4', '1.6']],
+    ['equal versions', '1.4', '1.4', []],
+    ['to below a key', '1.2', '1.3', []],
+  ])('%s', (_name, from, to, versions) => {
+    expect(pendingMigrations(table, from, to).map((migration) => migration.version)).toEqual(versions)
   })
 })
 

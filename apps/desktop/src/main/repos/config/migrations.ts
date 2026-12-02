@@ -10,6 +10,11 @@ export interface Migration {
 
 export const MIGRATIONS: readonly Migration[] = []
 
+/** The migrations a repository at `from` still needs to reach `to`: `from` excluded, `to` included, in table order. */
+export function pendingMigrations(table: readonly Migration[], from: PortVersion, to: PortVersion): readonly Migration[] {
+  return table.filter((migration) => compareVersions(migration.version, from) > 0 && compareVersions(migration.version, to) <= 0)
+}
+
 export interface MigrationViolation {
   readonly version: PortVersion
   readonly rule: 'above-app' | 'breaking-on-minor' | 'out-of-order'
