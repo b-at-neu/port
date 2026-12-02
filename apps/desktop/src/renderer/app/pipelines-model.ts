@@ -26,7 +26,8 @@ function runningTone(tone: PhaseTone): PhaseTone {
 }
 
 function operatorNeeded(session: HostedSessionSnapshot): boolean {
-  return session.pendingPermissions.length > 0 || classifyHandbackText(session.lastResult?.text ?? '') !== null
+  const kind = classifyHandbackText(session.lastResult?.text ?? '')?.kind
+  return session.pendingPermissions.length > 0 || kind === 'questions' || kind === 'blocked'
 }
 
 function sessionsFor(repoId: RepoId, index: TicketIndex, needsYouNumbers: ReadonlySet<number>): PipelineSessionRow[] {
