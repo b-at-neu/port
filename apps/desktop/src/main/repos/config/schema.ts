@@ -225,6 +225,9 @@ const rest = {
     }),
 }
 
+/** A port `major.minor`, never a patch: patch releases carry no migrations. */
+export const PORT_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+
 export const configSchema = z
   .strictObject({
     $schema: z.string().optional().meta({ description: 'Optional pointer to this schema, for editor completion and validation.' }),
@@ -248,6 +251,11 @@ export const configSchema = z
     models: rest.models.optional(),
     labels: rest.labels.optional(),
     states: rest.states.optional(),
+    portVersion: z.string().regex(PORT_VERSION).optional().meta({
+      description:
+        'The port `major.minor` this config was written for. Set by port on adopt and upgrade; never hand-edited. Absent means a legacy config from before versioning (`0.0`).',
+      examples: ['1.6'],
+    }),
     appOnly: z.boolean().default(false).meta({ description: 'Set by `/port:init` when the repository moves to the app vocabulary. The terminal cockpit refuses a repository with this set.' }),
     modules: rest.modules.optional(),
     release: rest.release.optional(),

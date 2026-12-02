@@ -248,6 +248,12 @@
       "additionalProperties": false,
       "description": "Overrides for the five state labels. The casing is used verbatim, and reads match case-insensitively. An omitted key uses the standard name shown as its default. Defaults are lowercase on GitHub and first-letter-capital on Linear."
     },
+    "portVersion": {
+      "description": "The port `major.minor` this config was written for. Set by port on adopt and upgrade; never hand-edited. Absent means a legacy config from before versioning (`0.0`).",
+      "examples": ["1.6"],
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"
+    },
     "appOnly": {
       "default": false,
       "description": "Set by `/port:init` when the repository moves to the app vocabulary. The terminal cockpit refuses a repository with this set.",

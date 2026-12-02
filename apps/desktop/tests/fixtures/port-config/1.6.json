@@ -1,0 +1,17 @@
+{
+  "repo": "b-at-neu/portfolio",
+  "portVersion": "1.6",
+  "appOnly": true,
+  "branches": { "integration": "dev", "production": "main" },
+  "commands": {
+    "bootstrap": ["npm ci"],
+    "checks": [{ "run": "npm run lint", "fix": null }]
+  },
+  "docs": { "engineering": null, "design": null },
+  "states": { "implementing": "building" },
+  "labels": { "needsYou": "needs attention" },
+  "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
+  "modules": { "approvalGate": false, "release": false, "scope": true },
+  "reviewCycleCap": 5,
+  "concurrency": { "sharedFiles": ["docs/CHANGELOG.md"], "overlapThreshold": 2 }
+}

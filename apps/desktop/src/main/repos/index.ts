@@ -6,10 +6,11 @@ import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import type { ReadyEntry } from '@/types/actions'
 import { inspectRepository, resolveGitRoot } from '@/main/repos/inspect'
 import { readRegistry, writeRegistry } from '@/main/repos/registry-store'
+import { appPortVersion } from '@/main/repos/config/version'
 
 export const REPOSITORY_LIST_TTL_MS = 5_000
 
-type ReposContext = Pick<Platform, 'paths' | 'git' | 'fs' | 'dialogs' | 'clock'>
+type ReposContext = Pick<Platform, 'paths' | 'git' | 'fs' | 'dialogs' | 'clock' | 'info'>
 
 interface ListCache {
   generation: number
@@ -47,7 +48,8 @@ export function createRepos(ctx: ReposContext): Repos {
   const now = (): number => ctx.clock.now().getTime()
   const cache: ListCache = { generation: 0, inFlight: null, settled: null }
 
-  const inspectAll = (paths: readonly string[]) => Promise.all(paths.map((path) => inspectRepository(ctx, path)))
+  const appVersion = appPortVersion(ctx.info().app)
+  const inspectAll = (paths: readonly string[]) => Promise.all(paths.map((path) => inspectRepository(ctx, path, appVersion)))
 
   async function readAndInspect(): Promise<ReposListResponse> {
     const registry = await readRegistry(ctx, registryDir)

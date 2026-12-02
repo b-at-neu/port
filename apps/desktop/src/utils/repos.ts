@@ -80,7 +80,20 @@ export interface ResolvedRepoConfig {
   readonly overrides: readonly AppliedOverride[]
 }
 
-/** Discriminated on status, so "ready implies a config" is enforced by the type rather than an optional field a caller could forget to check. */
+/** A port release's `major.minor` — patch releases never change it. */
+export type PortVersion = `${number}.${number}`
+
+/** How a repository's config version compares with the app's: `upgrade-available` still runs, `upgrade-required` and `update-port` do not. */
+export type CompatibilityState = 'ready' | 'upgrade-available' | 'upgrade-required' | 'update-port'
+
+/** Both versions travel with the state so a hover reading "Config 1.4, app 1.6" needs no second read. */
+export interface RepoCompatibility {
+  readonly state: CompatibilityState
+  readonly repoVersion: PortVersion
+  readonly appVersion: PortVersion
+}
+
+/** Discriminated on status, so "ready implies a config" is enforced by the type rather than an optional field a caller could forget to check. `compatibility` is set whenever the config parsed as JSON; absent means there was no readable config, never `ready`. */
 export type RepositoryEntry =
   | {
       readonly id: RepoId
@@ -89,6 +102,7 @@ export type RepositoryEntry =
       readonly status: 'ready'
       readonly config: ResolvedRepoConfig
       readonly diagnostics: readonly RepoDiagnostic[]
+      readonly compatibility?: RepoCompatibility
     }
   | {
       readonly id: RepoId
@@ -96,6 +110,7 @@ export type RepositoryEntry =
       readonly displayName: string
       readonly problem: RepoProblem
       readonly diagnostics: readonly RepoDiagnostic[]
+      readonly compatibility?: RepoCompatibility
     }
 
 /** Narrows a `RepositoryEntry` to its `ready` variant — shared so the backlog screen and claim controller apply the same test rather than each carrying its own copy. */

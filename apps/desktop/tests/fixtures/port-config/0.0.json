@@ -1,0 +1,18 @@
+{
+  "repo": "b-at-neu/portfolio",
+  "branches": { "integration": "dev", "production": "main" },
+  "commands": {
+    "bootstrap": ["npm ci"],
+    "checks": [{ "run": "npm run lint", "fix": null }],
+    "artifacts": "node scripts/port-artifacts.mjs",
+    "tick": "node scripts/port-tick.mjs",
+    "worktrees": "node scripts/port-worktrees.mjs",
+    "budget": "node scripts/port-budget.mjs"
+  },
+  "docs": { "engineering": null, "design": null },
+  "labels": { "ready": "todo", "planning": "in planning" },
+  "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
+  "modules": { "approvalGate": false, "release": false, "scope": true },
+  "reviewCycleCap": 5,
+  "concurrency": { "sharedFiles": ["docs/CHANGELOG.md"], "overlapThreshold": 2 }
+}
