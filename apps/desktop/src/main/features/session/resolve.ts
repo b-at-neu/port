@@ -1,4 +1,4 @@
-import type { HostedStore, SessionFilesResult, SessionKey, WorktreeChoice, RestorableSession, SessionStartMode, SessionStartTarget } from '@/types/hosting'
+import type { HostedStore, SessionCloseResult, SessionFilesResult, SessionKey, WorktreeChoice, RestorableSession, SessionStartMode, SessionStartTarget } from '@/types/hosting'
 import type { ReposListResponse } from '@/types/ipc'
 import type { RepoId, RepoProblem } from '@/utils/repos'
 import type { SessionChanges } from '@/types/workspace'
@@ -47,13 +47,21 @@ export async function readSessionFiles(ctx: Pick<Platform, 'git' | 'fs'> & WithL
   return { ok: true, files: result.files, truncated: result.truncated }
 }
 
-export function dismissSession(ctx: WithLive<'hostedStore'>, input: { readonly sessionKey: SessionKey; readonly worktree: WorktreeChoice }): ReturnType<HostedStore['dismiss']> {
+/** Ends a live session, then forgets it. A stage session or a session without a worktree only ever keeps. */
+export async function closeSession(ctx: WithLive<'hostedStore'>, input: { readonly sessionKey: SessionKey; readonly worktree: WorktreeChoice }): Promise<SessionCloseResult> {
   const { hostedStore } = ctx.live
   const snapshot = hostedStore.snapshotOf(input.sessionKey)
-  if (snapshot !== null && snapshot.workspace.worktree === null && input.worktree !== 'keep') {
-    throw new Error("'session:dismiss' requires 'worktree' to be 'keep' for a non-worktree session")
+  if (snapshot === null) return { ok: false, kind: 'unknown-session' }
+  if ((snapshot.stage !== null || snapshot.workspace.worktree === null) && input.worktree !== 'keep') {
+    throw new Error("'session:close' requires 'worktree' to be 'keep' for a stage session or a session without a worktree")
   }
-  return hostedStore.dismiss(input.sessionKey, input.worktree)
+  if (snapshot.phase !== 'ended') await hostedStore.close(input.sessionKey)
+  const dismissed = await hostedStore.dismiss(input.sessionKey, input.worktree)
+  if (dismissed.ok) return { ok: true }
+  if (dismissed.kind === 'still-open') throw new Error(`session '${input.sessionKey}' did not end after close`)
+  if (dismissed.kind === 'worktree-dirty') return { ok: false, kind: 'worktree-dirty' }
+  if (dismissed.kind === 'worktree-remove-failed') return { ok: false, kind: 'worktree-remove-failed', message: dismissed.message }
+  return { ok: false, kind: 'unknown-session' }
 }
 
 export async function readSessionChanges(ctx: Pick<Platform, 'git' | 'clock'> & WithLive<'hostedStore'>, input: { readonly sessionKey: SessionKey }): Promise<SessionChanges> {

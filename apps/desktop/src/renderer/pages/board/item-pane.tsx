@@ -66,7 +66,7 @@ export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPane
 
   function openSession(link: TicketSessionLink): void {
     if (link.open.kind === 'session') {
-      void navigate({ to: ROUTE_IDS.session, search: { key: link.open.sessionKey, pane: null } })
+      void navigate({ to: ROUTE_IDS.session, search: { key: link.open.sessionKey } })
       return
     }
     void navigate({

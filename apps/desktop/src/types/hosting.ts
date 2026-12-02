@@ -142,7 +142,10 @@ export type SessionSendResult =
 /** `'session:interrupt'`'s response — `queuedAfterInterrupt` is `null` exactly when the CLI's receipt carried none, never coerced to `0`. */
 export type SessionInterruptResult = { readonly ok: true; readonly queuedAfterInterrupt: number | null } | { readonly ok: false; readonly kind: 'unknown-session' }
 
-export type SessionCloseResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' }
+/** The store's own close: resolves once the handle has ended, and leaves the session listed. */
+export type HostedCloseResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' }
+/** `'session:close'`'s response — ends a live session, then forgets it; `worktree-dirty`/`worktree-remove-failed` leave it ended and still listed, so a `'force'` retry goes straight to removal. */
+export type SessionCloseResult = HostedCloseResult | { readonly ok: false; readonly kind: 'worktree-dirty' } | { readonly ok: false; readonly kind: 'worktree-remove-failed'; readonly message: string }
 
 /** `'session:attach'`'s response — the reconnect path after a renderer reload; handles are main-process-owned and survive it. `replay` is a bounded window, never the whole session; `droppedBefore` tells a consumer to fall back to the transcript reader. `entries`/`firstIndex` are the projector's own bounded ring, `partial` the live streaming block's current state, `revision` the projector's monotonic counter — a gap against a later push is the renderer's re-attach signal. */
 export type SessionAttachResult =
@@ -292,7 +295,7 @@ export interface RestorableSession {
   readonly availability: { readonly ok: true } | { readonly ok: false; readonly reason: string }
 }
 
-/** `'session:dismiss'`'s response — an ended handle's row leaving the rail. `worktree-dirty`/`worktree-remove-failed` leave the handle in place; nothing else dismisses on those two. */
+/** The store's dismiss — an ended handle's row leaving the rail. `worktree-dirty`/`worktree-remove-failed` leave the handle in place; nothing else dismisses on those two. */
 export type SessionDismissResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly kind: 'unknown-session' | 'still-open' }
@@ -452,7 +455,7 @@ export interface HostedStore {
   /** `options.source` defaults to `'app'` so an unmarked caller never fakes an operator join — `main/features/session/actions/send.ts` is the only `'operator'` caller. */
   send(sessionKey: SessionKey, text: string, attachments?: readonly ComposerAttachment[], options?: { readonly source: 'operator' | 'app' }): SessionSendResult
   interrupt(sessionKey: SessionKey): Promise<SessionInterruptResult>
-  close(sessionKey: SessionKey): Promise<SessionCloseResult>
+  close(sessionKey: SessionKey): Promise<HostedCloseResult>
   attach(sessionKey: SessionKey): SessionAttachResult
   list(): readonly HostedSessionSnapshot[]
   closeAll(): Promise<void>

@@ -1,14 +1,18 @@
 // Pure page, composer and controls decisions for the Session screen — no DOM, no IPC.
 import type { HostedSessionSnapshot, PendingPermission, SessionPhase } from '@/types/hosting'
 import type { RepositoryEntry } from '@/utils/repos'
+import type { PhaseTone } from '@/types/components'
 import type { PendingInteraction } from '@/utils/hosting/controls'
+import { agentPhase, PHASE_TABLE } from '@/utils/pipeline/stages'
 import { folderLabel } from '@/utils/workspace/label'
+import { NEEDS_YOU_TONE } from '@/renderer/pipeline/phase-model'
 import {
   COMPOSER_PLAN_PLACEHOLDER,
   COMPOSER_QUESTION_PLACEHOLDER,
   CONTROLS_CLOSING_REASON,
   CONTROLS_ENDED_REASON,
   CONTROLS_STARTING_REASON,
+  NEEDS_YOU_PILL,
   PHASE_COPY,
   PIPELINE_SEND_BLOCKED,
   SEND_FAILED_UNKNOWN_SESSION,
@@ -64,6 +68,28 @@ export function waitingLabelOf(session: Pick<HostedSessionSnapshot, 'pendingPerm
   const oldest = oldestInteraction(session.pendingPermissions)
   if (oldest !== null) return sidebarDotLabel(oldest.interaction.kind)
   return session.pendingPermissions.length > 0 ? 'Waiting for your permission' : null
+}
+
+export interface HeaderPill {
+  readonly tone: PhaseTone
+  readonly label: string
+}
+
+/** Needs you whenever the session waits on the operator, else a stage session's phase; an own session shows nothing. */
+export function headerPillOf(snapshot: Pick<HostedSessionSnapshot, 'pendingPermissions' | 'stage'>): HeaderPill | null {
+  if (waitingLabelOf(snapshot) !== null) return { tone: NEEDS_YOU_TONE, label: NEEDS_YOU_PILL }
+  if (snapshot.stage === null) return null
+  const phase = PHASE_TABLE[agentPhase(snapshot.stage.agent)]
+  return { tone: { palette: phase.palette, fill: 'active', pulse: false }, label: phase.name }
+}
+
+export type CloseFlow = 'stage-confirm' | 'worktree-choice' | 'working-confirm' | 'immediate'
+
+/** Which question Close session asks first, if any. An ended stage session has nothing left to interrupt. */
+export function closeFlowOf(snapshot: Pick<HostedSessionSnapshot, 'stage' | 'phase' | 'workspace'>): CloseFlow {
+  if (snapshot.stage !== null) return snapshot.phase === 'ended' ? 'immediate' : 'stage-confirm'
+  if (snapshot.workspace.worktree !== null) return 'worktree-choice'
+  return isWorking(snapshot.phase) ? 'working-confirm' : 'immediate'
 }
 
 interface ComposerState {

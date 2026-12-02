@@ -1,79 +1,30 @@
-// DESIGN §3 Session header — 44px, title, phase pill, Stop/Close, the "…" menu.
+// DESIGN §3 Session header — 44px: #N and title, one pill, Close session, and the Rename menu for an own session.
 import { Button } from '@/renderer/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { ScreenHeader } from '@/renderer/components/screen-header'
 import { PhasePill } from '@/renderer/components/phase-pill'
-import { StatusPill } from '@/renderer/components/status-pill'
-import { NEEDS_YOU_TONE } from '@/renderer/pipeline/phase-model'
-import { waitingLabelOf } from '@/renderer/session/model'
-import type { PillStatus } from '@/types/components'
-import { CapacityMenu } from '@/renderer/session/capacity-menu'
-import { CHANGES_BUTTON, CLOSE_BUTTON, CLOSING_BUTTON, DETACHED_BRANCH, END_COPY, PHASE_COPY, PHASE_LABEL, STOP_BUTTON, STOPPING_BUTTON } from '@/renderer/session/copy'
+import { headerPillOf } from '@/renderer/session/model'
+import { SessionMenu } from '@/renderer/session/session-menu'
+import { CLOSE_BUTTON, CLOSING_BUTTON } from '@/renderer/session/copy'
 import { sessionDisplayLabel } from '@/utils/hosting/label'
-import type { HostedSessionSnapshot, SessionPhase } from '@/types/hosting'
+import type { HostedSessionSnapshot } from '@/types/hosting'
 
-const PHASE_STATUS: Readonly<Record<SessionPhase, PillStatus>> = {
-  starting: 'working',
-  ready: 'idle',
-  streaming: 'working',
-  interrupting: 'working',
-  closing: 'idle',
-  ended: 'idle',
-}
-
-export function SessionHeader({
-  snapshot,
-  repoLabel,
-  changesOpen,
-  onToggleChanges,
-  onStop,
-  onClose,
-  onDismiss,
-}: {
-  readonly snapshot: HostedSessionSnapshot
-  readonly repoLabel: string
-  readonly changesOpen: boolean
-  readonly onToggleChanges: () => void
-  readonly onStop: () => void
-  readonly onClose: () => void
-  readonly onDismiss: () => void
-}) {
-  const { phase } = snapshot
-  const phaseCopy = PHASE_COPY[phase]
-  const label = phase === 'ended' ? (snapshot.end !== null ? END_COPY[snapshot.end.reason].title : '') : PHASE_LABEL[phase]
-  const waiting = waitingLabelOf(snapshot)
+export function SessionHeader({ snapshot, repoLabel, onClose }: { readonly snapshot: HostedSessionSnapshot; readonly repoLabel: string; readonly onClose: () => void }) {
+  const pill = headerPillOf(snapshot)
+  const closing = snapshot.phase === 'closing'
+  const title = sessionDisplayLabel({ title: snapshot.title, origin: snapshot.origin }, repoLabel)
 
   return (
     <ScreenHeader className="justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="truncate">{sessionDisplayLabel({ title: snapshot.title, origin: snapshot.origin }, repoLabel)}</span>
-        {waiting !== null ? <PhasePill tone={NEEDS_YOU_TONE} label={waiting} /> : <StatusPill status={PHASE_STATUS[phase]} label={label} />}
-        {snapshot.workspace.worktree !== null ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="truncate font-mono text-meta text-muted-foreground">{snapshot.workspace.worktree.branch ?? DETACHED_BRANCH}</span>
-            </TooltipTrigger>
-            <TooltipContent>{snapshot.workspace.worktree.path}</TooltipContent>
-          </Tooltip>
-        ) : null}
+        {snapshot.stage !== null ? <span className="shrink-0 font-mono text-muted-foreground">#{snapshot.stage.number}</span> : null}
+        <span className="truncate">{title}</span>
+        {pill !== null ? <PhasePill tone={pill.tone} label={pill.label} /> : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {snapshot.workspace.root !== null ? (
-          <Button variant={changesOpen ? 'secondary' : 'outline'} size="small" aria-pressed={changesOpen} onClick={onToggleChanges}>
-            {CHANGES_BUTTON}
-          </Button>
-        ) : null}
-        {phaseCopy.stop !== 'hidden' ? (
-          <Button variant="outline" size="small" disabled={phaseCopy.stop === 'disabled' || phaseCopy.stop === 'stopping'} onClick={onStop}>
-            {phaseCopy.stop === 'stopping' ? STOPPING_BUTTON : STOP_BUTTON}
-          </Button>
-        ) : null}
-        {phaseCopy.close !== 'hidden' ? (
-          <Button variant="outline" size="small" disabled={phaseCopy.close === 'closing'} onClick={onClose}>
-            {phaseCopy.close === 'closing' ? CLOSING_BUTTON : CLOSE_BUTTON}
-          </Button>
-        ) : null}
-        <CapacityMenu usage={snapshot.usage} onDismiss={onDismiss} showDismiss={phase === 'ended'} />
+        <Button variant="outline" size="small" disabled={closing} onClick={onClose}>
+          {closing ? CLOSING_BUTTON : CLOSE_BUTTON}
+        </Button>
+        {snapshot.stage === null ? <SessionMenu sessionKey={snapshot.sessionKey} /> : null}
       </div>
     </ScreenHeader>
   )

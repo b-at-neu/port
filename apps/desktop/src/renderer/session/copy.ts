@@ -7,12 +7,7 @@ import { formatClock } from '@/renderer/lib/time'
 import { MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_PDF_BYTES, MAX_TEXT_BYTES, MAX_TOTAL_BYTES } from '@/utils/hosting/attachments'
 import { contextPercent, formatCost, formatTokens, type SessionUsage, type UsageTotals } from '@/utils/hosting/usage'
 
-type StopState = 'enabled' | 'disabled' | 'stopping' | 'hidden'
-type CloseState = 'enabled' | 'confirm' | 'closing' | 'hidden'
-
 interface PhaseCopy {
-  readonly stop: StopState
-  readonly close: CloseState
   readonly composerDisabled: boolean
   readonly composerPlaceholder: string
   readonly sendLabel: string | null
@@ -21,20 +16,12 @@ interface PhaseCopy {
 const WORKING_PLACEHOLDER = 'Claude is working — this message runs next.'
 
 export const PHASE_COPY: Readonly<Record<SessionPhase, PhaseCopy>> = {
-  starting: { stop: 'disabled', close: 'enabled', composerDisabled: false, composerPlaceholder: 'Message Claude…', sendLabel: 'Send' },
-  ready: { stop: 'disabled', close: 'enabled', composerDisabled: false, composerPlaceholder: 'Message Claude…', sendLabel: 'Send' },
-  streaming: { stop: 'enabled', close: 'confirm', composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER, sendLabel: 'Queue' },
-  interrupting: { stop: 'stopping', close: 'confirm', composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER, sendLabel: 'Queue' },
-  closing: { stop: 'disabled', close: 'closing', composerDisabled: true, composerPlaceholder: '', sendLabel: null },
-  ended: { stop: 'hidden', close: 'hidden', composerDisabled: true, composerPlaceholder: 'This session has ended.', sendLabel: null },
-}
-
-export const PHASE_LABEL: Readonly<Record<Exclude<SessionPhase, 'ended'>, string>> = {
-  starting: 'Starting',
-  ready: 'Idle',
-  streaming: 'Streaming',
-  interrupting: 'Stopping…',
-  closing: 'Closing…',
+  starting: { composerDisabled: false, composerPlaceholder: 'Message Claude…', sendLabel: 'Send' },
+  ready: { composerDisabled: false, composerPlaceholder: 'Message Claude…', sendLabel: 'Send' },
+  streaming: { composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER, sendLabel: 'Queue' },
+  interrupting: { composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER, sendLabel: 'Queue' },
+  closing: { composerDisabled: true, composerPlaceholder: '', sendLabel: null },
+  ended: { composerDisabled: true, composerPlaceholder: 'This session has ended.', sendLabel: null },
 }
 
 interface EndCopy {
@@ -59,7 +46,7 @@ export function endBody(end: SessionEnd): string {
 
 export function startFailureCopy(result: RenderableStartFailure): StartFailureCopy {
   if (result.kind === 'at-capacity') {
-    return { title: 'Port is busy', body: `Port is already hosting ${String(result.limit)} sessions — the limit. Close one or raise the limit in the session list.`, detail: null }
+    return { title: 'Port is busy', body: `Port is already hosting ${String(result.limit)} sessions — the limit. Close one or raise the limit in Settings → Pipeline.`, detail: null }
   }
   if (result.kind === 'folder-busy') {
     return { title: 'Folder in use', body: 'Another session is already working in this folder. Start it in a new worktree.', detail: null }
@@ -98,12 +85,9 @@ export const CONTROLS_CLOSING_REASON = 'This session is closing.'
 export const CONTROLS_ENDED_REASON = 'This session has ended.'
 
 export const NEW_SESSION_BUTTON = 'New session'
-export const STOP_BUTTON = 'Stop'
-export const STOPPING_BUTTON = 'Stopping…'
 export const CLOSE_BUTTON = 'Close session'
 export const CLOSING_BUTTON = 'Closing…'
-export const DETACHED_BRANCH = 'detached'
-export const CHANGES_BUTTON = 'Changes'
+export const NEEDS_YOU_PILL = 'Needs you'
 
 export function originDividerLabel(origin: HostedSessionSnapshot['origin']): string {
   return origin.kind === 'forked' ? 'Forked here' : 'Resumed here'
@@ -308,7 +292,6 @@ export function numstatLine({ additions, deletions }: { readonly additions: numb
 }
 
 export const REFRESH_CHANGES = 'Refresh changes'
-export const CLOSE_CHANGES = 'Close changes'
 
 export function changesErrorCopy(failure: { readonly kind: SessionChangesFailureKind; readonly message: string } | 'unreachable', baseSha: string | null): string {
   if (failure === 'unreachable') return 'Could not reach the main process.'
@@ -325,9 +308,6 @@ export function changesErrorCopy(failure: { readonly kind: SessionChangesFailure
       return "This session's folder isn't a git repository."
   }
 }
-
-export const LIMIT_STEPPER_TITLE = "Each session is its own Claude Code process. They all share your subscription's usage limit."
-export const CAPACITY_SET_FAILED = "Couldn't reach the main process. The limit wasn't changed."
 
 export const DISMISS_BUTTON = 'Dismiss'
 
@@ -448,31 +428,30 @@ export const NEW_SESSION_CANCEL = 'Cancel'
 export const NEW_SESSION_START = 'Start session'
 export const NEW_SESSION_STARTING = 'Starting…'
 
-export const ARCHIVE_DIALOG_TITLE = "Remove this session's worktree?"
-export const ARCHIVE_DIRTY_BODY = 'The worktree has uncommitted or untracked changes. Removing it deletes them.'
-export const ARCHIVE_KEEP = 'Keep worktree'
-export const ARCHIVE_REMOVE = 'Remove worktree'
-export const ARCHIVE_REMOVE_ANYWAY = 'Remove anyway'
+export const CLOSE_DIALOG_TITLE = 'Close this session?'
+export const CLOSE_DIRTY_BODY = 'The worktree has uncommitted changes.'
+export const CLOSE_KEEP = 'Keep worktree'
+export const CLOSE_REMOVE = 'Remove worktree'
+export const CLOSE_REMOVE_ANYWAY = 'Remove anyway'
+export const CLOSE_STAGE_TITLE = 'Close this stage session?'
+export const CLOSE_STAGE_NO = 'Keep running'
 
-export function archiveBody(path: string, branch: string | null): string {
-  if (branch === null) return `${path}, a detached checkout. No branch is kept.`
-  return `${path} on branch ${branch}. The branch is kept.`
+export function closeBody(path: string, branch: string | null): string {
+  return `Its worktree ${path}${branch === null ? '' : ` (${branch})`} can be kept or removed. The transcript stays in History.`
 }
 
-export function archiveRemoveFailedToast(message: string): string {
-  return `Couldn't remove the worktree: ${message}`
-}
-
-export const ARCHIVE_UNAVAILABLE = "That session can't be dismissed right now."
-export const ARCHIVE_PENDING = 'Dismissing the session…'
-
-export function archiveSuccessToast(choice: 'keep' | 'remove' | 'force'): string {
-  return choice === 'keep' ? 'Session dismissed. Its worktree is kept.' : 'Session dismissed and its worktree removed.'
+export function closeStageBody(number: number): string {
+  return `The run for #${String(number)} is marked interrupted and its worktree is kept for the pipeline.`
 }
 
 export const CLOSE_PENDING = 'Closing the session…'
-export const CLOSE_SUCCESS = 'Session closed.'
 export const CLOSE_UNKNOWN_SESSION = "That session isn't running any more."
+export const CLOSE_REMOVE_FAILED = "Couldn't remove the worktree. The session is closed and still listed."
+
+export function closeSuccessToast(choice: 'keep' | 'remove' | 'force', stage: boolean): string {
+  if (stage) return 'Session closed. The run is marked interrupted.'
+  return choice === 'keep' ? 'Session closed.' : 'Session closed and its worktree removed.'
+}
 
 export function folderMissingToast(path: string | null): string {
   return path !== null ? `This session's folder is gone: ${path}` : "Port couldn't find this session's folder."

@@ -18,7 +18,7 @@ import { initSidebarCollapsed, openNewSessionDialog, openPalette, setRenaming, t
 import { isRepoScreenRoute, restoreHashOf, setLastRepo, shellPrefs, setSidebarCollapsed, trackLastRoute } from '@/renderer/app/prefs'
 import { installKeyboardMap, runAppCommand } from '@/renderer/app/keyboard'
 import type { KeyboardDeps } from '@/types/shell'
-import { liveSessionKeys, selectSession, setSessionsQueryClient } from '@/renderer/session/actions'
+import { isStageSession, liveSessionKeys, selectSession, setSessionsQueryClient } from '@/renderer/session/actions'
 import { currentListNavigator } from '@/renderer/app/list-navigator'
 import { sessionKeyOf } from '@/renderer/app/session-key'
 import { shouldRedirectToSetup } from '@/renderer/pages/setup/launch-redirect'
@@ -60,7 +60,7 @@ const actionDeps: KeyboardDeps = {
   toggleSidebar: () => setSidebarCollapsed(toggleSidebarCollapsed()),
   startRename: () => {
     const key = sessionKeyOf(router.state.location)
-    if (key === null) return
+    if (key === null || isStageSession(key)) return
     if (shellPrefs().sidebarCollapsed) setSidebarCollapsed(toggleSidebarCollapsed())
     setRenaming(key)
   },

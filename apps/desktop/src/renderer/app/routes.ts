@@ -1,7 +1,7 @@
 // Every route id `router.tsx` registers, plus the search-param parsers each
 // route needs — the one literal spelling both files read, so they never drift.
 import type { RepoId } from '@/utils/repos'
-import type { AuditSearch, BacklogSearch, BoardItemRef, BoardSearch, HistorySearch, NeedsYouSearch, ReleasesSearch, RepoSearch, SearchSearch, SessionSearch, SettingsSearch, SettingsSection, TranscriptSearch } from '@/types/router'
+import type { AuditSearch, BacklogSearch, BoardItemRef, BoardSearch, HistorySearch, NeedsYouSearch, ReleasesSearch, RepoSearch, SearchSearch, SessionPaneTab, SessionSearch, SettingsSearch, SettingsSection, TranscriptSearch } from '@/types/router'
 
 // `repos`, `repo`, `audit` and `about` stay registered only as redirects into Settings.
 export const ROUTE_IDS = {
@@ -108,9 +108,16 @@ export function searchSearchFromRaw(search: Readonly<Record<string, unknown>>): 
   return { repo: typeof repo === 'string' && repo !== '' ? (repo as RepoId) : null }
 }
 
+/** The tab a raw `?pane=` value selects: the legacy `changes` is Files, anything unknown is Activity. */
+export function paneTabOf(raw: unknown): SessionPaneTab {
+  if (raw === 'files' || raw === 'changes') return 'files'
+  if (raw === 'checks') return 'checks'
+  return 'activity'
+}
+
 export function sessionSearchFromRaw(search: Readonly<Record<string, unknown>>): SessionSearch {
   const { key, pane } = search
-  return { key: typeof key === 'string' && key !== '' ? key : null, pane: pane === 'changes' ? 'changes' : null }
+  return { key: typeof key === 'string' && key !== '' ? key : null, pane: paneTabOf(pane) }
 }
 
 /** A malformed `focusIndex` becomes `null`; a malformed `from` becomes `'history'`. */

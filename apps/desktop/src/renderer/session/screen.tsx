@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useSearch } from '@tanstack/react-router'
 import { MessageSquare } from 'lucide-react'
 import { toast } from 'sonner'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
@@ -13,24 +13,24 @@ import { useTranscript } from '@/renderer/data/transcript'
 import type { SessionReady } from '@/renderer/data/transcript-model'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { ROUTE_IDS } from '@/renderer/app/routes'
-import type { SessionSearch } from '@/types/router'
-import { ChangesPane } from '@/renderer/session/changes-pane'
+import type { SessionPaneTab } from '@/types/router'
+import { SessionPane } from '@/renderer/session/pane/session-pane'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { PlanDecision } from '@/utils/hosting/controls'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import { openNewSessionDialog } from '@/renderer/app/stores'
 import { setDraft, clearDraftAttachments } from '@/renderer/session/drafts'
-import { useCloseSession, useDismissSession, useSendMessage } from '@/renderer/session/actions'
+import { useCloseSession, useSendMessage } from '@/renderer/session/actions'
 import { SessionHeader } from '@/renderer/session/header'
 import { EndPanel } from '@/renderer/session/end-panel'
 import { CommandStrip } from '@/renderer/session/command-strip'
 import { RestoreBanner } from '@/renderer/session/restore-banner'
-import { ArchiveDialog } from '@/renderer/session/archive-dialog'
+import { CloseDialog } from '@/renderer/session/close-dialog'
 import { ControlsBar } from '@/renderer/session/controls-bar'
 import { QuestionCard } from '@/renderer/session/question-card'
 import { PlanCard } from '@/renderer/session/plan-card'
 import { modeLabel, nextMode } from '@/renderer/session/controls-model'
-import { composerState, controlsDisabledReason, isWorking, oldestInteraction, repoLabelFor, sendErrorOf, sessionPageOf } from '@/renderer/session/model'
+import { closeFlowOf, composerState, controlsDisabledReason, isWorking, oldestInteraction, repoLabelFor, sendErrorOf, sessionPageOf } from '@/renderer/session/model'
 import { PromptInput } from '@/renderer/session/prompt-input'
 import { BackgroundTasksPanel } from '@/renderer/session/background-tasks'
 import { COMPOSER_HINT, EMPTY_TITLE, interruptNote, modeToast, NEW_SESSION_BUTTON, originDividerLabel, QUESTION_SKIPPED_MESSAGE, RECONNECTING, SESSIONS_UNREACHABLE, WINDOW_NOTE } from '@/renderer/session/copy'
@@ -50,7 +50,7 @@ export function SessionScreen() {
         key={page.snapshot.sessionKey}
         snapshot={page.snapshot}
         repoLabel={repoLabelFor(repos.data?.ok === true ? repos.data.repositories : undefined, page.snapshot)}
-        paneOpen={search.pane === 'changes'}
+        paneTab={search.pane ?? 'activity'}
       />
     )
   }
@@ -80,21 +80,19 @@ export function SessionScreen() {
   )
 }
 
-function SessionLive({ snapshot, repoLabel, paneOpen }: { readonly snapshot: HostedSessionSnapshot; readonly repoLabel: string; readonly paneOpen: boolean }) {
+function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: HostedSessionSnapshot; readonly repoLabel: string; readonly paneTab: SessionPaneTab }) {
   const key = snapshot.sessionKey
-  const navigate = useNavigate()
   const transcript = useTranscript({ kind: 'session', sessionKey: key }).view
   const entries = transcript.status === 'ready' ? transcript : EMPTY_TRANSCRIPT
   const { send } = useSendMessage()
   const interrupt = useActionMutation('session.interrupt')
-  const { close, confirmDialog: closeDialog } = useCloseSession()
-  const { dismiss } = useDismissSession()
+  const { close } = useCloseSession()
   const questionAnswer = useActionMutation('session.questionAnswer')
   const planAnswer = useActionMutation('session.planAnswer')
   const permissionAnswer = useActionMutation('session.permissionAnswer')
   const controlsSet = useActionMutation('session.controlsSet')
   const [sendError, setSendError] = useState<string | null>(null)
-  const [archiving, setArchiving] = useState(false)
+  const [closing, setClosing] = useState(false)
   const [interruptNoteText, setInterruptNoteText] = useState<string | null>(null)
   const [sessionGone, setSessionGone] = useState(false)
   const [questionError, setQuestionError] = useState<string | null>(null)
@@ -104,6 +102,7 @@ function SessionLive({ snapshot, repoLabel, paneOpen }: { readonly snapshot: Hos
   const interaction = interactionEntry?.interaction ?? null
   const composer = composerState(snapshot.phase, sessionGone, interaction)
   const controlsReason = controlsDisabledReason(snapshot.phase)
+  const closeFlow = closeFlowOf(snapshot)
 
   async function handleSend(text: string, attachments: readonly ComposerAttachment[]): Promise<void> {
     const trimmed = text.trim()
@@ -126,23 +125,8 @@ function SessionLive({ snapshot, repoLabel, paneOpen }: { readonly snapshot: Hos
   }
 
   function handleCloseClick(): void {
-    void close(key, { confirm: isWorking(snapshot.phase) })
-  }
-
-  function toggleChanges(): void {
-    void navigate({ to: ROUTE_IDS.session, search: (prev: SessionSearch) => ({ ...prev, pane: prev.pane === 'changes' ? null : ('changes' as const) }) })
-  }
-
-  function closeChanges(): void {
-    void navigate({ to: ROUTE_IDS.session, search: (prev: SessionSearch) => ({ ...prev, pane: null }) })
-  }
-
-  function handleDismiss(): void {
-    if (snapshot.workspace.worktree !== null) {
-      setArchiving(true)
-      return
-    }
-    void dismiss(key, 'keep')
+    if (closeFlow === 'immediate') void close(key, 'keep')
+    else setClosing(true)
   }
 
   async function handleQuestionSend(answers: Record<string, string>): Promise<void> {
@@ -173,22 +157,11 @@ function SessionLive({ snapshot, repoLabel, paneOpen }: { readonly snapshot: Hos
   return (
     <Page
       variant="conversation"
-      header={
-        <SessionHeader
-          snapshot={snapshot}
-          repoLabel={repoLabel}
-          changesOpen={paneOpen}
-          onToggleChanges={toggleChanges}
-          onStop={() => void handleStop()}
-          onClose={handleCloseClick}
-          onDismiss={handleDismiss}
-        />
-      }
+      header={<SessionHeader snapshot={snapshot} repoLabel={repoLabel} onClose={handleCloseClick} />}
       lead={<RestoreBanner />}
-      aside={paneOpen && snapshot.workspace.root !== null ? <ChangesPane snapshot={snapshot} onClose={closeChanges} /> : undefined}
+      aside={<SessionPane snapshot={snapshot} tab={paneTab} />}
     >
-      <ArchiveDialog snapshot={snapshot} open={archiving} onOpenChange={setArchiving} />
-      {closeDialog}
+      {closeFlow !== 'immediate' ? <CloseDialog snapshot={snapshot} flow={closeFlow} open={closing} onOpenChange={setClosing} /> : null}
       {sendError !== null ? <ErrorBanner message={sendError} /> : null}
       {entries.firstIndex > 0 ? <p className="text-meta text-muted-foreground">{WINDOW_NOTE}</p> : null}
       <ConversationList

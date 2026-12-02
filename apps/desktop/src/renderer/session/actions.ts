@@ -12,9 +12,9 @@ import type { HostedSessionSnapshot, SessionKey, SessionMarks, SessionStartResul
 import { orderSessions } from '@/utils/shell/session-order'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { FolderId } from '@/types/workspace'
-import { CLOSE_BUTTON, CLOSE_CONFIRM_NO, CLOSE_CONFIRM_PROMPT, CLOSE_PENDING, ARCHIVE_PENDING, folderMissingToast } from '@/renderer/session/copy'
+import { CLOSE_PENDING, folderMissingToast } from '@/renderer/session/copy'
 import { clearDraft, clearDraftAttachments } from '@/renderer/session/drafts'
-import { closeToast, dismissToast, sendOutcome, startOutcome } from '@/renderer/session/outcomes'
+import { closeToast, sendOutcome, startOutcome } from '@/renderer/session/outcomes'
 import type { SendOutcome, StartInFolderOutcome } from '@/renderer/session/outcomes'
 
 let queryClient: QueryClient | null = null
@@ -45,7 +45,7 @@ export function adoptSession(snapshot: HostedSessionSnapshot): void {
   queryClient.setQueryData(key, found ? existing.map((entry) => (entry.sessionKey === snapshot.sessionKey ? snapshot : entry)) : [...existing, snapshot])
 }
 
-/** Drops a dismissed session from every cache and draft that remembers it. */
+/** Drops a closed session from every cache and draft that remembers it. */
 export function forgetSession(client: QueryClient, key: SessionKey): void {
   const listKey = sessionListKey()
   const existing = client.getQueryData<readonly HostedSessionSnapshot[]>(listKey)
@@ -101,31 +101,24 @@ export function useStartInFolder() {
   return { start, pending }
 }
 
-/** A streaming or interrupting session asks first; any other phase closes straight away. */
-export function useCloseSession() {
-  const { request, perform: run, confirmDialog } = useActionMutation('session.close', {
-    confirm: () => ({ title: CLOSE_CONFIRM_PROMPT, confirmLabel: CLOSE_BUTTON, cancelLabel: CLOSE_CONFIRM_NO }),
-    toast: { pending: CLOSE_PENDING, result: (result) => closeToast(result) },
-  })
-  async function close(key: SessionKey, options: { readonly confirm: boolean }): Promise<void> {
-    if (options.confirm) request({ sessionKey: key })
-    else await run({ sessionKey: key })
-  }
-  return { close, confirmDialog }
+export function isStageSession(key: SessionKey): boolean {
+  const sessions = queryClient?.getQueryData<readonly HostedSessionSnapshot[]>(sessionListKey()) ?? []
+  const snapshot = sessions.find((entry) => entry.sessionKey === key)
+  return snapshot !== undefined && snapshot.stage !== null
 }
 
-/** Dismisses with the given worktree choice; local state is cleared only on `ok`. */
-export function useDismissSession() {
+/** Ends the session if it is live, then forgets it, with the given worktree choice; local state is cleared only on `ok`. */
+export function useCloseSession() {
   const client = useQueryClient()
-  const { perform: run } = useActionMutation('session.dismiss', {
-    toast: { pending: ARCHIVE_PENDING, result: (result, input) => dismissToast(result, input.worktree) },
+  const { perform: run } = useActionMutation('session.close', {
+    toast: { pending: CLOSE_PENDING, result: (result, input) => closeToast(result, input.worktree, isStageSession(input.sessionKey)) },
   })
-  async function dismiss(key: SessionKey, choice: WorktreeChoice) {
+  async function close(key: SessionKey, choice: WorktreeChoice) {
     const result = await run({ sessionKey: key, worktree: choice })
     if (result !== 'unreachable' && result.ok) forgetSession(client, key)
     return result
   }
-  return { dismiss }
+  return { close }
 }
 
 /** History's Resume and Fork. */

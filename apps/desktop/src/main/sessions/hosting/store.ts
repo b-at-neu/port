@@ -14,7 +14,7 @@ import type {
   MintedRestorable,
   PermissionDecision,
   SessionAttachResult,
-  SessionCloseResult,
+  HostedCloseResult,
   SessionDismissResult,
   SessionEntriesDelta,
   SessionEventEnvelope,
@@ -190,7 +190,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 
     return { ok: true, queuedAfterInterrupt }
   }
 
-  async function close(sessionKey: SessionKey): Promise<SessionCloseResult> {
+  async function close(sessionKey: SessionKey): Promise<HostedCloseResult> {
     const handle = handles.get(sessionKey)
     if (!handle) return { ok: false, kind: 'unknown-session' }
     await handle.close()

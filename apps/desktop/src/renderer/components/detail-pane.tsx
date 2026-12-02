@@ -6,9 +6,14 @@ import { PAGE_MIN_WIDTH, PANE_DEFAULT_WIDTH, PANE_MAX_WIDTH, PANE_MIN_WIDTH, cla
 import { cn } from '@/renderer/lib/utils'
 
 interface DetailPaneProps {
-  readonly onClose: () => void
+  /** Binds Esc to close; without it Esc is left to whatever else is focused. */
+  readonly onClose?: () => void
+  /** Focus the pane when it mounts (default). Off for a pane that is always open. */
+  readonly focusOnMount?: boolean
   readonly children: ReactNode
   readonly className?: string
+  /** Merged onto the pane's outer element, e.g. to hide it below a breakpoint. */
+  readonly rootClassName?: string
   readonly pageMinWidth?: number
   readonly 'aria-label'?: string
   readonly 'data-slot'?: string
@@ -16,7 +21,7 @@ interface DetailPaneProps {
 }
 
 // Module-level so its identity is stable and React calls it only on attach.
-function focusOnMount(el: HTMLDivElement | null): void {
+function focusElement(el: HTMLDivElement | null): void {
   el?.focus()
 }
 
@@ -32,11 +37,11 @@ function measure(handle: HTMLElement): Measured | null {
   return { paneRect: pane.getBoundingClientRect(), containerWidth: container.getBoundingClientRect().width }
 }
 
-export function DetailPane({ onClose, children, className, pageMinWidth = PAGE_MIN_WIDTH, 'aria-label': ariaLabel, 'data-slot': dataSlot, 'data-ticket': dataTicket }: DetailPaneProps) {
+export function DetailPane({ onClose, focusOnMount = true, children, className, rootClassName, pageMinWidth = PAGE_MIN_WIDTH, 'aria-label': ariaLabel, 'data-slot': dataSlot, 'data-ticket': dataTicket }: DetailPaneProps) {
   const width = usePaneWidth()
 
   function handlePaneKeyDown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+    if (onClose !== undefined && event.key === 'Escape') {
       event.stopPropagation()
       onClose()
     }
@@ -79,7 +84,7 @@ export function DetailPane({ onClose, children, className, pageMinWidth = PAGE_M
 
   return (
     <div
-      ref={focusOnMount}
+      ref={focusOnMount ? focusElement : undefined}
       role="complementary"
       aria-label={ariaLabel}
       data-slot={dataSlot}
@@ -88,7 +93,7 @@ export function DetailPane({ onClose, children, className, pageMinWidth = PAGE_M
       tabIndex={-1}
       onKeyDown={handlePaneKeyDown}
       style={{ width, minWidth: PANE_MIN_WIDTH, maxWidth: `calc(100% - ${pageMinWidth}px)` }}
-      className={cn('relative flex shrink-0 border-l border-border outline-none', 'animate-in fade-in-0 slide-in-from-right-1 duration-150 ease-out')}
+      className={cn('relative flex shrink-0 border-l border-border outline-none', 'animate-in fade-in-0 slide-in-from-right-1 duration-150 ease-out', rootClassName)}
     >
       <div
         role="separator"

@@ -32,7 +32,6 @@ import { sessionList } from '@/main/features/session/actions/list'
 import { sessionIndex } from '@/main/features/session/actions/index-list'
 import { sessionPermissionAnswer } from '@/main/features/session/actions/permission-answer'
 import { sessionInvoke } from '@/main/features/session/actions/invoke'
-import { sessionDismiss } from '@/main/features/session/actions/dismiss'
 import { sessionCapacity } from '@/main/features/session/actions/capacity'
 import { sessionCapacitySet } from '@/main/features/session/actions/capacity-set'
 import { sessionRestoreList } from '@/main/features/session/actions/restore-list'
@@ -123,7 +122,6 @@ export const actions = [
   sessionIndex,
   sessionPermissionAnswer,
   sessionInvoke,
-  sessionDismiss,
   sessionCapacity,
   sessionCapacitySet,
   sessionRestoreList,
