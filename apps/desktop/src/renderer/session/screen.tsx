@@ -16,7 +16,6 @@ import { ROUTE_IDS } from '@/renderer/app/routes'
 import type { SessionPaneTab } from '@/types/router'
 import { SessionPane } from '@/renderer/session/pane/session-pane'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
-import type { PlanDecision } from '@/utils/hosting/controls'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import { openNewSessionDialog } from '@/renderer/app/stores'
 import { setDraft, clearDraftAttachments, useDraft, useDraftAttachments } from '@/renderer/session/drafts'
@@ -25,13 +24,13 @@ import { SessionHeader } from '@/renderer/session/header'
 import { EndPanel } from '@/renderer/session/end-panel'
 import { RestoreBanner } from '@/renderer/session/restore-banner'
 import { CloseDialog } from '@/renderer/session/close-dialog'
-import { QuestionCard } from '@/renderer/session/question-card'
-import { PlanCard } from '@/renderer/session/plan-card'
+import { NeedsYouSlot } from '@/renderer/session/needs-you-slot'
+import { QueuedSends } from '@/renderer/session/queue/queued-sends'
 import { modeLabel, nextMode } from '@/renderer/session/controls-model'
 import { closeFlowOf, composerActions, composerState, isWorking, oldestInteraction, repoLabelFor, sendErrorOf, sessionPageOf } from '@/renderer/session/model'
 import { PromptInput } from '@/renderer/session/prompt-input'
 import { BackgroundTasksPanel } from '@/renderer/session/background-tasks'
-import { EMPTY_TITLE, interruptNote, modeToast, NEW_SESSION_BUTTON, originDividerLabel, QUESTION_SKIPPED_MESSAGE, QUEUE_LABEL, RECONNECTING, SEND_LABEL, SESSIONS_UNREACHABLE, WINDOW_NOTE } from '@/renderer/session/copy'
+import { EMPTY_TITLE, interruptNote, modeToast, NEW_SESSION_BUTTON, originDividerLabel, QUEUE_LABEL, RECONNECTING, SEND_LABEL, SESSIONS_UNREACHABLE, WINDOW_NOTE } from '@/renderer/session/copy'
 
 const EMPTY_TRANSCRIPT: Pick<SessionReady, 'entries' | 'firstIndex' | 'live' | 'history'> = { entries: [], firstIndex: 0, live: null, history: { kind: 'none' } }
 
@@ -85,18 +84,12 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
   const { send } = useSendMessage()
   const interrupt = useActionMutation('session.interrupt')
   const { close } = useCloseSession()
-  const questionAnswer = useActionMutation('session.questionAnswer')
-  const planAnswer = useActionMutation('session.planAnswer')
-  const permissionAnswer = useActionMutation('session.permissionAnswer')
   const controlsSet = useActionMutation('session.controlsSet')
   const [sendError, setSendError] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
   const [sessionGone, setSessionGone] = useState(false)
-  const [questionError, setQuestionError] = useState<string | null>(null)
-  const [planError, setPlanError] = useState<string | null>(null)
 
-  const interactionEntry = oldestInteraction(snapshot.pendingPermissions)
-  const interaction = interactionEntry?.interaction ?? null
+  const interaction = oldestInteraction(snapshot.pendingPermissions)?.interaction ?? null
   const composer = composerState(snapshot.phase, sessionGone, interaction)
   const draft = useDraft(key)
   const draftAttachments = useDraftAttachments(key)
@@ -129,25 +122,6 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
     else setClosing(true)
   }
 
-  async function handleQuestionSend(answers: Record<string, string>): Promise<void> {
-    if (interactionEntry === null) return
-    setQuestionError(null)
-    const result = await questionAnswer.perform({ sessionKey: key, permissionId: interactionEntry.permissionId, answers })
-    if (result !== 'unreachable' && !result.ok) setQuestionError(result.kind)
-  }
-
-  async function handleQuestionSkip(): Promise<void> {
-    if (interactionEntry === null) return
-    await permissionAnswer.perform({ sessionKey: key, permissionId: interactionEntry.permissionId, decision: 'deny', message: QUESTION_SKIPPED_MESSAGE })
-  }
-
-  async function answerPlan(decision: PlanDecision): Promise<void> {
-    if (interactionEntry === null) return
-    setPlanError(null)
-    const result = await planAnswer.perform({ sessionKey: key, permissionId: interactionEntry.permissionId, decision })
-    if (result !== 'unreachable' && !result.ok) setPlanError(result.kind)
-  }
-
   async function handleShiftTab(): Promise<void> {
     const mode = nextMode(snapshot.controls.permissionMode)
     const result = await controlsSet.perform({ sessionKey: key, permissionMode: mode })
@@ -177,12 +151,8 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
         <EndPanel end={snapshot.end} onNewSession={() => openNewSessionDialog({ kind: 'path', path: snapshot.workspace.root ?? snapshot.workspace.folder })} />
       ) : null}
       <BackgroundTasksPanel sessionKey={key} tasks={snapshot.backgroundTasks} />
-      {interaction !== null && interaction.kind === 'question' ? (
-        <QuestionCard questions={interaction.questions} sending={questionAnswer.pending} error={questionError} onSend={(answers) => void handleQuestionSend(answers)} onSkip={() => void handleQuestionSkip()} />
-      ) : null}
-      {interaction !== null && interaction.kind === 'plan' ? (
-        <PlanCard plan={interaction.plan} sending={planAnswer.pending} error={planError} onApprove={(mode) => void answerPlan({ kind: 'approve', mode })} onKeepPlanning={(feedback) => void answerPlan({ kind: 'keep-planning', feedback })} />
-      ) : null}
+      <NeedsYouSlot snapshot={snapshot} />
+      <QueuedSends snapshot={snapshot} />
       <PromptInput
         sessionKey={key}
         repoId={snapshot.repoId}

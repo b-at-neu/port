@@ -29,6 +29,7 @@ import { createControlsTracker } from '@/main/sessions/hosting/controls'
 import { createPermissionBroker } from '@/main/sessions/hosting/permissions'
 import { stagePolicy } from '@/main/sessions/hosting/stage-policy'
 import { createHookDenialTracker } from '@/main/sessions/hosting/hook-denials'
+import { createSendQueue } from '@/main/sessions/hosting/send-queue'
 import { createSessionProjector } from '@/main/sessions/hosting/project'
 
 import { createCapabilityTracker } from '@/main/sessions/hosting/capabilities'
@@ -79,11 +80,6 @@ interface CreateHostedHandleParams {
   readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly mcpServer: McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
 }
 
-interface HostedSendResult {
-  readonly uuid: string
-  readonly queued: boolean
-}
-
 function resumeTargetFor(mode: SessionStartMode): string | null {
   return mode.kind === 'resume' || mode.kind === 'resume-at' ? mode.sessionId : null
 }
@@ -131,6 +127,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
   const projector = createSessionProjector({ cwd: params.cwd, stageInstructions: params.stage?.agent.selfContained === true ? params.stage.agent.definition.prompt : null })
   const capabilities = createCapabilityTracker({ onChange: () => emitStatus(), stage: params.stage !== null })
   const tasks = createTaskTracker()
+  const sendQueue = createSendQueue()
   // The guard hook denies an off-allowlist Bash call before `canUseTool`, so only the result in the stream shows it.
   const hookDenials = params.stage?.onDeny !== undefined ? createHookDenialTracker() : null
 
@@ -177,6 +174,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       stage: params.stage?.tag ?? null,
       lastResult,
       operatorJoinedAt,
+      queuedSends: sendQueue.current(),
     }
   }
 
@@ -242,7 +240,15 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
         phase = 'ready'
       }
       emitStatus()
+      if (phase === 'ready') deliverNextQueued()
     }
+  }
+
+  /** One held message per turn end, so the next turn starts only after this one's result. */
+  function deliverNextQueued(): void {
+    const next = sendQueue.shift()
+    if (next === null) return
+    doSend(buildUserContent(next.text, next.attachments), next.text, next.attachments[0]?.name ?? null)
   }
 
   // buildSessionOptions sets pathToClaudeCodeExecutable unconditionally, never the SDK's own bundled fallback.
@@ -288,20 +294,21 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     // An ended session must never report a pending prompt or a stale background task.
     broker.cancelAll()
     tasks.reset()
+    sendQueue.clear()
     phase = 'ended'
     emitStatus()
   }
 
   /** `titleText`/`firstAttachmentName` back `promptTitle`'s own fallback —
    *  `invoke()` passes the composed `/name args` text and no attachment. */
-  function doSend(content: string | ContentBlock[], titleText: string, firstAttachmentName: string | null): HostedSendResult {
+  function doSend(content: string | ContentBlock[], titleText: string, firstAttachmentName: string | null): string {
     if (title === null) title = promptTitle(titleText, firstAttachmentName)
     const { uuid } = input.push(content)
     emitEntries(projector.recordSend(uuid, content, new Date(params.now()).toISOString()))
     // Streaming input mode accepts a send immediately; the CLI never echoes it back without --replay-user-messages.
     if (phase === 'starting' || phase === 'ready') phase = 'streaming'
     emitStatus()
-    return { uuid, queued: true }
+    return uuid
   }
 
   /** The first whitespace-delimited token, with its leading `/` stripped —
@@ -328,26 +335,41 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       if (commandName !== null && capabilities.isBlocked(commandName)) {
         return { ok: false, kind: 'blocked-command', name: commandName }
       }
-      const content = buildUserContent(text, attachments)
-      const result = doSend(content, text, attachments[0]?.name ?? null)
+      const holding = phase === 'streaming' || phase === 'interrupting' || sendQueue.size() > 0
+      const uuid = holding ? sendQueue.hold(text, attachments, new Date(params.now()).toISOString()).id : doSend(buildUserContent(text, attachments), text, attachments[0]?.name ?? null)
       if (source === 'operator' && params.stage !== null && operatorJoinedAt === null) {
         operatorJoinedAt = new Date(params.now()).toISOString()
-        emitStatus()
       }
-      return { ok: true, ...result }
+      emitStatus()
+      return { ok: true, uuid, queued: holding }
+    },
+    cancelQueued(id) {
+      if (phase === 'closing' || phase === 'ended') return { ok: false, kind: 'unknown-session' }
+      if (!sendQueue.cancel(id)) return { ok: false, kind: 'not-queued' }
+      emitStatus()
+      return { ok: true }
+    },
+    editQueued(id, text) {
+      if (phase === 'closing' || phase === 'ended') return { ok: false, kind: 'unknown-session' }
+      const commandName = leadingCommandName(text)
+      if (commandName !== null && capabilities.isBlocked(commandName)) return { ok: false, kind: 'blocked-command', name: commandName }
+      if (!sendQueue.edit(id, text)) return { ok: false, kind: 'not-queued' }
+      emitStatus()
+      return { ok: true }
     },
     async interrupt() {
       if (phase === 'ended') return queuedAfterInterrupt
       phase = 'interrupting'
       emitStatus()
       const receipt = await stream.interrupt()
-      queuedAfterInterrupt = receipt === undefined ? null : receipt.still_queued.length
+      queuedAfterInterrupt = receipt === undefined ? null : receipt.still_queued.length + sendQueue.size()
       emitStatus()
       return queuedAfterInterrupt
     },
     async close() {
       if (phase === 'ended') return
       closeRequested = true
+      sendQueue.clear()
       phase = 'closing'
       emitStatus()
       input.end()
@@ -380,8 +402,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       if (!validation.ok) return { ok: false, kind: 'invalid-command', reason: validation.reason }
       if (!capabilities.has(name)) return { ok: false, kind: 'unknown-command', name }
       const composed = composeInvocation(name, args)
-      const { uuid } = doSend(composed, composed, null)
-      return { ok: true, uuid, queued: true }
+      return { ok: true, uuid: doSend(composed, composed, null), queued: true }
     },
     async setControls(patch) {
       if (phase === 'closing' || phase === 'ended') return { ok: false, kind: 'unknown-session' }

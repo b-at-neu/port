@@ -11,6 +11,7 @@ import type { PendingInteraction, SessionControls, SessionModels } from '@/utils
 import type { SessionResult, StageTag } from '@/types/stage-session'
 import type { SessionUsage } from '@/utils/hosting/usage'
 import type { StageAgentLaunch } from '@/types/stage'
+import type { HandleQueue, QueuedSend, StoreQueue } from '@/types/send-queue'
 
 declare const sessionKeyBrand: unique symbol
 
@@ -79,6 +80,8 @@ export interface HostedSessionSnapshot {
   readonly lastResult: SessionResult | null
   /** Stamped once, on the first `session:send` with `source: 'operator'` into a stage session — `null` for every operator session and for a stage session no operator has typed into. */
   readonly operatorJoinedAt: string | null
+  /** Messages sent mid-turn that port is holding, oldest first — empty when idle and cleared on end. */
+  readonly queuedSends: readonly QueuedSend[]
 }
 
 /** Pin and archive marks, keyed by `claudeSessionId` — app-local, persisted in `hosting.json`. */
@@ -103,13 +106,8 @@ export interface HostedHandleReplay {
   readonly droppedBefore: number
 }
 
-interface HostedSendResult {
-  readonly uuid: string
-  readonly queued: boolean
-}
-
-/** `blocked-command` is an operator action, not a bug — a typed value, never a thrown refusal. A stage session refuses every `port:` command, an interactive one only pipeline. */
-export type HostedSendOutcome = ({ readonly ok: true } & HostedSendResult) | { readonly ok: false; readonly kind: 'blocked-command'; readonly name: string }
+/** `blocked-command` is an operator action, not a bug — a typed value, never a thrown refusal. A stage session refuses every `port:` command, an interactive one only pipeline. `queued` means port holds the message until the running turn ends. */
+export type HostedSendOutcome = { readonly ok: true; readonly uuid: string; readonly queued: boolean } | { readonly ok: false; readonly kind: 'blocked-command'; readonly name: string }
 
 /** A `session:start` target — a registered/recent folder by its `FolderId`, or the cwd of a named transcript. `worktree: true` on a folder target creates a session worktree before starting. */
 export type SessionStartTarget = { readonly kind: 'folder'; readonly folderId: string; readonly worktree: boolean } | { readonly kind: 'transcript' }
@@ -133,7 +131,7 @@ export type SessionStartResult =
   /** `worktree: true` whose `git worktree add` failed. */
   | { readonly ok: false; readonly kind: 'worktree-failed'; readonly message: string }
 
-/** `'session:send'`'s response — always `queued` rather than refusing mid-turn, since the SDK owns the queue. `blocked-command` is `/port:pipeline` (or bare `pipeline`, when this session reports no unqualified command of its own) sent by hand, or any port command sent into a stage session — an operator action, not a bug, so it is a typed value rather than a thrown refusal. */
+/** `'session:send'`'s response — `queued` when port holds the message until the running turn ends, never a refusal mid-turn. `blocked-command` is `/port:pipeline` (or bare `pipeline`, when this session reports no unqualified command of its own) sent by hand, or any port command sent into a stage session — an operator action, not a bug, so it is a typed value rather than a thrown refusal. */
 export type SessionSendResult =
   | { readonly ok: true; readonly uuid: string; readonly queued: boolean }
   | { readonly ok: false; readonly kind: 'unknown-session' }
@@ -365,7 +363,7 @@ export type ContentBlock =
   | { readonly type: 'document'; readonly source: { readonly type: 'text'; readonly media_type: 'text/plain'; readonly data: string }; readonly title: string }
   | { readonly type: 'text'; readonly text: string }
 
-export interface HostedHandle {
+export interface HostedHandle extends HandleQueue {
   readonly sessionKey: SessionKey
   /** `mode.sessionId` for `resume`/`resume-at`, `null` otherwise. */
   readonly resumeTarget: string | null
@@ -450,7 +448,7 @@ export interface MintedRestorable {
 
 export type StagePolicyDecision = { readonly kind: 'ask'; readonly protectedPath: string | null } | { readonly kind: 'deny'; readonly message: string } | { readonly kind: 'allow' }
 
-export interface HostedStore {
+export interface HostedStore extends StoreQueue {
   start(params: StartSessionParams): Promise<SessionStartResult>
   /** `options.source` defaults to `'app'` so an unmarked caller never fakes an operator join — `main/features/session/actions/send.ts` is the only `'operator'` caller. */
   send(sessionKey: SessionKey, text: string, attachments?: readonly ComposerAttachment[], options?: { readonly source: 'operator' | 'app' }): SessionSendResult

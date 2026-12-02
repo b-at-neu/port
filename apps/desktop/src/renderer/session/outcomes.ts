@@ -2,7 +2,9 @@
 import type { SessionCloseResult, SessionMarkResult, SessionSendResult, SessionStartResult, SessionTaskStopResult, WorktreeChoice } from '@/types/hosting'
 import type { RenderableStartFailure, StartFailureCopy } from '@/types/session'
 import type { ActionToast } from '@/types/toast'
+import type { SessionQueueResult } from '@/types/send-queue'
 import { UNDO_LABEL } from '@/renderer/lib/copy'
+import { QUEUED_ALREADY_SENT, QUEUED_UNKNOWN_SESSION } from '@/renderer/session/queue/copy'
 import { CLOSE_REMOVE_FAILED, CLOSE_UNKNOWN_SESSION, closeSuccessToast, markFailureToast, markSuccessToast, START_UNREACHABLE, startFailureCopy, TASK_STOP_SUCCESS, TASK_STOP_UNKNOWN, TASK_STOP_UNKNOWN_SESSION, taskStopFailed } from '@/renderer/session/copy'
 
 export interface SendOutcome {
@@ -43,6 +45,14 @@ export function taskStopToast(result: SessionTaskStopResult): ActionToast {
   if (result.kind === 'unknown-task') return plain('info', TASK_STOP_UNKNOWN)
   if (result.kind === 'stop-failed') return plain('error', taskStopFailed(result.message))
   return plain('error', TASK_STOP_UNKNOWN_SESSION)
+}
+
+/** `null` on success — the chip leaves as the snapshot updates. `blockedCommandCopy` is the page's own blocked-command line. */
+export function queueToast(result: SessionQueueResult, blockedCommandCopy: string): ActionToast | null {
+  if (result.ok) return null
+  if (result.kind === 'not-queued') return plain('info', QUEUED_ALREADY_SENT)
+  if (result.kind === 'blocked-command') return plain('error', blockedCommandCopy)
+  return plain('error', QUEUED_UNKNOWN_SESSION)
 }
 
 export function markToast(kind: 'pinned' | 'archived', on: boolean, result: SessionMarkResult, undo: () => void): ActionToast {

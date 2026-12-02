@@ -26,6 +26,7 @@ export function sessionSnapshot(overrides: Partial<HostedSessionSnapshot> = {}):
     stage: null,
     lastResult: null,
     operatorJoinedAt: null,
+    queuedSends: [],
     ...overrides,
   }
 }

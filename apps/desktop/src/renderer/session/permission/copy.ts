@@ -72,13 +72,13 @@ export function primaryLine(toolName: string, input: Readonly<Record<string, unk
   return null
 }
 
-type FormatInputResult = { readonly ok: true; readonly text: string } | { readonly ok: false }
+export type FormattedInput = { readonly ok: true; readonly text: string } | { readonly ok: false }
 
 /** The full input is never truncated — it scrolls instead, because the
  *  operator is approving exactly those bytes. `ok: false` only when
  *  `JSON.stringify` itself throws (a circular structure, which the SDK
  *  should never produce, but this dialog must never crash on it). */
-export function formatInput(input: Readonly<Record<string, unknown>>): FormatInputResult {
+export function formatInput(input: Readonly<Record<string, unknown>>): FormattedInput {
   try {
     return { ok: true, text: JSON.stringify(input, null, 2) }
   } catch {
@@ -104,6 +104,17 @@ export function grantLines(summary: readonly SessionGrantItem[]): readonly strin
  *  session ends: <grantLines>". */
 export function grantSummaryLine(summary: readonly SessionGrantItem[]): string {
   return `Also allows, until this session ends: ${grantLines(summary).join(', ')}`
+}
+
+export const CARD_SHOW_INPUT = 'Show full input'
+export const CARD_HIDE_INPUT = 'Hide full input'
+
+/** The inline card's context line: "1 of 2 waiting" once more than one prompt is pending for the session. */
+export function cardContextLine(agentId: string | null, total: number): string | null {
+  const parts: string[] = []
+  if (agentId !== null) parts.push(`subagent ${agentId}`)
+  if (total > 1) parts.push(`1 of ${String(total)} waiting`)
+  return parts.length === 0 ? null : parts.join(' · ')
 }
 
 /** `document.title` while the queue is non-empty — "port" otherwise. A
