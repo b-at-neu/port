@@ -29,7 +29,7 @@ export const OVERRIDABLE = [
 
 /** Every other top-level `port.config.json` key, refused by default — a schema key added
  *  later and never classified here fails closed rather than silently becoming overridable. */
-export const NEVER_OVERRIDABLE = ['commands', 'extraAllow', 'repo', 'tracker', 'docs', 'release', 'budget', 'appOnly', 'ticketPrefix', '$schema'];
+export const NEVER_OVERRIDABLE = ['commands', 'extraAllow', 'repo', 'tracker', 'docs', 'release', 'budget', 'appOnly', 'ticketPrefix', 'portVersion', '$schema'];
 
 /** The two paths free-form prose could otherwise use to expand a dispatched agent's shell authority. */
 export const PERMISSION_SURFACE = new Set(['commands', 'extraAllow']);

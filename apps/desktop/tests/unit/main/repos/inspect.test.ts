@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { Platform } from '@/main/platform'
 import type { CommandResult } from '@/types/platform'
-import { inspectRepository, isDisqualifying } from '@/main/repos/inspect'
+import { inspectRepository as inspect, isDisqualifying } from '@/main/repos/inspect'
+import { appPortVersion } from '@/main/repos/config/version'
+import legacy from '../../../fixtures/port-config/0.0.json'
+import current from '../../../fixtures/port-config/1.6.json'
+import pkg from '../../../../package.json'
 
 const ROOT = '/work/demo'
+const APP = appPortVersion(pkg.version)
+
+const inspectRepository = (ctx: Pick<Platform, 'git' | 'fs'>, path: string) => inspect(ctx, path, APP)
 
 function ctxWith(config: unknown): Pick<Platform, 'git' | 'fs'> {
   const git = (args: readonly string[]): Promise<CommandResult> => {
@@ -64,5 +71,29 @@ describe('inspectRepository — concurrency.stacking', () => {
     expect(entry).toMatchObject({ status: 'ready', config: { concurrency: { stacking: true } } })
     const violations = entry.diagnostics.filter((d) => d.kind === 'schema-violations')
     expect(violations).toHaveLength(1)
+  })
+})
+
+describe('inspectRepository — compatibility', () => {
+  it('reports update-port for a newer config the strict parse rejects', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n', portVersion: '99.0', futureKey: true, tracker: 'jira' }), ROOT)
+    expect(entry).toMatchObject({ problem: { kind: 'config-invalid' }, compatibility: { state: 'update-port', repoVersion: '99.0', appVersion: APP } })
+  })
+
+  it('reports a legacy config as ready with upgrade-required', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n' }), ROOT)
+    expect(entry).toMatchObject({ status: 'ready', compatibility: { state: 'upgrade-required', repoVersion: '0.0' } })
+  })
+
+  it.each([
+    ['0.0', legacy],
+    ['1.6', current],
+  ])('loads the frozen %s sample', async (version, sample) => {
+    const entry = await inspectRepository(ctxWith(sample), ROOT)
+    expect(entry).toMatchObject({ status: 'ready', compatibility: { repoVersion: version } })
+    expect(entry.diagnostics.filter((d) => d.kind === 'schema-violations')).toEqual([])
+    const state = entry.compatibility?.state
+    expect(state).not.toBe('update-port')
+    if (version === '0.0') expect(state).toBe('upgrade-required')
   })
 })

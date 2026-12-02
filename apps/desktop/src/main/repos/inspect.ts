@@ -2,20 +2,22 @@
 import { pathOps } from '@/main/platform/paths'
 import type { Platform } from '@/main/platform'
 import { resolveDisplayVocabulary } from '@/utils/labels/display'
-import type { RepoDiagnostic, RepoId, RepoProblem, RepositoryEntry, ResolvedRepoConfig, SchemaViolation } from '@/utils/repos'
+import type { PortVersion, RepoCompatibility, RepoDiagnostic, RepoId, RepoProblem, RepositoryEntry, ResolvedRepoConfig, SchemaViolation } from '@/utils/repos'
 import { defaultRefName, permissionsStateOf, readAtDefaultRef, refsCarryingConfig } from '@/main/repos/config/harness'
 import { resolveEffectiveConfig } from '@/main/repos/config/effective'
 import type { PortResolved, RefReader } from '@/main/repos/config/effective'
 import { CONFIG_PATH, SETTINGS_PATH } from '@/main/repos/config/paths'
 import { CONFIG_DEFAULTS, validateConfig } from '@/main/repos/config/schema'
+import { classifyCompatibility, probePortVersion } from '@/main/repos/config/version'
 
 function toRepoId(root: string): RepoId {
   // Documented cast: main is the only place either brand is minted from a real path.
   return pathOps.pathKey(root) as unknown as RepoId
 }
 
-function problemEntry(root: string, problem: RepoProblem, diagnostics: readonly RepoDiagnostic[] = []): RepositoryEntry {
-  return { id: toRepoId(root), path: root, displayName: pathOps.basename(root), problem, diagnostics }
+function problemEntry(root: string, problem: RepoProblem, diagnostics: readonly RepoDiagnostic[] = [], compatibility?: RepoCompatibility): RepositoryEntry {
+  const entry = { id: toRepoId(root), path: root, displayName: pathOps.basename(root), problem, diagnostics }
+  return compatibility === undefined ? entry : { ...entry, compatibility }
 }
 
 /** Also used by `addRepository`, so a subdirectory and its root register as one entry. */
@@ -73,7 +75,7 @@ function resolveField<T>(raw: unknown, path: string, violatedPaths: ReadonlySet<
   return raw === undefined ? fallback : (raw as T)
 }
 
-export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path: string): Promise<RepositoryEntry> {
+export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path: string, appVersion: PortVersion): Promise<RepositoryEntry> {
   const dirCheck = await ctx.fs.stat(path)
   if (!dirCheck.ok || dirCheck.value.kind !== 'directory') {
     return problemEntry(path, { kind: 'directory-missing' })
@@ -106,12 +108,16 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     return problemEntry(root, { kind: 'config-malformed', message: error instanceof Error ? error.message : String(error) })
   }
 
+  // Probed before the strict parse, so a newer config the schema rejects still reports `update-port`.
+  const repoVersion = probePortVersion(configValue)
+  const compatibility: RepoCompatibility = { state: classifyCompatibility(repoVersion, appVersion), repoVersion, appVersion }
+
   const { violations } = validateConfig(configValue)
   const disqualifying = violations.filter(isDisqualifying)
   const cfg = asLooseConfig(configValue)
 
   if (typeof cfg.repo !== 'string' || disqualifying.length > 0) {
-    return problemEntry(root, { kind: 'config-invalid', violations: disqualifying.length > 0 ? disqualifying : violations })
+    return problemEntry(root, { kind: 'config-invalid', violations: disqualifying.length > 0 ? disqualifying : violations }, [], compatibility)
   }
 
   const repo = cfg.repo
@@ -153,7 +159,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   const appOnly = !violatedPaths.has('/appOnly') && cfg.appOnly === true
   const effective = await resolveEffectiveConfig(read, portResolved, cfg.labels ?? {}, cfg.states ?? {})
   if (!effective.ok) {
-    return problemEntry(root, effective.problem)
+    return problemEntry(root, effective.problem, [], compatibility)
   }
 
   const displayVocabulary = resolveDisplayVocabulary({ labels: cfg.labels, states: cfg.states, overrides: effective.displayOverrides, tracker })
@@ -193,5 +199,5 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     diagnostics.push({ kind: 'override-refused', path: refused.path, line: refused.line, reason: refused.reason })
   }
 
-  return { id: toRepoId(root), path: root, displayName: repo, status: 'ready', config, diagnostics }
+  return { id: toRepoId(root), path: root, displayName: repo, status: 'ready', config, diagnostics, compatibility }
 }
