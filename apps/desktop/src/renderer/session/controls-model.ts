@@ -1,6 +1,8 @@
-// Pure option lists and the mode cycle for the controls bar — no DOM, no IPC.
+// Pure option lists, the mode cycle and the usage and time readings for the controls box — no DOM, no IPC.
 import type { SessionControls, SessionEffort, SessionModels } from '@/utils/hosting/controls'
-import type { SessionPermissionMode } from '@/types/hosting'
+import type { HostedSessionSnapshot, SessionPermissionMode, SessionRateLimit } from '@/types/hosting'
+import type { UsageMeter } from '@/types/session'
+import { EFFORT_NONE_REASON } from '@/renderer/session/controls-copy'
 
 // Shift+Tab's own cycle: default (ask before edits) -> acceptEdits -> plan -> default.
 export const MODE_CYCLE: readonly SessionPermissionMode[] = ['default', 'acceptEdits', 'plan']
@@ -36,7 +38,7 @@ export function modelOptions(models: SessionModels, currentModel: string | null)
   return currentModel === null ? [{ value: DEFAULT_SELECT_VALUE, label: 'Default' }, ...options] : options
 }
 
-// Empty when the chosen model lists no effort levels; the controls bar hides the effort select then.
+// Empty when the chosen model lists no effort levels; the controls box disables the effort select then.
 export function effortOptions(models: SessionModels, model: string | null): readonly SessionEffort[] {
   if (models.kind !== 'ready' || model === null) return []
   return models.models.find((candidate) => candidate.value === model)?.efforts ?? []
@@ -56,7 +58,7 @@ export function effortLabel(effort: SessionEffort | null): string {
   return effort === null ? 'Default' : effort.charAt(0).toUpperCase() + effort.slice(1)
 }
 
-interface ControlsBarState {
+interface ControlsBoxState {
   readonly mode: ModeOption
   readonly modelLabel: string
   readonly modelOptions: readonly ModelSelectOption[]
@@ -64,9 +66,11 @@ interface ControlsBarState {
   readonly modelsUnavailable: string | null
   readonly effortLabel: string
   readonly effortOptions: readonly SessionEffort[]
+  readonly effortDisabledReason: string | null
 }
 
-export function controlsBarState(controls: SessionControls, models: SessionModels): ControlsBarState {
+export function controlsBoxState(controls: SessionControls, models: SessionModels): ControlsBoxState {
+  const efforts = effortOptions(models, controls.model)
   return {
     mode: { value: controls.permissionMode, label: modeLabel(controls.permissionMode) },
     modelLabel: modelDisplayName(models, controls.model),
@@ -74,6 +78,28 @@ export function controlsBarState(controls: SessionControls, models: SessionModel
     modelsPending: models.kind === 'pending',
     modelsUnavailable: models.kind === 'unavailable' ? models.message : null,
     effortLabel: effortLabel(controls.effort),
-    effortOptions: effortOptions(models, controls.model),
+    effortOptions: efforts,
+    effortDisabledReason: efforts.length === 0 ? EFFORT_NONE_REASON : null,
   }
+}
+
+/** The newest rate-limit reading across every session — one subscription limit, so one reading speaks for all. `null` once its reset time has passed. */
+export function usageMeterOf(snapshots: readonly Pick<HostedSessionSnapshot, 'rateLimit'>[], now: Date): UsageMeter | null {
+  let newest: SessionRateLimit | null = null
+  for (const snapshot of snapshots) {
+    const reading = snapshot.rateLimit
+    if (reading === null) continue
+    if (newest === null || reading.observedAt > newest.observedAt) newest = reading
+  }
+  if (newest === null) return null
+  if (newest.resetsAt !== null && new Date(newest.resetsAt).getTime() <= now.getTime()) return null
+  return { status: newest.status, window: newest.window, resetsAt: newest.resetsAt }
+}
+
+/** A running session counts to `now`; an ended one to its last result or usage reading, or `null` when neither exists. */
+export function sessionElapsedMs(snapshot: Pick<HostedSessionSnapshot, 'phase' | 'startedAt' | 'lastResult' | 'usage'>, now: Date): number | null {
+  const started = new Date(snapshot.startedAt).getTime()
+  if (snapshot.phase !== 'ended') return now.getTime() - started
+  const endedAt = snapshot.lastResult?.at ?? snapshot.usage?.observedAt ?? null
+  return endedAt === null ? null : new Date(endedAt).getTime() - started
 }

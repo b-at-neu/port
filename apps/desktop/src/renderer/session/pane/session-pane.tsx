@@ -8,6 +8,7 @@ import { paneTabOf, ROUTE_IDS } from '@/renderer/app/routes'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { SessionPaneTab, SessionSearch } from '@/types/router'
 import { ChangesBody } from '@/renderer/session/changes-pane'
+import { ControlsBox } from '@/renderer/session/controls-box'
 import { PaneRail } from '@/renderer/session/pane/pane-rail'
 import { ACTIVITY_EMPTY, CHECKS_EMPTY, FILES_NO_WORKSPACE, PANE_TABS_LABEL } from '@/renderer/session/pane/copy'
 import { PANE_TABS } from '@/renderer/session/pane/model'
@@ -37,8 +38,9 @@ export function SessionPane({ snapshot, tab }: { readonly snapshot: HostedSessio
             </TabsContent>
           ))}
         </Tabs>
+        <ControlsBox snapshot={snapshot} />
       </DetailPane>
-      <PaneRail tab={tab} onSelect={select}>
+      <PaneRail tab={tab} onSelect={select} footer={<ControlsBox snapshot={snapshot} />}>
         <PaneBody snapshot={snapshot} tab={tab} />
       </PaneRail>
     </>

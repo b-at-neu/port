@@ -10,8 +10,16 @@ import type { SessionPaneTab } from '@/types/router'
 import { PANE_CLOSE_LABEL, PANE_RAIL_LABEL } from '@/renderer/session/pane/copy'
 import { PANE_TABS } from '@/renderer/session/pane/model'
 
-/** `children` is the body of the selected tab, shown in the overlay while it is open. */
-export function PaneRail({ tab, onSelect, children }: { readonly tab: SessionPaneTab; readonly onSelect: (tab: SessionPaneTab) => void; readonly children: ReactNode }) {
+interface PaneRailProps {
+  readonly tab: SessionPaneTab
+  readonly onSelect: (tab: SessionPaneTab) => void
+  /** The body of the selected tab, shown in the overlay while it is open. */
+  readonly children: ReactNode
+  /** Pinned at the bottom of the overlay, below the tab body. */
+  readonly footer: ReactNode
+}
+
+export function PaneRail({ tab, onSelect, children, footer }: PaneRailProps) {
   const [open, setOpen] = useState(false)
   const rail = useRef<HTMLElement>(null)
   const selected = PANE_TABS.find((candidate) => candidate.key === tab)
@@ -72,6 +80,7 @@ export function PaneRail({ tab, onSelect, children }: { readonly tab: SessionPan
             <PaneCloseButton label={PANE_CLOSE_LABEL} onClick={closeOverlay} />
           </div>
           {children}
+          {footer}
         </div>
       ) : null}
     </nav>

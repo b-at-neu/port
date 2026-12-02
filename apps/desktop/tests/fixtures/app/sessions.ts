@@ -114,6 +114,15 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
     : { reason: 'completed', exitCode: 0, signal: null, message: null, diagnosis: null }
   const t = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * MINUTE).toISOString()
   const capabilities = { kind: 'ready', commands: [], agents: [], plugin: { kind: 'loaded', path: '/home/you/.claude/plugins/port', version: '0.2.1' }, slashCommands: [] } as const
+  const commandCapabilities = {
+    ...capabilities,
+    slashCommands: [
+      { name: 'compact', description: 'Clear history but keep a summary', argumentHint: '' },
+      { name: 'port:scope', description: 'Break an idea into tickets', argumentHint: '<idea>' },
+      { name: 'review', description: 'Review a pull request', argumentHint: '' },
+      { name: 'init', description: 'Create a CLAUDE.md for this repository', argumentHint: '' },
+    ],
+  } as const
 
   const stageImpl38: HostedSessionSnapshot = {
     sessionKey: STAGE_IMPL_38_KEY,
@@ -127,7 +136,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
     end: null,
     titled: null,
     pendingPermissions: [],
-    capabilities,
+    capabilities: commandCapabilities,
     title: '#38 retry failed webhook deliveries',
     rateLimit: null,
     controls: FIXTURE_CONTROLS,
@@ -152,9 +161,9 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       end: null,
       titled: null,
       pendingPermissions: [],
-      capabilities,
+      capabilities: commandCapabilities,
       title: 'Add a loading state to the repositories table',
-      rateLimit: null,
+      rateLimit: attention ? { status: 'rejected', window: 'weekly', resetsAt: t(-3000), observedAt: t(0) } : { status: 'warning', window: 'five-hour', resetsAt: t(-90), observedAt: t(0) },
       controls: FIXTURE_CONTROLS,
       models: FIXTURE_MODELS,
       usage: { ...FIXTURE_USAGE, observedAt: t(0) },

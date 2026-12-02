@@ -106,6 +106,7 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'settings-repo-problem', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-legacy-site', container: '#app', ready: '[role="alert"]' } },
   { name: 'settings-repo-tickets-no-key', scenario: 'failing', target: { hash: '#/settings/repositories/fixture-acme-widgets?tab=tickets', container: '#app', ready: 'text=Linear API key' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
+  { name: 'session-usage-reached', scenario: 'attention', target: { hash: '#/session?key=fixture-session-streaming', container: '#app', ready: '[data-slot="usage-meter"][data-status="rejected"]' } },
 ]
 
 const FIXTURE_SESSION_ID = 'fixture-session-streaming'
@@ -188,6 +189,11 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'checks', hash: `#/session?key=${FIXTURE_SESSION_ID}&pane=checks`, ready: '[data-slot="session-pane"]' },
       { name: 'menu', hash: `#/session?key=${FIXTURE_SESSION_ID}`, click: '[aria-label="Session menu"]', ready: '[role="menu"]' },
       { name: 'sidebar-menu', click: 'aside [data-slot="session-row-menu"]', ready: '[role="menu"]' },
+      { name: 'composer-stop', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="composer-stop"]' },
+      { name: 'composer-queue', hash: `#/session?key=${FIXTURE_SESSION_ID}`, type: { selector: 'form textarea', text: 'Run the tests' }, ready: 'button[aria-label="Queue"]:not([disabled])' },
+      { name: 'slash-menu', hash: `#/session?key=${FIXTURE_SESSION_ID}`, type: { selector: 'form textarea', text: '/' }, ready: '[role="listbox"]' },
+      { name: 'controls-box', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="usage-meter"][data-status="warning"]' },
+      { name: 'controls-stage-hover', hash: '#/session?key=fixture-stage-impl-38', click: '[data-slot="controls-model"]', ready: '[role="tooltip"]' },
     ],
   },
   settings: {
