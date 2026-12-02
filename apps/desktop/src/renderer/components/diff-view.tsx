@@ -25,10 +25,11 @@ function HunkView({ hunk }: { readonly hunk: DiffHunk }) {
   )
 }
 
-export function DiffView({ diff }: { readonly diff: FileDiff }) {
+/** `header={false}` omits the summary bar for a caller that already names the file. */
+export function DiffView({ diff, header = true }: { readonly diff: FileDiff; readonly header?: boolean }) {
   return (
     <div className="flex flex-col overflow-hidden rounded-lg border border-border">
-      <div className="border-b border-border bg-muted px-3 py-1.5 font-mono text-meta text-foreground-secondary">{diffSummary(diff)}</div>
+      {header ? <div className="border-b border-border bg-muted px-3 py-1.5 font-mono text-meta text-foreground-secondary">{diffSummary(diff)}</div> : null}
       {diff.hunks.map((hunk, index) => (
         <HunkView key={index} hunk={hunk} />
       ))}

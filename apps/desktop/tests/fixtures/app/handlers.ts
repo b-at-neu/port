@@ -121,6 +121,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'gate.answer': () => ({ kind: 'refused', verdict: { kind: 'not-found' } }),
 
     'session.start': () => ({ ok: false, kind: 'runtime', diagnosis: 'unverified', detail: 'Fixture mode: sessions are not started.' }),
+    'session.editResend': () => ({ ok: false, kind: 'runtime', diagnosis: 'unverified', detail: 'Fixture mode: sessions are not started.' }),
     'session.send': () => ({ ok: false, kind: 'unknown-session' }),
     'session.interrupt': () => ({ ok: false, kind: 'unknown-session' }),
     'session.close': () => ({ ok: false, kind: 'unknown-session' }),

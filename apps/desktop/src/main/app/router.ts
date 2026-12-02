@@ -41,6 +41,7 @@ import { sessionRestoreDiscard } from '@/main/features/session/actions/restore-d
 import { sessionDefaults } from '@/main/features/session/actions/defaults'
 import { sessionDefaultsSet } from '@/main/features/session/actions/defaults-set'
 import { sessionRename } from '@/main/features/session/actions/rename'
+import { sessionEditResend } from '@/main/features/session/actions/edit-resend'
 import { sessionControlsSet } from '@/main/features/session/actions/controls-set'
 import { sessionQuestionAnswer } from '@/main/features/session/actions/question-answer'
 import { sessionPlanAnswer } from '@/main/features/session/actions/plan-answer'
@@ -134,6 +135,7 @@ export const actions = [
   sessionDefaults,
   sessionDefaultsSet,
   sessionRename,
+  sessionEditResend,
   sessionControlsSet,
   sessionQuestionAnswer,
   sessionPlanAnswer,

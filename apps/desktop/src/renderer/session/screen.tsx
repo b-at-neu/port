@@ -8,6 +8,7 @@ import { ErrorBanner } from '@/renderer/components/error-banner'
 import { ScreenHeader } from '@/renderer/components/screen-header'
 import { Page } from '@/renderer/components/page'
 import { ConversationList } from '@/renderer/components/conversation-list'
+import type { ConversationReveal } from '@/renderer/components/conversation-list'
 import { useIpcQuery } from '@/renderer/data/query'
 import { useTranscript } from '@/renderer/data/transcript'
 import type { SessionReady } from '@/renderer/data/transcript-model'
@@ -19,7 +20,7 @@ import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import { openNewSessionDialog } from '@/renderer/app/stores'
 import { setDraft, clearDraftAttachments, useDraft, useDraftAttachments } from '@/renderer/session/drafts'
-import { useCloseSession, useSendMessage } from '@/renderer/session/actions'
+import { useCloseSession, useEditResend, useSendMessage } from '@/renderer/session/actions'
 import { SessionHeader } from '@/renderer/session/header'
 import { EndPanel } from '@/renderer/session/end-panel'
 import { RestoreBanner } from '@/renderer/session/restore-banner'
@@ -84,10 +85,12 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
   const { send } = useSendMessage()
   const interrupt = useActionMutation('session.interrupt')
   const { close } = useCloseSession()
+  const editResend = useEditResend()
   const controlsSet = useActionMutation('session.controlsSet')
   const [sendError, setSendError] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
   const [sessionGone, setSessionGone] = useState(false)
+  const [reveal, setReveal] = useState<ConversationReveal | null>(null)
 
   const interaction = oldestInteraction(snapshot.pendingPermissions)?.interaction ?? null
   const composer = composerState(snapshot.phase, sessionGone, interaction)
@@ -133,7 +136,7 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
       variant="conversation"
       header={<SessionHeader snapshot={snapshot} repoLabel={repoLabel} onClose={handleCloseClick} />}
       lead={<RestoreBanner />}
-      aside={<SessionPane snapshot={snapshot} tab={paneTab} />}
+      aside={<SessionPane snapshot={snapshot} tab={paneTab} entries={entries.entries} onReveal={(uuid) => setReveal((prev) => ({ uuid, nonce: (prev?.nonce ?? 0) + 1 }))} />}
     >
       {closeFlow !== 'immediate' ? <CloseDialog snapshot={snapshot} flow={closeFlow} open={closing} onOpenChange={setClosing} /> : null}
       {sendError !== null ? <ErrorBanner message={sendError} /> : null}
@@ -143,9 +146,11 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
         baseIndex={entries.firstIndex}
         live={entries.live}
         focusIndex={null}
+        reveal={reveal}
         working={isWorking(snapshot.phase)}
         history={entries.history}
         historyDividerLabel={originDividerLabel(snapshot.origin)}
+        {...(snapshot.stage === null && snapshot.claudeSessionId !== null ? { onEditPrompt: (uuid: string, text: string) => editResend(key, uuid, text) } : {})}
       />
       {snapshot.phase === 'ended' && snapshot.end !== null ? (
         <EndPanel end={snapshot.end} onNewSession={() => openNewSessionDialog({ kind: 'path', path: snapshot.workspace.root ?? snapshot.workspace.folder })} />

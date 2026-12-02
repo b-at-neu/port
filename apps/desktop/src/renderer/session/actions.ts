@@ -12,9 +12,9 @@ import type { HostedSessionSnapshot, SessionKey, SessionMarks, SessionStartResul
 import { orderSessions } from '@/utils/shell/session-order'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { FolderId } from '@/types/workspace'
-import { CLOSE_PENDING, folderMissingToast } from '@/renderer/session/copy'
-import { clearDraft, clearDraftAttachments } from '@/renderer/session/drafts'
-import { closeToast, sendOutcome, startOutcome } from '@/renderer/session/outcomes'
+import { CLOSE_PENDING, EDIT_SEND_FAILED, folderMissingToast } from '@/renderer/session/copy'
+import { clearDraft, clearDraftAttachments, setDraft } from '@/renderer/session/drafts'
+import { closeToast, editResendError, sendOutcome, startOutcome } from '@/renderer/session/outcomes'
 import type { SendOutcome, StartInFolderOutcome } from '@/renderer/session/outcomes'
 
 let queryClient: QueryClient | null = null
@@ -99,6 +99,22 @@ export function useStartInFolder() {
     return outcome
   }
   return { start, pending }
+}
+
+/** The prompt editor's send: resolves to the editor's error message, or `null` once the forked session has opened. */
+export function useEditResend() {
+  const { perform: run } = useActionMutation('session.editResend')
+  return async function editResend(sourceKey: SessionKey, messageUuid: string, text: string): Promise<string | null> {
+    const result = await run({ sessionKey: sourceKey, messageUuid, text })
+    if (result !== 'unreachable' && result.ok) {
+      afterStart(result)
+      if (!result.sent.ok) {
+        setDraft(result.snapshot.sessionKey, text)
+        toast(EDIT_SEND_FAILED)
+      }
+    }
+    return editResendError(result, sourceKey)
+  }
 }
 
 export function isStageSession(key: SessionKey): boolean {

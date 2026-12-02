@@ -93,5 +93,7 @@ export function buildSessionOptions(params: BuildSessionOptionsParams): Options 
     }
     case 'fork':
       return { ...base, resume: params.mode.sessionId, forkSession: true }
+    case 'fork-at':
+      return { ...base, resume: params.mode.sessionId, resumeSessionAt: params.mode.messageUuid, forkSession: true }
   }
 }

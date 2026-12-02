@@ -63,6 +63,7 @@ interface LooseConfig {
   readonly budget?: { readonly wallClockMinutes?: unknown }
   readonly concurrency?: { readonly sharedFiles?: unknown; readonly overlapThreshold?: unknown; readonly stacking?: unknown }
   readonly sessionRequiredPaths?: unknown
+  readonly commands?: { readonly checks?: unknown }
 }
 
 function asLooseConfig(value: unknown): LooseConfig {
@@ -73,6 +74,15 @@ function asLooseConfig(value: unknown): LooseConfig {
 function resolveField<T>(raw: unknown, path: string, violatedPaths: ReadonlySet<string>, fallback: T): T {
   if (violatedPaths.has(path)) return fallback
   return raw === undefined ? fallback : (raw as T)
+}
+
+/** A malformed entry is skipped, never read as a passing check. */
+function checkRunsOf(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry: unknown) => {
+    const run = typeof entry === 'object' && entry !== null ? (entry as { readonly run?: unknown }).run : undefined
+    return typeof run === 'string' && run.trim() !== '' ? [run.trim()] : []
+  })
 }
 
 export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path: string, appVersion: PortVersion): Promise<RepositoryEntry> {
@@ -152,6 +162,8 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   const stacking = resolveField(cfg.concurrency?.stacking, '/concurrency/stacking', violatedPaths, CONFIG_DEFAULTS.concurrency.stacking)
   const sessionRequiredPaths = resolveField(cfg.sessionRequiredPaths, '/sessionRequiredPaths', violatedPaths, CONFIG_DEFAULTS.sessionRequiredPaths)
 
+  const checks = checkRunsOf(resolveField(cfg.commands?.checks, '/commands/checks', violatedPaths, []))
+
   // Folds a root CLAUDE.md's port-overrides block over the port-resolved values above — never a second, hand-rolled resolution.
   const portResolved: PortResolved = { branches, models, modules, reviewCycleCap, concurrency, sessionRequiredPaths }
   const appOnly = !violatedPaths.has('/appOnly') && cfg.appOnly === true
@@ -173,6 +185,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     ticketPrefix,
     tracker,
     appOnly,
+    checks,
     displayVocabulary,
     budgetGate,
     concurrency: { ...effective.concurrency, stacking },

@@ -26,17 +26,19 @@ import type {
   SessionRenameResult,
   SessionRestoreResult,
   SessionSendResult,
+  SessionStartMode,
   SessionStartResult,
   SessionTaskStopResult,
   StartSessionParams,
   WorktreeChoice,
 } from '@/types/hosting'
+import type { SessionEditResendResult } from '@/types/session-results'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
 import { createArtifactServer } from '@/main/sessions/hosting/artifact-tool'
 import { createHandleRegistry } from '@/main/sessions/hosting/handles'
 import { createHostingSettings } from '@/main/sessions/hosting/settings'
 import { readHistory } from '@/main/sessions/hosting/history'
-import { titleFork } from '@/main/sessions/hosting/fork'
+import { forkPoint, forkTitle, titleFork } from '@/main/sessions/hosting/fork'
 import { readStageEditAllow } from '@/main/sessions/hosting/stage-allow'
 import { readStageDisabledPlugins, readStageSkills } from '@/main/sessions/hosting/stage-plugins'
 import { stagePromptsDir, writeStagePrompt } from '@/main/sessions/hosting/stage-prompt-store'
@@ -132,7 +134,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
           if (failure !== null) console.error(`[hosting] could not save the system prompt of stage session ${sessionKey}: ${failure}`)
         })
       }
-      if (mode.kind === 'fork') {
+      if (mode.kind === 'fork' || mode.kind === 'fork-at') {
         void titleFork(sdk, options.listSessions, { parentSessionId: mode.sessionId, forkedSessionId: claudeSessionId, cwd }).then((titled) => handles.get(sessionKey)?.setTitled(titled))
       }
       if (stage !== null && initialTitle !== null) {
@@ -293,6 +295,29 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     }
   }
 
+  async function editResend(sessionKey: SessionKey, messageUuid: string, text: string): Promise<SessionEditResendResult> {
+    const source = handles.get(sessionKey)
+    if (!source) return { ok: false, kind: 'unknown-session' }
+    const snapshot = source.snapshot()
+    if (snapshot.stage !== null) throw new Error(`session.editResend named stage session ${sessionKey}; the renderer never offers Edit there`)
+    if (snapshot.claudeSessionId === null) return { ok: false, kind: 'not-ready' }
+
+    const history = source.history()
+    const { entries: live, firstIndex } = source.entriesWindow()
+    const earlier = firstIndex === 0 && history.kind === 'loaded' ? history.entries : []
+    const fromStart = firstIndex === 0 && (history.kind === 'none' || (history.kind === 'loaded' && history.omittedBefore === 0))
+    const point = forkPoint([...earlier, ...live], messageUuid, fromStart)
+    if (point.kind === 'missing') return { ok: false, kind: 'prompt-missing' }
+
+    const mode: SessionStartMode = point.kind === 'at' ? { kind: 'fork-at', sessionId: snapshot.claudeSessionId, messageUuid: point.messageUuid } : { kind: 'fresh' }
+    const initialTitle = point.kind === 'at' && snapshot.title !== null ? forkTitle(snapshot.title) : null
+    const started = await start({ repoId: snapshot.repoId, workspace: snapshot.workspace, mode, initialTitle })
+    if (!started.ok) return started
+
+    const sent = send(started.snapshot.sessionKey, text, [], { source: 'operator' })
+    return { ok: true, snapshot: started.snapshot, sent }
+  }
+
   async function restore(restoreId: string, resolved: { readonly repoId: RepoId | null; readonly workspace: SessionWorkspace }): Promise<SessionRestoreResult> {
     await settings.ensureLoaded()
     const entry: MintedRestorable | undefined = settings.findRestorable(restoreId)
@@ -333,5 +358,6 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     stopTask,
     cancelQueued,
     editQueued,
+    editResend,
   }
 }

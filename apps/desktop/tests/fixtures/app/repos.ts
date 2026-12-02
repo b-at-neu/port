@@ -21,6 +21,7 @@ const WIDGETS_CONFIG: ResolvedRepoConfig = {
   modules: CONFIG_DEFAULTS.modules,
   reviewCycleCap: CONFIG_DEFAULTS.reviewCycleCap,
   ticketPrefix: CONFIG_DEFAULTS.ticketPrefix,
+  checks: ['node scripts/checks.ts', 'pnpm lint'],
   displayVocabulary: WIDGETS_VOCABULARY,
   budgetGate: false,
   concurrency: CONFIG_DEFAULTS.concurrency,
