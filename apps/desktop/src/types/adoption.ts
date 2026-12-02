@@ -1,4 +1,7 @@
-// What an adoption builder returns. Types only: the builders live in src/main/repos/adopt/.
+// What an adoption builder returns, and what an inspection reports. Types only: the builders live in src/main/repos/adopt/.
+import type { AdoptForm } from '@/utils/adoption'
+import type { LinearSetupResult } from '@/types/linear'
+import type { PortVersion } from '@/utils/repos'
 
 /** How a built file differs from the repository's current one. */
 export type FileChange = 'create' | 'edit' | 'none'
@@ -12,3 +15,48 @@ export type FileBuild =
 export type SettingsBuild =
   | { readonly ok: true; readonly path: string; readonly content: string; readonly change: FileChange; readonly summary: string; readonly added: number; readonly kept: number }
   | { readonly ok: false; readonly path: string; readonly reason: string }
+
+export interface PendingMigration {
+  readonly version: PortVersion
+  readonly kind: 'additive' | 'breaking'
+  readonly summary: string
+}
+
+export type AdoptionStatus =
+  | { readonly kind: 'unmanaged' }
+  | { readonly kind: 'behind'; readonly repoVersion: PortVersion; readonly appVersion: PortVersion; readonly required: boolean; readonly migrations: readonly PendingMigration[] }
+  | { readonly kind: 'current'; readonly version: PortVersion }
+  | { readonly kind: 'ahead'; readonly repoVersion: PortVersion; readonly appVersion: PortVersion }
+
+/** The adopt form with `repo` null when origin isn't a GitHub remote. */
+export type AdoptPrefill = Omit<AdoptForm, 'repo'> & { readonly repo: string | null }
+
+/** Text at origin/HEAD, null when the file is absent. */
+export interface AdoptionExisting {
+  readonly settings: string | null
+  readonly gitignore: string | null
+  readonly approvalCheck: string | null
+  readonly artifactsWorkflow: string | null
+  readonly trackerScript: string | null
+}
+
+export interface AdoptionInspection {
+  readonly status: AdoptionStatus
+  readonly appVersion: PortVersion
+  /** The default branch with no `origin/` prefix. */
+  readonly defaultBranch: string
+  readonly prefill: AdoptPrefill
+  /** Null when GitHub couldn't say. */
+  readonly protectedMergeBranch: boolean | null
+  /** Display names; null when unreadable. */
+  readonly labels: { readonly existing: readonly string[]; readonly missing: readonly string[] } | null
+  /** Null when no team was asked for. */
+  readonly linear: LinearSetupResult | null
+  readonly existing: AdoptionExisting
+  /** Why a GitHub-sourced field is null. */
+  readonly githubProblem: string | null
+}
+
+export type AdoptionInspectionReply =
+  | { readonly ok: true; readonly inspection: AdoptionInspection }
+  | { readonly ok: false; readonly kind: 'unlistable' | 'not-registered' | 'uninspectable' | 'unreadable'; readonly message: string }

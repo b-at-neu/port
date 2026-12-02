@@ -37,6 +37,43 @@ export async function readAtDefaultRef(ctx: Pick<Platform, 'git'>, root: string,
   return { ok: false, kind: 'unreadable', message: reasonOf(shown) }
 }
 
+export type RefListing = { readonly ok: true; readonly names: readonly string[] } | { readonly ok: false; readonly message: string }
+
+/** Entry names of a directory at `origin/HEAD` (`''` for the root); `dir` carries its trailing `/` and git pathspecs use a literal `/`. */
+export async function listAtDefaultRef(ctx: Pick<Platform, 'git'>, root: string, dir: string): Promise<RefListing> {
+  const ref = await resolveDefaultRef(ctx, root)
+  if (!ref.ok) return { ok: false, message: ref.message }
+  const listed = await ctx.git(dir === '' ? ['ls-tree', '--name-only', DEFAULT_REF] : ['ls-tree', '--name-only', DEFAULT_REF, '--', dir], root)
+  if (!listed.ok) return { ok: false, message: reasonOf(listed) }
+  const prefix = dir === '' ? '' : dir.endsWith('/') ? dir : `${dir}/`
+  const names = listed.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .map((line) => (prefix !== '' && line.startsWith(prefix) ? line.slice(prefix.length) : line))
+  return { ok: true, names }
+}
+
+/** Branch names under `origin/`, without the prefix and without `HEAD`. */
+export async function remoteBranches(ctx: Pick<Platform, 'git'>, root: string): Promise<RefListing> {
+  const listed = await ctx.git(['for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin/'], root)
+  if (!listed.ok) return { ok: false, message: reasonOf(listed) }
+  const names = listed.stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('origin/'))
+    .map((line) => line.slice('origin/'.length))
+    .filter((name) => name !== '' && name !== 'HEAD')
+  return { ok: true, names }
+}
+
+export async function originUrl(ctx: Pick<Platform, 'git'>, root: string): Promise<string | null> {
+  const url = await ctx.git(['remote', 'get-url', 'origin'], root)
+  if (!url.ok) return null
+  const text = url.stdout.trim()
+  return text === '' ? null : text
+}
+
 /** `origin/dev`-style name of what `origin/HEAD` points at, or `null` when it cannot be resolved. */
 export async function defaultRefName(ctx: Pick<Platform, 'git'>, root: string): Promise<string | null> {
   const named = await ctx.git(['symbolic-ref', '--short', DEFAULT_REF], root)
