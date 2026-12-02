@@ -104,7 +104,7 @@ WCAG ratios for the pairings the interface uses. The requirement itself is in `E
 | Status pill text on its background | 6.4 – 6.8 | 8.9 – 10.6 |
 | Phase pills and dots | Phase pill text ≥ 4.5 on its fill; dot ≥ 3.0 on `background`, `sidebar` and `selection`, both themes, enforced by `scripts/checks/phase-palette.ts` | |
 | Diff text on its background | 6.8 / 7.6 | 11.8 / 9.6 |
-| `diff-added-foreground` / `diff-removed-foreground` on `background` | 7.1 / 8.3 | 12.0 / 8.9 |
+| `diff-added-foreground` / `diff-removed-foreground` on `background` | ≈7.1 / ≈8.3 (estimated by hand, not measured) | ≈12.0 / ≈8.9 (estimated by hand, not measured) |
 | `syntax-keyword` on `muted` | 5.3 | 5.3 |
 | `syntax-string` on `muted` | 12.9 | 8.7 |
 | `syntax-comment` on `muted` | 4.6 | 5.2 |
