@@ -4,6 +4,15 @@ import type { ToolGroupKind } from '@/types/components'
 export const RUNNING = 'Running'
 export const NEW_FILE = 'New file'
 
+export const EDIT_PROMPT_LABEL = 'Edit prompt'
+export const EDIT_PROMPT_TOOLTIP = 'Edit and send as a new session'
+export const EDIT_HELPER = 'Sends as a new session from just before this prompt. This session stays as it is.'
+export const EDIT_ATTACHMENTS_NOTE = "Attachments aren't resent."
+export const EDIT_CANCEL = 'Cancel'
+export const EDIT_SEND = 'Send as new session'
+export const EDIT_SENDING = 'Starting…'
+export const EDIT_EMPTY_TOOLTIP = 'Type a prompt to send'
+
 export function groupTitle(kind: ToolGroupKind, count: number): string {
   switch (kind) {
     case 'read':

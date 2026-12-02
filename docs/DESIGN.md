@@ -213,7 +213,7 @@ Scoping epics and analytics are out of scope for the first release.
 - hold footer, only when the ticket is held or waiting: a `border-t` block with a labelled group per reason, in this order: **Blocked on** (the dependencies, the agent's answer box, the ticket's reason), **Waiting on you** (the gate, leading with the action), **Held** (the record's hold, then each tick hold), **Pipeline** (unchecked, cycle, stalled and observation notes). It never uses a `muted` surface.
 
 **Conversation:** document flow, not chat bubbles.
-- **Your messages:** `muted` blocks.
+- **Your messages:** `muted` blocks. Hovering or focusing one shows Edit, which opens an inline editor that sends the edited prompt as a new session forked from just before it; the original session stays as it is. Not offered on stage sessions, earlier-conversation history, subagent prompts or truncated prompts.
 - **Claude's text:** full width, rendered markdown.
 - **Tool calls:** a one-line `ToolCallRow` (icon, verb, mono path or command, result summary) that expands.
   - Consecutive finished calls of one kind (reads, searches, commands, web lookups, or one identically named other tool) that start within 30s of each other fold into one expandable `ToolGroupRow`. Different kind, a gap over 30s, or Claude's text closes the group. Thinking between two members rides along inside it.

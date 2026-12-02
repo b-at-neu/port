@@ -1,4 +1,5 @@
-import type { HostedStore, SessionCloseResult, SessionFilesResult, SessionKey, WorktreeChoice, RestorableSession, SessionStartMode, SessionStartTarget } from '@/types/hosting'
+import type { HostedStore, SessionCloseResult, SessionKey, WorktreeChoice, RestorableSession, SessionStartMode, SessionStartTarget } from '@/types/hosting'
+import type { SessionFilesResult } from '@/types/session-results'
 import type { ReposListResponse } from '@/types/ipc'
 import type { RepoId, RepoProblem } from '@/utils/repos'
 import type { SessionChanges } from '@/types/workspace'

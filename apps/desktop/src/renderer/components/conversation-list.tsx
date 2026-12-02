@@ -7,11 +7,12 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/renderer/
 import { Separator } from '@/renderer/components/ui/separator'
 import { ConversationItems } from '@/renderer/components/conversation-entry'
 import { Markdown } from '@/renderer/components/markdown'
-import { groupEntries } from '@/renderer/components/conversation-model'
+import { editablePrompts, groupEntries } from '@/renderer/components/conversation-model'
 import { groupToolCalls, NO_MARKS, rowMarks } from '@/renderer/components/conversation-groups'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import type { LiveBlock, SessionHistory } from '@/types/hosting'
+import type { PromptEditing } from '@/types/components'
 import type { TranscriptEntry } from '@/utils/sessions/transcript'
 
 const NEAR_BOTTOM_PX = 64
@@ -106,9 +107,11 @@ interface ConversationListProps {
   readonly history?: SessionHistory
   /** `'Forked here'` for a fork, `'Resumed here'` otherwise — ignored when `history` is `{ kind: 'none' }`. */
   readonly historyDividerLabel?: string
+  /** Offers Edit on the session's own prompts; resolves to an error message, or `null` once the fork opened. Earlier-conversation entries never get it. */
+  readonly onEditPrompt?: PromptEditing['onSubmit']
 }
 
-export function ConversationList({ entries, baseIndex, live, focusIndex, reveal = null, working = false, jumpSignal, history = { kind: 'none' }, historyDividerLabel = 'Resumed here' }: ConversationListProps) {
+export function ConversationList({ entries, baseIndex, live, focusIndex, reveal = null, working = false, jumpSignal, history = { kind: 'none' }, historyDividerLabel = 'Resumed here', onEditPrompt }: ConversationListProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const wasNearBottomRef = useRef(true)
   const hasScrolledOnceRef = useRef(false)
@@ -122,7 +125,9 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, reveal 
 
   const focusUuid = focusIndex === null ? null : (entries[focusIndex - baseIndex]?.uuid ?? null)
   const marks = useMemo(() => rowMarks(entries, working, focusUuid), [entries, working, focusUuid])
-  const items = useMemo(() => groupToolCalls(groupEntries(entries.slice(0, visibleCount))), [entries, visibleCount])
+  const visibleEntries = useMemo(() => entries.slice(0, visibleCount), [entries, visibleCount])
+  const items = useMemo(() => groupToolCalls(groupEntries(visibleEntries)), [visibleEntries])
+  const editing = useMemo(() => (onEditPrompt === undefined ? undefined : { editable: editablePrompts(visibleEntries), onSubmit: onEditPrompt }), [visibleEntries, onEditPrompt])
 
   function revealRow(node: HTMLDivElement, target: ConversationReveal): boolean {
     const index = entries.findIndex((entry) => entry.uuid === target.uuid)
@@ -224,7 +229,7 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, reveal 
               data-revealed={isRevealed ? 'true' : undefined}
               className={isFocus || isRevealed ? 'rounded-md ring-2 ring-ring' : undefined}
             >
-              <ConversationItems items={[item]} marks={marks} />
+              <ConversationItems items={[item]} marks={marks} editing={editing} />
             </div>
           )
         })}

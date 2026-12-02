@@ -17,7 +17,6 @@ import type {
   SessionAttachResult,
   HostedCloseResult,
   SessionDismissResult,
-  SessionEditResendResult,
   SessionEntriesDelta,
   SessionEventEnvelope,
   SessionInterruptResult,
@@ -33,6 +32,7 @@ import type {
   StartSessionParams,
   WorktreeChoice,
 } from '@/types/hosting'
+import type { SessionEditResendResult } from '@/types/session-results'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
 import { createArtifactServer } from '@/main/sessions/hosting/artifact-tool'
 import { createHandleRegistry } from '@/main/sessions/hosting/handles'

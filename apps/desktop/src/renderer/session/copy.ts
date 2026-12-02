@@ -81,6 +81,11 @@ export const SESSIONS_UNREACHABLE = "Couldn't load your sessions from the main p
 export const SEND_FAILED_UNKNOWN_SESSION = 'Port no longer has this session. It may have ended when the app restarted.'
 export const SEND_FAILED_UNREACHABLE = "Couldn't reach the main process. Your message wasn't sent."
 export const START_UNREACHABLE = "Couldn't reach the main process."
+export const EDIT_FOLDER_BUSY_SELF = "Close this session first. Two sessions can't work in one folder."
+export const EDIT_PROMPT_MISSING = "This prompt is no longer in the session's recent history, so port can't fork from it."
+export const EDIT_NOT_READY = 'This session is still starting. Try again in a moment.'
+export const EDIT_UNKNOWN_SESSION = 'This session has ended and was removed. Open it from History.'
+export const EDIT_SEND_FAILED = "The new session started, but the prompt wasn't sent. It's in the composer."
 export const WINDOW_NOTE = "Earlier messages aren't shown here. The full conversation is in this session's transcript under Repositories → Transcripts."
 
 export const NEW_SESSION_BUTTON = 'New session'

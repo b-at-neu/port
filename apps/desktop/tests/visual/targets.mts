@@ -191,6 +191,7 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'checks', hash: '#/session?key=fixture-stage-impl-38&pane=checks', ready: '[data-slot="check-row"][data-status="failed"]' },
       { name: 'checks-empty', hash: '#/session?key=fixture-session-ended&pane=checks', ready: '[data-slot="checks-empty"]' },
       { name: 'checks-revealed', hash: '#/session?key=fixture-stage-impl-38&pane=checks', click: 'button:has-text("Show in conversation")', ready: '[data-revealed="true"]' },
+      { name: 'edit-prompt', hash: `#/session?key=${FIXTURE_SESSION_ID}`, click: '[data-slot="prompt-edit"]', ready: '[data-slot="prompt-editor"]' },
       { name: 'menu', hash: `#/session?key=${FIXTURE_SESSION_ID}`, click: '[aria-label="Session menu"]', ready: '[role="menu"]' },
       { name: 'sidebar-menu', click: 'aside [data-slot="session-row-menu"]', ready: '[role="menu"]' },
       { name: 'queued', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="queued-send"]' },

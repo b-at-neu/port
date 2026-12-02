@@ -1,7 +1,10 @@
 // DESIGN §3 Conversation — one shared row per `TranscriptEntry`, reused by
 // the live session view and the on-disk transcript view.
 import { useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Pencil } from 'lucide-react'
+import { IconButton } from '@/renderer/components/icon-button'
+import { PromptEditor } from '@/renderer/components/prompt-editor'
+import { EDIT_PROMPT_LABEL, EDIT_PROMPT_TOOLTIP } from '@/renderer/components/conversation-copy'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/renderer/components/ui/collapsible'
 import { Markdown } from '@/renderer/components/markdown'
 import { StageCard } from '@/renderer/components/stage-card'
@@ -9,17 +12,37 @@ import { ToolCallRow } from '@/renderer/components/tool-call-row'
 import { ToolGroupRow } from '@/renderer/components/tool-group-row'
 import { buildRow, PROMPT_CLAMP_LINES } from '@/renderer/components/conversation-model'
 import { groupToolCalls } from '@/renderer/components/conversation-groups'
-import type { ConversationItem, GroupedNode, RowMarks, RowView } from '@/types/components'
+import type { ConversationItem, GroupedNode, PromptEditInfo, PromptEditing, RowMarks, RowView } from '@/types/components'
 
-function PromptText({ row }: { readonly row: Extract<RowView, { readonly kind: 'user-text' }> }) {
+interface PromptTextProps {
+  readonly row: Extract<RowView, { readonly kind: 'user-text' }>
+  readonly editInfo: PromptEditInfo | null
+  readonly onSubmit: PromptEditing['onSubmit'] | null
+}
+
+function PromptText({ row, editInfo, onSubmit }: PromptTextProps) {
   const [expanded, setExpanded] = useState(false)
+  const [editing, setEditing] = useState(false)
   const lines = row.text.text.split('\n')
   const clamped = lines.length > PROMPT_CLAMP_LINES
   const shown = !expanded && clamped ? lines.slice(0, PROMPT_CLAMP_LINES).join('\n') : row.text.text
 
+  if (editing && editInfo !== null && onSubmit !== null) {
+    return <PromptEditor initialText={row.text.text} withAttachments={editInfo.withAttachments} onSubmit={(text) => onSubmit(row.uuid, text)} onCancel={() => setEditing(false)} />
+  }
+
   return (
-    <div className="rounded-lg bg-muted px-3 py-2 text-foreground">
-      <span className="mb-1 block text-meta font-medium text-muted-foreground">Prompt</span>
+    <div className="group rounded-lg bg-muted px-3 py-2 text-foreground">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-meta font-medium text-muted-foreground">Prompt</span>
+        {editInfo !== null ? (
+          <span className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+            <IconButton label={EDIT_PROMPT_LABEL} tooltip={EDIT_PROMPT_TOOLTIP} slot="prompt-edit" onClick={() => setEditing(true)}>
+              <Pencil aria-hidden="true" />
+            </IconButton>
+          </span>
+        ) : null}
+      </div>
       <pre className="overflow-x-auto font-sans text-body leading-[1.6] whitespace-pre-wrap">{shown}</pre>
       {clamped && !expanded ? (
         <button type="button" onClick={() => setExpanded(true)} className="mt-1 text-meta text-primary-text hover:underline">
@@ -49,11 +72,18 @@ function ChevronRightIcon() {
   return <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform [[data-state=open]_&]:rotate-90" />
 }
 
-function EntryBody({ node, marks }: { readonly node: GroupedNode; readonly marks: RowMarks }) {
+interface EntryProps {
+  readonly node: GroupedNode
+  readonly marks: RowMarks
+  /** Passed only to a top-level entry; a tool call's own children never get it, so a subagent prompt is never editable. */
+  readonly editing?: PromptEditing
+}
+
+function EntryBody({ node, marks, editing }: EntryProps) {
   const row = buildRow(node.entry)
   switch (row.kind) {
     case 'user-text':
-      return <PromptText row={row} />
+      return <PromptText row={row} editInfo={editing?.editable.get(node.entry) ?? null} onSubmit={editing?.onSubmit ?? null} />
     case 'stage-prompt':
       return <StageCard row={row} />
     case 'assistant-text':
@@ -76,20 +106,20 @@ function EntryBody({ node, marks }: { readonly node: GroupedNode; readonly marks
   }
 }
 
-export function ConversationEntry({ node, marks }: { readonly node: GroupedNode; readonly marks: RowMarks }) {
-  if (!node.orphanSubagent) return <EntryBody node={node} marks={marks} />
+export function ConversationEntry({ node, marks, editing }: EntryProps) {
+  if (!node.orphanSubagent) return <EntryBody node={node} marks={marks} editing={editing} />
   return (
     <div>
       <p className="mb-1 text-meta text-muted-foreground">Subagent · parent call not shown</p>
-      <EntryBody node={node} marks={marks} />
+      <EntryBody node={node} marks={marks} editing={editing} />
     </div>
   )
 }
 
-export function ConversationItems({ items, marks }: { readonly items: readonly ConversationItem[]; readonly marks: RowMarks }) {
+export function ConversationItems({ items, marks, editing }: { readonly items: readonly ConversationItem[]; readonly marks: RowMarks; readonly editing?: PromptEditing }) {
   return items.map((item) =>
     item.kind === 'entry' ? (
-      <ConversationEntry key={item.node.entry.uuid} node={item.node} marks={marks} />
+      <ConversationEntry key={item.node.entry.uuid} node={item.node} marks={marks} editing={editing} />
     ) : (
       <ToolGroupRow key={item.key} group={item} marks={marks}>
         {item.nodes.map((node) => (

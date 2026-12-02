@@ -20,7 +20,7 @@ import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import { openNewSessionDialog } from '@/renderer/app/stores'
 import { setDraft, clearDraftAttachments, useDraft, useDraftAttachments } from '@/renderer/session/drafts'
-import { useCloseSession, useSendMessage } from '@/renderer/session/actions'
+import { useCloseSession, useEditResend, useSendMessage } from '@/renderer/session/actions'
 import { SessionHeader } from '@/renderer/session/header'
 import { EndPanel } from '@/renderer/session/end-panel'
 import { RestoreBanner } from '@/renderer/session/restore-banner'
@@ -85,6 +85,7 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
   const { send } = useSendMessage()
   const interrupt = useActionMutation('session.interrupt')
   const { close } = useCloseSession()
+  const editResend = useEditResend()
   const controlsSet = useActionMutation('session.controlsSet')
   const [sendError, setSendError] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
@@ -149,6 +150,7 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
         working={isWorking(snapshot.phase)}
         history={entries.history}
         historyDividerLabel={originDividerLabel(snapshot.origin)}
+        {...(snapshot.stage === null && snapshot.claudeSessionId !== null ? { onEditPrompt: (uuid: string, text: string) => editResend(key, uuid, text) } : {})}
       />
       {snapshot.phase === 'ended' && snapshot.end !== null ? (
         <EndPanel end={snapshot.end} onNewSession={() => openNewSessionDialog({ kind: 'path', path: snapshot.workspace.root ?? snapshot.workspace.folder })} />

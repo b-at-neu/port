@@ -1,7 +1,7 @@
 // Pure `TranscriptEntry` → view-model mapping, shared by the live session
 // view and the on-disk transcript view.
 import type { DiffHunk, FileDiff, Payload, TranscriptEntry } from '@/utils/sessions/transcript'
-import type { GroupedNode, PayloadView, RowMarks, RowView, ToolResultView } from '@/types/components'
+import type { GroupedNode, PayloadView, PromptEditInfo, RowMarks, RowView, ToolResultView } from '@/types/components'
 import { STAGE_PROMPT_NAMES, parseStagePrompt } from '@/utils/stage/prompt'
 import { RUNNING } from '@/renderer/components/conversation-copy'
 
@@ -91,6 +91,24 @@ export function groupEntries(entries: readonly TranscriptEntry[]): readonly Grou
   }
   // Stable chronological order even once orphans are appended at the end.
   return resolvedRoots.slice().sort((a, b) => entries.indexOf(a.entry) - entries.indexOf(b.entry))
+}
+
+/** The prompts that can be edited and resent: top-level, not a stage prompt, not truncated, and the first entry of their message — attachment placeholders share its uuid and follow it. */
+export function editablePrompts(entries: readonly TranscriptEntry[]): ReadonlyMap<TranscriptEntry, PromptEditInfo> {
+  const firstByUuid = new Map<string, TranscriptEntry>()
+  const countByUuid = new Map<string, number>()
+  for (const entry of entries) {
+    if (entry.type !== 'user-text' || entry.parentToolUseId !== undefined) continue
+    if (!firstByUuid.has(entry.uuid)) firstByUuid.set(entry.uuid, entry)
+    countByUuid.set(entry.uuid, (countByUuid.get(entry.uuid) ?? 0) + 1)
+  }
+
+  const editable = new Map<TranscriptEntry, PromptEditInfo>()
+  for (const [uuid, entry] of firstByUuid) {
+    if (entry.type !== 'user-text' || entry.text.omittedChars > 0 || parseStagePrompt(entry.text.text) !== null) continue
+    editable.set(entry, { withAttachments: (countByUuid.get(uuid) ?? 0) > 1 })
+  }
+  return editable
 }
 
 function pluralize(count: number, noun: string): string {

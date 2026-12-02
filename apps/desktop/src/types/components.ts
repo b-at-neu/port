@@ -51,6 +51,17 @@ export type ConversationItem =
   | { readonly kind: 'entry'; readonly node: GroupedNode }
   | { readonly kind: 'tool-group'; readonly key: string; readonly groupKind: ToolGroupKind; readonly nodes: readonly GroupedNode[]; readonly callCount: number; readonly memberUuids: readonly string[] }
 
+/** `withAttachments` is `true` when the message also carried attachments, which an edit does not resend. */
+export interface PromptEditInfo {
+  readonly withAttachments: boolean
+}
+
+/** Which prompts offer Edit, and the send. `onSubmit` resolves to an error message, or `null` once the new session has opened. */
+export interface PromptEditing {
+  readonly editable: ReadonlyMap<TranscriptEntry, PromptEditInfo>
+  readonly onSubmit: (uuid: string, text: string) => Promise<string | null>
+}
+
 /** The three rows the list singles out, by entry uuid. */
 export interface RowMarks {
   readonly runningUuid: string | null

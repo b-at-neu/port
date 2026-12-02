@@ -1,11 +1,12 @@
 // Pure mappers from a session write's result to the outcome or toast the operator sees.
-import type { SessionCloseResult, SessionMarkResult, SessionSendResult, SessionStartResult, SessionTaskStopResult, WorktreeChoice } from '@/types/hosting'
+import type { SessionEditResendResult } from '@/types/session-results'
+import type { SessionCloseResult, SessionKey, SessionMarkResult, SessionSendResult, SessionStartResult, SessionTaskStopResult, WorktreeChoice } from '@/types/hosting'
 import type { RenderableStartFailure, StartFailureCopy } from '@/types/session'
 import type { ActionToast } from '@/types/toast'
 import type { SessionQueueResult } from '@/types/send-queue'
 import { UNDO_LABEL } from '@/renderer/lib/copy'
 import { QUEUED_ALREADY_SENT, QUEUED_UNKNOWN_SESSION } from '@/renderer/session/queue/copy'
-import { CLOSE_REMOVE_FAILED, CLOSE_UNKNOWN_SESSION, closeSuccessToast, markFailureToast, markSuccessToast, START_UNREACHABLE, startFailureCopy, TASK_STOP_SUCCESS, TASK_STOP_UNKNOWN, TASK_STOP_UNKNOWN_SESSION, taskStopFailed } from '@/renderer/session/copy'
+import { CLOSE_REMOVE_FAILED, CLOSE_UNKNOWN_SESSION, closeSuccessToast, EDIT_FOLDER_BUSY_SELF, EDIT_NOT_READY, EDIT_PROMPT_MISSING, EDIT_UNKNOWN_SESSION, markFailureToast, markSuccessToast, START_UNREACHABLE, startFailureCopy, TASK_STOP_SUCCESS, TASK_STOP_UNKNOWN, TASK_STOP_UNKNOWN_SESSION, taskStopFailed } from '@/renderer/session/copy'
 
 export interface SendOutcome {
   readonly ok: boolean
@@ -31,6 +32,26 @@ export function startOutcome(result: SessionStartResult | 'unreachable'): StartI
   if (result === 'unreachable') return { kind: 'failed', copy: { title: 'Could not start a session', body: START_UNREACHABLE, detail: null }, result: null }
   if (result.ok || result.kind === 'already-open') return { kind: 'started' }
   return { kind: 'failed', copy: startFailureCopy(result), result }
+}
+
+/** The message the prompt editor shows, or `null` once the fork started. */
+export function editResendError(result: SessionEditResendResult | 'unreachable', sourceKey: SessionKey): string | null {
+  if (result === 'unreachable') return START_UNREACHABLE
+  if (result.ok) return null
+  switch (result.kind) {
+    case 'prompt-missing':
+      return EDIT_PROMPT_MISSING
+    case 'not-ready':
+      return EDIT_NOT_READY
+    case 'unknown-session':
+      return EDIT_UNKNOWN_SESSION
+    case 'already-open':
+      throw new Error('a fork-at start never reports already-open')
+    case 'folder-busy':
+      return result.sessionKey === sourceKey ? EDIT_FOLDER_BUSY_SELF : startFailureCopy(result).body
+    default:
+      return startFailureCopy(result).body
+  }
 }
 
 /** `null` for a dirty worktree: the close dialog reopens instead of toasting. */
