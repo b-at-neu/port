@@ -1,20 +1,23 @@
 // DESIGN §4 SessionPane — the always-open Activity · Files · Checks pane, docked from `lg` up and a rail below it.
 import { useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Activity, FolderGit } from 'lucide-react'
+import { FolderGit } from 'lucide-react'
 import { DetailPane } from '@/renderer/components/detail-pane'
 import { EmptyState } from '@/renderer/components/empty-state'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/renderer/components/ui/tabs'
 import { paneTabOf, ROUTE_IDS } from '@/renderer/app/routes'
 import { cn } from '@/renderer/lib/utils'
 import { useIpcQuery } from '@/renderer/data/query'
-import type { HostedSessionSnapshot } from '@/types/hosting'
+import type { HostedSessionSnapshot, LiveBlock } from '@/types/hosting'
 import type { SessionPaneTab, SessionSearch } from '@/types/router'
 import type { TranscriptEntry } from '@/utils/sessions/transcript'
 import { checkRowsOf, checksCountOf, checksStateOf } from '@/renderer/session/pane/checks-model'
 import type { CheckRow, ChecksState } from '@/renderer/session/pane/checks-model'
 import { ChecksTab } from '@/renderer/session/pane/checks-tab'
-import { ACTIVITY_EMPTY, FILES_NO_WORKSPACE, PANE_TABS_LABEL } from '@/renderer/session/pane/copy'
+import { ActivityTab } from '@/renderer/session/pane/activity-tab'
+import { todoCountOf, todosOf } from '@/renderer/session/pane/activity-model'
+import type { TodosView } from '@/renderer/session/pane/activity-model'
+import { FILES_NO_WORKSPACE, PANE_TABS_LABEL } from '@/renderer/session/pane/copy'
 import { filesViewOf } from '@/renderer/session/pane/files-model'
 import { FilesTab } from '@/renderer/session/pane/files-tab'
 import { ControlsBox } from '@/renderer/session/controls-box'
@@ -26,15 +29,24 @@ interface SessionPaneProps {
   readonly snapshot: HostedSessionSnapshot
   readonly tab: SessionPaneTab
   readonly entries: readonly TranscriptEntry[]
+  readonly live: LiveBlock | null
+  readonly firstIndex: number
   readonly onReveal: (uuid: string) => void
 }
 
 interface ChecksView {
+  readonly configured: readonly string[]
   readonly rows: readonly CheckRow[]
   readonly state: ChecksState
 }
 
-export function SessionPane({ snapshot, tab, entries, onReveal }: SessionPaneProps) {
+interface ActivityInputs {
+  readonly entries: readonly TranscriptEntry[]
+  readonly live: LiveBlock | null
+  readonly todos: TodosView
+}
+
+export function SessionPane({ snapshot, tab, entries, live, firstIndex, onReveal }: SessionPaneProps) {
   const navigate = useNavigate()
   const repos = useIpcQuery('repos.list')
   const hasWorkspace = snapshot.workspace.root !== null
@@ -44,12 +56,14 @@ export function SessionPane({ snapshot, tab, entries, onReveal }: SessionPanePro
     const repo = repos.data?.ok === true ? repos.data.repositories.find((candidate) => candidate.id === snapshot.repoId) : undefined
     const configured = repo !== undefined && 'config' in repo ? (repo.config.checks ?? []) : []
     const rows = checkRowsOf(configured, entries)
-    return { rows, state: checksStateOf(snapshot.repoId, configured, rows) }
+    return { configured, rows, state: checksStateOf(snapshot.repoId, configured, rows) }
   }, [repos.data, snapshot.repoId, entries])
+  const todos = useMemo(() => todosOf(entries, firstIndex), [entries, firstIndex])
+  const activity: ActivityInputs = { entries, live, todos }
 
   const filesCount = hasWorkspace && changes.data?.ok === true ? filesViewOf(changes.data).count : 0
   const counts: Readonly<Record<SessionPaneTab, TabCount>> = {
-    activity: null,
+    activity: todoCountOf(todos),
     files: filesCount > 0 ? { text: String(filesCount), tone: 'default' } : null,
     checks: checksCountOf(checks.state === 'rows' ? checks.rows : []),
   }
@@ -77,7 +91,7 @@ export function SessionPane({ snapshot, tab, entries, onReveal }: SessionPanePro
           </TabsList>
           {PANE_TABS.map(({ key }) => (
             <TabsContent key={key} value={key}>
-              <PaneBody snapshot={snapshot} tab={key} checks={checks} onReveal={onReveal} />
+              <PaneBody snapshot={snapshot} tab={key} checks={checks} activity={activity} onReveal={onReveal} />
             </TabsContent>
           ))}
         </Tabs>
@@ -89,6 +103,7 @@ export function SessionPane({ snapshot, tab, entries, onReveal }: SessionPanePro
             snapshot={snapshot}
             tab={tab}
             checks={checks}
+            activity={activity}
             onReveal={(uuid) => {
               dismissOverlay()
               onReveal(uuid)
@@ -100,10 +115,18 @@ export function SessionPane({ snapshot, tab, entries, onReveal }: SessionPanePro
   )
 }
 
-function PaneBody({ snapshot, tab, checks, onReveal }: { readonly snapshot: HostedSessionSnapshot; readonly tab: SessionPaneTab; readonly checks: ChecksView; readonly onReveal: (uuid: string) => void }) {
+interface PaneBodyProps {
+  readonly snapshot: HostedSessionSnapshot
+  readonly tab: SessionPaneTab
+  readonly checks: ChecksView
+  readonly activity: ActivityInputs
+  readonly onReveal: (uuid: string) => void
+}
+
+function PaneBody({ snapshot, tab, checks, activity, onReveal }: PaneBodyProps) {
   switch (tab) {
     case 'activity':
-      return <EmptyState icon={Activity} message={ACTIVITY_EMPTY} />
+      return <ActivityTab snapshot={snapshot} entries={activity.entries} live={activity.live} todos={activity.todos} checks={checks.configured} />
     case 'files':
       return snapshot.workspace.root === null ? <EmptyState icon={FolderGit} message={FILES_NO_WORKSPACE} /> : <FilesTab snapshot={snapshot} />
     case 'checks':

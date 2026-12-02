@@ -353,6 +353,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       startedAt: t(0),
       title: '#44 show the build number in the footer',
       usage: null,
+      backgroundTasks: [{ taskId: 'fixture-task-plan-44', type: 'bash', description: 'pnpm --filter @port/desktop dev', toolUseId: null }],
       stage: { agent: 'plan', number: 44, kind: 'issue' },
       operatorJoinedAt: null,
     },

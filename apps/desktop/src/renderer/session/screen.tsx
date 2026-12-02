@@ -30,7 +30,6 @@ import { QueuedSends } from '@/renderer/session/queue/queued-sends'
 import { modeLabel, nextMode } from '@/renderer/session/controls-model'
 import { closeFlowOf, composerActions, composerState, isWorking, oldestInteraction, repoLabelFor, sendErrorOf, sessionPageOf } from '@/renderer/session/model'
 import { PromptInput } from '@/renderer/session/prompt-input'
-import { BackgroundTasksPanel } from '@/renderer/session/background-tasks'
 import { EMPTY_TITLE, interruptNote, modeToast, NEW_SESSION_BUTTON, originDividerLabel, QUEUE_LABEL, RECONNECTING, SEND_LABEL, SESSIONS_UNREACHABLE, WINDOW_NOTE } from '@/renderer/session/copy'
 
 const EMPTY_TRANSCRIPT: Pick<SessionReady, 'entries' | 'firstIndex' | 'live' | 'history'> = { entries: [], firstIndex: 0, live: null, history: { kind: 'none' } }
@@ -136,7 +135,7 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
       variant="conversation"
       header={<SessionHeader snapshot={snapshot} repoLabel={repoLabel} onClose={handleCloseClick} />}
       lead={<RestoreBanner />}
-      aside={<SessionPane snapshot={snapshot} tab={paneTab} entries={entries.entries} onReveal={(uuid) => setReveal((prev) => ({ uuid, nonce: (prev?.nonce ?? 0) + 1 }))} />}
+      aside={<SessionPane snapshot={snapshot} tab={paneTab} entries={entries.entries} live={entries.live} firstIndex={entries.firstIndex} onReveal={(uuid) => setReveal((prev) => ({ uuid, nonce: (prev?.nonce ?? 0) + 1 }))} />}
     >
       {closeFlow !== 'immediate' ? <CloseDialog snapshot={snapshot} flow={closeFlow} open={closing} onOpenChange={setClosing} /> : null}
       {sendError !== null ? <ErrorBanner message={sendError} /> : null}
@@ -155,7 +154,6 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
       {snapshot.phase === 'ended' && snapshot.end !== null ? (
         <EndPanel end={snapshot.end} onNewSession={() => openNewSessionDialog({ kind: 'path', path: snapshot.workspace.root ?? snapshot.workspace.folder })} />
       ) : null}
-      <BackgroundTasksPanel sessionKey={key} tasks={snapshot.backgroundTasks} />
       <NeedsYouSlot snapshot={snapshot} />
       <QueuedSends snapshot={snapshot} />
       <PromptInput
