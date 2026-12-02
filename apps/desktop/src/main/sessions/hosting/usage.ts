@@ -2,10 +2,20 @@
 // for this claude process: a resumed session's totals mean "since port opened it."
 import type { SessionUsage } from '@/utils/hosting/usage'
 
-/** `previous` carries the last-seen model (for `contextWindow` lookup on the next `result`) alongside the reading itself. */
+/** `previous` carries the last-seen model (for `contextWindow` lookup on the next `result`) and the best-known window, which can be learned before any usage exists. */
 export interface UsageReading {
-  readonly usage: SessionUsage
+  readonly usage: SessionUsage | null
   readonly model: string | null
+  readonly contextWindow: number | null
+}
+
+/** A window learned before the first assistant message leaves `usage` null, so the session count is unchanged. */
+export function withContextWindow(previous: UsageReading | null, contextWindow: number, observedAt: string): UsageReading {
+  return {
+    model: previous?.model ?? null,
+    contextWindow,
+    usage: previous?.usage != null ? { ...previous.usage, contextWindow, observedAt } : null,
+  }
 }
 
 function numberOrNull(value: unknown): number | null {
@@ -51,13 +61,14 @@ export function readUsage(message: unknown, previous: UsageReading | null, obser
     const model = typeof innerRecord.model === 'string' ? innerRecord.model : (previous?.model ?? null)
     return {
       model,
+      contextWindow: previous?.contextWindow ?? null,
       usage: {
-        costUsd: previous?.usage.costUsd ?? null,
-        inputTokens: previous?.usage.inputTokens ?? null,
-        outputTokens: previous?.usage.outputTokens ?? null,
-        cacheReadTokens: previous?.usage.cacheReadTokens ?? null,
-        cacheWriteTokens: previous?.usage.cacheWriteTokens ?? null,
-        contextWindow: previous?.usage.contextWindow ?? null,
+        costUsd: previous?.usage?.costUsd ?? null,
+        inputTokens: previous?.usage?.inputTokens ?? null,
+        outputTokens: previous?.usage?.outputTokens ?? null,
+        cacheReadTokens: previous?.usage?.cacheReadTokens ?? null,
+        cacheWriteTokens: previous?.usage?.cacheWriteTokens ?? null,
+        contextWindow: previous?.contextWindow ?? null,
         contextTokens,
         observedAt,
       },
@@ -74,16 +85,18 @@ export function readUsage(message: unknown, previous: UsageReading | null, obser
     const cacheReadTokens = modelUsage !== null ? sumField(modelUsage, 'cacheReadInputTokens') : null
     const cacheWriteTokens = modelUsage !== null ? sumField(modelUsage, 'cacheCreationInputTokens') : null
     const contextWindow = modelUsage !== null ? contextWindowFor(modelUsage, previous?.model ?? null) : null
+    const knownWindow = contextWindow ?? previous?.contextWindow ?? null
     return {
       model: previous?.model ?? null,
+      contextWindow: knownWindow,
       usage: {
-        costUsd: costUsd ?? previous?.usage.costUsd ?? null,
-        inputTokens: inputTokens ?? previous?.usage.inputTokens ?? null,
-        outputTokens: outputTokens ?? previous?.usage.outputTokens ?? null,
-        cacheReadTokens: cacheReadTokens ?? previous?.usage.cacheReadTokens ?? null,
-        cacheWriteTokens: cacheWriteTokens ?? previous?.usage.cacheWriteTokens ?? null,
-        contextTokens: previous?.usage.contextTokens ?? null,
-        contextWindow: contextWindow ?? previous?.usage.contextWindow ?? null,
+        costUsd: costUsd ?? previous?.usage?.costUsd ?? null,
+        inputTokens: inputTokens ?? previous?.usage?.inputTokens ?? null,
+        outputTokens: outputTokens ?? previous?.usage?.outputTokens ?? null,
+        cacheReadTokens: cacheReadTokens ?? previous?.usage?.cacheReadTokens ?? null,
+        cacheWriteTokens: cacheWriteTokens ?? previous?.usage?.cacheWriteTokens ?? null,
+        contextTokens: previous?.usage?.contextTokens ?? null,
+        contextWindow: knownWindow,
         observedAt,
       },
     }

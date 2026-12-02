@@ -30,6 +30,7 @@ export interface HostedQuery extends AsyncIterable<unknown> {
   applyFlagSettings(settings: { effortLevel?: EffortLevel | null }): Promise<void>
   supportedModels(): Promise<ModelInfo[]>
   stopTask(taskId: string): Promise<void>
+  getContextUsage(options?: { readonly detail?: 'summary' | 'full' }): Promise<unknown>
 }
 
 export interface SdkModule {

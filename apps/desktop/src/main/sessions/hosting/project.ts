@@ -166,9 +166,17 @@ export function createSessionProjector(params: CreateSessionProjectorParams): Se
 
     // A subagent's own stream_events are skipped (never a live partial for it), so only the top level tracks pendingSends/liveBlock.
     const pendingSendsUpdate = parentToolUseId === undefined ? ackSends(message) : null
-    const partial = parentToolUseId === undefined && liveBlockStopped ? clearLiveBlock() : null
+    const partial = parentToolUseId === undefined && (liveBlockStopped || commitsLiveBlock(message)) ? clearLiveBlock() : null
 
     return buildDelta({ appended: outAppended, patched: outPatched, partial, pendingSends: pendingSendsUpdate })
+  }
+
+  /** The CLI yields a block's `assistant` frame before its `content_block_stop`, so the committed block must clear its own live partial. */
+  function commitsLiveBlock(message: Record<string, unknown>): boolean {
+    if (liveBlock === null || liveMessageId === null) return false
+    const inner = message['message']
+    if (!isRecord(inner) || inner['id'] !== liveMessageId || !Array.isArray(inner['content'])) return false
+    return inner['content'].some((block) => blockKindOf(block) === liveBlock?.kind)
   }
 
   function handleUser(message: Record<string, unknown>, receivedAt: string, parentToolUseId?: string): ProjectedDelta | null {

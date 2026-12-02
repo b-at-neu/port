@@ -1,5 +1,5 @@
 // Narrows a rate limit event structurally rather than importing the SDK's own event type.
-// `utilization` is deliberately never read: its unit is undocumented and would misinform an operator.
+// `utilization` is never read: SDK 0.3.261's types, changelog and issue tracker don't state its unit, so a percentage could misinform.
 import type { SessionRateLimit } from '@/types/hosting'
 
 const STATUS_MAP: Readonly<Record<string, SessionRateLimit['status'] | undefined>> = {
