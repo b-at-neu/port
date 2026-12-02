@@ -66,14 +66,15 @@ export function planUpgrade(params: {
   readonly facts: Omit<UpgradeFacts, 'overrideEntries'>
   readonly from: PortVersion
   readonly to: PortVersion
+  readonly table?: readonly Migration[]
 }): UpgradePlan {
-  const { texts, from, to } = params
+  const { texts, from, to, table = MIGRATIONS } = params
   const source = parseConfig(texts[CONFIG_PATH] ?? null)
   if (source === null) return refuse(`\`${CONFIG_PATH}\` isn't a JSON object on \`${params.facts.integration}\`, so port can't upgrade it.`)
 
   const claudeMd = texts[CLAUDE_MD_PATH] ?? null
   const facts: UpgradeFacts = { ...params.facts, overrideEntries: parseOverrides(claudeMd ?? '').entries }
-  const migrations = pendingMigrations(MIGRATIONS, from, to)
+  const migrations = pendingMigrations(table, from, to)
 
   let state: UpgradeState = { config: source, texts: { ...texts }, reasons: {} }
   for (const migration of migrations) {

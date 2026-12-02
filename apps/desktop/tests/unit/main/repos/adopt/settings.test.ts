@@ -47,6 +47,26 @@ describe('buildSettings', () => {
     expect(built).toMatchObject({ change: 'none', added: 0, content: existing, summary: '`.claude/settings.json` already has every port permission rule' })
   })
 
+  it('removes retired rules and counts them, keeping the rest', () => {
+    const existing = JSON.stringify({ permissions: { allow: ['Bash(make *)', 'Bash(node scripts/old.mjs *)'], deny: [] } })
+    const built = buildSettings({ existing, form, retired: ['Bash(node scripts/old.mjs *)'] })
+    if (!built.ok) throw new Error(built.reason)
+    const allow = (JSON.parse(built.content) as { permissions: { allow: string[] } }).permissions.allow
+    expect(allow).toContain('Bash(make *)')
+    expect(allow).not.toContain('Bash(node scripts/old.mjs *)')
+    expect(built).toMatchObject({ change: 'edit', removed: 1, kept: 1 })
+  })
+
+  it('edits a file that only needs rules removed', () => {
+    const complete = JSON.parse(build(null).content) as { permissions: { allow: string[]; deny: string[] } }
+    const existing = JSON.stringify({ permissions: { allow: [...complete.permissions.allow, 'Bash(node scripts/old.mjs *)'], deny: complete.permissions.deny } })
+    expect(buildSettings({ existing, form, retired: ['Bash(node scripts/old.mjs *)'] })).toMatchObject({ ok: true, change: 'edit', added: 0, removed: 1 })
+  })
+
+  it('reports no removals without retired rules', () => {
+    expect(build(null)).toMatchObject({ removed: 0 })
+  })
+
   it.each([
     ['single branch', { production: null }, 'git push origin main'],
     ['no package manager', { packageManager: null }, 'pnpm *'],
