@@ -3,6 +3,7 @@ import { appInfo } from '@/main/features/app/actions/info'
 import { reposList } from '@/main/features/repos/actions/list'
 import { reposAdd } from '@/main/features/repos/actions/add'
 import { reposRemove } from '@/main/features/repos/actions/remove'
+import { reposAdopt } from '@/main/features/repos/actions/adopt'
 import { reposInspectAdoption } from '@/main/features/repos/actions/inspect-adoption'
 import { worktreesReport } from '@/main/features/worktrees/actions/report'
 import { worktreesReclaim } from '@/main/features/worktrees/actions/reclaim'
@@ -98,6 +99,7 @@ export const actions = [
   reposAdd,
   reposRemove,
   reposInspectAdoption,
+  reposAdopt,
   worktreesReport,
   worktreesReclaim,
   worktreesPurge,

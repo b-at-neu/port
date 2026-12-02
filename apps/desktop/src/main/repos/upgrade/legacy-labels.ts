@@ -1,0 +1,108 @@
+// The 18 labels port used before the display vocabulary, and where each one goes.
+import type { DroppedOverride, LegacyKey } from '@/types/label-migration'
+import { LABEL_MAP_KEYS, STATE_MAP_KEYS, type DisplayKey, type DisplayVocabularyInput } from '@/utils/labels/display'
+import type { OverrideEntry } from '@/utils/pipeline/overrides'
+
+export interface LegacyLabel {
+  readonly key: LegacyKey
+  readonly name: string
+  readonly successors: readonly DisplayKey[]
+  /** The successor this label is renamed into, keeping its open tickets. */
+  readonly renameTo: DisplayKey | null
+}
+
+export const LEGACY_LABELS: readonly LegacyLabel[] = [
+  { key: 'marker', name: 'claude', successors: ['port'], renameTo: 'port' },
+  { key: 'autoPlan', name: 'auto plan', successors: [], renameTo: null },
+  { key: 'ready', name: 'ready', successors: ['planning'], renameTo: null },
+  { key: 'planChangesRequested', name: 'plan changes requested', successors: ['planning'], renameTo: null },
+  { key: 'planApproved', name: 'plan approved', successors: ['implementing'], renameTo: null },
+  { key: 'readyForReview', name: 'ready for review', successors: ['reviewing'], renameTo: null },
+  { key: 'needsRevision', name: 'needs revision', successors: ['revising'], renameTo: null },
+  { key: 'refreshBranch', name: 'refresh branch', successors: ['revising'], renameTo: null },
+  { key: 'planning', name: 'planning', successors: ['planning'], renameTo: null },
+  { key: 'inProgress', name: 'in progress', successors: ['implementing'], renameTo: 'implementing' },
+  { key: 'reviewing', name: 'reviewing', successors: ['reviewing'], renameTo: null },
+  { key: 'revising', name: 'revising', successors: ['revising'], renameTo: null },
+  { key: 'refreshing', name: 'refreshing', successors: ['revising'], renameTo: null },
+  { key: 'planReview', name: 'plan review', successors: ['planning', 'needsYou'], renameTo: null },
+  { key: 'blocked', name: 'blocked', successors: ['implementing', 'needsYou'], renameTo: null },
+  { key: 'needsHuman', name: 'needs human', successors: ['needsYou'], renameTo: 'needsYou' },
+  { key: 'prOpened', name: 'pr opened', successors: [], renameTo: null },
+  { key: 'approved', name: 'approved', successors: ['approved'], renameTo: null },
+]
+
+/** Old keys whose override has exactly one successor, and the display map that successor lives in. */
+const CARRIED: readonly { readonly from: LegacyKey; readonly map: 'labels' | 'states'; readonly to: DisplayKey }[] = [
+  { from: 'marker', map: 'labels', to: 'port' },
+  { from: 'needsHuman', map: 'labels', to: 'needsYou' },
+  { from: 'inProgress', map: 'states', to: 'implementing' },
+  { from: 'planning', map: 'states', to: 'planning' },
+  { from: 'reviewing', map: 'states', to: 'reviewing' },
+  { from: 'revising', map: 'states', to: 'revising' },
+  { from: 'approved', map: 'states', to: 'approved' },
+]
+
+const LABEL_PREFIX = 'labels.'
+
+function nonBlank(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value : null
+}
+
+/** The last `labels.<key> = <v>` entry for `key`, which wins over everything else. */
+function claudeMdValue(entries: readonly OverrideEntry[], key: string): string | null {
+  const matching = entries.filter((entry) => entry.op === '=' && entry.path === `${LABEL_PREFIX}${key}`)
+  return matching.at(-1)?.rawValue ?? null
+}
+
+/** The name each old label has in this repository: a `CLAUDE.md` entry, then the config value, then the default. */
+export function legacyNamesOf(rawLabels: Readonly<Record<string, unknown>>, overrideEntries: readonly OverrideEntry[]): Record<LegacyKey, string> {
+  const names = {} as Record<LegacyKey, string>
+  for (const label of LEGACY_LABELS) names[label.key] = claudeMdValue(overrideEntries, label.key) ?? nonBlank(rawLabels[label.key]) ?? label.name
+  return names
+}
+
+export interface CarriedDisplayInput extends DisplayVocabularyInput {
+  readonly labels: Readonly<Record<string, unknown>>
+  readonly states: Readonly<Record<string, unknown>>
+  readonly overrides: Readonly<Partial<Record<DisplayKey, string>>>
+  readonly dropped: readonly DroppedOverride[]
+}
+
+/** Carries each old override to its one-to-one successor; a value already set under the new key wins, and every other non-default override is reported as dropped. */
+export function carriedDisplayInput(rawLabels: Readonly<Record<string, unknown>>, rawStates: Readonly<Record<string, unknown>>, overrideEntries: readonly OverrideEntry[]): CarriedDisplayInput {
+  const labels: Record<string, unknown> = {}
+  const states: Record<string, unknown> = {}
+  const overrides: Partial<Record<DisplayKey, string>> = {}
+  for (const [key, value] of Object.entries(rawLabels)) if (key === 'port' || key === 'needsYou') labels[key] = value
+  for (const [key, value] of Object.entries(rawStates)) states[key] = value
+  for (const entry of overrideEntries) {
+    if (entry.op !== '=') continue
+    const [section, key] = entry.path.split('.') as [string, DisplayKey | undefined]
+    const allowed = section === 'labels' ? LABEL_MAP_KEYS : section === 'states' ? STATE_MAP_KEYS : []
+    if (key !== undefined && allowed.includes(key)) overrides[key] = entry.rawValue
+  }
+
+  const dropped: DroppedOverride[] = []
+  for (const label of LEGACY_LABELS) {
+    const fromConfig = nonBlank(rawLabels[label.key])
+    const fromClaudeMd = claudeMdValue(overrideEntries, label.key)
+    const carried = CARRIED.find((entry) => entry.from === label.key)
+    const sources = [
+      { source: 'config' as const, value: fromConfig },
+      { source: 'CLAUDE.md' as const, value: fromClaudeMd },
+    ]
+    for (const { source, value } of sources) {
+      if (value === null || value.toLowerCase() === label.name.toLowerCase()) continue
+      if (carried === undefined) {
+        dropped.push({ key: label.key, value, source })
+      } else if (source === 'config') {
+        const target = carried.map === 'labels' ? labels : states
+        if (target[carried.to] === undefined) target[carried.to] = value
+      } else if (overrides[carried.to] === undefined) {
+        overrides[carried.to] = value
+      }
+    }
+  }
+  return { labels, states, overrides, dropped }
+}

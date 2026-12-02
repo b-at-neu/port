@@ -1,7 +1,7 @@
 // The one `AuditEntry` → row mapping — pure, no DOM.
 import type { AuditEntry, AuditRowView, LabelAuditEntry, PurgeAuditEntry, ReclaimAuditEntry } from '@/types/writes'
 import type { ReleaseAuditEntry } from '@/types/release'
-import { isAllowAuditEntry, isLabelAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry } from '@/types/writes'
+import { isAdoptAuditEntry, isAllowAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry } from '@/types/writes'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
 
 type Outcome = AuditRowView['outcome']
@@ -63,7 +63,7 @@ function releaseOutcome(result: ReleaseAuditEntry['result']): Outcome {
 export function outcomeOf(entry: AuditEntry): Outcome {
   if (isLabelAuditEntry(entry)) return labelOutcome(entry.result)
   if (isPurgeAuditEntry(entry)) return purgeOutcome(entry.result)
-  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
+  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isAdoptAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
   return isReleaseAuditEntry(entry) ? releaseOutcome(entry.result) : reclaimOutcome(entry.result)
 }
 
@@ -107,6 +107,11 @@ export function detailOf(entry: AuditEntry): string | null {
   if (isPurgeAuditEntry(entry)) return entry.failure === null ? `Directory ${entry.path}.` : `Directory ${entry.path}. ${entry.failure}`
   if (isAllowAuditEntry(entry)) return entry.failure === null ? `Allow ${entry.rule}.` : `Allow ${entry.rule}. ${entry.failure}`
   if (isLinearConnectAuditEntry(entry)) return entry.failure === null ? `Connect Linear team ${entry.team}.` : `Connect Linear team ${entry.team}. ${entry.failure}`
+  if (isLabelMigrationAuditEntry(entry)) return entry.failure === null ? `Label migration: ${entry.op} ${entry.target}.` : `Label migration: ${entry.op} ${entry.target}. ${entry.failure}`
+  if (isAdoptAuditEntry(entry)) {
+    const adopted = entry.number === null ? 'Adopt port.' : `Adopt port: created ${String(entry.githubLabels.length)} labels, opened #${String(entry.number)}.`
+    return entry.failure === null ? adopted : `Adopt port. ${entry.failure}`
+  }
   if (isRerunAuditEntry(entry)) return entry.failure === null ? `Re-ran ${entry.check} on PR #${String(entry.number)}.` : `Re-ran ${entry.check} on PR #${String(entry.number)}. ${entry.failure}`
   if (isRetargetAuditEntry(entry)) {
     const moved = `Moved PR #${String(entry.number)} onto ${entry.base} after #${String(entry.closed)} closed.`

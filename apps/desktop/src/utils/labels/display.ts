@@ -21,6 +21,8 @@ export interface DisplayDefault {
   readonly key: DisplayKey
   readonly name: string
   readonly color: string
+  /** Colours port shipped before this one, so a recolour touches only a label port coloured itself. */
+  readonly previousColors: readonly string[]
   readonly role: DisplayRole
   readonly palette: DisplayPalette | null
   readonly description: string
@@ -37,6 +39,8 @@ function isDisplayDefault(entry: unknown): entry is DisplayDefault {
     keys.includes(candidate.key) &&
     typeof candidate.name === 'string' &&
     typeof candidate.color === 'string' &&
+    Array.isArray(candidate.previousColors) &&
+    candidate.previousColors.every((color) => typeof color === 'string') &&
     typeof candidate.role === 'string' &&
     roles.includes(candidate.role) &&
     (candidate.palette === null || (typeof candidate.palette === 'string' && palettes.includes(candidate.palette))) &&
