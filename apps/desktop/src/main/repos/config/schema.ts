@@ -307,7 +307,7 @@ export const configSchema = z
 
 export const SCHEMA_ID = 'https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json'
 
-const SCHEMA_DRAFT ='https://json-schema.org/draft/2020-12/schema'
+const SCHEMA_DRAFT = 'https://json-schema.org/draft/2020-12/schema'
 
 /** Kept in the published schema so the file stays the cross-language contract for the editors and `check-jsonschema`; the same rule is enforced above by the zod check. */
 const CROSS_FIELD_RULES = {
