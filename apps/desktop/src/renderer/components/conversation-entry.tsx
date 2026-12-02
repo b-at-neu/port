@@ -6,8 +6,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/renderer/
 import { Markdown } from '@/renderer/components/markdown'
 import { StageCard } from '@/renderer/components/stage-card'
 import { ToolCallRow } from '@/renderer/components/tool-call-row'
+import { ToolGroupRow } from '@/renderer/components/tool-group-row'
 import { buildRow, PROMPT_CLAMP_LINES } from '@/renderer/components/conversation-model'
-import type { GroupedNode, RowView } from '@/types/components'
+import { groupToolCalls } from '@/renderer/components/conversation-groups'
+import type { ConversationItem, GroupedNode, RowMarks, RowView } from '@/types/components'
 
 function PromptText({ row }: { readonly row: Extract<RowView, { readonly kind: 'user-text' }> }) {
   const [expanded, setExpanded] = useState(false)
@@ -47,7 +49,7 @@ function ChevronRightIcon() {
   return <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform [[data-state=open]_&]:rotate-90" />
 }
 
-function EntryBody({ node }: { readonly node: GroupedNode }) {
+function EntryBody({ node, marks }: { readonly node: GroupedNode; readonly marks: RowMarks }) {
   const row = buildRow(node.entry)
   switch (row.kind) {
     case 'user-text':
@@ -65,10 +67,8 @@ function EntryBody({ node }: { readonly node: GroupedNode }) {
       return <ThinkingRow row={row} />
     case 'tool-call':
       return (
-        <ToolCallRow row={row} childCount={node.children.length}>
-          {node.children.map((child) => (
-            <ConversationEntry key={child.entry.uuid} node={child} />
-          ))}
+        <ToolCallRow row={row} childCount={node.children.length} marks={marks}>
+          <ConversationItems items={groupToolCalls(node.children)} marks={marks} />
         </ToolCallRow>
       )
     case 'meta':
@@ -76,12 +76,26 @@ function EntryBody({ node }: { readonly node: GroupedNode }) {
   }
 }
 
-export function ConversationEntry({ node }: { readonly node: GroupedNode }) {
-  if (!node.orphanSubagent) return <EntryBody node={node} />
+export function ConversationEntry({ node, marks }: { readonly node: GroupedNode; readonly marks: RowMarks }) {
+  if (!node.orphanSubagent) return <EntryBody node={node} marks={marks} />
   return (
     <div>
       <p className="mb-1 text-meta text-muted-foreground">Subagent · parent call not shown</p>
-      <EntryBody node={node} />
+      <EntryBody node={node} marks={marks} />
     </div>
+  )
+}
+
+export function ConversationItems({ items, marks }: { readonly items: readonly ConversationItem[]; readonly marks: RowMarks }) {
+  return items.map((item) =>
+    item.kind === 'entry' ? (
+      <ConversationEntry key={item.node.entry.uuid} node={item.node} marks={marks} />
+    ) : (
+      <ToolGroupRow key={item.key} group={item} marks={marks}>
+        {item.nodes.map((node) => (
+          <ConversationEntry key={node.entry.uuid} node={node} marks={marks} />
+        ))}
+      </ToolGroupRow>
+    ),
   )
 }

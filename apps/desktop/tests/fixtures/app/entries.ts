@@ -157,6 +157,74 @@ export function fixtureAttachEntries(now: Date): readonly TranscriptEntry[] {
   ]
 }
 
+function lookup(uuid: string, timestamp: string, name: string, headline: string, count: number): TranscriptEntry {
+  return {
+    type: 'tool-call',
+    uuid,
+    timestamp,
+    name,
+    headline,
+    input: payload(`{"target":"${headline}"}`),
+    result: { isError: false, payload: payload(`${String(count)} results`) },
+    diff: null,
+    toolUseId: `${uuid}-tool`,
+    detail: { kind: 'lookup', count },
+  }
+}
+
+function bash(uuid: string, timestamp: string, command: string, exitCode: number | null): TranscriptEntry {
+  return {
+    type: 'tool-call',
+    uuid,
+    timestamp,
+    name: 'Bash',
+    headline: command,
+    input: payload(`{"command":"${command}"}`),
+    result: exitCode === null ? null : { isError: exitCode !== 0, payload: payload(exitCode === 0 ? 'ok' : 'failed') },
+    diff: null,
+    toolUseId: `${uuid}-tool`,
+    detail: { kind: 'bash', command, exitCode, interrupted: false },
+  }
+}
+
+function edit(uuid: string, timestamp: string, path: string, additions: number, deletions: number, isNewFile: boolean): TranscriptEntry {
+  const lines = [
+    ...Array.from({ length: deletions }, (_, i) => ({ sign: 'del' as const, text: `-  removed line ${String(i + 1)}` })),
+    ...Array.from({ length: additions }, (_, i) => ({ sign: 'add' as const, text: `+  added line ${String(i + 1)}` })),
+  ]
+  return {
+    type: 'tool-call',
+    uuid,
+    timestamp,
+    name: isNewFile ? 'Write' : 'Edit',
+    headline: path,
+    input: payload(`{"file_path":"${path}"}`),
+    result: { isError: false, payload: payload('Applied.') },
+    diff: { path, isNewFile, additions, deletions, hunks: [{ oldStart: isNewFile ? 0 : 10, oldLines: deletions, newStart: isNewFile ? 1 : 10, newLines: additions, lines }] },
+    toolUseId: `${uuid}-tool`,
+  }
+}
+
+/** A stage transcript: grouped reads and searches, two edits, a passing and a failing command, a read after a gap, and one call still running. */
+export function fixtureStageEntries(now: Date): readonly TranscriptEntry[] {
+  const t = (secondsAgo: number) => new Date(now.getTime() - secondsAgo * 1000).toISOString()
+  const reads = ['apps/desktop/src/renderer/pipeline/board/sort.ts', 'apps/desktop/src/renderer/pipeline/phase-model.ts', 'apps/desktop/src/renderer/pipeline/board/columns.ts', 'apps/desktop/src/renderer/sessions/sort.ts']
+  return [
+    { type: 'assistant-text', uuid: 'fixture-stage-1', timestamp: t(120), text: payload("I'll start by reading how the board sorts its cards.") },
+    ...reads.map((path, i) => lookup(`fixture-stage-read-${String(i)}`, t(118 - i * 3), 'Read', path, 80)),
+    lookup('fixture-stage-grep-1', t(100), 'Grep', 'sortCards apps/desktop/src', 6),
+    lookup('fixture-stage-grep-2', t(98), 'Grep', 'phaseOf apps/desktop/src', 11),
+    lookup('fixture-stage-glob', t(96), 'Glob', 'apps/desktop/tests/**/sort*.test.ts', 2),
+    { type: 'assistant-text', uuid: 'fixture-stage-2', timestamp: t(90), text: payload('Now the edits.') },
+    edit('fixture-stage-edit-1', t(80), 'apps/desktop/src/renderer/pipeline/board/sort.ts', 12, 3, false),
+    edit('fixture-stage-edit-2', t(70), 'apps/desktop/tests/unit/renderer/pipeline/sort.test.ts', 4, 0, true),
+    bash('fixture-stage-check', t(60), 'node scripts/checks.ts', 0),
+    bash('fixture-stage-lint', t(50), 'pnpm lint', 1),
+    lookup('fixture-stage-read-late', t(5), 'Read', 'apps/desktop/src/renderer/pipeline/board/sort.ts', 80),
+    bash('fixture-stage-running', t(2), 'pnpm --filter @port/desktop test', null),
+  ]
+}
+
 export function fixtureHistoryEntries(now: Date): readonly TranscriptEntry[] {
   const t = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * MINUTE).toISOString()
   return [

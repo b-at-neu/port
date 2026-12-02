@@ -6,7 +6,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/renderer/
 import { DiffView } from '@/renderer/components/diff-view'
 import { defaultOpen, toolSummary } from '@/renderer/components/conversation-model'
 import type { ReactNode } from 'react'
-import type { RowView } from '@/types/components'
+import { editCountsLabel, NEW_FILE } from '@/renderer/components/conversation-copy'
+import type { FileDiff } from '@/utils/sessions/transcript'
+import type { RowMarks, RowView } from '@/types/components'
 import { BashBody, LookupBody, TaskBody, TodoBody } from '@/renderer/components/tool-call-detail'
 
 function ToolIcon({ name, className }: { readonly name: string; readonly className: string }) {
@@ -37,20 +39,44 @@ function ToolIcon({ name, className }: { readonly name: string; readonly classNa
   }
 }
 
+function EditCounts({ diff }: { readonly diff: FileDiff }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 text-meta tabular-nums" aria-label={editCountsLabel(diff.additions, diff.deletions)}>
+      {diff.isNewFile ? <span className="font-mono text-muted-foreground">{NEW_FILE}</span> : null}
+      <span aria-hidden="true" className="text-diff-added-foreground">
+        +{diff.additions}
+      </span>
+      <span aria-hidden="true" className="text-diff-removed-foreground">
+        -{diff.deletions}
+      </span>
+    </span>
+  )
+}
+
 /** `children` are a subagent's already-rendered entries, supplied by the caller that owns entry rendering. */
-export function ToolCallRow({ row, childCount, children }: { readonly row: Extract<RowView, { readonly kind: 'tool-call' }>; readonly childCount: number; readonly children: ReactNode }) {
-  const [open, setOpen] = useState(() => defaultOpen(row))
-  const summary = toolSummary(row, childCount)
+export function ToolCallRow({ row, childCount, marks, children }: { readonly row: Extract<RowView, { readonly kind: 'tool-call' }>; readonly childCount: number; readonly marks: RowMarks; readonly children: ReactNode }) {
+  const [userOpen, setUserOpen] = useState<boolean | null>(null)
+  const open = userOpen ?? defaultOpen(row, marks)
+  const running = row.uuid === marks.runningUuid
+  const summary = toolSummary(row, marks, childCount)
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} data-slot="tool-call-row">
-      <CollapsibleTrigger className="flex h-7 w-full items-center gap-2 rounded-md px-1 text-left text-small outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+    <Collapsible open={open} onOpenChange={setUserOpen} data-slot="tool-call-row">
+      <CollapsibleTrigger
+        data-running={running ? 'true' : undefined}
+        aria-current={running ? 'step' : undefined}
+        className={cn('flex h-7 w-full items-center gap-2 px-1 text-left text-small outline-none focus-visible:ring-2 focus-visible:ring-ring', running ? 'rounded-lg bg-working-pill' : 'rounded-md hover:bg-accent')}
+      >
         <ChevronRight aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
         <ToolIcon name={row.name} className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="shrink-0 text-foreground-secondary">{row.name === 'Task' || row.name === 'Agent' ? 'Subagent' : row.name}</span>
+        <span className={cn('shrink-0', running ? 'text-foreground' : 'text-foreground-secondary')}>{row.name === 'Task' || row.name === 'Agent' ? 'Subagent' : row.name}</span>
         {row.detail?.kind === 'task' && row.detail.subagentType !== null ? <span className="shrink-0 rounded bg-muted px-1 font-mono text-meta text-muted-foreground">{row.detail.subagentType}</span> : null}
-        <span className="flex-1 truncate font-mono text-meta text-muted-foreground">{row.headline}</span>
-        <span className={cn('shrink-0 text-meta', row.result.kind === 'error' ? 'text-danger-pill-foreground' : 'text-muted-foreground')}>{summary}</span>
+        <span className={cn('flex-1 truncate font-mono text-meta', running ? 'text-foreground' : 'text-muted-foreground')}>{row.headline}</span>
+        {row.diff !== null && row.result.kind !== 'error' ? (
+          <EditCounts diff={row.diff} />
+        ) : (
+          <span className={cn('shrink-0 text-meta', row.result.kind === 'error' ? 'text-danger-pill-foreground' : running ? 'text-working-pill-foreground' : 'text-muted-foreground')}>{summary}</span>
+        )}
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-2 py-1 pl-9">
         {row.diff !== null ? (

@@ -104,6 +104,7 @@ WCAG ratios for the pairings the interface uses. The requirement itself is in `E
 | Status pill text on its background | 6.4 – 6.8 | 8.9 – 10.6 |
 | Phase pills and dots | Phase pill text ≥ 4.5 on its fill; dot ≥ 3.0 on `background`, `sidebar` and `selection`, both themes, enforced by `scripts/checks/phase-palette.ts` | |
 | Diff text on its background | 6.8 / 7.6 | 11.8 / 9.6 |
+| `diff-added-foreground` / `diff-removed-foreground` on `background` | ≈7.1 / ≈8.3 (estimated by hand, not measured) | ≈12.0 / ≈8.9 (estimated by hand, not measured) |
 | `syntax-keyword` on `muted` | 5.3 | 5.3 |
 | `syntax-string` on `muted` | 12.9 | 8.7 |
 | `syntax-comment` on `muted` | 4.6 | 5.2 |
@@ -214,7 +215,11 @@ Scoping epics and analytics are out of scope for the first release.
 **Conversation:** document flow, not chat bubbles.
 - **Your messages:** `muted` blocks.
 - **Claude's text:** full width, rendered markdown.
-- **Each tool call:** a one-line `ToolCallRow` (icon, verb, mono path or command, result summary) that expands. Edits show their diff inline.
+- **Tool calls:** a one-line `ToolCallRow` (icon, verb, mono path or command, result summary) that expands.
+  - Consecutive finished calls of one kind (reads, searches, commands, web lookups, or one identically named other tool) that start within 30s of each other fold into one expandable `ToolGroupRow`. Different kind, a gap over 30s, or Claude's text closes the group. Thinking between two members rides along inside it.
+  - Never grouped: edits, a failed or non-zero Bash, a running call, TodoWrite and subagents.
+  - Every edit is its own row with a green `+N` and red `-M` line count. Only the newest edit shows its diff open.
+  - The call in flight is one highlighted row that updates in place when its result arrives.
 - **Composer controls**, below the input: model, permission mode, effort, `ContextMeter`, send.
 
 **Keyboard:**
@@ -257,7 +262,8 @@ Scoping epics and analytics are out of scope for the first release.
 | `TicketRow`, `RepoGroup`, `SessionRow`, `NeedsYouItem` | The list rows (§3) |
 | `TicketCard` | The Board kanban's card (§3): `card` surface, 1px `border`, 8px radius, 8px padding, a 4px left edge in its own phase dot. Hover is `accent`, selected is the list row's `selection` and `ring`. A kanban column header is a `PhaseDot` plus a 2px rule in the same dot colour |
 | `MeterBar` | A 56×4px `border` track holding one or more flat segments, clipped by the track's full radius. `ContextMeter` fills it with `primary-text`. The Backlog epic bar fills done with `success`, then in progress with the `review` phase dot (the palette's only yellow; `attention` is caution-only), with the counts in text, aria label and tooltip |
-| `ToolCallRow`, `DiffView`, `Markdown`, `CodeBlock`, `Composer`, `ContextMeter` | Session pieces. `ContextMeter` is a `Context` label, a 56×4px bar and a percentage, with token counts in its tooltip. `ToolCallRow` carries a per-tool one-line summary and default-open rule (edits with a diff, TodoWrite, a running subagent, a failed Bash); its body delegates to `ToolCallDetail`'s Bash/TodoWrite/Task/lookup views. A subagent's children nest recursively under its row, indented with a `border-l` rule; an orphaned child (its parent row evicted from the window) carries the label "Subagent · parent call not shown" |
+| `ToolGroupRow` | Two or more grouped tool calls (§3 Conversation). A 28px row with a chevron, the kind's icon, a `foreground-secondary` title ("Read 4 files", "Ran 3 searches") and a truncating mono list of the first two member labels plus "+N". Reads use the shortest trailing path unique within the group. No right-side summary. Expanded, the members indent under a `border-l` rule. Opens by default only when it holds the search-focused entry |
+| `ToolCallRow`, `DiffView`, `Markdown`, `CodeBlock`, `Composer`, `ContextMeter` | Session pieces. `ContextMeter` is a `Context` label, a 56×4px bar and a percentage, with token counts in its tooltip. `ToolCallRow` carries a per-tool one-line summary and default-open rule (the newest edit, TodoWrite, a running subagent, a failed Bash); a row follows its default until the user toggles it. An edit's summary is `+N` in `diff-added-foreground` and `-M` in `diff-removed-foreground` with tabular figures and an `aria-label` ("N lines added, M removed"), preceded by a `New file` tag for a created file. The running call takes a `bg-working-pill` fill with an 8px radius, `foreground` text and a `working-pill-foreground` "Running" summary, with `aria-current="step"`; it never pulses. Its body delegates to `ToolCallDetail`'s Bash/TodoWrite/Task/lookup views. A subagent's children nest recursively under its row, indented with a `border-l` rule; an orphaned child (its parent row evicted from the window) carries the label "Subagent · parent call not shown" |
 | `BackgroundTasksPanel` | A `border` card between the command strip and composer, hidden when empty. Header `Background tasks · N`; each 36px row shows a type icon, a truncating description with a tooltip, a mono type tag, and a `Stop` ghost button that opens a confirm dialog |
 | `SettingsCard` | The one card every Settings tab is built from: `border`, `card` fill, 16px padding, an `h2` title in `muted-foreground`, an optional description, and right-aligned actions in the header row. A card that needs width spans two or three columns |
 | `LimitStepper` | A `−`, a number and a `+`, shared by the session menu and Settings → Pipeline |

@@ -5,9 +5,10 @@ import { Link } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/renderer/components/ui/collapsible'
 import { Separator } from '@/renderer/components/ui/separator'
-import { ConversationEntry } from '@/renderer/components/conversation-entry'
+import { ConversationItems } from '@/renderer/components/conversation-entry'
 import { Markdown } from '@/renderer/components/markdown'
 import { groupEntries } from '@/renderer/components/conversation-model'
+import { groupToolCalls, NO_MARKS, rowMarks } from '@/renderer/components/conversation-groups'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import type { LiveBlock, SessionHistory } from '@/types/hosting'
@@ -53,7 +54,7 @@ function HistorySection({ history, dividerLabel }: { readonly history: SessionHi
     return <ErrorBanner message={`Couldn't load the earlier conversation: ${history.message}. Open it from History.`} />
   }
 
-  const grouped = groupEntries(history.entries)
+  const items = groupToolCalls(groupEntries(history.entries))
   return (
     <div className="flex flex-col gap-3">
       <span className="text-meta font-medium text-muted-foreground">Earlier conversation</span>
@@ -70,9 +71,7 @@ function HistorySection({ history, dividerLabel }: { readonly history: SessionHi
           </Link>
         </p>
       ) : null}
-      {grouped.map((node) => (
-        <ConversationEntry key={node.entry.uuid} node={node} />
-      ))}
+      <ConversationItems items={items} marks={NO_MARKS} />
       <div data-slot="history-divider" title={history.entries[history.entries.length - 1]?.timestamp ?? ''} className="flex items-center gap-2 text-meta text-muted-foreground">
         <Separator className="flex-1" />
         {dividerLabel}
@@ -91,6 +90,8 @@ interface ConversationListProps {
   /** Scrolled to and highlighted once, on the row's own mount — a later prop
    *  change never re-focuses anything. */
   readonly focusIndex: number | null
+  /** Whether the session is mid-turn — only then does the last unanswered call read as running. */
+  readonly working?: boolean
   /** Bumping this number scrolls to the bottom — the transcript header's own Jump to latest. */
   readonly jumpSignal?: number
   /** Rendered above the live entries — absent (`{ kind: 'none' }`) renders nothing extra. */
@@ -99,7 +100,7 @@ interface ConversationListProps {
   readonly historyDividerLabel?: string
 }
 
-export function ConversationList({ entries, baseIndex, live, focusIndex, jumpSignal, history = { kind: 'none' }, historyDividerLabel = 'Resumed here' }: ConversationListProps) {
+export function ConversationList({ entries, baseIndex, live, focusIndex, working = false, jumpSignal, history = { kind: 'none' }, historyDividerLabel = 'Resumed here' }: ConversationListProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const wasNearBottomRef = useRef(true)
   const hasScrolledOnceRef = useRef(false)
@@ -171,19 +172,20 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, jumpSig
     signatureRef.current = `${String(entries.length)}|${liveSignature(live)}`
   }
 
-  const visibleEntries = entries.slice(0, visibleCount)
-  const groupedVisible = useMemo(() => groupEntries(visibleEntries), [visibleEntries])
+  const focusUuid = focusIndex === null ? null : (entries[focusIndex - baseIndex]?.uuid ?? null)
+  const marks = useMemo(() => rowMarks(entries, working, focusUuid), [entries, working, focusUuid])
+  const items = useMemo(() => groupToolCalls(groupEntries(entries.slice(0, visibleCount))), [entries, visibleCount])
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={containerRefCallback} onScroll={handleScroll} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
         <HistorySection history={history} dividerLabel={historyDividerLabel} />
-        {groupedVisible.map((node, relativeIndex) => {
-          const absoluteIndex = relativeIndex + baseIndex
-          const isFocus = absoluteIndex === focusIndex
+        {items.map((item) => {
+          const key = item.kind === 'entry' ? item.node.entry.uuid : item.key
+          const isFocus = focusUuid !== null && (item.kind === 'entry' ? item.node.entry.uuid === focusUuid : item.memberUuids.includes(focusUuid))
           return (
-            <div key={node.entry.uuid} ref={isFocus ? focusRowRef : undefined} className={isFocus ? 'rounded-md ring-2 ring-ring' : undefined}>
-              <ConversationEntry node={node} />
+            <div key={key} ref={isFocus ? focusRowRef : undefined} className={isFocus ? 'rounded-md ring-2 ring-ring' : undefined}>
+              <ConversationItems items={[item]} marks={marks} />
             </div>
           )
         })}

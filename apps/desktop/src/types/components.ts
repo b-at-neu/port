@@ -44,6 +44,20 @@ export interface GroupedNode {
   readonly orphanSubagent: boolean
 }
 
+export type ToolGroupKind = 'read' | 'search' | 'command' | 'web' | `tool:${string}`
+
+/** What one level of the conversation renders: a single entry, or 2 or more consecutive calls of one kind. */
+export type ConversationItem =
+  | { readonly kind: 'entry'; readonly node: GroupedNode }
+  | { readonly kind: 'tool-group'; readonly key: string; readonly groupKind: ToolGroupKind; readonly nodes: readonly GroupedNode[]; readonly callCount: number; readonly memberUuids: readonly string[] }
+
+/** The three rows the list singles out, by entry uuid. */
+export interface RowMarks {
+  readonly runningUuid: string | null
+  readonly newestEditUuid: string | null
+  readonly focusUuid: string | null
+}
+
 export interface SuggestionRow {
   readonly key: string
   /** A row that cannot be selected still renders, but is skipped by selection — see `selectableKeys`. */
