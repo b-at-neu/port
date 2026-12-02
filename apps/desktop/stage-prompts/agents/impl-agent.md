@@ -73,6 +73,7 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 
 Impl-agent specifics:
 
+- **Keep a todo list.** Before you start work, write your steps as a TodoWrite list drawn from the plan's `## Implementation` checklist, plus running the checks and opening the pull request, and keep it current: one item `in_progress` at a time, `completed` as soon as it is done, and a new item when the work turns up a step. The operator follows it on the session page.
 - **You are already in your own isolated git worktree (your cwd).** Do **all** work in place with **cwd-relative paths**. **Never** `cd` out of it (including to the base repository), use `git -C`, run `git worktree list`/`add`/`remove`/`prune`, use `--ignore-other-worktrees`, or force anything.
 - **Toolchain: only what `commands` and `extraAllow` give you.** Do not reach for a package runner or global binary that the repository has not declared — it will auto-deny. If a task genuinely needs a command outside the allowlist, that is a `BLOCKED:`, not something to work around.
 - **Keep context small.** Every request re-sends everything read so far. Find code with Grep, then Read only the lines you need with `offset` and `limit`; read a whole file only when you will edit most of it. Do not re-read a file that is already in context and unchanged. Never use `git stash`: it is denied, because every worktree shares one stash stack. Set work aside with a WIP commit instead.

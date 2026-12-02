@@ -9,7 +9,6 @@ export const PANE_TABS_LABEL = 'Session pane'
 export const PANE_RAIL_LABEL = 'Session pane tabs'
 export const PANE_CLOSE_LABEL = 'Close pane'
 
-export const ACTIVITY_EMPTY = 'Nothing is running in the background.'
 export const FILES_NO_WORKSPACE = 'This session has no workspace to diff.'
 
 export const REFRESH_CHANGES = 'Refresh changes'

@@ -84,6 +84,7 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 
 Revise-agent specifics, identical in intent to `impl-agent`:
 
+- **Keep a todo list.** Before you start work, write your steps as a TodoWrite list with one item per review finding to address, plus running the checks and pushing, and keep it current: one item `in_progress` at a time, `completed` as soon as it is done, and a new item when the work turns up a step. The operator follows it on the session page.
 - **Stay in your worktree.** Do all work in place. **Never** `cd` out of it, use `git -C`, run `git worktree list`/`add`/`remove`/`prune`, use `--ignore-other-worktrees`, or force anything. If a branch is locked to another worktree, **stop and emit `BLOCKED:`**.
 - **Toolchain: only what `commands` and `extraAllow` give you.** Do not reach for an undeclared package runner or global binary; it will auto-deny.
 - **Keep context small.** Every request re-sends everything read so far. Find code with Grep, then Read only the lines you need with `offset` and `limit`; read a whole file only when you will edit most of it. Do not re-read a file that is already in context and unchanged. Never use `git stash`: it is denied, because every worktree shares one stash stack. Set work aside with a WIP commit instead.

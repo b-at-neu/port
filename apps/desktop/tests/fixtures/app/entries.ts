@@ -188,6 +188,21 @@ function bash(uuid: string, timestamp: string, command: string, exitCode: number
   }
 }
 
+function todoWrite(uuid: string, timestamp: string, items: readonly { readonly content: string; readonly status: 'pending' | 'in_progress' | 'completed' }[]): TranscriptEntry {
+  return {
+    type: 'tool-call',
+    uuid,
+    timestamp,
+    name: 'TodoWrite',
+    headline: `${String(items.length)} todos`,
+    input: payload(JSON.stringify({ todos: items })),
+    result: { isError: false, payload: payload('Todos updated') },
+    diff: null,
+    toolUseId: `${uuid}-tool`,
+    detail: { kind: 'todos', items, droppedCount: 0 },
+  }
+}
+
 function edit(uuid: string, timestamp: string, path: string, additions: number, deletions: number, isNewFile: boolean): TranscriptEntry {
   const lines = [
     ...Array.from({ length: deletions }, (_, i) => ({ sign: 'del' as const, text: `-  removed line ${String(i + 1)}` })),
@@ -206,7 +221,7 @@ function edit(uuid: string, timestamp: string, path: string, additions: number, 
   }
 }
 
-/** A stage transcript: grouped reads and searches, two edits, a passing and a failing command, a read after a gap, and one call still running. */
+/** A stage transcript: grouped reads and searches, two edits, a passing and a failing command, a read after a gap, a todo list, and one call still running. */
 export function fixtureStageEntries(now: Date): readonly TranscriptEntry[] {
   const t = (secondsAgo: number) => new Date(now.getTime() - secondsAgo * 1000).toISOString()
   const reads = ['apps/desktop/src/renderer/pipeline/board/sort.ts', 'apps/desktop/src/renderer/pipeline/phase-model.ts', 'apps/desktop/src/renderer/pipeline/board/columns.ts', 'apps/desktop/src/renderer/sessions/sort.ts']
@@ -222,6 +237,12 @@ export function fixtureStageEntries(now: Date): readonly TranscriptEntry[] {
     bash('fixture-stage-check', t(75), 'node scripts/checks.ts', 0, 'ok    212 checks passed', 14),
     bash('fixture-stage-lint', t(60), 'pnpm lint', 1, 'Exit code 1\nFAIL  src/renderer/pipeline/board/sort.ts  no-unused-vars  "unused" is assigned but never used\nFAIL  src/renderer/pipeline/board/sort.ts  prefer-const  "order" is never reassigned', 9),
     lookup('fixture-stage-read-late', t(5), 'Read', 'apps/desktop/src/renderer/pipeline/board/sort.ts', 80),
+    todoWrite('fixture-stage-todos', t(110), [
+      { content: 'Read the board sort code', status: 'completed' },
+      { content: 'Sort cards by phase', status: 'completed' },
+      { content: 'Add the sort regression test', status: 'in_progress' },
+      { content: 'Run the checks and open the PR', status: 'pending' },
+    ]),
     bash('fixture-stage-running', t(2), 'pnpm --filter @port/desktop test', null),
   ]
 }

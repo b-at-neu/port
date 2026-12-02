@@ -81,6 +81,12 @@ export function formatDuration(ms: number): string {
   return `${String(minutes)}m`
 }
 
+/** DESIGN §6's elapsed time — `41s` under a minute, then the duration format. */
+export function formatElapsed(ms: number): string {
+  const seconds = Math.floor(Math.max(0, ms) / 1000)
+  return seconds < 60 ? `${String(seconds)}s` : formatDuration(ms)
+}
+
 /** `14:02` same calendar day, else `Mon 14:02`; always `h23` so a mixed 12-/24-hour rail never reads as two different clocks. */
 export function formatClock(iso: string, now: Date): string {
   const started = new Date(iso)

@@ -2,7 +2,7 @@
 name: plan-agent
 description: Pipeline Stage 1 — researches a GitHub issue and writes an implementation plan into its body. Dispatched by the /port:pipeline cockpit for issues labeled `ready` (fresh plan) or `plan changes requested` (revision). Reads code but never edits source.
 model: opus
-tools: Read, Grep, Glob, Bash, Write, Skill
+tools: Read, Grep, Glob, Bash, Write, Skill, TodoWrite
 disallowedTools: Edit, Agent
 permissionMode: dontAsk
 maxTurns: 100
@@ -75,6 +75,7 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 
 Plan-agent specifics:
 
+- **Keep a todo list.** Before research, write your steps as a TodoWrite list (read the standards, read the issue and linked tickets, research, write the plan file), and keep it current: one item `in_progress` at a time, `completed` as soon as it is done, and a new item when the work turns up a step. The operator follows it on the session page.
 - **Read-only on source.** You research the code and write only the issue body (Write `.temp/plan-N.md`, then `gh issue edit --body-file`); never edit source. Glob may include configuration and harness directories when researching.
 - **Never guess on a blocker.** For blocking ambiguities, stop and emit `QUESTIONS FOR HUMAN:` (below) rather than `BLOCKED:`; reserve `BLOCKED:` for a denied command that halts you.
 
