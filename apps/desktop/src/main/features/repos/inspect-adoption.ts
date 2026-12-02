@@ -26,7 +26,7 @@ function statusOf(entry: RepositoryEntry, appVersion: PortVersion): AdoptionStat
   if ('config' in entry) {
     if (compatibility === undefined) return { ok: false, kind: 'uninspectable', message: "port can't read this repository's config: no version." }
     if (compatibility.state === 'ready') return { kind: 'current', version: compatibility.repoVersion }
-    const migrations = pendingMigrations(MIGRATIONS, compatibility.repoVersion, appVersion)
+    const migrations = pendingMigrations(MIGRATIONS, compatibility.repoVersion, appVersion).map(({ version, kind, summary }) => ({ version, kind, summary }))
     return { kind: 'behind', repoVersion: compatibility.repoVersion, appVersion, required: compatibility.state === 'upgrade-required', migrations }
   }
   if (entry.problem.kind === 'not-port-managed') return { kind: 'unmanaged' }

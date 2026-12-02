@@ -4,10 +4,12 @@ import type { Migration } from '@/main/repos/config/migrations'
 import { appPortVersion } from '@/main/repos/config/version'
 import pkg from '../../../../package.json'
 
-const step = (version: Migration['version'], kind: Migration['kind'] = 'additive'): Migration => ({ version, kind, summary: 'x' })
+type Step = Pick<Migration, 'version' | 'kind'>
+
+const step = (version: Migration['version'], kind: Migration['kind'] = 'additive'): Step => ({ version, kind })
 
 describe('migrationTableViolations', () => {
-  it.each<[string, readonly Migration[], readonly string[]]>([
+  it.each<[string, readonly Step[], readonly string[]]>([
     ['a clean table', [step('1.2'), step('1.5'), step('1.6')], []],
     ['a breaking major', [step('1.0', 'breaking'), step('1.2')], []],
     ['a key above the app', [step('1.2'), step('1.7')], ['above-app']],

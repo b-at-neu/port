@@ -10,7 +10,7 @@ type Step = { readonly ok: true; readonly stdout: string } | { readonly ok: fals
 
 export interface ConfigPrRequest {
   readonly head: { readonly oid: string; readonly tree: string }
-  readonly files: readonly { readonly path: string; readonly content: string }[]
+  readonly files: readonly { readonly path: string; readonly content: string | null }[]
   readonly branch: string
   readonly commitMessage: string
   readonly title: string
@@ -50,7 +50,8 @@ function numberOf(url: string): number | null {
 /** Every argv that runs is appended to `calls`, so the caller can audit the last one. */
 export async function commitAndOpenPr(ctx: GitHubWriteContext, request: AllowWriteContext, params: ConfigPrRequest, calls: string[][]): Promise<ConfigPrResult> {
   const { branch } = params
-  const tree = await postJson(ctx, request, 'git/trees', { base_tree: params.head.tree, tree: params.files.map((file) => ({ path: file.path, mode: '100644', type: 'blob', content: file.content })) }, calls)
+  const entries = params.files.map((file) => (file.content === null ? { path: file.path, mode: '100644', type: 'blob', sha: null } : { path: file.path, mode: '100644', type: 'blob', content: file.content }))
+  const tree = await postJson(ctx, request, 'git/trees', { base_tree: params.head.tree, tree: entries }, calls)
   if (!tree.ok) return { ok: false, step: 'commit', message: tree.stderr }
   const commit = await postJson(ctx, request, 'git/commits', { message: params.commitMessage, tree: tree.stdout.trim(), parents: [params.head.oid] }, calls)
   if (!commit.ok) return { ok: false, step: 'commit', message: commit.stderr }

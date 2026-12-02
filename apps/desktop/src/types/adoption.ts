@@ -13,7 +13,7 @@ export type FileBuild =
 
 /** The settings merge also reports how many permission rules it added and how many of the repository's own it kept. */
 export type SettingsBuild =
-  | { readonly ok: true; readonly path: string; readonly content: string; readonly change: FileChange; readonly summary: string; readonly added: number; readonly kept: number }
+  | { readonly ok: true; readonly path: string; readonly content: string; readonly change: FileChange; readonly summary: string; readonly added: number; readonly removed: number; readonly kept: number }
   | { readonly ok: false; readonly path: string; readonly reason: string }
 
 export interface PendingMigration {
