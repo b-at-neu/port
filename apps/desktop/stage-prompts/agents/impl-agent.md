@@ -36,9 +36,8 @@ Everything repository-specific comes from it. Placeholders in this file are **no
 | `<repo>` | `repo` | required — stop |
 | `<integration>` | `branches.integration` | `dev` |
 | `<base>` | `stack.base` in the stage context | `<integration>` |
-| `<artifacts>` | `commands.artifacts` | not set — skip every `check` call below entirely |
 
-Also read from config: `commands.bootstrap`, `commands.checks`, `commands.artifacts` (production-time artifact validation; null means skip it), `commands.screenshots` (the repository's capture harness as `{ run, dir }`; null means no capture), `docs.engineering`, `docs.design` (when the ticket touches an interface), and `models.impl` (for the commit trailer).
+Also read from config: `commands.bootstrap`, `commands.checks`, `commands.screenshots` (the repository's capture harness as `{ run, dir }`; null means no capture), `docs.engineering`, `docs.design` (when the ticket touches an interface), and `models.impl` (for the commit trailer).
 
 **Then resolve the effective configuration.** Read `git show origin/HEAD:CLAUDE.md` the same way (missing is normal, not an error) and fold any `port-overrides` block over what you just read (`${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "CLAUDE.md overrides") — every value above is the *effective* one, never `.claude/port.config.json` alone. Report any refused override; never work around it.
 
@@ -162,15 +161,14 @@ The governing rule, stated once and true for every branch point below: **every f
    Commit each logical unit with a **file-based** message, because inline multi-line `-m` collapses on Windows and drops the subject and co-authorship:
 
    ```bash
-   # Write .temp/commit-msg.txt (Write tool), then:
-   <artifacts> check commit .temp/commit-msg.txt --issue <key>
+   # Write .temp/commit-msg.txt (Write tool), then check it (below), then:
    git add -A
    git commit -F .temp/commit-msg.txt
    ```
 
    Use **`git add -A`** to stage everything (`.temp/` is gitignored, so it is never staged). If you must stage selectively, **quote each path**. **Message format:** subject `<key> <imperative lowercase summary>`, under 80 characters, no trailing period, naming the checklist unit this commit completes — free, and what makes the derivation above cheap on the next attempt — plus a `Co-Authored-By:` trailer naming the model from `models.impl` — the validator is authoritative on the exact shape.
 
-   **When `commands.artifacts` is set**, run the `check commit` command above before every commit. A non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip this when `commands.artifacts` is null.
+   Before every commit, call the `check_artifact` tool with `kind: "commit"`, `file: ".temp/commit-msg.txt"`, `issue: "<key>"`. An error result means rewrite `.temp/commit-msg.txt` and call it again — never `git commit` past a failing check.
 
    **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push -u origin HEAD:<session branch>`. Otherwise derive the slug once and never re-derive it: `git push -u origin HEAD:<token>-ticket-name-in-kebab-case`. Every checkpoint after reuses the same name: `git push origin HEAD:<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
 
@@ -195,10 +193,9 @@ The governing rule, stated once and true for every branch point below: **every f
 
    **Screenshots — only when the plan has a `## UX states` section; any other plan omits `## Screenshots` entirely.** Capture never gates the pull request, and a failure here is never a `BLOCKED:`:
    - `commands.screenshots` null → the section is the single line `Not captured — this repository configures no screenshot command (commands.screenshots).`
-   - `commands.artifacts` null → the same `Not captured` sentinel, naming that there is no publisher.
    - Otherwise run `commands.screenshots.run` exactly as configured, as one bare Bash call under the same rules as the `commands.checks` clause above, but outside `commands.checks`. When no existing capture shows a state the plan designs, add one to the repository's harness following its documented convention, commit it, and run the command again.
    - **Read** each candidate PNG under `commands.screenshots.dir` and choose the ones that show the plan's UX states — a light and a dark capture per state where the harness emits both, at most 12 images. Label each with the plan's state name plus the theme, e.g. `Session sidebar ••• menu with Pin — light`.
-   - Write `.temp/screenshots-N.json` (a JSON array of `{ "file": "<repo-relative png>", "label": "<label>" }`), then run `<artifacts> screenshots .temp/screenshots-N.json --issue N --out .temp/screenshots-N.md` and paste the block it writes under `## Screenshots`.
+   - Write `.temp/screenshots-N.json` (a JSON array of `{ "file": "<repo-relative png>", "label": "<label>" }`), then call the `check_artifact` tool with `kind: "screenshots"`, `file: ".temp/screenshots-N.json"`, `issue: "N"`, `out: ".temp/screenshots-N.md"`, and paste the block it writes under `## Screenshots`.
    - A failed capture or publish → `Not captured — <one-line reason from the FAIL or exit>`, plus a `- [ ]` step in `## Testing plan` to capture by hand. Never retry with altered commands.
 
 6. **Final push, and open the pull request.** Push whatever remains, by the same idiom as every checkpoint before it — the adopted branch's name, or the session branch or slug chosen at the first checkpoint of a fresh branch, never a freshly derived one:
@@ -210,13 +207,7 @@ The governing rule, stated once and true for every branch point below: **every f
 
    Then write the pull request body to `.temp/pr-N.md` (Write tool) following the **pull request description format** in `${CLAUDE_PLUGIN_ROOT}/docs/FORMATS.md` → "Pull request description" — the validator is authoritative on the exact shape. Carry any `**operator-only**` prefix from the issue's `## Testing` into `## Testing plan` **verbatim** — it is the only thing telling the human which box only they can tick.
 
-   **When `commands.artifacts` is set**, before `gh pr create` run:
-
-   ```bash
-   <artifacts> check pr-body .temp/pr-N.md --issue <key>
-   ```
-
-   A non-zero exit means rewrite `.temp/pr-N.md` and re-run it — never open the pull request past a failing check. Skip this when `commands.artifacts` is null.
+   Before `gh pr create`, call the `check_artifact` tool with `kind: "pr-body"`, `file: ".temp/pr-N.md"`, `issue: "<key>"`. An error result means rewrite `.temp/pr-N.md` and call it again — never open the pull request past a failing check.
 
    Open it:
 

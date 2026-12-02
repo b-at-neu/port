@@ -16,7 +16,7 @@ interface CreatePermissionBrokerParams {
   readonly onChange: () => void
   // Fired after a plan is approved into a mode, so the controls snapshot reflects it without a second SDK call.
   readonly onPlanApproved?: (mode: 'default' | 'acceptEdits') => void
-  /** Set only for a stage session. Evaluated before the SDK's own suggestions: `deny` resolves immediately and creates no pending entry; `ask` creates the normal entry with `protectedPath` set, forcing `sessionGrant: null` so "allow for this session" is never offered on a protected edit. */
+  /** Set only for a stage session. Evaluated before the SDK's own suggestions: `deny` and `allow` resolve immediately and create no pending entry; `ask` creates the normal entry with `protectedPath` set, forcing `sessionGrant: null` so "allow for this session" is never offered on a protected edit. */
   readonly policy?: (toolName: string, input: Readonly<Record<string, unknown>>) => StagePolicyDecision
   /** Fired once per `policy`-denied call, never for a protected-path or interaction `ask` — `main/dispatch/stage/launcher.ts`'s own seam into `StageDenial` bookkeeping. */
   readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void
@@ -68,6 +68,11 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
       if (decision?.kind === 'deny') {
         params.onDeny?.(toolName, input)
         resolve({ behavior: 'deny', message: decision.message, toolUseID: options.toolUseID })
+        return
+      }
+
+      if (decision?.kind === 'allow') {
+        resolve({ behavior: 'allow', updatedInput: input, toolUseID: options.toolUseID })
         return
       }
 

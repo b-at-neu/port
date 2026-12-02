@@ -22,8 +22,7 @@ const WIDGETS_CONFIG: ResolvedRepoConfig = {
   reviewCycleCap: CONFIG_DEFAULTS.reviewCycleCap,
   ticketPrefix: CONFIG_DEFAULTS.ticketPrefix,
   displayVocabulary: WIDGETS_VOCABULARY,
-  // A real commands.worktrees, not CONFIG_DEFAULTS' own null, so the Worktrees tab has an Inspect button.
-  commands: { ...CONFIG_DEFAULTS.commands, worktrees: 'node plugins/port/bin/worktrees.mjs' },
+  budgetGate: false,
   concurrency: CONFIG_DEFAULTS.concurrency,
   sessionRequiredPaths: CONFIG_DEFAULTS.sessionRequiredPaths,
   checkDispositions: {},
@@ -49,7 +48,7 @@ const GADGETS_CONFIG: ResolvedRepoConfig = {
   reviewCycleCap: CONFIG_DEFAULTS.reviewCycleCap,
   ticketPrefix: CONFIG_DEFAULTS.ticketPrefix,
   displayVocabulary: GADGETS_VOCABULARY,
-  commands: { ...CONFIG_DEFAULTS.commands, worktrees: 'node plugins/port/bin/worktrees.mjs' },
+  budgetGate: false,
   concurrency: CONFIG_DEFAULTS.concurrency,
   sessionRequiredPaths: CONFIG_DEFAULTS.sessionRequiredPaths,
   checkDispositions: {},

@@ -74,6 +74,29 @@ describe('inspectRepository — concurrency.stacking', () => {
   })
 })
 
+describe('inspectRepository — budgetGate', () => {
+  it.each([
+    [{ repo: 'o/n' }, false],
+    [{ repo: 'o/n', budget: { wallClockMinutes: null } }, false],
+    [{ repo: 'o/n', budget: { wallClockMinutes: 120 } }, true],
+  ])('%j gives %s', async (config, expected) => {
+    const entry = await inspectRepository(ctxWith(config), ROOT)
+    expect(entry).toMatchObject({ status: 'ready', config: { budgetGate: expected } })
+  })
+
+  it('keeps the gate on for an invalid ceiling and reports the violation', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n', budget: { wallClockMinutes: 0 } }), ROOT)
+    expect(entry).toMatchObject({ status: 'ready', config: { budgetGate: true } })
+    expect(entry.diagnostics.filter((d) => d.kind === 'schema-violations')).toHaveLength(1)
+  })
+
+  it('still accepts the retired command fields without a violation', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n', commands: { worktrees: 'node w.mjs', budget: 'node b.mjs', artifacts: 'node a.mjs' } }), ROOT)
+    expect(entry).toMatchObject({ status: 'ready', config: { budgetGate: false } })
+    expect(entry.diagnostics.filter((d) => d.kind === 'schema-violations')).toHaveLength(0)
+  })
+})
+
 describe('inspectRepository — compatibility', () => {
   it('reports update-port for a newer config the strict parse rejects', async () => {
     const entry = await inspectRepository(ctxWith({ repo: 'o/n', portVersion: '99.0', futureKey: true, tracker: 'jira' }), ROOT)

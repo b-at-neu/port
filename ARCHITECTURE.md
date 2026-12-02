@@ -15,7 +15,7 @@
 | `plugins/port/skills/` | The eight `/port:*` skills | The operator's own session | yes |
 | `plugins/port/hooks/` | The guard hook and its classifier | Every dispatched `Bash`/`Edit`/`Write` call | yes |
 | `plugins/port/templates/` | Fill-in templates only, written into a managed repository by `/port:init` (permissions, config, workflows) and by `/port:analyze` (the standards documents, the scaffolder/auditor skill archetypes) | `/port:init`, `/port:analyze` | yes |
-| `plugins/port/bin/` | Five scripts: the four `/port:init` copies verbatim into a managed repository (`artifacts.mjs`, `worktrees.mjs`, `budget.mjs`, `tracker.mjs`) plus `plugin-cache.mjs`, run in place by `/port:plugin-cache-clean` and never copied by `/port:init` (the problem it fixes is per-machine, not per-repo); `artifacts.mjs`, `worktrees.mjs` and `tracker.mjs` also run in place here, addressed through `commands.artifacts`/`commands.worktrees`/`commands.tracker` | `/port:init`, this repository's CI and cockpit, `/port:plugin-cache-clean` | yes |
+| `plugins/port/bin/` | Five scripts: the four `/port:init` copies verbatim into a managed repository (`artifacts.mjs`, `worktrees.mjs`, `budget.mjs`, `tracker.mjs`) plus `plugin-cache.mjs`, run in place by `/port:plugin-cache-clean` and never copied by `/port:init` (the problem it fixes is per-machine, not per-repo); `artifacts.mjs`, `worktrees.mjs` and `tracker.mjs` also run in place here, addressed through `commands.artifacts`/`commands.worktrees`/`commands.tracker`; the desktop app also packages `artifacts.mjs` as the engine behind its `check_artifact` stage tool | `/port:init`, this repository's CI and cockpit, `/port:plugin-cache-clean` | yes |
 | `plugins/port/data/` | `labels.json`, the seven app labels, and `labels.legacy.json`, the frozen 17 — nothing fills either in | `/port:init`, this repository's layer 1 checks | yes |
 | `plugins/port/docs/` | `PIPELINE.md`, `FORMATS.md`, `RECOVERY.md` — the operator's reference | Every terminal-dispatched stage agent and skill, resolved as `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` (and its two companions) | yes |
 | `schema/` | `port.config.schema.json`, the per-repo config contract | An adopter's editor, via the `$schema` key it inherits | no |
@@ -24,7 +24,7 @@
 | `docs/` | Contributor-facing reference (`TESTING.md`, `USAGE.md`, `COORDINATION.md`), and `DESIGN.md`, the desktop app's design standards, with the canonical logo sources under `docs/design/` | Contributors, and stage agents doing interface work (via `docs.design`) | no |
 | `.github/workflows/` | CI workflow definitions | GitHub Actions | no |
 | `apps/desktop/` | The Electron + TypeScript desktop app | Contributors building the UI track | no |
-| `apps/desktop/stage-prompts/` | The desktop app's own copy of the four stage agent prompts and their three docs, packaged into the app's resources | The desktop app's stage sessions | no |
+| `apps/desktop/stage-prompts/` | The desktop app's own copy of the four stage agent prompts and their three docs, packaged into the app's resources; they validate artifacts through the app's `check_artifact` tool | The desktop app's stage sessions | no |
 | `.claude/` | This repository's own settings and port config, self-hosting the pipeline it ships | The cockpit and dispatched agents, in this checkout only | no |
 
 ## Placements that cannot move

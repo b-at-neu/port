@@ -143,7 +143,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
       const records = recordsOf(entry.id)
 
       const anyLive = records.some((r) => r.state === 'started')
-      if (entry.config.commands.budget !== null && (owner === 'app' || anyLive)) {
+      if (entry.config.budgetGate && (owner === 'app' || anyLive)) {
         if (!state.budgetReset) {
           const resetResult = await budgetReset(ctx, entry)
           if (resetResult.ok) {
@@ -227,7 +227,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
       }
 
       const pass = { entry, survivors, resolvedByRef, unavailable, state, owner, runState, viewer, items: snapshotRepoState(entry.id)?.items ?? [] }
-      const gated = entry.config.commands.budget !== null ? await budgetGated(ctx, pass) : survivors
+      const gated = entry.config.budgetGate ? await budgetGated(ctx, pass) : survivors
       if (gated.length === 0) {
         report(entry.id, owner, activeOrIdle(recordsOf(entry.id)), runState)
         return

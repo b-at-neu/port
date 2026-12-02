@@ -4,7 +4,7 @@ import type { StageAgentLaunch } from '@/types/stage'
 // One hosted session: builds options, opens the query, runs the pump loop. The ring
 // exists only so a renderer attaching mid-stream is not blank; the on-disk transcript is the history.
 import type { HostedHandle } from '@/types/hosting'
-import type { HostedQueryFn, SDKMessage } from '@/main/platform/sdk'
+import type { HostedQueryFn, McpSdkServerConfigWithInstance, SDKMessage } from '@/main/platform/sdk'
 import type {
   HostedSessionSnapshot,
   SessionDefaults,
@@ -76,7 +76,7 @@ interface CreateHostedHandleParams {
   /** Read before spawn and kept frozen on the handle for its whole life. */
   readonly history: SessionHistory
   /** Non-null only for a stage session: carried on the snapshot, drives `buildSessionOptions`'s stage branch, and builds the `stagePolicy` the permission broker consults first. */
-  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
+  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly mcpServer: McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
 }
 
 interface HostedSendResult {

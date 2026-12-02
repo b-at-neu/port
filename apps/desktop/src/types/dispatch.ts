@@ -113,7 +113,7 @@ export interface DispatchRecord {
 export type DispatcherState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'active'; readonly recent: readonly DispatchRecord[] }
-  /** `commands.budget` is set, but the budget gate can't run (its ceiling or session log is unreadable). Nothing dispatches while this holds — the gate that can't run must fail closed. */
+  /** `budget.wallClockMinutes` is set, but the budget gate can't run (its ceiling or session log is unreadable). Nothing dispatches while this holds — the gate that can't run must fail closed. */
   | { readonly kind: 'budget-unavailable'; readonly message: string }
   | { readonly kind: 'at-capacity'; readonly limit: number; readonly waiting: number }
   /** The repository's Linear team fails the setup check. Nothing dispatches while this holds. */
@@ -159,7 +159,7 @@ export interface RepoDispatchStatus {
   readonly ownedSince: string | null
   /** Set only while `owner === 'unreadable'` — the read failure, for the "can't be read (<reason>)" copy. */
   readonly unreadableMessage: string | null
-  /** `null` iff `commands.budget` is `null` — otherwise populated regardless of `owner`. */
+  /** `null` iff `budget.wallClockMinutes` is unset — otherwise populated regardless of `owner`. */
   readonly budget: BudgetStatus | null
   /** The machine-observation writes this app has made for this repository, newest last — `[]` while `owner !== 'app'`, or before the first observation pass runs. */
   readonly observed: readonly ObservationRecord[]

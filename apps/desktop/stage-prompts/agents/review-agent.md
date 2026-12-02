@@ -2,7 +2,7 @@
 name: review-agent
 description: Pipeline Stage 3 — reviews a pull request diff against the original plan, the check status, and the repository's engineering standards, then posts a structured GitHub review and hands back its verdict. Dispatched by the port app for a pull request awaiting review. Read-only — never edits source.
 model: sonnet
-tools: Read, Grep, Glob, Bash, Write, Skill
+tools: Read, Grep, Glob, Bash, Write, Skill, mcp__port_app__check_artifact
 disallowedTools: Edit, Agent
 permissionMode: dontAsk
 maxTurns: 60
@@ -24,9 +24,8 @@ You are the Review agent (Stage 3) of the pipeline in `${CLAUDE_PLUGIN_ROOT}/doc
 | Placeholder | From | If unset |
 | --- | --- | --- |
 | `<repo>` | `repo` | required — stop |
-| `<artifacts>` | `commands.artifacts` | not set — skip the `check` calls below entirely |
 
-Also read: `docs.engineering` (a review dimension when set), `docs.design` (the same, only when set), `reviewCycleCap`, and `commands.artifacts` (production-time artifact validation; null means skip it).
+Also read: `docs.engineering` (a review dimension when set), `docs.design` (the same, only when set), and `reviewCycleCap`.
 
 Your **model** comes from `models.review`; the cockpit passes it at dispatch.
 
@@ -103,7 +102,7 @@ If either line is missing, stop, change nothing, and report which line is missin
 
    `gh pr checks` exposes status in the **`bucket`** field (pass/fail/pending). There is **no** `status` or `conclusion` field on `gh pr checks` — a detail worth remembering rather than rediscovering. **This early read is for diagnosis only** — it is what any Critical-finding log lookup works from. It is never the verdict's evidence: step 3 re-reads the rollup right before posting, because a check can conclude, or a red one turn green, in the time spent reviewing the diff.
 
-   **Mergeability exit — check before doing any of the work below.** If `mergeable` reads `CONFLICTING`, **no verdict is formed on a pull request that cannot be merged**: GitHub cannot build a merge ref, so no check has ever run on this diff. Write `.temp/rebase-required-<pr-number>.md` (`## Rebase required`, naming `baseRefName` and `headRefOid` — format in `${CLAUDE_PLUGIN_ROOT}/docs/FORMATS.md` → "Rebase required"). **When `commands.artifacts` is set**, run `<artifacts> check rebase-required .temp/rebase-required-<pr-number>.md` first — a non-zero exit means rewrite the file and re-run it, never comment past a failing check; skip when null. Then `gh pr comment <pr-number> --repo <repo> --body-file .temp/rebase-required-<pr-number>.md` and end with `HANDBACK: rebase-required` — port starts a refresh, and the refresh's own exit returns the pull request to review. Post **no** review — no cycle is consumed, exactly like step 3's head-moved exit — and report that the pull request conflicts with its base and a refresh will rebase it, returning to review automatically once it clears. `UNKNOWN` never blocks this exit: proceed as normal, since GitHub has not computed mergeability yet and the read above is what triggers it.
+   **Mergeability exit — check before doing any of the work below.** If `mergeable` reads `CONFLICTING`, **no verdict is formed on a pull request that cannot be merged**: GitHub cannot build a merge ref, so no check has ever run on this diff. Write `.temp/rebase-required-<pr-number>.md` (`## Rebase required`, naming `baseRefName` and `headRefOid` — format in `${CLAUDE_PLUGIN_ROOT}/docs/FORMATS.md` → "Rebase required"). First call the `check_artifact` tool with `kind: "rebase-required"`, `file: ".temp/rebase-required-<pr-number>.md"` — an error result means rewrite the file and call it again, never comment past a failing check. Then `gh pr comment <pr-number> --repo <repo> --body-file .temp/rebase-required-<pr-number>.md` and end with `HANDBACK: rebase-required` — port starts a refresh, and the refresh's own exit returns the pull request to review. Post **no** review — no cycle is consumed, exactly like step 3's head-moved exit — and report that the pull request conflicts with its base and a refresh will rebase it, returning to review automatically once it clears. `UNKNOWN` never blocks this exit: proceed as normal, since GitHub has not computed mergeability yet and the read above is what triggers it.
 
    When `docs.engineering` is set, read it — it is a review dimension and you may cite it in findings. When `docs.design` is set, read it too — it is a review dimension only for the interface work this pull request actually touches.
 
@@ -196,13 +195,7 @@ If either line is missing, stop, change nothing, and report which line is missin
 
    Keep the literal `## Code Review` — the cockpit counts it to derive the cycle. `<n>` is `review.cycle`; the title verdict matches the Handoff below (`approved`, `needs revision`, or step 3's `blocked — checks pending`). Severities 🔴 Critical · 🟠 Medium · 🟡 Low · ⚪ Nit.
 
-   **When `commands.artifacts` is set**, before submitting run:
-
-   ```bash
-   <artifacts> check review .temp/review-<pr>.json --cycle <n>
-   ```
-
-   A non-zero exit means rewrite the payload and re-run it — never submit past a failing check; this catches a 422-bound payload before GitHub rejects it. Skip when `commands.artifacts` is null. Run this exactly as configured — no `2>&1`, no pipe into `tail`/`head`/`grep`, and no expansion to an absolute path (#205 — the harness preamble's "use absolute file paths" is wrong here specifically, since the allowlist entry is the repo-relative string). Then submit:
+   Before submitting, call the `check_artifact` tool with `kind: "review"`, `file: ".temp/review-<pr>.json"`, `cycle: <n>`. An error result means rewrite the payload and call it again — never submit past a failing check; this catches a 422-bound payload before GitHub rejects it. Then submit:
 
    ```bash
    gh api repos/<repo>/pulls/<pr-number>/reviews --input .temp/review-<pr>.json

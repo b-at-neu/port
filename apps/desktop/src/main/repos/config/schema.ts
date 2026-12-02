@@ -18,7 +18,7 @@ export const CONFIG_DEFAULTS = {
   modules: { approvalGate: true, release: true, scope: true },
   reviewCycleCap: 5,
   ticketPrefix: '#',
-  commands: { worktrees: null, budget: null, tracker: null },
+  commands: { tracker: null },
   concurrency: { sharedFiles: [] as readonly string[], overlapThreshold: 2, stacking: true },
   /** The port's own seed for a `sessionRequiredPaths +=` override — nothing else in the app consumes the resolved list. */
   sessionRequiredPaths: ['CLAUDE.md', '.claude/**'] as readonly string[],
@@ -51,17 +51,11 @@ const commandsSchema = z
           'The checks that must pass before a pull request is opened, run in order. An agent runs `run`; on failure it runs `fix` when one is given and retries once.',
       }),
     artifacts: nullableString(
-      'Command prefix the stage agents append `check <kind> <file>` (production-time artifact validation) and the layer 2 audit appends `audit` to. Null when the repository has no Node, in which case agents produce the artifact format but nothing validates it locally.',
+      "Read only by the repository's own CI artifacts workflow until upgraded; stage sessions validate through the app's `check_artifact` tool.",
       'node scripts/port-artifacts.mjs',
     ),
-    worktrees: nullableString(
-      'Command prefix the cockpit appends `report`/`reclaim` to for worktree reclamation, and that `/port:worktree-clean` drives interactively. Null means hygiene is unavailable — worktrees still accumulate under `.claude/worktrees/` per ticket, and the cockpit says so once at startup rather than silently doing nothing.',
-      'node scripts/port-worktrees.mjs',
-    ),
-    budget: nullableString(
-      'Command prefix the cockpit appends `reset`/`dispatch`/`sweep`/`report` to for per-ticket dispatch cost accounting. Null means nothing measures or bounds ticket cost, and the cockpit skips it silently — `reviewCycleCap` still bounds review loops only.',
-      'node scripts/port-budget.mjs',
-    ),
+    worktrees: nullableString('No longer read by port; the upgrade removes it.', 'node scripts/port-worktrees.mjs'),
+    budget: nullableString('No longer read by port; the upgrade removes it.', 'node scripts/port-budget.mjs'),
     tracker: nullableString(
       'Command prefix `/port:scope` appends `create`/`link-child`/`block` to, which creates tickets on whichever vendor `tracker` names. Null means `/port:scope` refuses to create tickets.',
       'node scripts/port-tracker.mjs',
@@ -177,7 +171,7 @@ const rest = {
         'npm version {{version}} --no-git-tag-version --allow-same-version',
       ),
       postPublishHook: nullableString(
-        "A `node` invocation run verbatim, once, with no appended arguments, immediately after `/port:release` publishes the tag and GitHub release — the same command-prefix convention `commands.artifacts`/`worktrees`/`budget`/`tick` already follow. It resolves everything it needs from the repository itself. Must be idempotent: both Phase B's own step and the 'Done' exit run it, so a run that died after `gh release create` still completes. A non-zero exit is reported and never retried — the release has already shipped by the time the hook runs. Null means skip silently.",
+        "A `node` invocation run verbatim, once, with no appended arguments, immediately after `/port:release` publishes the tag and GitHub release — the same command-prefix convention `commands.tick` follows. It resolves everything it needs from the repository itself. Must be idempotent: both Phase B's own step and the 'Done' exit run it, so a run that died after `gh release create` still completes. A non-zero exit is reported and never retried — the release has already shipped by the time the hook runs. Null means skip silently.",
         'node scripts/port-release-hook.mjs',
       ),
     })
@@ -191,12 +185,12 @@ const rest = {
         .default(null)
         .meta({
           description:
-            'Ceiling on cumulative agent wall-clock per ticket. At or over it, `commands.budget dispatch` returns `exceeded` and the cockpit escalates to `<labels.needsHuman>` instead of dispatching, the same shape `reviewCycleCap` already uses.',
+            'Ceiling on cumulative agent wall-clock per ticket. At or over it, the cockpit escalates to `<labels.needsHuman>` instead of dispatching, the same shape `reviewCycleCap` already uses. Null means no gate: nothing is metered or bounded.',
         }),
     })
     .meta({
       description:
-        'The per-ticket dispatch cost rail. Null `wallClockMinutes` means unbounded — nothing changes for a repository that does not opt in. Whether this is enforced at all is `commands.budget`; this block only shapes it once that is set.',
+        'The per-ticket dispatch cost rail. A set `wallClockMinutes` turns the gate on; null means no gate, so nothing changes for a repository that does not opt in.',
     }),
   concurrency: z
     .strictObject({

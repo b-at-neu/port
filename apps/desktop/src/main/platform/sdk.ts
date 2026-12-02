@@ -4,6 +4,7 @@ import type {
   CanUseTool,
   EffortLevel,
   HookCallback,
+  McpSdkServerConfigWithInstance,
   ModelInfo,
   Options,
   PermissionMode,
@@ -13,9 +14,11 @@ import type {
   SDKSessionInfo,
   SDKUserMessage,
   SlashCommand,
+  createSdkMcpServer,
+  tool,
 } from '@anthropic-ai/claude-agent-sdk'
 
-export type { AgentInfo, CanUseTool, EffortLevel, HookCallback, ModelInfo, Options, PermissionMode, PermissionResult, PermissionUpdate, SDKMessage, SDKSessionInfo, SDKUserMessage, SlashCommand }
+export type { AgentInfo, CanUseTool, EffortLevel, HookCallback, McpSdkServerConfigWithInstance, ModelInfo, Options, PermissionMode, PermissionResult, PermissionUpdate, SDKMessage, SDKSessionInfo, SDKUserMessage, SlashCommand }
 
 export type HostedQueryFn = (params: { prompt: string | AsyncIterable<SDKUserMessage>; options?: Options }) => HostedQuery
 
@@ -37,6 +40,8 @@ export interface SdkModule {
   readonly query: HostedQueryFn
   readonly renameSession: (sessionId: string, title: string, options?: { readonly dir?: string }) => Promise<void>
   readonly listSessions: () => Promise<SDKSessionInfo[]>
+  readonly createSdkMcpServer: typeof createSdkMcpServer
+  readonly tool: typeof tool
 }
 
 export type HostedSdk = Pick<SdkModule, 'query' | 'renameSession'>
