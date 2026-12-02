@@ -49,7 +49,7 @@ export function fixtureAttachEntries(now: Date): readonly TranscriptEntry[] {
       name: 'Bash',
       headline: 'pnpm --filter @port/desktop test',
       input: payload('{"command":"pnpm --filter @port/desktop test"}'),
-      result: { isError: false, payload: payload('42 passed') },
+      result: { isError: false, payload: payload('42 passed'), at: t(0) },
       diff: null,
       toolUseId: 'fixture-tool-bash-ok',
       detail: { kind: 'bash', command: 'pnpm --filter @port/desktop test', exitCode: 0, interrupted: false },
@@ -172,7 +172,8 @@ function lookup(uuid: string, timestamp: string, name: string, headline: string,
   }
 }
 
-function bash(uuid: string, timestamp: string, command: string, exitCode: number | null): TranscriptEntry {
+function bash(uuid: string, timestamp: string, command: string, exitCode: number | null, output = exitCode === 0 ? 'ok' : 'failed', seconds = 0): TranscriptEntry {
+  const finishedAt = new Date(new Date(timestamp).getTime() + seconds * 1000).toISOString()
   return {
     type: 'tool-call',
     uuid,
@@ -180,7 +181,7 @@ function bash(uuid: string, timestamp: string, command: string, exitCode: number
     name: 'Bash',
     headline: command,
     input: payload(`{"command":"${command}"}`),
-    result: exitCode === null ? null : { isError: exitCode !== 0, payload: payload(exitCode === 0 ? 'ok' : 'failed') },
+    result: exitCode === null ? null : { isError: exitCode !== 0, payload: payload(output), at: finishedAt },
     diff: null,
     toolUseId: `${uuid}-tool`,
     detail: { kind: 'bash', command, exitCode, interrupted: false },
@@ -218,8 +219,8 @@ export function fixtureStageEntries(now: Date): readonly TranscriptEntry[] {
     { type: 'assistant-text', uuid: 'fixture-stage-2', timestamp: t(90), text: payload('Now the edits.') },
     edit('fixture-stage-edit-1', t(80), 'apps/desktop/src/renderer/pipeline/board/sort.ts', 12, 3, false),
     edit('fixture-stage-edit-2', t(70), 'apps/desktop/tests/unit/renderer/pipeline/sort.test.ts', 4, 0, true),
-    bash('fixture-stage-check', t(60), 'node scripts/checks.ts', 0),
-    bash('fixture-stage-lint', t(50), 'pnpm lint', 1),
+    bash('fixture-stage-check', t(75), 'node scripts/checks.ts', 0, 'ok    212 checks passed', 14),
+    bash('fixture-stage-lint', t(60), 'pnpm lint', 1, 'Exit code 1\nFAIL  src/renderer/pipeline/board/sort.ts  no-unused-vars  "unused" is assigned but never used\nFAIL  src/renderer/pipeline/board/sort.ts  prefer-const  "order" is never reassigned', 9),
     lookup('fixture-stage-read-late', t(5), 'Read', 'apps/desktop/src/renderer/pipeline/board/sort.ts', 80),
     bash('fixture-stage-running', t(2), 'pnpm --filter @port/desktop test', null),
   ]

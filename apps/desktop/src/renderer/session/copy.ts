@@ -1,6 +1,6 @@
 // Every string the Session page and its components render.
-import type { HostedSessionSnapshot, SessionCapabilities, SessionEnd, SessionEndReason, SessionPhase } from '@/types/hosting'
-import type { RenderableStartFailure, StartFailureCopy } from '@/types/session'
+import type { HostedSessionSnapshot, SessionCapabilities, SessionEnd, SessionEndReason, SessionInvokeResult, SessionPhase, SessionRateLimit } from '@/types/hosting'
+import type { RenderableStartFailure, StartFailureCopy, UsageNotice } from '@/types/session'
 import type { SessionChangesFailureKind } from '@/types/workspace'
 import { RUNTIME_COPY } from '@/renderer/lib/runtime-copy'
 import { formatClock } from '@/renderer/lib/time'
@@ -216,59 +216,6 @@ export function bannerCopy(capabilities: SessionCapabilities): CapabilitiesBanne
 
 export function shortSha(sha: string): string {
   return sha.slice(0, 7)
-}
-
-interface ChangesHeader {
-  readonly prefix: string
-  readonly branch: string | null
-  readonly sha: string
-}
-
-export function changesHeader(base: { readonly sha: string }, worktreeBranch: string | null): ChangesHeader {
-  return { prefix: 'Changes since', branch: worktreeBranch, sha: shortSha(base.sha) }
-}
-
-export function changesEmpty(sha: string): string {
-  return `No changes since ${shortSha(sha)}.`
-}
-
-export function changesTooLarge(count: number): string {
-  return `This diff is too large to show here. ${String(count)} file${count === 1 ? '' : 's'} changed.`
-}
-
-export function untrackedLine(path: string): string {
-  return `New, not yet added: ${path}`
-}
-
-export function binaryLine(path: string): string {
-  return `${path} · binary`
-}
-
-interface NumstatLine {
-  readonly added: string
-  readonly removed: string
-}
-
-export function numstatLine({ additions, deletions }: { readonly additions: number; readonly deletions: number }): NumstatLine {
-  return { added: `+${String(additions)}`, removed: `−${String(deletions)}` }
-}
-
-export const REFRESH_CHANGES = 'Refresh changes'
-
-export function changesErrorCopy(failure: { readonly kind: SessionChangesFailureKind; readonly message: string } | 'unreachable', baseSha: string | null): string {
-  if (failure === 'unreachable') return 'Could not reach the main process.'
-  switch (failure.kind) {
-    case 'base-missing':
-      return baseSha !== null ? `The base commit ${shortSha(baseSha)} is gone from this repository.` : 'The base commit is gone from this repository.'
-    case 'folder-missing':
-      return "This session's folder no longer exists."
-    case 'git-failed':
-      return `git couldn't compute the diff: ${failure.message}`
-    case 'unknown-session':
-      return 'This session is no longer open.'
-    case 'not-git':
-      return "This session's folder isn't a git repository."
-  }
 }
 
 export const DISMISS_BUTTON = 'Dismiss'

@@ -81,6 +81,12 @@ function HistorySection({ history, dividerLabel }: { readonly history: SessionHi
   )
 }
 
+/** A request to scroll to the row holding `uuid`; a new `nonce` repeats it for the same uuid. */
+export interface ConversationReveal {
+  readonly uuid: string
+  readonly nonce: number
+}
+
 interface ConversationListProps {
   readonly entries: readonly TranscriptEntry[]
   /** The absolute index `entries[0]` carries — `0` for a transcript read from
@@ -90,6 +96,8 @@ interface ConversationListProps {
   /** Scrolled to and highlighted once, on the row's own mount — a later prop
    *  change never re-focuses anything. */
   readonly focusIndex: number | null
+  /** Scrolls to and rings the row holding the uuid; a uuid outside the current window is a no-op. */
+  readonly reveal?: ConversationReveal | null
   /** Whether the session is mid-turn — only then does the last unanswered call read as running. */
   readonly working?: boolean
   /** Bumping this number scrolls to the bottom — the transcript header's own Jump to latest. */
@@ -100,15 +108,41 @@ interface ConversationListProps {
   readonly historyDividerLabel?: string
 }
 
-export function ConversationList({ entries, baseIndex, live, focusIndex, working = false, jumpSignal, history = { kind: 'none' }, historyDividerLabel = 'Resumed here' }: ConversationListProps) {
+export function ConversationList({ entries, baseIndex, live, focusIndex, reveal = null, working = false, jumpSignal, history = { kind: 'none' }, historyDividerLabel = 'Resumed here' }: ConversationListProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const wasNearBottomRef = useRef(true)
   const hasScrolledOnceRef = useRef(false)
   const revealingRef = useRef(false)
   const signatureRef = useRef('')
   const jumpSignalRef = useRef(jumpSignal)
+  const revealNonceRef = useRef(reveal?.nonce)
   const [visibleCount, setVisibleCount] = useState(() => Math.min(entries.length, CHUNK_THRESHOLD))
   const [pendingBelow, setPendingBelow] = useState(0)
+  const [revealedKey, setRevealedKey] = useState<string | null>(null)
+
+  const focusUuid = focusIndex === null ? null : (entries[focusIndex - baseIndex]?.uuid ?? null)
+  const marks = useMemo(() => rowMarks(entries, working, focusUuid), [entries, working, focusUuid])
+  const items = useMemo(() => groupToolCalls(groupEntries(entries.slice(0, visibleCount))), [entries, visibleCount])
+
+  function revealRow(node: HTMLDivElement, target: ConversationReveal): boolean {
+    const index = entries.findIndex((entry) => entry.uuid === target.uuid)
+    if (index === -1) {
+      revealNonceRef.current = target.nonce
+      return true
+    }
+    if (index >= visibleCount) {
+      setVisibleCount(entries.length)
+      return false
+    }
+    const item = items.find((candidate) => (candidate.kind === 'entry' ? candidate.node.entry.uuid === target.uuid : candidate.memberUuids.includes(target.uuid)))
+    const key = item === undefined ? null : item.kind === 'entry' ? item.node.entry.uuid : item.key
+    if (key === null) return false
+    revealNonceRef.current = target.nonce
+    wasNearBottomRef.current = false
+    node.querySelector(`[data-item-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center' })
+    setRevealedKey(key)
+    return true
+  }
 
   function handleScroll(): void {
     const el = containerRef.current
@@ -139,6 +173,8 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, working
       signatureRef.current = `${String(entries.length)}|${liveSignature(live)}`
       return
     }
+
+    if (reveal !== null && reveal.nonce !== revealNonceRef.current && !revealRow(node, reveal)) return
 
     if (visibleCount < entries.length) {
       if (entries.length - visibleCount <= CHUNK_SIZE) {
@@ -172,10 +208,6 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, working
     signatureRef.current = `${String(entries.length)}|${liveSignature(live)}`
   }
 
-  const focusUuid = focusIndex === null ? null : (entries[focusIndex - baseIndex]?.uuid ?? null)
-  const marks = useMemo(() => rowMarks(entries, working, focusUuid), [entries, working, focusUuid])
-  const items = useMemo(() => groupToolCalls(groupEntries(entries.slice(0, visibleCount))), [entries, visibleCount])
-
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={containerRefCallback} onScroll={handleScroll} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
@@ -183,8 +215,15 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, working
         {items.map((item) => {
           const key = item.kind === 'entry' ? item.node.entry.uuid : item.key
           const isFocus = focusUuid !== null && (item.kind === 'entry' ? item.node.entry.uuid === focusUuid : item.memberUuids.includes(focusUuid))
+          const isRevealed = revealedKey === key
           return (
-            <div key={key} ref={isFocus ? focusRowRef : undefined} className={isFocus ? 'rounded-md ring-2 ring-ring' : undefined}>
+            <div
+              key={key}
+              ref={isFocus ? focusRowRef : undefined}
+              data-item-key={key}
+              data-revealed={isRevealed ? 'true' : undefined}
+              className={isFocus || isRevealed ? 'rounded-md ring-2 ring-ring' : undefined}
+            >
               <ConversationItems items={[item]} marks={marks} />
             </div>
           )

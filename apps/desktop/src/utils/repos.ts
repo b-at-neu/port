@@ -66,6 +66,8 @@ export interface ResolvedRepoConfig {
   readonly appOnly?: boolean
   /** `tracker` in `.claude/port.config.json`: where the repository's tickets live. Absent reads as `github`; `inspectRepository` always sets it. */
   readonly tracker?: TrackerVendor
+  /** The `run` of each `commands.checks` entry, in order, read from `.claude/port.config.json` alone. Absent reads as `[]`; `inspectRepository` always sets it. */
+  readonly checks?: readonly string[]
   /** The seven labels the app shows and reads, resolved from `labels`/`states` and the `CLAUDE.md` overrides. */
   readonly displayVocabulary: DisplayVocabulary
   /** True when `budget.wallClockMinutes` is set, even to an invalid value; false means nothing measures or bounds ticket cost. */

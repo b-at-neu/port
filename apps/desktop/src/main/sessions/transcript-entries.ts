@@ -348,7 +348,7 @@ export function createDeriver(options: DeriveEntriesOptions = DEFAULT_OPTIONS): 
           const payload = capPayload(resultTextOf(block['content']))
           const diff = diffFromToolUseResult(raw['toolUseResult'], rawInput)
           const detail = toolDetailFor(pending.entry.name, rawInput, block['content'], raw['toolUseResult'], true) ?? undefined
-          patched.push({ index: pending.index, entry: { ...pending.entry, result: { isError, payload }, diff, detail } })
+          patched.push({ index: pending.index, entry: { ...pending.entry, result: { isError, payload, at: timestamp }, diff, detail } })
         }
       }
     }

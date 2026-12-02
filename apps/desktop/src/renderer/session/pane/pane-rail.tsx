@@ -13,8 +13,8 @@ import { PANE_TABS } from '@/renderer/session/pane/model'
 interface PaneRailProps {
   readonly tab: SessionPaneTab
   readonly onSelect: (tab: SessionPaneTab) => void
-  /** The body of the selected tab, shown in the overlay while it is open. */
-  readonly children: ReactNode
+  /** Renders the body of the selected tab in the overlay while it is open, given a close that leaves focus where the body put it. */
+  readonly children: (dismissOverlay: () => void) => ReactNode
   /** Pinned at the bottom of the overlay, below the tab body. */
   readonly footer: ReactNode
 }
@@ -24,8 +24,12 @@ export function PaneRail({ tab, onSelect, children, footer }: PaneRailProps) {
   const rail = useRef<HTMLElement>(null)
   const selected = PANE_TABS.find((candidate) => candidate.key === tab)
 
-  function closeOverlay(): void {
+  function dismissOverlay(): void {
     setOpen(false)
+  }
+
+  function closeOverlay(): void {
+    dismissOverlay()
     rail.current?.querySelector<HTMLButtonElement>(`button[data-tab="${tab}"]`)?.focus()
   }
 
@@ -79,7 +83,7 @@ export function PaneRail({ tab, onSelect, children, footer }: PaneRailProps) {
             <span className="text-small font-medium">{selected?.label}</span>
             <PaneCloseButton label={PANE_CLOSE_LABEL} onClick={closeOverlay} />
           </div>
-          {children}
+          {children(dismissOverlay)}
           {footer}
         </div>
       ) : null}

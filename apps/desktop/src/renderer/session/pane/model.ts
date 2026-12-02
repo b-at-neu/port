@@ -8,12 +8,13 @@ export interface PaneTab {
   readonly key: SessionPaneTab
   readonly label: string
   readonly icon: LucideIcon
-  /** `null` hides the count chip. */
-  readonly count: number | null
 }
 
+/** The chip beside a tab's label; `null` hides it. */
+export type TabCount = { readonly text: string; readonly tone: 'default' | 'danger' } | null
+
 export const PANE_TABS: readonly PaneTab[] = [
-  { key: 'activity', label: PANE_ACTIVITY_LABEL, icon: Activity, count: null },
-  { key: 'files', label: PANE_FILES_LABEL, icon: FolderGit, count: null },
-  { key: 'checks', label: PANE_CHECKS_LABEL, icon: ListChecks, count: null },
+  { key: 'activity', label: PANE_ACTIVITY_LABEL, icon: Activity },
+  { key: 'files', label: PANE_FILES_LABEL, icon: FolderGit },
+  { key: 'checks', label: PANE_CHECKS_LABEL, icon: ListChecks },
 ]
