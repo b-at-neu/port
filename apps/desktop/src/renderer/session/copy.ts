@@ -1,7 +1,6 @@
 // Every string the Session page and its components render.
 import type { HostedSessionSnapshot, SessionCapabilities, SessionEnd, SessionEndReason, SessionPhase } from '@/types/hosting'
 import type { RenderableStartFailure, StartFailureCopy } from '@/types/session'
-import type { SessionChangesFailureKind } from '@/types/workspace'
 import { RUNTIME_COPY } from '@/renderer/lib/runtime-copy'
 import { formatClock } from '@/renderer/lib/time'
 import { MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_PDF_BYTES, MAX_TEXT_BYTES, MAX_TOTAL_BYTES } from '@/utils/hosting/attachments'
