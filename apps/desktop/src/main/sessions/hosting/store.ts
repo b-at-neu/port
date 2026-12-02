@@ -17,6 +17,7 @@ import type {
   SessionAttachResult,
   HostedCloseResult,
   SessionDismissResult,
+  SessionEditResendResult,
   SessionEntriesDelta,
   SessionEventEnvelope,
   SessionInterruptResult,
