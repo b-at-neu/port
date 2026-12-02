@@ -68,8 +68,8 @@ export interface ResolvedRepoConfig {
   readonly tracker?: TrackerVendor
   /** The seven labels the app shows and reads, resolved from `labels`/`states` and the `CLAUDE.md` overrides. */
   readonly displayVocabulary: DisplayVocabulary
-  /** `worktrees` is the full `commands.worktrees` prefix, `null` meaning the repository has not installed the reclamation script. `budget` is an on/off switch for this app, which reads it as such and never runs it: `null` means nothing measures or bounds ticket cost. */
-  readonly commands: { readonly worktrees: string | null; readonly budget: string | null }
+  /** True when `budget.wallClockMinutes` is set, even to an invalid value; false means nothing measures or bounds ticket cost. */
+  readonly budgetGate: boolean
   /** The file-contention gate's own tuning — `sharedFiles` never contributes to a hold, `overlapThreshold` is how many non-shared paths an in-flight item must share with a candidate before it holds. */
   readonly concurrency: { readonly sharedFiles: readonly string[]; readonly overlapThreshold: number; readonly stacking: boolean }
   /** The effective `sessionRequiredPaths` list (after `CLAUDE.md` overrides) — a stage session's protected-path policy reads this, never the port-config default. */

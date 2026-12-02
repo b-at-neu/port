@@ -141,6 +141,8 @@ export function fakeSdk(module: Partial<SdkModule> = {}): Platform['sdk'] {
     query: (params) => unscripted('sdk.query', [JSON.stringify(params.options?.cwd ?? null)]),
     renameSession: (sessionId) => unscripted('sdk.renameSession', [sessionId]),
     listSessions: () => unscripted('sdk.listSessions', []),
+    createSdkMcpServer: (options) => unscripted('sdk.createSdkMcpServer', [options.name]),
+    tool: (name) => unscripted('sdk.tool', [name]),
     ...module,
   }
   return { load: () => Promise.resolve(scripted) }

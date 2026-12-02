@@ -31,6 +31,7 @@ import type {
   WorktreeChoice,
 } from '@/types/hosting'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
+import { createArtifactServer } from '@/main/sessions/hosting/artifact-tool'
 import { createHandleRegistry } from '@/main/sessions/hosting/handles'
 import { createHostingSettings } from '@/main/sessions/hosting/settings'
 import { readHistory } from '@/main/sessions/hosting/history'
@@ -59,7 +60,7 @@ function toSessionKey(n: number): SessionKey {
   return `hosted-${String(n)}` as SessionKey
 }
 
-export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 'fs' | 'clock' | 'claudeHome' | 'paths'>, options: HostedStoreOptions): HostedStore {
+export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 'git' | 'fs' | 'clock' | 'claudeHome' | 'paths'>, options: HostedStoreOptions): HostedStore {
   const handles = createHandleRegistry()
   const settings = createHostingSettings(options.persistence, handles.list)
   const now = (): number => ctx.clock.now().getTime()
@@ -121,7 +122,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'which' | 'git' | 
     const mode = params.mode
     const queryFn: HostedQueryFn = (queryParams) => sdk.query(queryParams)
     const initialTitle = params.initialTitle ?? null
-    const stage = stageParams === null ? null : { ...stageParams, editAllow, disabledPlugins, skills }
+    const stage = stageParams === null ? null : { ...stageParams, editAllow, disabledPlugins, skills, mcpServer: createArtifactServer(sdk, { run: ctx.run, cwd, script: stageParams.artifactsScript, pathOps }) }
 
     function onSessionId(claudeSessionId: string): void {
       settings.dropAdopted(claudeSessionId)

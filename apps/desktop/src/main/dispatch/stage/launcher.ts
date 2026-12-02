@@ -64,8 +64,8 @@ function cleanupFailureDetail(result: Exclude<SessionDismissResult, { readonly o
   }
 }
 
-/** `bundleRoot` is the app's own `stage-prompts` folder, which a stage session may read. */
-export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string): StageLauncherHandle {
+/** `bundleRoot` is the app's own `stage-prompts` folder, which a stage session may read; `artifactsScript` is the bundled `artifacts.mjs` its `check_artifact` tool runs. */
+export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string, artifactsScript: string): StageLauncherHandle {
   const runs = ctx.stores.runs
   const tracked = new Map<SessionKey, { readonly repoId: RepoId; readonly runId: string; readonly agent: StageAgent; readonly number: number; readonly path: string; readonly root: string; readonly branch: string | null; readonly baseSha: string; lastSeenResultAt: string | null; sawSessionId: boolean; lastOutcome: StageOutcomeKind | null; blockedIdle: boolean }>()
   const swept = new Set<string>()
@@ -113,6 +113,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
         tag: { agent: entry.agent, number: entry.number, kind: entry.kind },
         agent: { name: definition.name, definition: definition.definition, selfContained: saved !== null },
         instructionsRoot: bundleRoot,
+        artifactsScript,
         model: entry.model,
         sessionRequiredPaths: root.sessionRequiredPaths,
         onDeny: denialRecorder(entry.repoId, entry.id),
@@ -188,6 +189,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
         tag: { agent: request.agent, number: request.number, kind: request.kind },
         agent: instructions.agent,
         instructionsRoot: bundleRoot,
+        artifactsScript,
         model: request.model,
         sessionRequiredPaths: request.entry.config.sessionRequiredPaths,
         onDeny,

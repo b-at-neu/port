@@ -88,6 +88,9 @@ function parseStageConfig(text: string): StageConfigFile | null {
   }
 }
 
+/** Commands the app no longer hands a stage: `artifacts` is the `check_artifact` tool now, `worktrees` and `budget` are in-app. */
+const RETIRED_COMMANDS: ReadonlySet<string> = new Set(['artifacts', 'worktrees', 'budget'])
+
 /** `commands.*` stays schema-only: it is read from the default branch's config, never from the stage worktree, whose checkout a pull request can edit. */
 export async function readStageConfigPointers(ctx: Pick<Platform, 'git'>, root: string): Promise<StageConfigPointers> {
   const read = await readAtDefaultRef(ctx, root, CONFIG_PATH)
@@ -96,7 +99,7 @@ export async function readStageConfigPointers(ctx: Pick<Platform, 'git'>, root: 
   if (config === null) return { ok: false, message: `${CONFIG_PATH} on the default branch is not a JSON object` }
   const commands: Record<string, string> = {}
   for (const [key, value] of Object.entries(config.commands ?? {})) {
-    if (value === null || value === undefined) continue
+    if (value === null || value === undefined || RETIRED_COMMANDS.has(key)) continue
     commands[key] = typeof value === 'string' ? value : JSON.stringify(value)
   }
   return { ok: true, docs: { engineering: config.docs?.engineering ?? null, design: config.docs?.design ?? null }, commands }

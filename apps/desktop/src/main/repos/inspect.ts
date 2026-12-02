@@ -60,7 +60,7 @@ interface LooseConfig {
   }
   readonly reviewCycleCap?: unknown
   readonly ticketPrefix?: unknown
-  readonly commands?: { readonly worktrees?: unknown; readonly budget?: unknown }
+  readonly budget?: { readonly wallClockMinutes?: unknown }
   readonly concurrency?: { readonly sharedFiles?: unknown; readonly overlapThreshold?: unknown; readonly stacking?: unknown }
   readonly sessionRequiredPaths?: unknown
 }
@@ -143,10 +143,8 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   }
   const reviewCycleCap = resolveField(cfg.reviewCycleCap, '/reviewCycleCap', violatedPaths, CONFIG_DEFAULTS.reviewCycleCap)
   const ticketPrefix = resolveField(cfg.ticketPrefix, '/ticketPrefix', violatedPaths, CONFIG_DEFAULTS.ticketPrefix)
-  const commands = {
-    worktrees: resolveField(cfg.commands?.worktrees, '/commands/worktrees', violatedPaths, CONFIG_DEFAULTS.commands.worktrees),
-    budget: resolveField(cfg.commands?.budget, '/commands/budget', violatedPaths, CONFIG_DEFAULTS.commands.budget),
-  }
+  // Read raw, so an invalid ceiling still turns the gate on and dispatch holds rather than running unmetered.
+  const budgetGate = cfg.budget?.wallClockMinutes !== undefined && cfg.budget.wallClockMinutes !== null
   const concurrency = {
     sharedFiles: resolveField(cfg.concurrency?.sharedFiles, '/concurrency/sharedFiles', violatedPaths, CONFIG_DEFAULTS.concurrency.sharedFiles),
     overlapThreshold: resolveField(cfg.concurrency?.overlapThreshold, '/concurrency/overlapThreshold', violatedPaths, CONFIG_DEFAULTS.concurrency.overlapThreshold),
@@ -176,7 +174,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     tracker,
     appOnly,
     displayVocabulary,
-    commands,
+    budgetGate,
     concurrency: { ...effective.concurrency, stacking },
     sessionRequiredPaths: effective.sessionRequiredPaths,
     checkDispositions: effective.checkDispositions,

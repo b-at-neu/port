@@ -14,7 +14,7 @@ import type { PipelineMemos } from '@/main/pipeline/context'
 import { createWorkerEngine } from '@/main/worker/client'
 import { createAutoPlanner } from '@/main/dispatch/auto-plan'
 import { createDispatcher } from '@/main/dispatch/dispatcher'
-import { stageBundleRoot } from '@/main/dispatch/stage/bundle'
+import { bundledArtifactsScript, stageBundleRoot } from '@/main/dispatch/stage/bundle'
 import { createStageLauncher } from '@/main/dispatch/stage/launcher'
 import { createInterruptedSweeper } from '@/main/dispatch/stage/sweep'
 import type { StateEngine } from '@/main/pipeline/context'
@@ -172,7 +172,8 @@ export function createAppContext(restart: RestartSeams): AppContext {
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
   const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch() }
-  const stageLauncher = createStageLauncher(ctx, stageBundleRoot({ isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }))
+  const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
+  const stageLauncher = createStageLauncher(ctx, stageBundleRoot(bundleInput), bundledArtifactsScript(bundleInput))
   const dispatcher = createDispatcher(ctx)
   const autoPlanner = createAutoPlanner(ctx)
   const stageSweeper = createInterruptedSweeper(ctx)

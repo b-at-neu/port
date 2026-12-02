@@ -9,6 +9,11 @@ export function stageBundleRoot(input: StageBundleRootInput): string {
   return input.isPackaged ? join(input.resourcesPath, 'stage-prompts') : join(input.mainDir, '../../stage-prompts')
 }
 
+/** The `artifacts.mjs` the `check_artifact` stage tool runs: shipped under `resources/bin`, or read straight from the checkout in dev. */
+export function bundledArtifactsScript(input: StageBundleRootInput): string {
+  return input.isPackaged ? join(input.resourcesPath, 'bin', 'artifacts.mjs') : join(input.mainDir, '../../../../plugins/port/bin/artifacts.mjs')
+}
+
 interface LoadStageAgentDefinitionParams {
   readonly root: string
   readonly agent: StageAgent
