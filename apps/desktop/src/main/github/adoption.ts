@@ -3,8 +3,7 @@ import type { GitHubReadContext } from '@/main/github/context'
 import { bodyOf, classifyFailure, parseEnvelope } from '@/main/github/envelope'
 import { repoGraphqlRequest, restRequest } from '@/main/github/request'
 import type { GitHubRepoRef } from '@/types/github'
-
-const SAFE_REF = /^[A-Za-z0-9._/-]+$/
+import { isSafeRef } from '@/utils/adoption'
 
 export interface AdoptionFacts {
   readonly labels: { readonly existing: readonly string[]; readonly missing: readonly string[] } | null
@@ -68,7 +67,7 @@ export async function readAdoptionFacts(ctx: GitHubReadContext, params: { readon
 
 /** Whether any ruleset applies to the branch; null when GitHub could not say. Classic branch protection is not read. */
 export async function readMergeBranchProtected(ctx: GitHubReadContext, params: { readonly repo: GitHubRepoRef; readonly branch: string }): Promise<boolean | null> {
-  if (!SAFE_REF.test(params.branch)) return null
+  if (!isSafeRef(params.branch)) return null
   const encoded = params.branch.split('/').map(encodeURIComponent).join('/')
   const result = await ctx.githubHttp(restRequest(`repos/${params.repo.owner}/${params.repo.name}/rules/branches/${encoded}`))
   if (!result.ok) return null

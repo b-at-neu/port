@@ -5,6 +5,8 @@ import { reposAdd } from '@/main/features/repos/actions/add'
 import { reposRemove } from '@/main/features/repos/actions/remove'
 import { reposAdopt } from '@/main/features/repos/actions/adopt'
 import { reposInspectAdoption } from '@/main/features/repos/actions/inspect-adoption'
+import { reposUpgrade } from '@/main/features/repos/actions/upgrade'
+import { reposUpgradePlan } from '@/main/features/repos/actions/upgrade-plan'
 import { worktreesReport } from '@/main/features/worktrees/actions/report'
 import { worktreesReclaim } from '@/main/features/worktrees/actions/reclaim'
 import { worktreesPurge } from '@/main/features/worktrees/actions/purge'
@@ -100,6 +102,8 @@ export const actions = [
   reposRemove,
   reposInspectAdoption,
   reposAdopt,
+  reposUpgradePlan,
+  reposUpgrade,
   worktreesReport,
   worktreesReclaim,
   worktreesPurge,

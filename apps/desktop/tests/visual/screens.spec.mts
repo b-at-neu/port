@@ -120,7 +120,7 @@ for (const scenario of VARIANT_SCENARIOS) {
       for (const theme of THEMES) {
         test(`${variant.name} · ${theme}`, async () => {
           await setTheme(variantFixture.page, theme)
-          await settle(variantFixture.page, variant.target)
+          await settle(variantFixture.page, variant.target, variant.variant)
 
           if (variantPageErrors.length > 0) {
             throw new Error(`'${variant.name} · ${theme}' hit a page or console error: ${variantPageErrors.join('; ')}`)

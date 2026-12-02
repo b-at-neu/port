@@ -6,7 +6,6 @@ import { repoSlugOf } from '@/main/repos/adopt/detect'
 import { originUrl } from '@/main/repos/config/harness'
 import { readAdoptionFacts } from '@/main/github/adoption'
 import { readAdoptBase, type AdoptBaseRead } from '@/main/github/adopt-base'
-import { isSafeRef } from '@/main/github/allow'
 import { appendAudit } from '@/main/github/writes/audit'
 import { proposeAdoption } from '@/main/github/writes/adopt'
 import { createGitHubLabels } from '@/main/github/writes/labels-create'
@@ -14,7 +13,7 @@ import { creatablesOf, createMissing } from '@/main/linear/setup-create'
 import type { AdoptCreated, AdoptResult } from '@/types/adoption'
 import type { LinearSetupResult, LinearSetupSubject } from '@/types/linear'
 import type { AdoptAuditEntry } from '@/types/writes'
-import type { AdoptForm } from '@/utils/adoption'
+import { ADOPT_BRANCH, isSafeRef, type AdoptForm } from '@/utils/adoption'
 import type { RepoId } from '@/utils/repos'
 
 type AdoptContext = Pick<AppContext, 'repos' | 'git' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'linearSetup' | 'secrets' | 'env' | 'linearHttp'>
@@ -115,7 +114,7 @@ export async function adoptRepository(ctx: AdoptContext, input: { readonly repoI
   if (form.tracker === 'linear' && form.ticketPrefix === null) return refused('A Linear repository needs a team key.')
 
   const [owner = '', name = ''] = form.repo.split('/')
-  const base = await readAdoptBase(ctx, { repo: { owner, name }, integration: form.integration, paths: ADOPT_PATHS })
+  const base = await readAdoptBase(ctx, { repo: { owner, name }, integration: form.integration, paths: ADOPT_PATHS, branch: ADOPT_BRANCH })
   if (!base.ok) return { kind: 'failed', step: 'read', message: `Couldn't read \`${form.integration}\`: ${base.message}.`, created: { githubLabels: [], linear: [] } }
   if (base.texts[CONFIG_PATH] !== null) return refused(`\`${CONFIG_PATH}\` is already on \`${form.integration}\`, so this repository is adopted. Fetch, and port will pick it up.`)
 

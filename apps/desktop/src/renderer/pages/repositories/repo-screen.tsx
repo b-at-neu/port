@@ -17,6 +17,7 @@ import type { RepoId } from '@/utils/repos'
 import { openNewSessionDialog } from '@/renderer/app/stores'
 import { NOT_REGISTERED, OPEN_REPOSITORIES, REMOVE_DESCRIPTION, REMOVE_REPOSITORY, removeTitle, removingCopy, REPO_INVOKE_ERROR } from '@/renderer/pages/repositories/copy'
 import { registryFailureCopy, removeResultToast, repoLookup, repoName } from '@/renderer/pages/repositories/model'
+import { AdoptPage } from '@/renderer/pages/repositories/adopt/page'
 import { DenialsTab } from '@/renderer/pages/repositories/denials-tab'
 import { OverviewTab } from '@/renderer/pages/repositories/overview-tab'
 import { TicketsTab } from '@/renderer/pages/repositories/tickets-tab'
@@ -115,7 +116,8 @@ export function RepoScreen() {
           </ScreenBody>
         </Tabs>
       ) : null}
-      {entry !== null && !('config' in entry) ? <OverviewTab entry={entry} repoId={repoId as RepoId} /> : null}
+      {entry !== null && !('config' in entry) && entry.problem.kind === 'not-port-managed' ? <AdoptPage problem={entry.problem} name={name} repoId={repoId as RepoId} /> : null}
+      {entry !== null && !('config' in entry) && entry.problem.kind !== 'not-port-managed' ? <OverviewTab entry={entry} repoId={repoId as RepoId} /> : null}
     </Page>
   )
 }

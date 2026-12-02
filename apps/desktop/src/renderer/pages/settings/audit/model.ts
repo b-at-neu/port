@@ -1,7 +1,7 @@
 // The one `AuditEntry` → row mapping — pure, no DOM.
 import type { AuditEntry, AuditRowView, LabelAuditEntry, PurgeAuditEntry, ReclaimAuditEntry } from '@/types/writes'
 import type { ReleaseAuditEntry } from '@/types/release'
-import { isAdoptAuditEntry, isAllowAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry } from '@/types/writes'
+import { isAdoptAuditEntry, isAllowAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
 
 type Outcome = AuditRowView['outcome']
@@ -63,7 +63,7 @@ function releaseOutcome(result: ReleaseAuditEntry['result']): Outcome {
 export function outcomeOf(entry: AuditEntry): Outcome {
   if (isLabelAuditEntry(entry)) return labelOutcome(entry.result)
   if (isPurgeAuditEntry(entry)) return purgeOutcome(entry.result)
-  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isAdoptAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
+  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isAdoptAuditEntry(entry) || isUpgradeAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
   return isReleaseAuditEntry(entry) ? releaseOutcome(entry.result) : reclaimOutcome(entry.result)
 }
 
@@ -111,6 +111,10 @@ export function detailOf(entry: AuditEntry): string | null {
   if (isAdoptAuditEntry(entry)) {
     const adopted = entry.number === null ? 'Adopt port.' : `Adopt port: created ${String(entry.githubLabels.length)} labels, opened #${String(entry.number)}.`
     return entry.failure === null ? adopted : `Adopt port. ${entry.failure}`
+  }
+  if (isUpgradeAuditEntry(entry)) {
+    const upgraded = `Upgrade port config to ${entry.to}`
+    return entry.failure === null ? `${upgraded}: opened #${String(entry.number)}.` : `${upgraded}. ${entry.failure}`
   }
   if (isRerunAuditEntry(entry)) return entry.failure === null ? `Re-ran ${entry.check} on PR #${String(entry.number)}.` : `Re-ran ${entry.check} on PR #${String(entry.number)}. ${entry.failure}`
   if (isRetargetAuditEntry(entry)) {

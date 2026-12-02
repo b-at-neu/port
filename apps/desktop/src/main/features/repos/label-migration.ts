@@ -2,8 +2,6 @@
 import type { AppContext } from '@/main/app/context'
 import { readLabelFacts } from '@/main/github/label-migration'
 import { applyLabelOps, EMPTY_TALLY, type LabelOp } from '@/main/github/writes/label-migration'
-import { CONFIG_PATH } from '@/main/repos/config/paths'
-import { readAtDefaultRef } from '@/main/repos/config/harness'
 import { readOwnership } from '@/main/repos/ownership'
 import { planLabelMigration } from '@/main/repos/upgrade/label-plan'
 import { carriedDisplayInput, legacyNamesOf, LEGACY_LABELS } from '@/main/repos/upgrade/legacy-labels'
@@ -14,8 +12,13 @@ import { parseOverrides } from '@/utils/pipeline/overrides'
 
 type MigrationContext = Pick<AppContext, 'git' | 'fs' | 'clock' | 'githubHttp' | 'ghWrite' | 'paths'>
 
-const CLAUDE_MD_PATH = 'CLAUDE.md'
 const LISTED_ITEMS = 10
+
+/** The config and `CLAUDE.md` as read at the integration head. */
+export interface MigrationSources {
+  readonly config: Readonly<Record<string, unknown>>
+  readonly claudeMd: string | null
+}
 
 type Planned = { readonly ok: true; readonly plan: LabelMigrationPlan } | Extract<LabelMigrationPlanReply, { ok: false }>
 
@@ -25,25 +28,14 @@ function objectOf(value: unknown): Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Readonly<Record<string, unknown>>) : {}
 }
 
-/** Fails closed on an unread file: an override that went unread could point the migration at the wrong label. */
-async function planFor(ctx: MigrationContext, entry: ReadyEntry): Promise<Planned> {
+/** Fails closed on an unreadable GitHub label read. */
+async function planFor(ctx: MigrationContext, entry: ReadyEntry, sources: MigrationSources): Promise<Planned> {
   if (entry.config.tracker === 'linear') return { ok: false, kind: 'linear', message: 'Label migration runs on GitHub repositories only.' }
 
-  const config = await readAtDefaultRef(ctx, entry.path, CONFIG_PATH)
-  if (!config.ok) return unreadable(`Couldn't read \`${CONFIG_PATH}\` on the default branch: ${config.message}.`)
-  let raw: Record<string, unknown>
-  try {
-    raw = objectOf(JSON.parse(config.text))
-  } catch {
-    return unreadable(`Couldn't read \`${CONFIG_PATH}\` on the default branch: it isn't valid JSON.`)
-  }
-  const claudeMd = await readAtDefaultRef(ctx, entry.path, CLAUDE_MD_PATH)
-  if (!claudeMd.ok && claudeMd.kind !== 'not-found') return unreadable(`Couldn't read \`${CLAUDE_MD_PATH}\` on the default branch: ${claudeMd.message}.`)
-
-  const entries = parseOverrides(claudeMd.ok ? claudeMd.text : '').entries
-  const rawLabels = objectOf(raw.labels)
+  const entries = parseOverrides(sources.claudeMd ?? '').entries
+  const rawLabels = objectOf(sources.config.labels)
   const names = legacyNamesOf(rawLabels, entries)
-  const carried = carriedDisplayInput(rawLabels, objectOf(raw.states), entries)
+  const carried = carriedDisplayInput(rawLabels, objectOf(sources.config.states), entries)
   const target = resolveDisplayVocabulary(carried)
 
   const facts = await readLabelFacts(ctx, {
@@ -54,8 +46,8 @@ async function planFor(ctx: MigrationContext, entry: ReadyEntry): Promise<Planne
   return { ok: true, plan: planLabelMigration(target, facts.facts, carried.dropped) }
 }
 
-export async function labelMigrationPlan(ctx: MigrationContext, entry: ReadyEntry): Promise<LabelMigrationPlanReply> {
-  return planFor(ctx, entry)
+export async function labelMigrationPlan(ctx: MigrationContext, entry: ReadyEntry, sources: MigrationSources): Promise<LabelMigrationPlanReply> {
+  return planFor(ctx, entry, sources)
 }
 
 const sum = (a: LabelMigrationTally, b: LabelMigrationTally): LabelMigrationTally => ({
@@ -77,18 +69,18 @@ function unfinishedMessage(plan: LabelMigrationPlan): string {
   return `Stopped before deleting any old label: ${lead}. Run the upgrade again to retry; nothing was removed.`
 }
 
-export async function runLabelMigration(ctx: MigrationContext, entry: ReadyEntry): Promise<LabelMigrationResult> {
+export async function runLabelMigration(ctx: MigrationContext, entry: ReadyEntry, sources: MigrationSources): Promise<LabelMigrationResult> {
   const ownership = await readOwnership(ctx, { repoRoot: entry.path, repo: entry.config.repo })
   if (ownership.kind === 'unreadable') return { ok: false, step: 'ownership', message: `Couldn't read ${ownership.path}: ${ownership.message}.`, applied: EMPTY_TALLY }
 
   const request = { repo: entry.config.repo, repoId: entry.id, auditDir: ctx.paths.userData }
-  const first = await planFor(ctx, entry)
+  const first = await planFor(ctx, entry, sources)
   if (!first.ok) return { ok: false, step: 'read', message: first.message, applied: EMPTY_TALLY }
 
   const written = await applyLabelOps(ctx, request, nonDeleteOps(first.plan))
   if (!written.ok) return { ok: false, step: written.op === 'delete' ? 'delete' : written.op, message: written.message, applied: written.tally }
 
-  const second = await planFor(ctx, entry)
+  const second = await planFor(ctx, entry, sources)
   if (!second.ok) return { ok: false, step: 'verify', message: second.message, applied: written.tally }
   if (nonDeleteOps(second.plan).length > 0) return { ok: false, step: 'verify', message: unfinishedMessage(second.plan), applied: written.tally }
 

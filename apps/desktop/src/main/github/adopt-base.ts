@@ -2,18 +2,19 @@
 import type { BranchHead } from '@/types/release'
 import type { GitHubRepoRef } from '@/types/github'
 import type { GitHubReadContext } from '@/main/github/context'
-import { headOf, isSafeRef, parse, prOf } from '@/main/github/allow'
+import { headOf, parse, prOf } from '@/main/github/allow'
+import { isSafeRef } from '@/utils/adoption'
 import { describeHttp } from '@/main/github/envelope'
 import { RAW_ACCEPT, restRequest } from '@/main/github/request'
 
-export const ADOPT_BRANCH = 'port/adopt'
+export const UPGRADE_BRANCH = 'port/upgrade'
 
 export type AdoptBaseRead =
   | { readonly ok: true; readonly head: BranchHead; readonly texts: Readonly<Record<string, string | null>>; readonly openPr: { readonly number: number; readonly url: string } | null }
   | { readonly ok: false; readonly message: string }
 
 /** A 404 on a file reads as `null`; any other failure fails the read, naming the path. */
-export async function readAdoptBase(ctx: GitHubReadContext, params: { readonly repo: GitHubRepoRef; readonly integration: string; readonly paths: readonly string[] }): Promise<AdoptBaseRead> {
+export async function readAdoptBase(ctx: GitHubReadContext, params: { readonly repo: GitHubRepoRef; readonly integration: string; readonly paths: readonly string[]; readonly branch: string }): Promise<AdoptBaseRead> {
   if (!isSafeRef(params.integration)) return { ok: false, message: `${params.integration} isn't a branch name port will read` }
   const slug = `${params.repo.owner}/${params.repo.name}`
 
@@ -31,7 +32,7 @@ export async function readAdoptBase(ctx: GitHubReadContext, params: { readonly r
     else return { ok: false, message: `${path}: ${describeHttp(file)}` }
   }
 
-  const headRef = encodeURIComponent(`${params.repo.owner}:${ADOPT_BRANCH}`)
+  const headRef = encodeURIComponent(`${params.repo.owner}:${params.branch}`)
   const prs = await ctx.githubHttp(restRequest(`repos/${slug}/pulls?head=${headRef}&state=open&per_page=1`))
   if (!prs.ok) return { ok: false, message: describeHttp(prs) }
   return { ok: true, head, texts, openPr: prOf(parse(prs.body)) }

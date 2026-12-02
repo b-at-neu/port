@@ -1,6 +1,6 @@
 // The adoption pull request: one commit with every built file onto the integration head at `port/adopt`, then a pull request. No `Closes`, labels or assignee.
 import type { GitHubWriteContext } from '@/main/github/context'
-import { ADOPT_BRANCH } from '@/main/github/adopt-base'
+import { ADOPT_BRANCH } from '@/utils/adoption'
 import { commitAndOpenPr } from '@/main/github/writes/config-pr'
 import type { AdoptCreated } from '@/types/adoption'
 import type { BranchHead } from '@/types/release'

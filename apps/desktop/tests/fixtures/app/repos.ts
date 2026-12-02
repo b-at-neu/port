@@ -9,6 +9,7 @@ import type { FixtureScenario } from '@/types/fixtures'
 export const WIDGETS_ID = 'fixture-acme-widgets' as RepoId
 export const LEGACY_SITE_ID = 'fixture-acme-legacy-site' as RepoId
 export const GADGETS_ID = 'fixture-acme-gadgets' as RepoId
+export const GIZMOS_ID = 'fixture-acme-gizmos' as RepoId
 
 const WIDGETS_VOCABULARY = resolveDisplayVocabulary({})
 
@@ -83,9 +84,18 @@ export const FIXTURE_REPOSITORIES: readonly RepositoryEntry[] = [
     config: GADGETS_CONFIG,
     diagnostics: [],
   },
+  {
+    id: GIZMOS_ID,
+    path: '/home/you/src/gizmos',
+    displayName: 'acme/gizmos',
+    problem: { kind: 'not-port-managed', ref: 'origin/dev', carriedBy: [] },
+    diagnostics: [],
+  },
 ]
 
-/** The not-ready `legacy-site` is a problem state, so only the scenarios that capture one carry it. */
+const PROBLEM_IDS: readonly RepoId[] = [LEGACY_SITE_ID, GIZMOS_ID]
+
+/** The not-ready `legacy-site` and `gizmos` are problem states, so only the scenarios that capture one carry them. */
 export function fixtureRepositoriesFor(scenario: FixtureScenario): readonly RepositoryEntry[] {
-  return scenario === 'attention' || scenario === 'failing' ? FIXTURE_REPOSITORIES : FIXTURE_REPOSITORIES.filter((repository) => repository.id !== LEGACY_SITE_ID)
+  return scenario === 'attention' || scenario === 'failing' ? FIXTURE_REPOSITORIES : FIXTURE_REPOSITORIES.filter((repository) => !PROBLEM_IDS.includes(repository.id))
 }

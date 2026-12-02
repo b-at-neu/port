@@ -52,6 +52,8 @@ export interface VariantTarget {
   readonly name: string
   readonly scenario: NonDefaultScenario
   readonly target: Target
+  /** A click or type applied on top of the target, for a state reached from the screen itself. */
+  readonly variant?: CaptureVariant
 }
 
 type NonDefaultScenario = Exclude<FixtureScenario, 'populated'>
@@ -105,6 +107,13 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'board-attention', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: 'text=Normalize currency rounding' } },
   { name: 'board-linear-setup', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: "text=isn't set up for port" } },
   { name: 'settings-repo-problem', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-legacy-site', container: '#app', ready: '[role="alert"]' } },
+  { name: 'settings-repo-adopt', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-gizmos', container: '#app', ready: '[data-slot="adopt-page"] [data-slot="settings-card"]' } },
+  {
+    name: 'settings-repo-adopt-confirm',
+    scenario: 'attention',
+    target: { hash: '#/settings/repositories/fixture-acme-gizmos', container: '#app', ready: '[data-slot="adopt-page"] [data-slot="settings-card"]' },
+    variant: { name: 'confirm', click: 'button:has-text("Adopt…")', ready: '[data-slot="alert-dialog-content"]' },
+  },
   { name: 'settings-repo-tickets-no-key', scenario: 'failing', target: { hash: '#/settings/repositories/fixture-acme-widgets?tab=tickets', container: '#app', ready: 'text=Linear API key' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
   { name: 'session-usage-reached', scenario: 'attention', target: { hash: '#/session?key=fixture-session-streaming', container: '#app', ready: '[data-slot="usage-meter"][data-status="rejected"]' } },

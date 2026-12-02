@@ -242,6 +242,20 @@ export interface LabelMigrationAuditEntry {
   readonly failure: string | null
 }
 
+/** One upgrade attempt that reached the write phase; `call` is the last argv that ran. */
+export interface UpgradeAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'repo-upgrade'
+  readonly from: string
+  readonly to: string
+  readonly number: number | null
+  readonly call: readonly string[] | null
+  readonly result: 'applied' | 'failed'
+  readonly failure: string | null
+}
+
 export interface RerunContext {
   readonly repo: string
   readonly repoId: RepoId
@@ -257,11 +271,11 @@ export interface AllowWriteContext {
 
 export type ConfigPrResult = { readonly ok: true; readonly number: number; readonly url: string } | { readonly ok: false; readonly step: 'commit' | 'pr'; readonly message: string }
 
-export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | AdoptAuditEntry | LabelMigrationAuditEntry
+export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | AdoptAuditEntry | LabelMigrationAuditEntry | UpgradeAuditEntry
 
 const RELEASE_ACTIONS: readonly string[] = ['release-bump', 'release-pr', 'release-publish', 'release-hook']
 
-// The worktree, release, allow, linear-connect, adopt, re-run and retarget actions are the only `action` values `LabelAuditEntry` never takes.
+// The worktree, release, allow, linear-connect, adopt, upgrade, re-run and retarget actions are the only `action` values `LabelAuditEntry` never takes.
 export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
   return (
     entry.action !== 'worktree-reclaim' &&
@@ -269,6 +283,7 @@ export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
     entry.action !== 'allow-propose' &&
     entry.action !== 'linear-connect' &&
     entry.action !== 'repo-adopt' &&
+    entry.action !== 'repo-upgrade' &&
     entry.action !== 'label-migrate' &&
     entry.action !== 'observe-rerun-checks' &&
     entry.action !== 'observe-stack-retarget' &&
@@ -287,6 +302,10 @@ export function isLabelMigrationAuditEntry(entry: AuditEntry): entry is LabelMig
 
 export function isAdoptAuditEntry(entry: AuditEntry): entry is AdoptAuditEntry {
   return entry.action === 'repo-adopt'
+}
+
+export function isUpgradeAuditEntry(entry: AuditEntry): entry is UpgradeAuditEntry {
+  return entry.action === 'repo-upgrade'
 }
 
 export function isRetargetAuditEntry(entry: AuditEntry): entry is RetargetAuditEntry {
