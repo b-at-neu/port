@@ -91,6 +91,7 @@ export function fixturePermissionSnapshots(now: Date): readonly HostedSessionSna
       stage: null,
       lastResult: null,
       operatorJoinedAt: null,
+      queuedSends: [],
     },
   ]
 }
@@ -146,6 +147,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
     stage: { agent: 'impl', number: 38, kind: 'issue' },
     lastResult: null,
     operatorJoinedAt: t(1),
+    queuedSends: [],
   }
 
   return [
@@ -174,6 +176,10 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       stage: null,
       lastResult: null,
       operatorJoinedAt: null,
+      queuedSends: [
+        { id: 'fixture-queued-1', text: 'Also add a skeleton for the empty state', attachmentNames: [], queuedAt: t(1) },
+        { id: 'fixture-queued-2', text: 'Compare against the current table layout', attachmentNames: ['table-layout.png'], queuedAt: t(0) },
+      ],
     },
     {
       sessionKey: ENDED_KEY,
@@ -197,6 +203,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       stage: null,
       lastResult: null,
       operatorJoinedAt: null,
+      queuedSends: [],
     },
     {
       sessionKey: STARTING_KEY,
@@ -220,6 +227,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       stage: null,
       lastResult: null,
       operatorJoinedAt: null,
+      queuedSends: [],
     },
     {
       sessionKey: QUESTION_KEY,
@@ -272,6 +280,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       stage: null,
       lastResult: null,
       operatorJoinedAt: null,
+      queuedSends: [],
     },
     {
       sessionKey: PLAN_KEY,
@@ -314,6 +323,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       stage: null,
       lastResult: null,
       operatorJoinedAt: null,
+      queuedSends: [],
     },
     stageImpl38,
     ...(attention
@@ -368,6 +378,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       stage: null,
       lastResult: null,
       operatorJoinedAt: null,
+      queuedSends: [],
     },
   ]
 }

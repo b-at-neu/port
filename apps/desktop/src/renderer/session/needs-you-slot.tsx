@@ -1,0 +1,61 @@
+// The one place above the composer where the session's oldest pending prompt is answered.
+import { useState } from 'react'
+import { useActionMutation } from '@/renderer/actions/use-action-mutation'
+import type { PlanDecision } from '@/utils/hosting/controls'
+import type { HostedSessionSnapshot } from '@/types/hosting'
+import { QuestionCard } from '@/renderer/session/question-card'
+import { PlanCard } from '@/renderer/session/plan-card'
+import { PermissionCard } from '@/renderer/session/permission/card'
+import { permissionsFor } from '@/renderer/session/permission/queue'
+import { needsYouOf } from '@/renderer/session/model'
+import { QUESTION_SKIPPED_MESSAGE } from '@/renderer/session/copy'
+
+export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSnapshot }) {
+  const key = snapshot.sessionKey
+  const questionAnswer = useActionMutation('session.questionAnswer')
+  const planAnswer = useActionMutation('session.planAnswer')
+  const permissionAnswer = useActionMutation('session.permissionAnswer')
+  const [questionError, setQuestionError] = useState<string | null>(null)
+  const [planError, setPlanError] = useState<string | null>(null)
+  const needsYou = needsYouOf(snapshot)
+
+  if (needsYou === null) return null
+  const { permission } = needsYou
+
+  if (needsYou.kind === 'permission') {
+    const item = permissionsFor(snapshot).find((candidate) => candidate.permission.permissionId === permission.permissionId)
+    return item === undefined ? null : <PermissionCard key={permission.permissionId} item={item} total={snapshot.pendingPermissions.length} />
+  }
+
+  const { interaction } = needsYou
+
+  async function handleQuestionSend(answers: Record<string, string>): Promise<void> {
+    setQuestionError(null)
+    const result = await questionAnswer.perform({ sessionKey: key, permissionId: permission.permissionId, answers })
+    if (result !== 'unreachable' && !result.ok) setQuestionError(result.kind)
+  }
+
+  async function handleQuestionSkip(): Promise<void> {
+    await permissionAnswer.perform({ sessionKey: key, permissionId: permission.permissionId, decision: 'deny', message: QUESTION_SKIPPED_MESSAGE })
+  }
+
+  async function answerPlan(decision: PlanDecision): Promise<void> {
+    setPlanError(null)
+    const result = await planAnswer.perform({ sessionKey: key, permissionId: permission.permissionId, decision })
+    if (result !== 'unreachable' && !result.ok) setPlanError(result.kind)
+  }
+
+  if (interaction.kind === 'question') {
+    return <QuestionCard key={permission.permissionId} questions={interaction.questions} sending={questionAnswer.pending} error={questionError} onSend={(answers) => void handleQuestionSend(answers)} onSkip={() => void handleQuestionSkip()} />
+  }
+  return (
+    <PlanCard
+      key={permission.permissionId}
+      plan={interaction.plan}
+      sending={planAnswer.pending}
+      error={planError}
+      onApprove={(mode) => void answerPlan({ kind: 'approve', mode })}
+      onKeepPlanning={(feedback) => void answerPlan({ kind: 'keep-planning', feedback })}
+    />
+  )
+}

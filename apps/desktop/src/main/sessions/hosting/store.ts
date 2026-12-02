@@ -7,6 +7,7 @@ import type { SessionReader } from '@/types/sessions'
 import type { RepoId } from '@/utils/repos'
 import type { PlanAnswerResult, PlanDecision, QuestionAnswerResult, SessionControls, SetControlsResult } from '@/utils/hosting/controls'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
+import type { SessionQueueResult } from '@/types/send-queue'
 import type {
   HostedStore,
   HostingPersistence,
@@ -212,6 +213,18 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     return handle.stopTask(taskId)
   }
 
+  function cancelQueued(sessionKey: SessionKey, id: string): SessionQueueResult {
+    const handle = handles.get(sessionKey)
+    if (!handle) return { ok: false, kind: 'unknown-session' }
+    return handle.cancelQueued(id)
+  }
+
+  function editQueued(sessionKey: SessionKey, id: string, text: string): SessionQueueResult {
+    const handle = handles.get(sessionKey)
+    if (!handle) return { ok: false, kind: 'unknown-session' }
+    return handle.editQueued(id, text)
+  }
+
   async function closeAll(): Promise<void> {
     // Freezing first keeps the 'closing' phase quitting causes from erasing the persisted set.
     options.persistence.freeze()
@@ -318,5 +331,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     marks: settings.marks,
     setMark: settings.setMark,
     stopTask,
+    cancelQueued,
+    editQueued,
   }
 }

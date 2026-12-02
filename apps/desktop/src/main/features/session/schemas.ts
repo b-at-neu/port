@@ -54,6 +54,10 @@ export const attachments = z
 
 export const sendInput = z.object({ sessionKey, text: z.string(), attachments: attachments.optional() }).refine((value) => value.text !== '' || (value.attachments?.length ?? 0) > 0, { message: 'a message needs text or an attachment' })
 
+export const queueCancelInput = z.object({ sessionKey, queueId: nonEmpty })
+
+export const queueEditInput = z.object({ sessionKey, queueId: nonEmpty, text: z.string().trim().min(1) })
+
 export const renameTitle = z.string().trim().min(1).max(SESSION_TITLE_MAX)
 
 export const planDecision = z.discriminatedUnion('kind', [

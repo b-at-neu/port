@@ -160,6 +160,8 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.pinSet': (request) => ({ ok: true, marks: { ...FIXTURE_MARKS, pinned: request.pinned ? [...FIXTURE_MARKS.pinned, request.sessionId] : FIXTURE_MARKS.pinned.filter((id) => id !== request.sessionId) } }),
     'session.archiveSet': (request) => ({ ok: true, marks: { ...FIXTURE_MARKS, archived: request.archived ? [...FIXTURE_MARKS.archived, request.sessionId] : FIXTURE_MARKS.archived.filter((id) => id !== request.sessionId) } }),
     'session.taskStop': () => ({ ok: true }),
+    'session.queueCancel': () => ({ ok: true }),
+    'session.queueEdit': () => ({ ok: true }),
 
     'stage.allow': () => ({ kind: 'unknown-denial' }),
     'stage.dismissDenial': () => undefined,

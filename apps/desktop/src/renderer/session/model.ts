@@ -61,6 +61,15 @@ export function oldestInteraction(pendingPermissions: readonly PendingPermission
   return oldest
 }
 
+export type NeedsYou = { readonly kind: 'permission'; readonly permission: PendingPermission } | { readonly kind: 'interaction'; readonly permission: PendingPermission; readonly interaction: PendingInteraction }
+
+/** The one pending item the needs-you slot shows: the oldest by `requestedAt`, then `permissionId`, whatever its kind. */
+export function needsYouOf(snapshot: Pick<HostedSessionSnapshot, 'pendingPermissions'>): NeedsYou | null {
+  const [first] = [...snapshot.pendingPermissions].sort((a, b) => a.requestedAt.localeCompare(b.requestedAt) || a.permissionId.localeCompare(b.permissionId))
+  if (first === undefined) return null
+  return first.interaction === null ? { kind: 'permission', permission: first } : { kind: 'interaction', permission: first, interaction: first.interaction }
+}
+
 /** What a session is waiting on, from its oldest pending question or plan, else a bare permission prompt; `null` when it waits on nothing. */
 export function waitingLabelOf(session: Pick<HostedSessionSnapshot, 'pendingPermissions'>): string | null {
   const oldest = oldestInteraction(session.pendingPermissions)

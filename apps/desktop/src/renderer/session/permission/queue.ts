@@ -4,7 +4,7 @@
 // entries wholesale (an `ended` snapshot, or one with no pending requests,
 // clears them), so a request withdrawn by an interrupt, a session end, or
 // an SDK-side cancel disappears on the very next `session:status` push.
-import type { HostedSessionSnapshot } from '@/types/hosting'
+import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { PermissionQueue, QueuedPermission } from '@/types/permission'
 
 export const EMPTY_QUEUE: PermissionQueue = new Map()
@@ -63,6 +63,16 @@ export function interactionCount(queue: PermissionQueue): number {
     }
   }
   return count
+}
+
+/** Everything except the given session's prompts — that session's page answers its own on screen. */
+export function excludingSession(items: readonly QueuedPermission[], sessionKey: SessionKey | null): readonly QueuedPermission[] {
+  return sessionKey === null ? items : items.filter((item) => item.sessionKey !== sessionKey)
+}
+
+/** A session's pending prompts that are plain permissions, oldest first. */
+export function permissionsFor(snapshot: HostedSessionSnapshot): readonly QueuedPermission[] {
+  return ordered(applySnapshot(EMPTY_QUEUE, snapshot))
 }
 
 export function pendingPermissionsOf(sessions: readonly HostedSessionSnapshot[]): { readonly items: readonly QueuedPermission[]; readonly waiting: number } {
