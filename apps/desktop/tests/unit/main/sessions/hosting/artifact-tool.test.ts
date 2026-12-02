@@ -20,7 +20,8 @@ describe('artifactArgv', () => {
     [{ kind: 'screenshots', file: 's.json', out: 's.md' }, 'issue'],
     [{ kind: 'screenshots', file: 's.json', issue: '9' }, 'out'],
   ])('rejects %j naming %s', (input, field) => {
-    expect(artifactArgv(SCRIPT, input)).toMatchObject({ ok: false, message: expect.stringContaining(field) })
+    const result = artifactArgv(SCRIPT, input)
+    expect(result.ok === false && result.message).toContain(field)
   })
 })
 

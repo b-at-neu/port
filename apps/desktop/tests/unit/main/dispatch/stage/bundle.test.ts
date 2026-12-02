@@ -8,7 +8,7 @@ describe('loadStageAgentDefinition', () => {
   it("lists the check_artifact tool in the real review agent's tools", async () => {
     const root = join(import.meta.dirname, '../../../../../stage-prompts')
     const loaded = await loadStageAgentDefinition({ fs: { readText: readTextFile } } as never, { root, agent: 'review', prompt: 'p' })
-    expect(loaded).toMatchObject({ ok: true, definition: { tools: expect.arrayContaining([CHECK_ARTIFACT_TOOL]) } })
+    expect(loaded.ok && loaded.definition.tools).toContain(CHECK_ARTIFACT_TOOL)
   })
 })
 
