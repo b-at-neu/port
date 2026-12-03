@@ -68,6 +68,15 @@ describe('sidebar stage session rows', () => {
   })
 })
 
+describe('held repository row', () => {
+  it('carries the cause and counts nothing for needs you', () => {
+    const entry = readyEntry({ id: REPO, compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '1.6' } })
+    const needsYou = [{ repoId: REPO, number: NUMBER, ticket: null } as unknown as NeedsYouItem]
+    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), needsYou, []).repos[0]
+    expect(row).toMatchObject({ held: 'upgrade-required', needsYouCount: 0 })
+  })
+})
+
 describe('sidebar item rows', () => {
   const waitingOnYou = ticketAt('plan', { kind: 'waiting-on-you', gate: 'plan-approval', detail: '' }, { ticket: NUMBER })
   const running = ticketAt('implement', { kind: 'running', runId: null }, { ticket: NUMBER })

@@ -13,6 +13,7 @@ export type OwnershipWriteFailureKind = 'io'
 import type { PipelineItemKind } from '@/types/github'
 import type { ItemActionResult } from '@/types/actions'
 import type { RepoId } from '@/utils/repos'
+import type { HoldCause } from '@/utils/repo-hold'
 import type { StageAgent, TickObservationKind } from '@/types/tick'
 import type { WriteOutcome } from '@/types/writes'
 import type { StageOutcome } from '@/types/stage-session'
@@ -120,6 +121,8 @@ export type DispatcherState =
   | { readonly kind: 'linear-setup-failed'; readonly team: string; readonly problems: readonly string[] }
   /** The setup check couldn't complete. Nothing dispatches while this holds. */
   | { readonly kind: 'linear-setup-unavailable'; readonly team: string; readonly message: string }
+  /** The repository's config version holds dispatch. Sessions already running finish; nothing new launches. */
+  | { readonly kind: 'held'; readonly cause: HoldCause }
 
 /** One candidate the budget gate acted on this pass, rendered as its own line, never folded into `DispatcherState` since several notes can coexist with one state. */
 export type BudgetNote =

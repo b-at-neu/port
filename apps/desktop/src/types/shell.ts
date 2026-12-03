@@ -1,6 +1,7 @@
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { RepoId } from '@/utils/repos'
 import type { DispatchOwner } from '@/types/dispatch'
+import type { HoldCause } from '@/utils/repo-hold'
 import type { PhaseTone, PillStatus } from '@/types/components'
 
 export interface KeyboardDeps {
@@ -42,6 +43,8 @@ export interface ReadyPipelineRow {
   readonly pill: { readonly status: PillStatus; readonly label: string }
   /** This repository's own cockpit ownership — `'none'` before the first read. */
   readonly owner: DispatchOwner
+  /** Why dispatch is held for this repository's config version, or `null`. */
+  readonly held: HoldCause | null
   readonly unreadableMessage: string | null
   readonly inFlight: number
   /** How many Needs you items belong to this repository — the same count its filtered screen lists. */

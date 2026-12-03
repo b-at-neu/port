@@ -10,6 +10,7 @@ export const WIDGETS_ID = 'fixture-acme-widgets' as RepoId
 export const LEGACY_SITE_ID = 'fixture-acme-legacy-site' as RepoId
 export const GADGETS_ID = 'fixture-acme-gadgets' as RepoId
 export const GIZMOS_ID = 'fixture-acme-gizmos' as RepoId
+export const SPROCKETS_ID = 'fixture-acme-sprockets' as RepoId
 
 const WIDGETS_VOCABULARY = resolveDisplayVocabulary({})
 
@@ -57,7 +58,9 @@ const GADGETS_CONFIG: ResolvedRepoConfig = {
   overrides: [{ path: 'labels.needsYou', value: 'attention', reason: 'CLAUDE.md port-overrides', portDefault: defaultNameOf('needsYou'), source: 'CLAUDE.md' }],
 }
 
-export const FIXTURE_REPOSITORIES: readonly RepositoryEntry[] = [
+const SPROCKETS_CONFIG: ResolvedRepoConfig = { ...WIDGETS_CONFIG, repo: 'acme/sprockets', name: 'sprockets' }
+
+export const FIXTURE_REPOSITORIES:readonly RepositoryEntry[] = [
   {
     id: WIDGETS_ID,
     path: '/home/you/src/widgets',
@@ -65,6 +68,7 @@ export const FIXTURE_REPOSITORIES: readonly RepositoryEntry[] = [
     status: 'ready',
     config: WIDGETS_CONFIG,
     diagnostics: [],
+    compatibility: { state: 'ready', repoVersion: '1.6', appVersion: '1.6' },
   },
   {
     id: LEGACY_SITE_ID,
@@ -83,6 +87,7 @@ export const FIXTURE_REPOSITORIES: readonly RepositoryEntry[] = [
     status: 'ready',
     config: GADGETS_CONFIG,
     diagnostics: [],
+    compatibility: { state: 'upgrade-available', repoVersion: '1.4', appVersion: '1.6' },
   },
   {
     id: GIZMOS_ID,
@@ -91,11 +96,20 @@ export const FIXTURE_REPOSITORIES: readonly RepositoryEntry[] = [
     problem: { kind: 'not-port-managed', ref: 'origin/dev', carriedBy: [] },
     diagnostics: [],
   },
+  {
+    id: SPROCKETS_ID,
+    path: '/home/you/src/sprockets',
+    displayName: 'acme/sprockets',
+    status: 'ready',
+    config: SPROCKETS_CONFIG,
+    diagnostics: [],
+    compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '1.6' },
+  },
 ]
 
-const PROBLEM_IDS: readonly RepoId[] = [LEGACY_SITE_ID, GIZMOS_ID]
+const PROBLEM_IDS: readonly RepoId[] = [LEGACY_SITE_ID, GIZMOS_ID, SPROCKETS_ID]
 
-/** The not-ready `legacy-site` and `gizmos` are problem states, so only the scenarios that capture one carry them. */
+/** The not-ready `legacy-site` and `gizmos`, and the held `sprockets`, are problem states, so only the scenarios that capture one carry them. */
 export function fixtureRepositoriesFor(scenario: FixtureScenario): readonly RepositoryEntry[] {
   return scenario === 'attention' || scenario === 'failing' ? FIXTURE_REPOSITORIES : FIXTURE_REPOSITORIES.filter((repository) => !PROBLEM_IDS.includes(repository.id))
 }

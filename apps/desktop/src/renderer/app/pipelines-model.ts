@@ -1,5 +1,6 @@
 // Pure projection onto the sidebar — one group per registered repository, plus the sessions that
 // belong to none.
+import { holdOf } from '@/utils/repo-hold'
 import { isReadyRepo } from '@/utils/repos'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { isRunningSession, openHandbackOf } from '@/utils/stage/live'
@@ -145,15 +146,17 @@ function repoRows(
     const itemRows = sessionsFor(entry.id, index, numbers)
     const stageNumbers = new Set(stageSessions.flatMap((s) => (s.stage !== null ? [ticketNumberOf(s.stage, index)] : [])))
 
+    const held = holdOf(entry)
     return {
       ready: true,
       repoId: entry.id,
       name: entry.config.repo,
       pill: pillFor(snapshot, entry.id, owner, sessions),
       owner,
+      held,
       unreadableMessage: dispatchStatus?.unreadableMessage ?? null,
       inFlight: tick?.claims.length ?? 0,
-      needsYouCount: repoNeedsYou(needsYou, entry.id),
+      needsYouCount: held === null ? repoNeedsYou(needsYou, entry.id) : 0,
       sessions: [...itemRows.filter((row) => !stageNumbers.has(row.number)), ...stageRows],
       userSessions: ownSessions,
     }

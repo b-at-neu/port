@@ -19,7 +19,7 @@ import type { StageOutcome } from '@/types/stage-session'
 import type { ReconciledItem } from '@/types/state'
 import type { TickReport } from '@/types/tick'
 import type { Ticket } from '@/utils/pipeline/ticket'
-import type { RepoId } from '@/utils/repos'
+import type { RepoCompatibility, RepoId } from '@/utils/repos'
 import { boardSnapshot, reconciledItem, repositoryState } from './board-snapshot'
 import { createTestContext, freshMemos } from './context'
 import { createFakeFs } from './fake-platform'
@@ -43,6 +43,8 @@ export interface ScenarioOptions {
   /** `linear` makes the repository a Linear one, keyed `ENG`. */
   readonly tracker?: TrackerVendor
   readonly linearSetup?: LinearSetupGate
+  /** The repository's config-version state; absent means up to date. */
+  readonly compatibility?: RepoCompatibility
 }
 
 /** The disk an earlier app run left behind: these tickets seeded in the pipeline state file. */
@@ -70,7 +72,8 @@ export async function scenarioRig(options: ScenarioOptions = {}) {
   let board = boardSnapshot()
   const watcher = { republish: vi.fn(), refresh: vi.fn(() => Promise.resolve({} as BoardSnapshot)), snapshot: () => board }
   const live: { -readonly [K in keyof AppContext['live']]?: AppContext['live'][K] } = { memos: freshMemos(), watcher: watcher as unknown as AppContext['live']['watcher'] }
-  const entry = options.tracker === 'linear' ? readyEntry({}, { tracker: 'linear', ticketPrefix: 'ENG' }) : readyEntry()
+  const versioned = options.compatibility === undefined ? {} : { compatibility: options.compatibility }
+  const entry = options.tracker === 'linear' ? readyEntry(versioned, { tracker: 'linear', ticketPrefix: 'ENG' }) : readyEntry(versioned)
   const ctx = createTestContext({ platform: { ...github.platform, fs, paths: { userData: SCRATCH, temp: SCRATCH, logs: SCRATCH } }, repositories: [entry], live, linearSetup: options.linearSetup })
   await ctx.ready
   const ownershipFile = pathOps.join(entry.path, '.agents', 'cockpit.json')

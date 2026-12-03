@@ -13,8 +13,9 @@ import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { useIpcQuery } from '@/renderer/data/query'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
-import { problemLabel, REPO_INVOKE_ERROR } from '@/renderer/pages/repositories/copy'
-import { addResultToast, registryFailureCopy, repoName } from '@/renderer/pages/repositories/model'
+import { REPO_INVOKE_ERROR } from '@/renderer/pages/repositories/copy'
+import { addResultToast, registryFailureCopy, repoName, versionPillOf } from '@/renderer/pages/repositories/model'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { useListSelection } from '@/renderer/app/list-selection'
 import { WIDE_CARD } from '@/renderer/lib/layout'
 
@@ -27,13 +28,20 @@ function RepoRow({
   readonly rowProps: ReturnType<ReturnType<typeof useListSelection>['rowProps']>
   readonly onOpen: () => void
 }) {
-  const ready = 'config' in entry
+  const pill = versionPillOf(entry)
   return (
     <div data-slot="repo-row" role="button" {...rowProps} onClick={onOpen} onKeyDown={(event) => event.key === 'Enter' && onOpen()} className={`flex h-9 cursor-pointer items-center gap-3 px-2 text-body ${rowProps.className}`}>
       <span className="min-w-0 flex-1 truncate text-foreground">{repoName(entry)}</span>
       <span className="truncate font-mono text-meta text-muted-foreground">{entry.path}</span>
       {entry.diagnostics.length > 0 ? <StatusPill status="attention" label={`${entry.diagnostics.length} warnings`} /> : null}
-      <StatusPill status={ready ? 'success' : 'danger'} label={ready ? 'Ready' : problemLabel(entry.problem)} />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span data-slot="version-pill" tabIndex={0} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <StatusPill status={pill.status} label={pill.label} />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{pill.help}</TooltipContent>
+      </Tooltip>
     </div>
   )
 }

@@ -32,6 +32,7 @@ export function readyEntry(overrides: Partial<ReadyEntry> = {}, config: Partial<
     status: 'ready',
     config: repoConfig(config),
     diagnostics: [],
+    compatibility: { state: 'ready', repoVersion: '1.6', appVersion: '1.6' },
     ...overrides,
   }
 }

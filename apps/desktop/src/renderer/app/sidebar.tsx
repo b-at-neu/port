@@ -5,7 +5,7 @@ import { History, PanelLeftClose, PanelLeftOpen, Plus, Settings } from 'lucide-r
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { ScrollArea } from '@/renderer/components/ui/scroll-area'
 import { Separator } from '@/renderer/components/ui/separator'
-import { useNeedsYouItems } from '@/renderer/pages/needs-you/use-items'
+import { useBadgeNeedsYouItems } from '@/renderer/pages/needs-you/use-items'
 import { repoNeedsYou } from '@/renderer/pipeline/needs-you'
 import { IconButton } from '@/renderer/components/icon-button'
 import { PhaseDot } from '@/renderer/components/phase-dot'
@@ -25,7 +25,7 @@ const RAIL_LINK_CLASS = 'relative flex size-8 items-center justify-center rounde
 function Rail({ onExpand }: { readonly onExpand: () => void }) {
   const railRepo = useCurrentRepo()
   const location = useLocation()
-  const needsYou = useNeedsYouItems()
+  const needsYou = useBadgeNeedsYouItems()
   const searchRepo = (location.search as { readonly repo?: RepoId | null }).repo
   const active = activeRepoScreen(location.pathname, searchRepo)
   const needsYouCount = railRepo === null ? 0 : repoNeedsYou(needsYou, railRepo.repoId)
