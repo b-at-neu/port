@@ -9,7 +9,7 @@ import { createRequire } from 'node:module'
 import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { displayPlan } from './display.mjs'
+import { displayPlan, xvfbEnv } from './display.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const appRoot = join(here, '..')
@@ -26,9 +26,9 @@ function commandExists(command) {
   return result.error === undefined
 }
 
-function run(command, args) {
+function run(command, args, env) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { cwd: appRoot, stdio: 'inherit', shell: false })
+    const child = spawn(command, args, { cwd: appRoot, stdio: 'inherit', shell: false, env })
     child.on('exit', (code) => resolve(code ?? 1))
     child.on('error', (error) => {
       console.error(`[screenshots] failed to run ${command}:`, error)
@@ -46,7 +46,7 @@ async function main() {
 
   let code
   if (plan.kind === 'xvfb') {
-    code = await run('xvfb-run', ['-a', '--server-args=-screen 0 1920x1080x24', process.execPath, playwrightCli, 'test', ...forwardedArgs])
+    code = await run('xvfb-run', ['-a', '--server-args=-screen 0 1920x1080x24', process.execPath, playwrightCli, 'test', ...forwardedArgs], xvfbEnv(process.env))
   } else if (plan.kind === 'refuse') {
     for (const line of plan.lines) console.error(line)
     process.exit(1)

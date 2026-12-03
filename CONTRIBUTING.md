@@ -158,7 +158,7 @@ The `useEffect`/`useLayoutEffect` ban in `src/renderer/**/*.{ts,tsx}` is total, 
 
 What a screenshot run does to your desktop depends on the OS (`apps/desktop/scripts/screenshots.mjs` decides, through `display.mjs`). A fixture launch shows its window without taking focus on every platform:
 
-- **Linux with Xvfb:** the runner wraps Playwright in `xvfb-run`, so nothing appears. Xvfb is recommended.
+- **Linux with Xvfb:** the runner wraps Playwright in `xvfb-run`, so nothing appears. The runner removes `WAYLAND_DISPLAY` and sets `XDG_SESSION_TYPE=x11` for the wrapped run, because Electron would otherwise open on the real Wayland compositor instead of Xvfb. Xvfb is recommended.
 - **Linux without Xvfb:** a background window appears with no focus and stays until the run finishes, and the runner prints how to install Xvfb. With no `DISPLAY`/`WAYLAND_DISPLAY` either, the command refuses with the exact `apt install` line rather than hanging.
 - **macOS:** a background window appears with no focus, no app activation, and no Dock icon.
 - **Windows:** a background window appears with no focus; its taskbar button still appears.
