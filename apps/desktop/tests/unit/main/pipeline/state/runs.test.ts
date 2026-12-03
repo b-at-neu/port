@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyRunChange, denialsOf, dispatchRecordOf, interruptedOf, isOpen, outcomeOf, recoverRuns, unmatchedClaimOf } from '@/main/pipeline/runs'
+import { applyRunChange, denialsOf, dispatchRecordOf, interruptedOf, interruptedRuns, isOpen, outcomeOf, recoverRuns, unmatchedClaimOf } from '@/main/pipeline/runs'
 import { applyEvent } from '@/main/pipeline/transitions'
 import type { RunChange } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
@@ -141,6 +141,12 @@ describe('the projections', () => {
     ['an interruption with no outcome', runOf({ endedAt: LATER, interruption: { reason: 'crash', detail: null, at: LATER, resetsAt: null } }), { state: 'ended', outcome: { kind: 'interrupted' } }],
   ])('dispatchRecordOf reads %s', (_name, run, expected) => {
     expect(dispatchRecordOf(run)).toMatchObject({ runId: run.id, at: run.startedAt, ...expected })
+  })
+
+  it('interruptedRuns leaves out a superseded run and keeps an errored one', () => {
+    const superseded = runOf({ id: 'run-1', interruption: { reason: 'superseded-by-merge', detail: null, at: LATER, resetsAt: null } })
+    const errored = runOf({ id: 'run-2', interruption: { reason: 'error', detail: null, at: LATER, resetsAt: null } })
+    expect(interruptedRuns([ticketOf({ runs: [superseded, errored] })]).map((run) => run.id)).toEqual(['run-2'])
   })
 
   it('outcomeOf is null while the run is undecided', () => {

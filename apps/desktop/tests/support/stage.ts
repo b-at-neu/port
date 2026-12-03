@@ -1,6 +1,6 @@
 import type { StageLauncher, StageLaunchRequest } from '@/types/dispatch'
 import type { HostedSessionSnapshot, HostedStore, SessionKey } from '@/types/hosting'
-import type { RunStore } from '@/types/stage'
+import type { RunStore, StageLauncherHandle } from '@/types/stage'
 import type { StageOutcome } from '@/types/stage-session'
 import type { RepoId } from '@/utils/repos'
 import { sessionSnapshot } from './session-snapshot'
@@ -25,7 +25,7 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
     },
   } as unknown as HostedStore
 
-  const launcher: StageLauncher = {
+  const launcher: StageLauncher & Pick<StageLauncherHandle, 'supersede'> = {
     launch: async (request) => {
       launches.push(request)
       const sessionKey = `hosted-${String(launches.length)}` as SessionKey
@@ -54,6 +54,7 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
       })
       return { ok: true, sessionKey }
     },
+    supersede: (repo, runId) => runs.interrupt(repo, runId, { reason: 'superseded-by-merge', detail: null, resetsAt: null, costUsd: null, outcome: null }),
   }
 
   return {

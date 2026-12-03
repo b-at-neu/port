@@ -14,6 +14,11 @@ export function isOpen(run: Run): boolean {
   return run.worktree !== null && run.interruption === null && (run.outcome === null || run.outcome === 'questions' || run.outcome === 'blocked')
 }
 
+/** A run closed because its ticket merged under it: finished, never waiting on anyone. */
+export function isSuperseded(run: Run): boolean {
+  return run.interruption?.reason === 'superseded-by-merge'
+}
+
 function outcomeFields(run: Run, outcome: StageOutcome): Run {
   return { ...run, outcome: outcome.kind, handback: outcome.handback, costUsd: outcome.costUsd ?? run.costUsd, failure: outcome.detail }
 }
@@ -64,7 +69,7 @@ export function capped(runs: Run[]): Run[] {
   let excess = runs.length - RUN_CAP
   if (excess <= 0) return runs
   return runs.filter((run) => {
-    if (excess > 0 && run.interruption === null && !isOpen(run)) {
+    if (excess > 0 && (run.interruption === null || isSuperseded(run)) && !isOpen(run)) {
       excess -= 1
       return false
     }
@@ -124,7 +129,7 @@ export function interruptedOf(ticket: Ticket, run: Run): InterruptedStage | null
 }
 
 export function interruptedRuns(tickets: readonly Ticket[]): readonly InterruptedStage[] {
-  return tickets.flatMap((ticket) => ticket.runs.filter((run) => run.interruption !== null).flatMap((run) => interruptedOf(ticket, run) ?? []))
+  return tickets.flatMap((ticket) => ticket.runs.filter((run) => run.interruption !== null && !isSuperseded(run)).flatMap((run) => interruptedOf(ticket, run) ?? []))
 }
 
 export function openRuns(tickets: readonly Ticket[]): readonly InterruptedStage[] {

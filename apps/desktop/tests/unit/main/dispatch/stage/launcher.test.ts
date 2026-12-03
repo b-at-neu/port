@@ -35,6 +35,7 @@ async function resumedLauncher() {
   const interrupt = vi.fn(() => Promise.resolve())
   const close = vi.fn(() => Promise.resolve({ ok: true as const }))
   const recordOutcome = vi.fn()
+  const dismiss = vi.fn(() => Promise.resolve({ ok: true as const }))
   const ctx = {
     fs: { readText: (file: string) => Promise.resolve(file.endsWith('impl-agent.md') ? { ok: true as const, value: AGENT_FILE } : { ok: false as const, kind: 'not-found' as const, message: 'missing' }) },
     paths: { userData: '/user' },
@@ -46,7 +47,7 @@ async function resumedLauncher() {
         send: () => ({ ok: true as const }),
         close,
         list: () => [],
-        dismiss: () => Promise.resolve({ ok: true as const }),
+        dismiss,
       },
       dispatcher: { recordOutcome, recordResumedTurn: vi.fn() },
     },
@@ -54,7 +55,7 @@ async function resumedLauncher() {
   const launcher = createStageLauncher(ctx, '/bundle', '/bundle/artifacts.mjs')
   const started = await launcher.resume({ entry: ENTRY, root: { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#' }, prompt: 'continue' })
   expect(started.ok).toBe(true)
-  return { launcher, interrupt, close, recordOutcome }
+  return { launcher, interrupt, close, recordOutcome, dismiss }
 }
 
 function closedAfter(lastResult: HostedSessionSnapshot['lastResult']): HostedSessionSnapshot {
@@ -74,5 +75,20 @@ describe('stage launcher — an operator close', () => {
     const outcome = recordOutcome.mock.calls[0]?.[2] as StageOutcome
     expect(outcome).toMatchObject({ kind: 'interrupted', detail: 'closed', worktree: 'kept' })
     expect(interrupt).toHaveBeenCalledWith(REPO, 'run-1', expect.objectContaining({ reason: 'error', detail: 'closed' }))
+  })
+})
+
+describe('stage launcher — supersede', () => {
+  it('records the run as superseded and closes its session, then settles without an outcome or a second interruption', async () => {
+    const { launcher, interrupt, close, recordOutcome, dismiss } = await resumedLauncher()
+
+    await launcher.supersede(REPO, 'run-1')
+    expect(interrupt).toHaveBeenCalledWith(REPO, 'run-1', expect.objectContaining({ reason: 'superseded-by-merge' }))
+    expect(close).toHaveBeenCalledWith(KEY)
+
+    launcher.observe(closedAfter(null))
+    await vi.waitFor(() => expect(dismiss).toHaveBeenCalledTimes(1))
+    expect(recordOutcome).not.toHaveBeenCalled()
+    expect(interrupt).toHaveBeenCalledTimes(1)
   })
 })
