@@ -5,6 +5,7 @@ import { defaultNameOf } from '@/utils/labels/display'
 import type { Event, Stage } from '@/utils/pipeline/ticket'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
 import type { ActionRefusal, ItemActionResult, OperatorAction, OperatorDecision } from '@/types/actions'
+import { stateMoved } from '@/types/writes'
 import type { Conflict } from '@/types/writes'
 import type { DispatchOwner, HaltItemOutcome, HaltReport } from '@/types/dispatch'
 import type { StageAgent, TickHeld } from '@/types/tick'
@@ -142,6 +143,12 @@ function preconditionFailedCopy(number: number, conflict: Conflict, now: Date): 
   return `#${n} moved while you were deciding. Nothing was written.`
 }
 
+/** Where an operator write landed: the state moved, the state moved but its label is stale, or nothing moved. */
+export function moveResultOf(result: ItemActionResult): 'moved' | 'label-stale' | 'refused' {
+  if (!result.ok || !stateMoved(result.outcome)) return 'refused'
+  return result.outcome.kind === 'mirror-failed' ? 'label-stale' : 'moved'
+}
+
 /** One line per refusal reason and per `WriteOutcome` kind. `currentStageName` is only read by `resume`'s `applied` copy. */
 export function actionResultCopy(params: {
   readonly action: OperatorAction
@@ -171,7 +178,7 @@ export function actionResultCopy(params: {
     case 'applied':
       return appliedCopy(action, number, currentStageName)
     case 'no-op':
-      return `#${n} already reads that way. Nothing was written.`
+      return `#${n} already reads that way on GitHub, so no label was written.`
     case 'precondition-failed':
       return preconditionFailedCopy(number, outcome.conflict, now)
     case 'ownership-unreadable':

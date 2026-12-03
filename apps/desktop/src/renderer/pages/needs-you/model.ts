@@ -8,7 +8,7 @@ import type { InterruptedStage, StageAllowResult, StageDenial, StageRestartResul
 import type { ActionToast } from '@/types/toast'
 import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
 import type { openDecision } from '@/renderer/actions/decision/controller'
-import { DECISION_BUTTON_LABELS, actionResultCopy } from '@/renderer/pipeline/copy'
+import { DECISION_BUTTON_LABELS, actionResultCopy, moveResultOf } from '@/renderer/pipeline/copy'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import {
   ACTION_LABELS,
@@ -373,10 +373,11 @@ export function overrideConfirm(shown: string, stageName: string): ConfirmSpec {
   return { title: overrideRestartTitle(shown, stageName), description: overrideRestartDescription(shown), confirmLabel: ACTION_LABELS.restart, tone: 'destructive' }
 }
 
-/** A refusal or a write that did not land reads as the row action's own result line; only an applied write is a success. */
+/** Success whenever the state moved; a stale label reads as info with the row action's result line, and a refusal as an error. */
 export function overrideToastOf(shown: string, result: ItemOverrideResult, now: Date): ActionToast {
-  if (result.ok && result.outcome.kind === 'applied') return toast('success', overrideRestartedTitle(shown))
-  return toast('error', actionResultCopy({ action: 'hold', number: Number(shown), currentStageName: null, result, now }))
+  const moved = moveResultOf(result)
+  if (moved === 'moved') return toast('success', overrideRestartedTitle(shown))
+  return toast(moved === 'label-stale' ? 'info' : 'error', actionResultCopy({ action: 'hold', number: Number(shown), currentStageName: null, result, now }))
 }
 
 export function approvalToastOf(decision: 'allow-once' | 'deny', path: string, result: { readonly ok: boolean }): ActionToast {

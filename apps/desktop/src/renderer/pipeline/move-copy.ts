@@ -2,7 +2,7 @@
 import type { ItemOverrideResult, OverrideStage } from '@/types/actions'
 import type { BoardItemRow, LiveStage } from '@/types/board'
 import type { ActionToast } from '@/types/toast'
-import { STAGE_AGENT_NAMES, actionResultCopy } from '@/renderer/pipeline/copy'
+import { STAGE_AGENT_NAMES, actionResultCopy, moveResultOf } from '@/renderer/pipeline/copy'
 
 /** Structurally a `ConfirmSpec`; declared here because this folder is type-checked without JSX. */
 interface MoveConfirm {
@@ -53,14 +53,15 @@ function toast(tone: ActionToast['tone'], title: string): ActionToast {
   return { tone, title, description: null, action: null, cancel: null }
 }
 
-/** Only an applied write is a success; a refusal or a write that did not land reads as the row action's own result line. */
+/** Success whenever the state moved; a stale label reads as info with the row action's result line, and a refusal as an error. */
 export function overrideResultToast(number: number, to: OverrideStage, result: ItemOverrideResult, now: Date): ActionToast {
   const n = String(number)
-  if (result.ok && result.outcome.kind === 'applied') {
+  const moved = moveResultOf(result)
+  if (moved === 'moved' && result.ok) {
     const target = OVERRIDE_TARGET_LABELS[to]
     if (to === 'merge') return toast('success', `Moved #${n} to ${target}.`)
     if (result.startsNow) return toast('success', `Moved #${n} to ${target}. The ${to} agent starts now.`)
     return toast('success', `Moved #${n} to ${target}. It waits in the queue until the repository runs it.`)
   }
-  return toast('error', actionResultCopy({ action: 'hold', number, currentStageName: null, result, now }))
+  return toast(moved === 'label-stale' ? 'info' : 'error', actionResultCopy({ action: 'hold', number, currentStageName: null, result, now }))
 }
