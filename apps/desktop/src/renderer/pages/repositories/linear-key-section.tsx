@@ -19,8 +19,10 @@ import {
   REMOVE_KEY_DESCRIPTION,
   REMOVE_KEY_TITLE,
   REMOVING_KEY,
+  REPLACE,
   REPLACE_KEY,
   SAVE_KEY,
+  SAVED_IN_KEYRING,
   SAVING_KEY,
   savedToast,
   SECTION_TITLES,
@@ -30,7 +32,7 @@ import { keyStatusModel } from '@/renderer/pages/repositories/tickets-model'
 
 const INVALIDATES = ['linear.status', 'linear.teams', 'linear.setup'] as const
 
-export function LinearKeySection() {
+export function LinearKeySection({ compact = false }: { readonly compact?: boolean }) {
   const status = useIpcQuery('linear.status')
   const [draft, setDraft] = useState('')
   const [replacing, setReplacing] = useState(false)
@@ -61,6 +63,7 @@ export function LinearKeySection() {
   const model = status.data === undefined ? null : keyStatusModel(status.data)
   const stored = status.data?.source === 'stored'
   const showInput = model !== null && (!stored || replacing)
+  const saved = compact && stored && !replacing
 
   return (
     <section className="flex flex-col gap-2">
@@ -72,7 +75,14 @@ export function LinearKeySection() {
         onRetry={() => void status.refetch()}
         empty={null}
       >
-        {model === null ? null : (
+        {model === null ? null : saved ? (
+          <div className="flex items-center gap-2">
+            <span className="text-small text-foreground">{SAVED_IN_KEYRING}</span>
+            <Button variant="ghost" size="small" onClick={() => setReplacing(true)}>
+              {REPLACE}
+            </Button>
+          </div>
+        ) : (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <StatusPill status={model.pill.status} label={model.pill.label} />
@@ -100,7 +110,7 @@ export function LinearKeySection() {
                 </Button>
               </form>
             ) : null}
-            {stored ? (
+            {stored && !compact ? (
               <div className="flex items-center gap-2">
                 {replacing ? null : (
                   <Button variant="outline" size="small" onClick={() => setReplacing(true)}>

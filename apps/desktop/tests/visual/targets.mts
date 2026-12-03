@@ -114,6 +114,13 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
     target: { hash: '#/settings/repositories/fixture-acme-gizmos', container: '#app', ready: '[data-slot="adopt-page"] [data-slot="settings-card"]' },
     variant: { name: 'confirm', click: 'button:has-text("Adopt…")', ready: '[data-slot="alert-dialog-content"]' },
   },
+  { name: 'settings-repo-adopt-linear', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-gizmos?team=GAD', container: '#app', ready: 'text=Confirming creates them.' } },
+  {
+    name: 'settings-repo-adopt-linear-confirm',
+    scenario: 'attention',
+    target: { hash: '#/settings/repositories/fixture-acme-gizmos?team=GAD', container: '#app', ready: 'text=Confirming creates them.' },
+    variant: { name: 'confirm', click: 'button:has-text("Adopt…")', ready: '[data-slot="alert-dialog-content"]' },
+  },
   { name: 'settings-repo-tickets-no-key', scenario: 'failing', target: { hash: '#/settings/repositories/fixture-acme-widgets?tab=tickets', container: '#app', ready: 'text=Linear API key' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
   { name: 'session-usage-reached', scenario: 'attention', target: { hash: '#/session?key=fixture-session-streaming', container: '#app', ready: '[data-slot="usage-meter"][data-status="rejected"]' } },
