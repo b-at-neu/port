@@ -58,7 +58,7 @@ export function missingSummary(states: number, labels: number): string {
   return `${parts.join(' and ')} missing. Confirming creates ${states + labels === 1 ? 'it' : 'them'}.`
 }
 
-export const createdToast =(names: readonly string[], team: string): string => `Created ${names.join(', ')} on team ${team}.`
+export const createdToast = (names: readonly string[], team: string): string => `Created ${names.join(', ')} on team ${team}.`
 
 export const AUTOMATIONS_TITLE = 'Pull request automations'
 export const AUTOMATIONS_ADVICE =
