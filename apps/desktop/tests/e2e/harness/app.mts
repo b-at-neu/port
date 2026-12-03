@@ -11,7 +11,8 @@ import { E2E_ENV } from '../../../src/main/app/modes/e2e-mode'
 import type { SandboxState } from '../fake/state.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const MAIN_ENTRY = join(HERE, '..', '..', '..', 'out', 'main', 'index.js')
+const APP_DIR = join(HERE, '..', '..', '..')
+const MAIN_ENTRY = join(APP_DIR, 'out', 'main', 'index.js')
 const FAKE_CLI = join(HERE, '..', 'fake', 'cli.mjs')
 
 export interface Call {
@@ -54,6 +55,13 @@ async function waitForSeed(userDataDir: string, repositories: number, timeoutMs 
   }
 }
 
+/** The app's own `major.minor`, so a sandbox repository is never held as behind or ahead of it. The app is launched on `APP_DIR` so `app.getVersion()` reads this same `package.json`. */
+function appPortVersion(): string {
+  const { version } = createRequire(import.meta.url)('../../../package.json') as { version: string }
+  const [major, minor] = version.split('.')
+  return `${major}.${minor}`
+}
+
 /** Fails fast with the actual remedy, the same contract as the visual harness's own launcher. */
 export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
   if (!existsSync(MAIN_ENTRY)) {
@@ -69,7 +77,7 @@ export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
   await mkdir(join(repoDir, '.claude'), { recursive: true })
   await mkdir(userDataDir, { recursive: true })
 
-  const config = { repo: params.state.repo, ...(params.config ?? {}) }
+  const config = { repo: params.state.repo, portVersion: appPortVersion(), ...(params.config ?? {}) }
   await writeFile(join(repoDir, '.claude', 'port.config.json'), JSON.stringify(config, null, 2))
   const extraPaths: string[] = []
   for (const [index, repo] of (params.extraRepos ?? []).entries()) {
@@ -102,7 +110,7 @@ export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
   const start = async (): Promise<{ app: ElectronApplication; page: Page }> => {
     const app = await _electron.launch({
       executablePath: electronBinary,
-      args: ['--force-device-scale-factor=1', MAIN_ENTRY],
+      args: ['--force-device-scale-factor=1', APP_DIR],
       env,
     })
 

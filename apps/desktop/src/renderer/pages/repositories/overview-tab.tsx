@@ -1,5 +1,9 @@
 // The repo page's Overview tab — Sources, Labels, Config, then Overrides and Warnings.
 import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import { ROUTE_IDS } from '@/renderer/app/routes'
+import { UpgradeCard } from '@/renderer/pages/repositories/upgrade-card'
+import { UPDATE_PORT_ACTION, updatePortBanner } from '@/renderer/pages/repositories/version-copy'
 import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { ErrorBanner } from '@/renderer/components/error-banner'
@@ -24,16 +28,28 @@ const VERDICT_STATUS: Readonly<Record<VocabularyVerdict, PillStatus>> = {
 
 export function OverviewTab({ entry, repoId }: { readonly entry: RepositoryEntry; readonly repoId: RepoId }) {
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const snapshotQuery = useIpcQuery('board.snapshot')
   const refresh = useActionMutation('board.refresh', {
     onResult: (fresh) => queryClient.setQueryData(ipcQueryOptions('board.snapshot').queryKey, fresh),
   })
 
+  const updatePortBannerEl =
+    entry.compatibility?.state === 'update-port' ? (
+      <ErrorBanner message={updatePortBanner(entry.compatibility)} action={{ label: UPDATE_PORT_ACTION, onClick: () => void navigate({ to: ROUTE_IDS.settings, search: { section: 'about' } }) }} />
+    ) : null
+
   if (!('config' in entry)) {
-    return <ErrorBanner message={problemCopy(entry.problem)} className="m-4" />
+    return (
+      <div className="flex flex-col gap-4 p-4">
+        {updatePortBannerEl}
+        <ErrorBanner message={problemCopy(entry.problem)} />
+      </div>
+    )
   }
 
   const { config } = entry
+  const upgradeState = entry.compatibility?.state
   const branches = summaryParts(config)[0] ?? ''
 
   const health = overviewHealth(config, repoId, snapshotQuery.data)
@@ -41,6 +57,10 @@ export function OverviewTab({ entry, repoId }: { readonly entry: RepositoryEntry
 
   return (
     <div className="flex flex-col gap-6 p-4">
+      {updatePortBannerEl}
+      {entry.compatibility !== undefined && (upgradeState === 'upgrade-available' || upgradeState === 'upgrade-required') ? (
+        <UpgradeCard repoId={repoId} repoName={config.repo} integration={config.branches.integration} held={upgradeState === 'upgrade-required'} compatibility={entry.compatibility} />
+      ) : null}
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <h3 className="text-small font-medium text-foreground">Sources</h3>

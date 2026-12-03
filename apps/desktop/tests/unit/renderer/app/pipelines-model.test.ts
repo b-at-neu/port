@@ -3,6 +3,7 @@ import { pipelinesModel } from '@/renderer/app/pipelines-model'
 import type { NeedsYouItem } from '@/types/board'
 import type { HostedSessionSnapshot, PendingPermission } from '@/types/hosting'
 import type { ReconciledItem } from '@/types/state'
+import { STAGE_TABLE } from '@/utils/pipeline/stages'
 import type { RepoId } from '@/utils/repos'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
 import { readyEntry } from '../../../support/repo-config'
@@ -60,11 +61,32 @@ describe('sidebar stage session rows', () => {
     if (present) expect(rows[0]?.tone.palette === 'needs-you').toBe(needsYou)
   })
 
+  it('names a refresh session after the refresh stage, from its tag or its ticket', () => {
+    const tagged = stageSession({ repoId: REPO, stage: { agent: 'revise', number: NUMBER, kind: 'issue', stage: 'refresh' } })
+    const untagged = stageSession({ repoId: REPO, stage: { agent: 'revise', number: NUMBER, kind: 'issue' } })
+    const ticket = ticketAt('refresh', { kind: 'running', since: '2026-01-01T00:00:00Z' } as never)
+    const [fromTag] = rowsFor([], [tagged])
+    const [fromTicket] = rowsFor([itemWith(ticket)], [untagged])
+    for (const row of [fromTag, fromTicket]) {
+      expect(row?.phaseName).toBe(STAGE_TABLE.refresh.running.name)
+      expect(row?.tone.palette).toBe('refresh')
+    }
+  })
+
   it('lists a waiting stage session of a repository that is not ready', () => {
     const session = stageSession({ repoId: REPO, stage: stageTag, pendingPermissions: [permission] })
     const entry = { id: REPO, path: '/repo', displayName: 'repo', problem: { kind: 'directory-missing' as const }, diagnostics: [] }
     const row = pipelinesModel([entry], undefined, NUMBERS_NONE, [session]).repos[0]
     expect(row?.sessions.map((s) => s.key)).toEqual([session.sessionKey])
+  })
+})
+
+describe('held repository row', () => {
+  it('carries the cause and counts nothing for needs you', () => {
+    const entry = readyEntry({ id: REPO, compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '1.6' } })
+    const needsYou = [{ repoId: REPO, number: NUMBER, ticket: null } as unknown as NeedsYouItem]
+    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), needsYou, []).repos[0]
+    expect(row).toMatchObject({ held: 'upgrade-required', needsYouCount: 0 })
   })
 })
 

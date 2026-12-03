@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { PhaseDot } from '@/renderer/components/phase-dot'
 import { SessionRow } from '@/renderer/components/session-row'
+import { StatusPill } from '@/renderer/components/status-pill'
 import { StatusPillMenu } from '@/renderer/components/status-pill-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { phaseLineOf } from '@/renderer/app/pipelines-model'
@@ -155,8 +156,16 @@ export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen
         <span className="flex-1 truncate" title={row.name}>
           {row.name}
         </span>
-        {row.needsYouCount > 0 ? <CountPill count={row.needsYouCount} /> : null}
-        <RunStateMenu row={row} />
+        {row.held !== null ? (
+          <Link to={ROUTE_IDS.settingsRepo} params={{ repoId: row.repoId }} search={{ tab: 'overview' }} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <StatusPill status="attention" label="Held" />
+          </Link>
+        ) : (
+          <>
+            {row.needsYouCount > 0 ? <CountPill count={row.needsYouCount} /> : null}
+            <RunStateMenu row={row} />
+          </>
+        )}
       </div>
       {!collapsed ? (
         <>

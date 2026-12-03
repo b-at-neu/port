@@ -57,6 +57,8 @@ export function dispatchLine(repo: string, status: RepoDispatchStatus | undefine
       return `Linear team ${state.team} isn't set up for port, so planning won't start until it is.`
     case 'linear-setup-unavailable':
       return `port couldn't check Linear team ${state.team} (${state.message}), so planning won't start until it can.`
+    case 'held':
+      return state.cause === 'update-port' ? 'Dispatch held: update port' : 'Dispatch held: upgrade required'
   }
 }
 

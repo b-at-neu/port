@@ -1,5 +1,6 @@
 // Pure projection onto the sidebar — one group per registered repository, plus the sessions that
 // belong to none.
+import { holdOf } from '@/utils/repo-hold'
 import { isReadyRepo } from '@/utils/repos'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { isRunningSession, openHandbackOf } from '@/utils/stage/live'
@@ -12,7 +13,7 @@ import { repoNeedsYou } from '@/renderer/pipeline/needs-you'
 import { ticketIndex, ticketLabel, ticketLabelFor } from '@/utils/tickets/ticket'
 import type { PhaseTone, PillStatus } from '@/types/components'
 import type { PipelineRow, PipelineSessionRow, RunStateDisplay, SidebarModel } from '@/types/shell'
-import { agentStage, agentStageName, stageNameOf, ticketViewOfItem } from '@/utils/pipeline/stages'
+import { liveStageOf, STAGE_TABLE, stageNameOf, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { phaseTone } from '@/renderer/pipeline/phase-model'
 
 function statusTextOf(tone: PhaseTone, phaseName: string): string {
@@ -59,8 +60,9 @@ function stageRowFor(repoId: RepoId, session: HostedSessionSnapshot, index: Tick
   const stage = session.stage
   if (stage === null) throw new Error('stageRowFor called with a non-stage snapshot')
   const label = session.title ?? ticketLabelFor(index, prefix, stage.number, 'issue')
-  const tone = runningTone(phaseTone({ view: { stage: agentStage(stage.agent), status: { kind: 'running' } }, active: true, waitingOnYou: false, operatorNeeded: operatorNeeded(session) }))
-  const phaseName = agentStageName(stage.agent)
+  const live = liveStageOf(stage.agent, stage.stage ?? index.byNumber.get(stage.number)?.primary.ticket?.stage ?? null)
+  const tone = runningTone(phaseTone({ view: { stage: live, status: { kind: 'running' } }, active: true, waitingOnYou: false, operatorNeeded: operatorNeeded(session) }))
+  const phaseName = STAGE_TABLE[live].running.name
   return { key: session.sessionKey, repoId, number: ticketNumberOf(stage, index), label, tone, statusText: statusTextOf(tone, phaseName), phaseName, sessionKey: session.sessionKey, transcript: null }
 }
 
@@ -145,15 +147,17 @@ function repoRows(
     const itemRows = sessionsFor(entry.id, index, numbers)
     const stageNumbers = new Set(stageSessions.flatMap((s) => (s.stage !== null ? [ticketNumberOf(s.stage, index)] : [])))
 
+    const held = holdOf(entry)
     return {
       ready: true,
       repoId: entry.id,
       name: entry.config.repo,
       pill: pillFor(snapshot, entry.id, owner, sessions),
       owner,
+      held,
       unreadableMessage: dispatchStatus?.unreadableMessage ?? null,
       inFlight: tick?.claims.length ?? 0,
-      needsYouCount: repoNeedsYou(needsYou, entry.id),
+      needsYouCount: held === null ? repoNeedsYou(needsYou, entry.id) : 0,
       sessions: [...itemRows.filter((row) => !stageNumbers.has(row.number)), ...stageRows],
       userSessions: ownSessions,
     }

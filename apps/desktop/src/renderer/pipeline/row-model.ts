@@ -9,7 +9,7 @@ import type { DispatchRecord } from '@/types/dispatch'
 import type { AttachedAgent, AttachedSession } from '@/types/state'
 import type { PhaseTone } from '@/types/components'
 import { phaseTone } from '@/renderer/pipeline/phase-model'
-import { agentStageName, needsYouKindOf, stageNameOf } from '@/utils/pipeline/stages'
+import { liveStageName, needsYouKindOf, stageNameOf } from '@/utils/pipeline/stages'
 import { mergeFirstLabel } from '@/renderer/pipeline/stack-copy'
 import type { ItemActionState, StageLinkTarget } from '@/types/board'
 import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISION_BUTTON_LABELS, decisionRefusalNote, moveResultOf, OPEN_PR_LABEL, REVIEW_PLAN_LABEL, STATUS_WORDS } from '@/renderer/pipeline/copy'
@@ -41,7 +41,7 @@ export function phaseLabelFor(row: BoardItemRow): string {
   if (status === 'interrupted' || status === 'stalled') return STATUS_WORDS[status]
   if (row.autoApproving) return AUTO_APPROVING_PHASE_LABEL
   if (row.stack !== null && row.stack.mergeOrder !== null) return mergeFirstLabel(row.stack)
-  if (row.liveStage !== null && isDispatchedRow(row)) return agentStageName(row.liveStage.agent)
+  if (row.liveStage !== null && isDispatchedRow(row)) return liveStageName(row.liveStage.agent, row.view.stage)
   return stageNameOf(row.view)
 }
 

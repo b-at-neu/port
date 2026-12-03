@@ -70,7 +70,7 @@ export function diagnosticCopy(diagnostic: RepoDiagnostic): string {
     case 'git-unavailable':
       return "Couldn't run git, so branch checks were skipped."
     case 'legacy-label-overrides':
-      return `Old label names in config. .claude/port.config.json renames labels from the old set (${diagnostic.keys.join(', ')}). They still apply here. Run /port:init to move this repository to the new labels.`
+      return `Old label names in config. .claude/port.config.json renames labels from the old set (${diagnostic.keys.join(', ')}). They still apply here. Review the upgrade card on this repository's Overview to move it to the new labels.`
     case 'override-refused':
       return `CLAUDE.md override refused: ${diagnostic.line} — ${diagnostic.reason}. The port value stands.`
   }

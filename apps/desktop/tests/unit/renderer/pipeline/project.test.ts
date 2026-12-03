@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { projectBoard } from '@/renderer/pipeline/project'
 import { needsYouItems } from '@/renderer/pipeline/needs-you'
+import type { BoardSnapshot } from '@/types/board'
+import type { DispatchRecord, RepoDispatchStatus } from '@/types/dispatch'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { ReconciledItem } from '@/types/state'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
@@ -56,6 +58,19 @@ describe('projectBoard — the marker filter', () => {
     })
     const snapshot = boardSnapshot([repositoryState([issue(1)])])
     expect(needsYouItems(snapshot, NOW, [session]).filter((item) => item.kind === 'stage-questions')).toHaveLength(expected)
+  })
+
+  it.each([
+    ['a revise dispatch against a refresh-stage ticket', 'refresh', 1],
+    ['a revise dispatch against a revise-stage ticket', 'revise', 1],
+    ['a revise dispatch against an implement-stage ticket', 'implement', 0],
+  ] as const)('needsYouItems for %s (%s stage) yields %i dispatch-failed items', (_name, stage, expected) => {
+    const ticket = ticketAt(stage, queuedAt('new'), { ticket: 1 })
+    const record: DispatchRecord = { agent: 'revise', number: 1, kind: 'issue', state: 'failed', at: '2026-01-01T00:00:00Z', detail: 'boom', outcome: null, sessionKey: null, claudeSessionId: null, operatorJoinedAt: null }
+    const status: RepoDispatchStatus = { repoId: 'repo-a' as RepoId, owner: 'app', state: { kind: 'active', recent: [record] }, runState: 'dispatching', ownedSince: null, unreadableMessage: null, budget: null, observed: [], denials: [], interrupted: [] }
+    const dispatch: BoardSnapshot['dispatch'] = [status]
+    const snapshot = boardSnapshot([repositoryState([issue(1, { ticket })])], undefined, { dispatch })
+    expect(needsYouItems(snapshot, NOW).filter((item) => item.kind === 'dispatch-failed')).toHaveLength(expected)
   })
 
   it('needsYouItems produces no row item for an unlabelled ticket', () => {

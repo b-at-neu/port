@@ -10,6 +10,7 @@ import type { StageOutcome } from '@/types/stage-session'
 import type { EndedStage } from '@/types/tick'
 import type { ItemRef } from '@/types/tracker'
 import { refKey } from '@/utils/pipeline/item-ref'
+import { holdOf } from '@/utils/repo-hold'
 import type { RepoId } from '@/utils/repos'
 import { isReadyEntry } from '@/main/repos'
 import { readOwnership, takeOwnership } from '@/main/repos/ownership'
@@ -175,6 +176,12 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
 
       if (tick === undefined || tick.blind !== null || viewer === null) {
         report(entry.id, owner, activeOrIdle(records), runState)
+        return
+      }
+
+      const cause = holdOf(entry)
+      if (cause !== null) {
+        report(entry.id, owner, { kind: 'held', cause }, runState)
         return
       }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import { closeFlowOf, headerPillOf } from '@/renderer/session/model'
 import { NEEDS_YOU_PILL } from '@/renderer/session/copy'
+import { STAGE_TABLE } from '@/utils/pipeline/stages'
 
 type CloseInput = Pick<HostedSessionSnapshot, 'stage' | 'phase' | 'workspace'>
 
@@ -47,6 +48,15 @@ describe('headerPillOf', () => {
     const pill = headerPillOf({ pendingPermissions: [], stage: STAGE })
     expect(pill).not.toBeNull()
     expect(pill?.label).not.toBe(NEEDS_YOU_PILL)
+  })
+
+  it('shows the refresh stage for a refresh-tagged session and the revise phase for an untagged one', () => {
+    const refresh = headerPillOf({ pendingPermissions: [], stage: { agent: 'revise', number: 7, kind: 'issue', stage: 'refresh' } })
+    expect(refresh?.label).toBe(STAGE_TABLE.refresh.running.name)
+    expect(refresh?.tone.palette).toBe('refresh')
+    const old = headerPillOf({ pendingPermissions: [], stage: { agent: 'revise', number: 7, kind: 'issue' } })
+    expect(old?.label).toBe(STAGE_TABLE.revise.running.name)
+    expect(old?.tone.palette).toBe('revise')
   })
 
   it('shows Needs you whenever a permission is pending, stage or not', () => {

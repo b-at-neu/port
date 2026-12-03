@@ -7,7 +7,7 @@ import type { DecisionRefusal } from '@/types/actions'
 import type { InterruptedStage } from '@/types/stage'
 import type { HandoffRefusal } from '@/types/tick'
 import { escalationOf } from '@/utils/actions/decide'
-import { agentStageName } from '@/utils/pipeline/stages'
+import { agentStageName, liveStageName } from '@/utils/pipeline/stages'
 
 export const GROUP_NAMES: Readonly<Record<NeedsYouGroupKey, string>> = {
   'plan-review': 'Plan reviews',
@@ -220,7 +220,7 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
     case 'half-labelled':
       return halfLabelledCopy(item, label)
     case 'dispatch-failed':
-      return `${agentStageName(item.record.agent)} ${label} couldn't start${item.attempts > 1 ? ` · ${String(item.attempts)} attempts` : ''}`
+      return `${liveStageName(item.record.agent, item.matchedRow?.view.stage ?? null)} ${label} couldn't start${item.attempts > 1 ? ` · ${String(item.attempts)} attempts` : ''}`
   }
 }
 

@@ -122,6 +122,15 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
     variant: { name: 'confirm', click: 'button:has-text("Adopt…")', ready: '[data-slot="alert-dialog-content"]' },
   },
   { name: 'settings-repo-tickets-no-key', scenario: 'failing', target: { hash: '#/settings/repositories/fixture-acme-widgets?tab=tickets', container: '#app', ready: 'text=Linear API key' } },
+  { name: 'board-held', scenario: 'attention', target: { hash: '#/board?repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="held-gate-card"]' } },
+  { name: 'needs-you-repo-held', scenario: 'attention', target: { hash: '#/needs-you?repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="held-gate-card"]' } },
+  { name: 'settingsRepo-upgrade-card', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-sprockets', container: '#app', ready: '[data-slot="upgrade-card"]' } },
+  {
+    name: 'settingsRepo-upgrade-confirm',
+    scenario: 'attention',
+    target: { hash: '#/settings/repositories/fixture-acme-sprockets', container: '#app', ready: '[data-slot="upgrade-card"]' },
+    variant: { name: 'confirm', click: 'button:has-text("Upgrade to 1.6")', ready: '[data-slot="alert-dialog-content"]' },
+  },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
   { name: 'session-usage-reached', scenario: 'attention', target: { hash: '#/session?key=fixture-session-streaming', container: '#app', ready: '[data-slot="usage-meter"][data-status="rejected"]' } },
 ]
