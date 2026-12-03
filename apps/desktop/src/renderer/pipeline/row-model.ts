@@ -12,7 +12,7 @@ import { phaseTone } from '@/renderer/pipeline/phase-model'
 import { agentStageName, needsYouKindOf, stageNameOf } from '@/utils/pipeline/stages'
 import { mergeFirstLabel } from '@/renderer/pipeline/stack-copy'
 import type { ItemActionState, StageLinkTarget } from '@/types/board'
-import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISION_BUTTON_LABELS, decisionRefusalNote, OPEN_PR_LABEL, REVIEW_PLAN_LABEL, STATUS_WORDS } from '@/renderer/pipeline/copy'
+import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISION_BUTTON_LABELS, decisionRefusalNote, moveResultOf, OPEN_PR_LABEL, REVIEW_PLAN_LABEL, STATUS_WORDS } from '@/renderer/pipeline/copy'
 
 // `waitingOnYou` mirrors board/sections.ts's own waiting-on-you predicate, so a row's
 // section and its pulse can never disagree.
@@ -112,7 +112,7 @@ export function actionNoteFor(row: BoardItemRow, state: ItemActionState | undefi
       result: state.result,
       now: new Date(),
     })
-    if (state.action === 'hold' && state.result.ok && state.result.outcome.kind === 'applied') {
+    if (state.action === 'hold' && moveResultOf(state.result) === 'moved') {
       const attached = stopAttachedAgentNote(row)
       return attached !== null ? `${base} ${attached}` : base
     }
