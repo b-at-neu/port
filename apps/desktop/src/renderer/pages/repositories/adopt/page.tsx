@@ -171,7 +171,7 @@ export function AdoptPage({ problem, name, repoId, team }: AdoptPageProps) {
       ) : reply.inspection.status.kind !== 'unmanaged' ? (
         <ErrorBanner message={ALREADY_MANAGED} action={{ label: RESCAN, onClick: rescan }} />
       ) : (
-        <AdoptFormView key={`${repoId}:${team ?? ''}`}inspection={reply.inspection} problem={problem} name={name} repoId={repoId} seedTeam={team} onRetry={retry.onClick} />
+        <AdoptFormView key={`${repoId}:${team ?? ''}`} inspection={reply.inspection} problem={problem} name={name} repoId={repoId} seedTeam={team} onRetry={retry.onClick} />
       )}
     </ScreenBody>
   )
