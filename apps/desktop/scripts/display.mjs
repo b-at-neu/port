@@ -1,5 +1,11 @@
 const INSTALL_XVFB = 'sudo apt install xvfb (Debian/Ubuntu) · sudo dnf install xorg-x11-server-Xvfb (Fedora) · sudo pacman -S xorg-server-xvfb (Arch)'
 
+export function xvfbEnv(env) {
+  const next = { ...env, XDG_SESSION_TYPE: 'x11' }
+  delete next.WAYLAND_DISPLAY
+  return next
+}
+
 export function displayPlan({ platform, hasXvfb, hasDisplay }) {
   if (platform === 'linux') {
     if (hasXvfb) return { kind: 'xvfb' }
