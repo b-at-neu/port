@@ -54,6 +54,13 @@ async function waitForSeed(userDataDir: string, repositories: number, timeoutMs 
   }
 }
 
+/** The app's own `major.minor`, so a sandbox repository is never held as behind or ahead of it. */
+function appPortVersion(): string {
+  const { version } = createRequire(import.meta.url)('../../../package.json') as { version: string }
+  const [major, minor] = version.split('.')
+  return `${major}.${minor}`
+}
+
 /** Fails fast with the actual remedy, the same contract as the visual harness's own launcher. */
 export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
   if (!existsSync(MAIN_ENTRY)) {
@@ -69,7 +76,7 @@ export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
   await mkdir(join(repoDir, '.claude'), { recursive: true })
   await mkdir(userDataDir, { recursive: true })
 
-  const config = { repo: params.state.repo, ...(params.config ?? {}) }
+  const config = { repo: params.state.repo, portVersion: appPortVersion(), ...(params.config ?? {}) }
   await writeFile(join(repoDir, '.claude', 'port.config.json'), JSON.stringify(config, null, 2))
   const extraPaths: string[] = []
   for (const [index, repo] of (params.extraRepos ?? []).entries()) {

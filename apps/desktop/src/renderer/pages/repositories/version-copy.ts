@@ -37,6 +37,7 @@ export function versionHelp(compatibility: RepoCompatibility): string {
   }
 }
 
+export const MISSING_VERSION_HELP = 'No version signal for this config. Dispatch is held until you upgrade it.'
 export const NOT_ADOPTED_LABEL = 'Not adopted'
 export const NOT_ADOPTED_HELP = 'No .claude/port.config.json on any branch here. Open it to adopt.'
 

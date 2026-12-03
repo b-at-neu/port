@@ -60,7 +60,7 @@ const GADGETS_CONFIG: ResolvedRepoConfig = {
 
 const SPROCKETS_CONFIG: ResolvedRepoConfig = { ...WIDGETS_CONFIG, repo: 'acme/sprockets', name: 'sprockets' }
 
-export const FIXTURE_REPOSITORIES:readonly RepositoryEntry[] = [
+export const FIXTURE_REPOSITORIES: readonly RepositoryEntry[] = [
   {
     id: WIDGETS_ID,
     path: '/home/you/src/widgets',

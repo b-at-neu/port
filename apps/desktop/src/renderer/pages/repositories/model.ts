@@ -3,7 +3,7 @@ import type { PageStateKind } from '@/renderer/components/page-state'
 import { inspectDenials } from '@/renderer/pipeline/denials/inspect'
 import { problemCopy, problemLabel, registryBannerCopy } from '@/renderer/pages/repositories/copy'
 import type { RegistryErrorReason } from '@/renderer/pages/repositories/copy'
-import { NOT_ADOPTED_HELP, NOT_ADOPTED_LABEL, versionHelp, versionLabel } from '@/renderer/pages/repositories/version-copy'
+import { MISSING_VERSION_HELP, NOT_ADOPTED_HELP, NOT_ADOPTED_LABEL, versionHelp, versionLabel } from '@/renderer/pages/repositories/version-copy'
 import type { BoardSnapshot } from '@/types/board'
 import type { PillStatus } from '@/types/components'
 import type { RegistryFailureKind, ReposAddResponse, ReposListResponse, ReposRemoveResponse } from '@/types/ipc'
@@ -40,12 +40,12 @@ export interface VersionPill {
   readonly help: string
 }
 
-/** A newer-than-port version wins over any config problem: it is what the user has to fix first. A ready entry with no compatibility reads as a problem-free Ready, since only a hand-built entry lacks it. */
+/** A newer-than-port version wins over any config problem: it is what the user has to fix first. */
 export function versionPillOf(entry: RepositoryEntry): VersionPill {
   const { compatibility } = entry
   if ('config' in entry) {
-    const state = compatibility?.state ?? 'ready'
-    return { status: VERSION_STATUS[state], label: versionLabel(state), help: compatibility === undefined ? '' : versionHelp(compatibility) }
+    if (compatibility === undefined) return { status: VERSION_STATUS['upgrade-required'], label: versionLabel('upgrade-required'), help: MISSING_VERSION_HELP }
+    return { status: VERSION_STATUS[compatibility.state], label: versionLabel(compatibility.state), help: versionHelp(compatibility) }
   }
   if (compatibility?.state === 'update-port') return { status: 'attention', label: versionLabel('update-port'), help: versionHelp(compatibility) }
   if (entry.problem.kind === 'not-port-managed') return { status: 'idle', label: NOT_ADOPTED_LABEL, help: NOT_ADOPTED_HELP }

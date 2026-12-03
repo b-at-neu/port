@@ -23,7 +23,8 @@ function CardBody({ plan, repoId, repoName, integration, held, compatibility }: 
     toast: { pending: upgradePending(repoName), result: (result) => upgradeResultToast(result, repoName, openUrl) },
     invalidates: ['repos.upgradePlan', 'repos.list'],
   })
-  const blocked = plan.openPr !== null
+  const { openPr } = plan
+  const blocked = openPr !== null
   const button = (
     <Button size="small" onClick={() => upgrade.request({ repoId })} disabled={upgrade.pending || blocked}>
       {upgrade.pending ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
@@ -37,10 +38,10 @@ function CardBody({ plan, repoId, repoName, integration, held, compatibility }: 
       actions={held ? <StatusPill status="attention" label={DISPATCH_HELD_LABEL} /> : undefined}
     >
       <div data-slot="upgrade-card" className="flex flex-col gap-3">
-        {plan.openPr === null ? null : (
+        {openPr === null ? null : (
           <p className="flex items-center gap-2 text-small text-foreground">
-            {openPrLine(plan.openPr.number)}
-            <Button variant="ghost" size="small" onClick={() => openUrl(plan.openPr?.url ?? '')}>
+            {openPrLine(openPr.number)}
+            <Button variant="ghost" size="small" onClick={() => openUrl(openPr.url)}>
               {OPEN_PR_LABEL}
             </Button>
           </p>
@@ -62,7 +63,7 @@ function CardBody({ plan, repoId, repoName, integration, held, compatibility }: 
           </ul>
         ) : null}
         <div>
-          {plan.openPr === null ? (
+          {openPr === null ? (
             button
           ) : (
             <Tooltip>
@@ -71,7 +72,7 @@ function CardBody({ plan, repoId, repoName, integration, held, compatibility }: 
                   {button}
                 </span>
               </TooltipTrigger>
-              <TooltipContent>{openPrTooltip(plan.openPr.number)}</TooltipContent>
+              <TooltipContent>{openPrTooltip(openPr.number)}</TooltipContent>
             </Tooltip>
           )}
         </div>
