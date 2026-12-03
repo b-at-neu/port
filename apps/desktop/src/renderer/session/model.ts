@@ -3,7 +3,7 @@ import type { HostedSessionSnapshot, PendingPermission, SessionPhase } from '@/t
 import type { RepositoryEntry } from '@/utils/repos'
 import type { PhaseTone } from '@/types/components'
 import type { PendingInteraction } from '@/utils/hosting/controls'
-import { agentPhase, PHASE_TABLE } from '@/utils/pipeline/stages'
+import { agentStage, stageRowOf } from '@/utils/pipeline/stages'
 import { folderLabel } from '@/utils/workspace/label'
 import { NEEDS_YOU_TONE } from '@/renderer/pipeline/phase-model'
 import { CONTROLS_CLOSING_REASON, CONTROLS_ENDED_REASON, CONTROLS_STAGE_REASON, CONTROLS_STARTING_REASON } from '@/renderer/session/controls-copy'
@@ -86,8 +86,8 @@ export interface HeaderPill {
 export function headerPillOf(snapshot: Pick<HostedSessionSnapshot, 'pendingPermissions' | 'stage'>): HeaderPill | null {
   if (waitingLabelOf(snapshot) !== null) return { tone: NEEDS_YOU_TONE, label: NEEDS_YOU_PILL }
   if (snapshot.stage === null) return null
-  const phase = PHASE_TABLE[agentPhase(snapshot.stage.agent)]
-  return { tone: { palette: phase.palette, fill: 'active', pulse: false }, label: phase.name }
+  const row = stageRowOf({ stage: snapshot.stage.stage ?? agentStage(snapshot.stage.agent), status: { kind: 'running' } })
+  return { tone: { palette: row.palette, fill: 'active', pulse: false }, label: row.name }
 }
 
 export type CloseFlow = 'stage-confirm' | 'worktree-choice' | 'working-confirm' | 'immediate'

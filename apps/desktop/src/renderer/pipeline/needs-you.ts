@@ -10,7 +10,7 @@ import { failingDispatches } from '@/renderer/pipeline/dispatch-failures'
 import { projectBoard } from '@/renderer/pipeline/project'
 import { readyRepositories } from '@/renderer/pipeline/repos'
 import { rowKey } from '@/renderer/pipeline/row-key'
-import { agentStage, ticketViewOfItem } from '@/utils/pipeline/stages'
+import { stageRunsAgent, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { needsYouKindOf, waitsOnYou as stagesWaitsOnYou } from '@/utils/pipeline/stages'
 import type { BoardItemRow, BoardSnapshot, NeedsYouItem } from '@/types/board'
 import { capHandbackText } from '@/utils/stage/handback-text'
@@ -184,7 +184,7 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
     if (dispatch.owner === 'app' && dispatch.state.kind === 'active') {
       for (const { record, attempts } of failingDispatches(dispatch.state.recent)) {
         const matched = rowByKey.get(rowKey(dispatch.repoId, record.number)) ?? null
-        if (matched === null || matched.item.ticket?.stage !== agentStage(record.agent)) continue
+        if (matched === null || matched.item.ticket === null || !stageRunsAgent(matched.item.ticket.stage, record.agent)) continue
         items.push({
           kind: 'dispatch-failed',
           repoId: dispatch.repoId,

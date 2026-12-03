@@ -61,13 +61,13 @@ export const STAGE_TABLE: Readonly<Record<Stage, Readonly<Record<StatusKind, Sta
     blocked: row('Blocked', 'review', 'blocked', 'needs-you', null, true),
   }),
   revise: cellsOf({
-    queued: row('Needs revision', 'revision', null, 'revise', 'revise'),
+    queued: row('Ready to revise', 'revision', null, 'revise', 'revise'),
     running: row('Revising', 'revision', null, 'revise', 'revise'),
     waiting: row('Needs you', 'revision', 'needs-human', 'needs-you', null, true),
     blocked: row('Blocked', 'revision', 'blocked', 'needs-you', null, true),
   }),
   refresh: cellsOf({
-    queued: row('Refreshing', 'revision', null, 'refresh', 'revise'),
+    queued: row('Ready to refresh', 'revision', null, 'refresh', 'revise'),
     running: row('Refreshing', 'revision', null, 'refresh', 'revise'),
     waiting: row('Needs you', 'revision', 'needs-human', 'needs-you', null, true),
     blocked: row('Blocked', 'revision', 'blocked', 'needs-you', null, true),
@@ -186,6 +186,19 @@ export function ticketViewOfItem(item: { readonly ticket: Ticket | null; readonl
 
 export function agentStage(agent: StageAgent): Stage {
   return STAGES.find((stage) => STAGE_TABLE[stage].running.agent === agent) ?? 'plan'
+}
+
+export function stageRunsAgent(stage: Stage, agent: StageAgent): boolean {
+  return STAGE_TABLE[stage].running.agent === agent
+}
+
+/** The stage a live agent is running: the ticket's own when it runs that agent (a refresh runs on the revise agent), else the agent's first stage. */
+export function liveStageOf(agent: StageAgent, ticketStage: Stage | null): Stage {
+  return ticketStage !== null && stageRunsAgent(ticketStage, agent) ? ticketStage : agentStage(agent)
+}
+
+export function liveStageName(agent: StageAgent, ticketStage: Stage | null): string {
+  return STAGE_TABLE[liveStageOf(agent, ticketStage)].running.name
 }
 
 export function agentStageName(agent: StageAgent): string {

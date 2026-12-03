@@ -330,12 +330,13 @@ Scoping epics and analytics are out of scope for the first release.
 | `prOpened` | Not shown. The issue's phase is read from its pull request from here on |
 | `readyForReview` | Waiting for review |
 | `reviewing` | Reviewing |
-| `needsRevision` | Needs revision |
+| `needsRevision` | Ready to revise |
 | `revising` | Revising |
 | `approved` | Ready to merge |
 | `needsHuman` | Needs you |
 | `blocked` | Blocked |
-| `refreshBranch` / `refreshing` | Refreshing |
+| `refreshBranch` | Ready to refresh |
+| `refreshing` | Refreshing |
 
 The markers `marker` and `autoPlan` are never shown as phases; `autoPlan` appears as an "Auto-plan" tag on the row. **Paused** is not a label role. It is shown when the app reports an item as paused, using the `idle` status. **Plan auto-approving** is not a label role either. It replaces Plan review on an auto-plan ticket the swap will act on, using the `working` status, and it does not wait on the operator.
 

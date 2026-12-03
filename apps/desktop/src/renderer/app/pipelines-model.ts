@@ -13,7 +13,7 @@ import { repoNeedsYou } from '@/renderer/pipeline/needs-you'
 import { ticketIndex, ticketLabel, ticketLabelFor } from '@/utils/tickets/ticket'
 import type { PhaseTone, PillStatus } from '@/types/components'
 import type { PipelineRow, PipelineSessionRow, RunStateDisplay, SidebarModel } from '@/types/shell'
-import { agentStage, agentStageName, stageNameOf, ticketViewOfItem } from '@/utils/pipeline/stages'
+import { liveStageOf, STAGE_TABLE, stageNameOf, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { phaseTone } from '@/renderer/pipeline/phase-model'
 
 function statusTextOf(tone: PhaseTone, phaseName: string): string {
@@ -60,8 +60,9 @@ function stageRowFor(repoId: RepoId, session: HostedSessionSnapshot, index: Tick
   const stage = session.stage
   if (stage === null) throw new Error('stageRowFor called with a non-stage snapshot')
   const label = session.title ?? ticketLabelFor(index, prefix, stage.number, 'issue')
-  const tone = runningTone(phaseTone({ view: { stage: agentStage(stage.agent), status: { kind: 'running' } }, active: true, waitingOnYou: false, operatorNeeded: operatorNeeded(session) }))
-  const phaseName = agentStageName(stage.agent)
+  const live = liveStageOf(stage.agent, stage.stage ?? index.byNumber.get(stage.number)?.primary.ticket?.stage ?? null)
+  const tone = runningTone(phaseTone({ view: { stage: live, status: { kind: 'running' } }, active: true, waitingOnYou: false, operatorNeeded: operatorNeeded(session) }))
+  const phaseName = STAGE_TABLE[live].running.name
   return { key: session.sessionKey, repoId, number: ticketNumberOf(stage, index), label, tone, statusText: statusTextOf(tone, phaseName), phaseName, sessionKey: session.sessionKey, transcript: null }
 }
 

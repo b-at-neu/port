@@ -1,7 +1,7 @@
 // Pure: sorts a half-recorded ticket into a repair or a report, never a guess. Only `plan-missing` is repaired; a refused hand-back write and a failed label mirror are reported with their reason.
 import type { ReconciledItem } from '@/types/state'
 import type { EndedStage, TickLabelRepair, TickObservation } from '@/types/tick'
-import { agentStage, ticketViewOf } from '@/utils/pipeline/stages'
+import { liveStageOf, ticketViewOf } from '@/utils/pipeline/stages'
 import type { Ticket } from '@/utils/pipeline/ticket'
 
 interface RepairsOfParams {
@@ -44,7 +44,7 @@ function sessionShapeOf(item: ReconciledItem, ticket: Ticket, ended: EndedStage,
   if (ended.outcome !== 'completed' && ended.outcome !== 'error') return null
   if (ended.labels?.kind !== 'refused') return null
 
-  const stage = agentStage(ended.agent)
+  const stage = liveStageOf(ended.agent, ticket.stage)
   const stillRunning = ticket.stage === stage && ticket.status.kind === 'running'
   const stillBlocked = ended.agent === 'impl' && ticket.stage === 'implement' && ticket.status.kind === 'blocked'
   if (!stillRunning && !stillBlocked) return null

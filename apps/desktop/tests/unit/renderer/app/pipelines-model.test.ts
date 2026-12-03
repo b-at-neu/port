@@ -3,6 +3,7 @@ import { pipelinesModel } from '@/renderer/app/pipelines-model'
 import type { NeedsYouItem } from '@/types/board'
 import type { HostedSessionSnapshot, PendingPermission } from '@/types/hosting'
 import type { ReconciledItem } from '@/types/state'
+import { STAGE_TABLE } from '@/utils/pipeline/stages'
 import type { RepoId } from '@/utils/repos'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
 import { readyEntry } from '../../../support/repo-config'
@@ -58,6 +59,18 @@ describe('sidebar stage session rows', () => {
     const rows = rowsFor([], [session])
     expect(rows.map((row) => row.key)).toEqual(present ? [session.sessionKey] : [])
     if (present) expect(rows[0]?.tone.palette === 'needs-you').toBe(needsYou)
+  })
+
+  it('names a refresh session after the refresh stage, from its tag or its ticket', () => {
+    const tagged = stageSession({ repoId: REPO, stage: { agent: 'revise', number: NUMBER, kind: 'issue', stage: 'refresh' } })
+    const untagged = stageSession({ repoId: REPO, stage: { agent: 'revise', number: NUMBER, kind: 'issue' } })
+    const ticket = ticketAt('refresh', { kind: 'running', since: '2026-01-01T00:00:00Z' } as never)
+    const [fromTag] = rowsFor([], [tagged])
+    const [fromTicket] = rowsFor([itemWith(ticket)], [untagged])
+    for (const row of [fromTag, fromTicket]) {
+      expect(row?.phaseName).toBe(STAGE_TABLE.refresh.running.name)
+      expect(row?.tone.palette).toBe('refresh')
+    }
   })
 
   it('lists a waiting stage session of a repository that is not ready', () => {
