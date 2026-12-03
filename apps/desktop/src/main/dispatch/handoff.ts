@@ -80,8 +80,12 @@ export function createStageHandoff(ctx: HandoffContext, snapshotOf: (repoId: Rep
     pending.delete(id)
     if (result.kind === 'refused') {
       const { record } = write
-      const intent = handoffRefusalIntent(record, result.reason, write.attempts, result.retryable)
-      void ctx.stores.incidentLog.record(draftOf(intent, { repo: entry.config.repo, kind: record.kind, number: record.number }, { kind: result.reason }, noRelated())).catch(() => undefined)
+      // Only a merge sets `done`, so a `moved` refusal on a done ticket is a hand-back that raced the merge.
+      const merged = result.reason === 'moved' && ctx.stores.pipelineState.ticket(entry.id, { kind: record.kind, number: record.number })?.status.kind === 'done'
+      if (!merged) {
+        const intent = handoffRefusalIntent(record, result.reason, write.attempts, result.retryable)
+        void ctx.stores.incidentLog.record(draftOf(intent, { repo: entry.config.repo, kind: record.kind, number: record.number }, { kind: result.reason }, noRelated())).catch(() => undefined)
+      }
     }
     if (write.resultKey !== null) results.set(write.resultKey, result.kind === 'applied' ? { kind: 'applied' } : { kind: 'refused', reason: result.reason, detail: result.detail })
     if (write.event.kind === 'outcome' && write.event.outcome === 'completed') requestRead(ctx, write.repoId)

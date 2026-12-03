@@ -120,6 +120,8 @@ function interruptedCopy(item: Extract<NeedsYouItem, { readonly kind: 'stage-int
       return `${phase} ${label} finished, but its worktree is still there${i.detail !== null ? ` (${i.detail})` : ''}`
     case 'network':
       return `${phase} ${label} lost its connection${i.resetsAt !== null ? `, retrying at ${formatShortClock(i.resetsAt)}` : ''}`
+    case 'superseded-by-merge':
+      return `${phase} ${label} stopped because its pull request merged`
   }
 }
 

@@ -133,6 +133,8 @@ export interface StageLauncherHandle extends StageLauncher {
   observe(snapshot: HostedSessionSnapshot): void
   /** Resumes an interrupted entry's kept worktree as a tracked session — its hand-back settles the same run, which opens again in place. */
   resume(request: StageResumeRequest): Promise<StageLaunchResult>
+  /** Ends a run whose ticket merged under it, with no incident, hand-back or resume. */
+  supersede(repoId: RepoId, runId: string): Promise<void>
 }
 
 export interface ResolvedStageRoot {
