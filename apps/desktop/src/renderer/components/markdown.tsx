@@ -2,26 +2,29 @@
 // literal text child, never raw HTML injection.
 import type { ReactNode } from 'react'
 import { parseMarkdown } from '@/renderer/lib/markdown/block'
+import { parseInline } from '@/renderer/lib/markdown/inline'
 import type { BlockNode, InlineNode, ListItem, TableAlign } from '@/types/markdown'
 import { cn } from '@/renderer/lib/utils'
 import { CodeBlock } from '@/renderer/components/code-block'
 
-function renderInline(nodes: readonly InlineNode[]): ReactNode {
+// `links: false` renders a link as plain text, for use inside an element that is itself clickable.
+function renderInline(nodes: readonly InlineNode[], links = true): ReactNode {
   return nodes.map((node, index): ReactNode => {
     switch (node.kind) {
       case 'text':
         return <span key={index}>{node.value}</span>
       case 'code':
         return (
-          <code key={index} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em] text-foreground">
+          <code key={index} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em] break-words text-foreground">
             {node.value}
           </code>
         )
       case 'strong':
-        return <strong key={index}>{renderInline(node.children)}</strong>
+        return <strong key={index}>{renderInline(node.children, links)}</strong>
       case 'emphasis':
-        return <em key={index}>{renderInline(node.children)}</em>
+        return <em key={index}>{renderInline(node.children, links)}</em>
       case 'link':
+        if (!links) return <span key={index}>{node.text}</span>
         return (
           <a key={index} href={node.href} target="_blank" rel="noreferrer" className="text-primary-text underline-offset-2 hover:underline">
             {node.text}
@@ -119,6 +122,11 @@ function MarkdownBlocks({ nodes }: { readonly nodes: readonly BlockNode[] }) {
 interface MarkdownProps {
   readonly source: string
   readonly className?: string
+}
+
+// Inline-only markdown from a raw string, with links as plain text — for text inside a clickable element.
+export function InlineMarkdown({ source }: { readonly source: string }) {
+  return <>{renderInline(parseInline(source), false)}</>
 }
 
 // Parses and renders in one call, from a raw markdown string.

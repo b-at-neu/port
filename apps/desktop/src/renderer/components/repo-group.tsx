@@ -135,7 +135,7 @@ export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen
         <Link to={ROUTE_IDS.settings} search={{ section: 'repositories' }} className="flex h-7 items-center gap-1.5 rounded-md px-2 text-body text-foreground-secondary hover:bg-accent">
           <span className="w-3.5 shrink-0" />
           <span className="flex-1 truncate" title={row.name}>
-            {row.name}
+            {row.label}
           </span>
           <span className="rounded-full bg-idle-pill px-1.5 py-0.5 text-meta text-idle-pill-foreground">Not ready</span>
         </Link>
@@ -145,7 +145,7 @@ export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen
   }
 
   const holds = repoHoldsSelection(row, collapsed, selectedKey, activeScreen, selection)
-  const toggleLabel = repoToggleLabel(row.name, collapsed, holds)
+  const toggleLabel = repoToggleLabel(row.label, collapsed, holds)
 
   return (
     <div data-slot="repo-group">
@@ -154,7 +154,7 @@ export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen
           {collapsed ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
         </button>
         <span className="flex-1 truncate" title={row.name}>
-          {row.name}
+          {row.label}
         </span>
         {row.held !== null ? (
           <Link to={ROUTE_IDS.settingsRepo} params={{ repoId: row.repoId }} search={{ tab: 'overview' }} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">

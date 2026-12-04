@@ -15,7 +15,7 @@ export function PermissionLeadLines({ permission }: { readonly permission: Pendi
 }
 
 export function PermissionPrimary({ primary }: { readonly primary: string | null }) {
-  return primary !== null ? <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-small whitespace-pre-wrap">{primary}</pre> : null
+  return primary !== null ? <pre className="break-words rounded-md bg-muted p-2 font-mono text-small whitespace-pre-wrap">{primary}</pre> : null
 }
 
 interface PermissionFullInputProps {

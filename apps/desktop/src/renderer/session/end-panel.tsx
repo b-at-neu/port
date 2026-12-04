@@ -13,7 +13,7 @@ export function EndPanel({ end, onNewSession }: { readonly end: SessionEnd; read
     <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
       <h2 className="text-title font-semibold">{copy.title}</h2>
       <p className="text-small text-muted-foreground">{endBody(end)}</p>
-      {end.message !== null ? <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{end.message}</pre> : null}
+      {end.message !== null ? <pre className="break-words rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{end.message}</pre> : null}
       {diagnosisCopy !== null ? (
         <div className="flex flex-col gap-1">
           <h3 className="text-small font-medium">{diagnosisCopy.title}</h3>

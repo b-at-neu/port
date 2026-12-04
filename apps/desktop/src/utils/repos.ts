@@ -115,6 +115,11 @@ export type RepositoryEntry =
       readonly compatibility?: RepoCompatibility
     }
 
+/** The repository's own name without its owner — the segment after the last `/`, or the whole string when there is none. */
+export function repoShortName(repo: string): string {
+  return repo.slice(repo.lastIndexOf('/') + 1)
+}
+
 /** Narrows a `RepositoryEntry` to its `ready` variant — shared so the backlog screen and claim controller apply the same test rather than each carrying its own copy. */
 export function isReadyRepo(entry: RepositoryEntry): entry is Extract<RepositoryEntry, { readonly status: 'ready' }> {
   return 'config' in entry

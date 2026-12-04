@@ -36,7 +36,7 @@ function LiveRow({ block }: { readonly block: LiveBlock }) {
           Thinking…
         </CollapsibleTrigger>
         <CollapsibleContent className="px-1 py-1 text-small text-muted-foreground">
-          <pre className="overflow-x-auto font-sans whitespace-pre-wrap">{block.text}</pre>
+          <pre className="break-words font-sans whitespace-pre-wrap">{block.text}</pre>
         </CollapsibleContent>
       </Collapsible>
     )

@@ -4,7 +4,7 @@ import type { NeedsYouItem } from '@/types/board'
 import type { HostedSessionSnapshot, PendingPermission } from '@/types/hosting'
 import type { ReconciledItem } from '@/types/state'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
-import type { RepoId } from '@/utils/repos'
+import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
 import { readyEntry } from '../../../support/repo-config'
 import { stageSession } from '../../../support/session-snapshot'
@@ -87,6 +87,23 @@ describe('held repository row', () => {
     const needsYou = [{ repoId: REPO, number: NUMBER, ticket: null } as unknown as NeedsYouItem]
     const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), needsYou, []).repos[0]
     expect(row).toMatchObject({ held: 'upgrade-required', needsYouCount: 0 })
+  })
+})
+
+describe('repository row label', () => {
+  it.each([
+    { repo: 'o/a', label: 'a' },
+    { repo: 'noslash', label: 'noslash' },
+  ])('shows $label for $repo and keeps the identifier', ({ repo, label }) => {
+    const entry = readyEntry({ id: REPO }, { repo })
+    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), NUMBERS_NONE, []).repos[0]
+    expect(row).toMatchObject({ label, name: repo })
+  })
+
+  it('labels a not-ready repository with its display name', () => {
+    const entry: RepositoryEntry = { id: REPO, path: '/repo', displayName: 'folder', problem: { kind: 'directory-missing' }, diagnostics: [] }
+    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), NUMBERS_NONE, []).repos[0]
+    expect(row).toMatchObject({ label: 'folder', name: 'folder' })
   })
 })
 
