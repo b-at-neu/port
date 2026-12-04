@@ -39,7 +39,10 @@ export type RunStateDisplay = 'dispatching' | 'draining' | 'stopped'
 export interface ReadyPipelineRow {
   readonly ready: true
   readonly repoId: RepoId
+  /** The full identifier (`owner/repo`) — tooltips, toasts and confirm copy. */
   readonly name: string
+  /** The text shown in the sidebar header. */
+  readonly label: string
   readonly pill: { readonly status: PillStatus; readonly label: string }
   /** This repository's own cockpit ownership — `'none'` before the first read. */
   readonly owner: DispatchOwner
@@ -57,7 +60,10 @@ export interface ReadyPipelineRow {
 interface NotReadyPipelineRow {
   readonly ready: false
   readonly repoId: RepoId
+  /** The full identifier — see `ReadyPipelineRow.name`. */
   readonly name: string
+  /** The text shown in the sidebar header. */
+  readonly label: string
   readonly sessions: readonly PipelineSessionRow[]
   readonly userSessions: readonly HostedSessionSnapshot[]
 }
