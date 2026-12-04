@@ -1,7 +1,7 @@
 // Pure projection onto the sidebar — one group per registered repository, plus the sessions that
 // belong to none.
 import { holdOf } from '@/utils/repo-hold'
-import { isReadyRepo } from '@/utils/repos'
+import { isReadyRepo, repoShortName } from '@/utils/repos'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { isRunningSession, openHandbackOf } from '@/utils/stage/live'
 import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
@@ -137,7 +137,7 @@ function repoRows(
     const stageSessions = sessions.filter((s) => isRunningSession(s.phase) && s.stage !== null && s.repoId === entry.id)
     const stageRows = stageSessions.map((s) => stageRowFor(entry.id, s, index, prefix))
     const ownSessions = userSessions.filter((session) => session.repoId === entry.id)
-    if (!isReadyRepo(entry)) return { ready: false, repoId: entry.id, name: entry.displayName, sessions: stageRows, userSessions: ownSessions }
+    if (!isReadyRepo(entry)) return { ready: false, repoId: entry.id, name: entry.displayName, label: entry.displayName, sessions: stageRows, userSessions: ownSessions }
 
     const tick = snapshot?.tick.find((t) => t.repoId === entry.id)
     const numbers = needsYouNumbers.get(entry.id) ?? new Set<number>()
@@ -152,6 +152,7 @@ function repoRows(
       ready: true,
       repoId: entry.id,
       name: entry.config.repo,
+      label: repoShortName(entry.config.repo),
       pill: pillFor(snapshot, entry.id, owner, sessions),
       owner,
       held,
