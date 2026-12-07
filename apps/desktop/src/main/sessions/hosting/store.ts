@@ -34,7 +34,9 @@ import type {
 } from '@/types/hosting'
 import type { SessionEditResendResult } from '@/types/session-results'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
-import { createArtifactServer } from '@/main/sessions/hosting/artifact-tool'
+import { createPortServer } from '@/main/sessions/hosting/port-server'
+import type { RecordHandback } from '@/main/sessions/hosting/handback-tools'
+import { modeOfStage } from '@/types/stage-labels'
 import { createHandleRegistry } from '@/main/sessions/hosting/handles'
 import { createHostingSettings } from '@/main/sessions/hosting/settings'
 import { readHistory } from '@/main/sessions/hosting/history'
@@ -125,7 +127,16 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     const mode = params.mode
     const queryFn: HostedQueryFn = (queryParams) => sdk.query(queryParams)
     const initialTitle = params.initialTitle ?? null
-    const stage = stageParams === null ? null : { ...stageParams, editAllow, disabledPlugins, skills, mcpServer: createArtifactServer(sdk, { run: ctx.run, cwd, script: stageParams.artifactsScript, pathOps }) }
+    const stage =
+      stageParams === null
+        ? null
+        : {
+            ...stageParams,
+            editAllow,
+            disabledPlugins,
+            skills,
+            portServer: (record: RecordHandback) => createPortServer(sdk, { artifact: { run: ctx.run, cwd, script: stageParams.artifactsScript, pathOps }, mode: stageParams.tag.stage === undefined ? stageParams.tag.agent : modeOfStage(stageParams.tag.agent, stageParams.tag.stage), record }),
+          }
 
     function onSessionId(claudeSessionId: string): void {
       settings.dropAdopted(claudeSessionId)

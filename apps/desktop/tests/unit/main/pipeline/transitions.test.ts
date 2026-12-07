@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { HANDBACK_TOKENS, accepts, actionOf, applyEvent, eventWrites, handbackRefusal, itemKindFor, pullRequestNumberOf, ticketEventOf, type TableContext } from '@/main/pipeline/transitions'
+import { accepts, actionOf, applyEvent, eventWrites, handbackRefusal, itemKindFor, ticketEventOf, type TableContext } from '@/main/pipeline/transitions'
+import { HANDBACK_TOKENS, pullRequestNumberOf } from '@/utils/stage/handback-tokens'
 import { stageOfMode, type StageEvent, type StageMode, type StagePlanFile, type StateEvent, type TicketEvent } from '@/types/stage-labels'
 import type { Stage, Status, Ticket } from '@/utils/pipeline/ticket'
 import { NOW, REPO, ticketOf } from '../../../support/tickets'

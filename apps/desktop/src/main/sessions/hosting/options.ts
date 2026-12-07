@@ -1,6 +1,6 @@
 // Pure mapping from SessionStartMode to Options. sessionId is deliberately never passed; init stays the single source.
 import type { CanUseTool, HookCallback, McpSdkServerConfigWithInstance, Options } from '@/main/platform/sdk'
-import { CHECK_ARTIFACT_TOOL, STAGE_MCP_SERVER } from '@/main/sessions/hosting/artifact-tool'
+import { STAGE_MCP_SERVER } from '@/main/sessions/hosting/artifact-tool'
 import { ISSUE_BODY_GUARD_MESSAGE, LABEL_GUARD_MESSAGE, issueBodyWriteOf, labelWriteOf } from '@/main/sessions/hosting/label-guard'
 import { ESCALATION_BODY_GUARD_MESSAGE, escalationBodyProblem, prCommentBodyFileOf } from '@/main/sessions/hosting/escalation-guard'
 import { readTextFile } from '@/main/platform/files'
@@ -23,7 +23,7 @@ interface BuildSessionOptionsParams {
   /** `model` is set only when non-null, matching Claude Code's own default. Ignored entirely when `stage` is set. */
   readonly defaults: SessionDefaults
   /** Non-null only for a stage session: the inline agent, its model, and the bundle root it may read; `permissionMode` is always `'default'` — `defaults` is never read. */
-  readonly stage: { readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly mcpServer: McpSdkServerConfigWithInstance; readonly model: string; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[] } | null
+  readonly stage: { readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly portServer: McpSdkServerConfigWithInstance; readonly model: string; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[] } | null
   /** The SDK replaces `process.env` with this rather than merging, so a non-null value must already carry the inherited variables. */
   readonly env: Readonly<Record<string, string | undefined>> | null
 }
@@ -60,15 +60,15 @@ function stageOptions(stage: NonNullable<BuildSessionOptionsParams['stage']>, cw
     agent: stage.agent.name,
     model: stage.model,
     additionalDirectories: [stage.instructionsRoot],
-    mcpServers: { [STAGE_MCP_SERVER]: stage.mcpServer },
-    allowedTools: [CHECK_ARTIFACT_TOOL],
+    mcpServers: { [STAGE_MCP_SERVER]: stage.portServer },
+    strictMcpConfig: true,
     hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [labelGuardHook(cwd)] }] },
     skills: [...stage.skills],
     ...(settings !== null ? { settings } : {}),
   }
 }
 
-/** `permissionMode` is always explicit, so a `bypassPermissions` default can't silently skip the host prompt. The stage branch never reads `defaults` and never adds `tools:`/`systemPrompt`/`bypassPermissions`; its `allowedTools` is exactly the one `check_artifact` tool. */
+/** `permissionMode` is always explicit, so a `bypassPermissions` default can't silently skip the host prompt. The stage branch never reads `defaults` and never adds `tools:`/`systemPrompt`/`bypassPermissions`/`allowedTools` — `stagePolicy` is the one grant — and loads only the app's own `port` server. */
 export function buildSessionOptions(params: BuildSessionOptionsParams): Options {
   const base: Options = {
     cwd: params.cwd,

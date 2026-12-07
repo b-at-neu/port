@@ -1,7 +1,7 @@
-// Pure routing for a stage session's `canUseTool`: the `check_artifact` tool is always allowed, `AskUserQuestion`/`ExitPlanMode` always pause, an edit under `sessionRequiredPaths` or on the worktree's own edit allowlist pauses as protected, and everything else the repository's own allowlist did not already auto-approve is denied at once.
+// Pure routing for a stage session's `canUseTool`: the app's own `port` tools are always allowed, `AskUserQuestion`/`ExitPlanMode` always pause, an edit under `sessionRequiredPaths` or on the worktree's own edit allowlist pauses as protected, and everything else the repository's own allowlist did not already auto-approve is denied at once.
 import type { PathOps } from '@/types/platform'
 import type { StagePolicyDecision } from '@/types/hosting'
-import { CHECK_ARTIFACT_TOOL } from '@/main/sessions/hosting/artifact-tool'
+import { PORT_TOOLS } from '@/main/sessions/hosting/handback-tools'
 
 /** `**` is any depth, `*` is one path segment, anything else is escaped. */
 export function globToRegExp(glob: string): RegExp {
@@ -42,7 +42,7 @@ function editPathOf(toolName: string, input: Readonly<Record<string, unknown>>):
 /** `stagePolicy({ cwd, sessionRequiredPaths, editAllow, pathOps })` returns the one function a stage session's `canUseTool` consults first. The fail direction is deny — an unrecognized edit shape is never paused, since a pause stalls a slot until an operator notices, and a path outside `cwd` is never protected-ask, since the worktree is the stage's whole world. */
 export function stagePolicy(params: StagePolicyParams): (toolName: string, input: Readonly<Record<string, unknown>>) => StagePolicyDecision {
   return (toolName, input) => {
-    if (toolName === CHECK_ARTIFACT_TOOL) return { kind: 'allow' }
+    if (PORT_TOOLS.has(toolName)) return { kind: 'allow' }
 
     if (INTERACTION_TOOLS.has(toolName)) return { kind: 'ask', protectedPath: null }
 

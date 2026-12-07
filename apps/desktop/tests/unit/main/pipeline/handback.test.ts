@@ -2,7 +2,23 @@ import { describe, expect, it } from 'vitest'
 import { classifyHandback, isTransientNetworkFailure } from '@/main/pipeline/handback'
 import type { ClassifyHandbackParams } from '@/main/pipeline/handback'
 
-const BASE: ClassifyHandbackParams = { lastResult: null, end: null, rateLimit: null, usage: null, phase: 'streaming', operatorJoinedAt: null }
+const BASE: ClassifyHandbackParams = { lastResult: null, end: null, rateLimit: null, usage: null, phase: 'streaming', operatorJoinedAt: null, recorded: null }
+
+describe('classifyHandback recorded', () => {
+  const ok = { subtype: 'success', isError: false, text: 'nothing to see', at: 'now' }
+  const done = { kind: 'handback', token: 'pr-opened', arg: '#8', runId: 'r', at: 1 } as const
+
+  it.each([
+    ['a handback over text without a HANDBACK: line', { lastResult: ok, recorded: done }, { kind: 'completed', handback: { token: 'pr-opened', arg: '#8' } }],
+    ['a handback over a QUESTIONS FOR HUMAN: text', { lastResult: { ...ok, text: 'QUESTIONS FOR HUMAN:\n- which?' }, recorded: done }, { kind: 'completed', handback: { token: 'pr-opened', arg: '#8' } }],
+    ['a blocked without a command', { lastResult: ok, recorded: { kind: 'blocked', reason: 'no access', command: null, runId: 'r', at: 1 } }, { kind: 'blocked', detail: 'BLOCKED: no access' }],
+    ['a blocked with a command', { lastResult: ok, recorded: { kind: 'blocked', reason: 'denied', command: 'gh x', runId: 'r', at: 1 } }, { kind: 'blocked', detail: 'BLOCKED: denied — `gh x`' }],
+    ['an error result', { lastResult: { ...ok, subtype: 'error_max_turns', isError: true }, recorded: done }, { kind: 'error' }],
+    ['an end with no result', { lastResult: null, phase: 'ended', recorded: done }, { kind: 'interrupted' }],
+  ] as const)('%s', (_name, params, expected) => {
+    expect(classifyHandback({ ...BASE, ...params })).toMatchObject(expected)
+  })
+})
 
 describe('classifyHandback', () => {
   it('returns null while still working — not ended, no result yet', () => {

@@ -46,3 +46,8 @@ export interface StageHandback {
   readonly token: string
   readonly arg: string | null
 }
+
+/** What the agent reported through the app's own tools — the last call of a turn wins, and `runId` ties it to the run that recorded it. */
+export type RecordedHandback =
+  | { readonly kind: 'handback'; readonly token: string; readonly arg: string | null; readonly runId: string; readonly at: number }
+  | { readonly kind: 'blocked'; readonly reason: string; readonly command: string | null; readonly runId: string; readonly at: number }

@@ -9,30 +9,13 @@ import type { StageHandback } from '@/types/stage-session'
 import type { HandoffRefusal } from '@/types/tick'
 import type { Event, Stage, Status, Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId } from '@/utils/repos'
-
-/** The closed vocabulary of `HANDBACK:` tokens each mode may end with — pinned both directions against the bundled agents by `desktop-stage-labels`. */
-export const HANDBACK_TOKENS: Readonly<Record<StageMode, readonly string[]>> = {
-  plan: ['plan-written'],
-  impl: ['pr-opened'],
-  review: ['approved', 'needs-revision', 'checks-pending', 'rebase-required', 'head-moved'],
-  revise: ['revised', 'escalated'],
-  refresh: ['refreshed', 'escalated'],
-}
+import { HANDBACK_TOKENS, handbackArgProblem, pullRequestNumberOf } from '@/utils/stage/handback-tokens'
 
 // A review hand-back that is a verdict on the head ends one review cycle; the other tokens re-queue the same head.
 const NON_VERDICT_TOKENS: readonly string[] = ['rebase-required', 'head-moved']
 
 export function itemKindFor(mode: StageMode): PipelineItemKind {
   return mode === 'plan' || mode === 'impl' ? 'issue' : 'pull-request'
-}
-
-/** A pull request number, with or without a leading hash; nothing else. */
-export function pullRequestNumberOf(arg: string | null): number | null {
-  if (arg === null) return null
-  const match = /^#?(\d+)$/.exec(arg)
-  if (match === null) return null
-  const parsed = Number(match[1])
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
 }
 
 /** The hand-back a completed outcome or an adoption carries, `undefined` for any other event. */
@@ -46,9 +29,7 @@ export function handbackRefusal(event: StageEvent, mode: StageMode): HandoffRefu
   const handback = handbackOf(event)
   if (handback === undefined) return null
   if (handback === null) return 'no-handback'
-  if (!HANDBACK_TOKENS[mode].includes(handback.token)) return 'unknown-handback'
-  if (mode === 'impl' && pullRequestNumberOf(handback.arg) === null) return 'unknown-handback'
-  if (mode === 'refresh' && handback.token === 'refreshed' && handback.arg !== 'clean' && handback.arg !== 'resolved') return 'unknown-handback'
+  if (!HANDBACK_TOKENS[mode].includes(handback.token) || handbackArgProblem(mode, handback.token, handback.arg) !== null) return 'unknown-handback'
   if (event.kind === 'outcome' && mode === 'plan' && handback.token === 'plan-written') {
     if (event.plan === null || event.plan.kind === 'missing') return 'no-plan-file'
     if (event.plan.kind === 'empty') return 'empty-plan-file'
