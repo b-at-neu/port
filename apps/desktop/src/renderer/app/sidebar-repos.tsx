@@ -22,6 +22,7 @@ import { useSessionMarks } from '@/renderer/session/marks'
 import { selectedPipelineRowKey, useSidebarSelection } from '@/renderer/app/sidebar-selection'
 import { shellPrefs, setRepoCollapsed } from '@/renderer/app/prefs'
 import { ROUTE_IDS } from '@/renderer/app/routes'
+import { isReadyRepo } from '@/utils/repos'
 import type { RepoId } from '@/utils/repos'
 
 const LOAD_ERROR = "Couldn't load repositories. Restart port to try again."
@@ -41,7 +42,7 @@ export function SidebarRepos() {
     onResult: (fresh) => queryClient.setQueryData(ipcQueryOptions('board.snapshot').queryKey, fresh),
   })
   const { readiness, retry } = useReadiness(repoPillDependencies(snapshot), [() => refresh.request({})])
-  const readyRepoIds = repos.data?.ok === true ? repos.data.repositories.filter((repo) => 'config' in repo).map((repo) => repo.id) : []
+  const readyRepoIds = repos.data?.ok === true ? repos.data.repositories.filter((repo) => isReadyRepo(repo)).map((repo) => repo.id) : []
   const counts = useNeedsYouReadiness(readyRepoIds, { withRepos: false })
 
   const searchRepo = (location.search as { readonly repo?: RepoId | null }).repo

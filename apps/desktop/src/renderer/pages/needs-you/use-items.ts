@@ -35,12 +35,13 @@ interface NeedsYouReadiness {
   readonly githubOf: (repoId: RepoId) => RepoGithubRead | null
 }
 
-/** Readiness over the same cached queries the item hooks read, so it adds no IPC traffic of its own. */
+/** Readiness over the same cached queries the item hooks read, so it adds no IPC traffic of its own. A held repository is never projected, so its GitHub read is not waited on. */
 export function useNeedsYouReadiness(repoIds: readonly RepoId[], options: { readonly withRepos: boolean }): NeedsYouReadiness {
   const snapshot = useIpcQuery('board.snapshot')
   const sessions = useIpcQuery('session.list')
   const repos = useIpcQuery('repos.list')
-  const deps = needsYouDependencies({ snapshot, sessions, repos: options.withRepos ? repos : undefined, repoIds })
+  const held = repos.data?.ok === true ? heldRepoIds(repos.data.repositories) : new Set<RepoId>()
+  const deps = needsYouDependencies({ snapshot, sessions, repos: options.withRepos ? repos : undefined, repoIds: repoIds.filter((repoId) => !held.has(repoId)) })
   const { readiness, retry, restart } = useReadiness(deps, [() => snapshot.refetch(), () => sessions.refetch(), () => repos.refetch()])
   const githubOf = (repoId: RepoId): RepoGithubRead | null => (snapshot.data === undefined ? null : repoGithubRead(snapshot.data, repoId))
   return { readiness, retry, restart, githubOf }
