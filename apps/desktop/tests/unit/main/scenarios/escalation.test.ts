@@ -72,3 +72,40 @@ describe('a pull request at the review cycle cap', () => {
     expect(decisionsOver(escalated).grant).toEqual({ available: false, reason: 'not-applicable' })
   })
 })
+
+describe('a pull request over the cap after a verdictless review (PR #1088)', () => {
+  const review = (cycle: number, verdict: string, submittedAt: string) => ({ body: `## Code Review — Cycle ${String(cycle)} · ${verdict}`, submittedAt, commitOid: 'sha1' })
+  const reviews = [
+    review(1, 'needs revision', '2026-01-01T00:01:00Z'),
+    review(2, 'needs revision', '2026-01-01T00:02:00Z'),
+    review(3, 'needs revision', '2026-01-01T00:03:00Z'),
+    review(4, 'approved', '2026-01-01T00:04:00Z'),
+    review(5, 'approved', '2026-01-01T00:05:00Z'),
+    review(6, 'blocked — checks pending', '2026-01-01T00:06:00Z'),
+  ]
+  const grant = { body: gateClearedBody('revision', { cycleGrant: true }) ?? '', createdAt: '2026-01-01T00:13:00Z' }
+  const queued = (overrides: Partial<ReconciledItem>) => pullRequest(ticketAt('revise', queuedAt('changes-requested'), { reviewCycles: 6 }), { reviews, reviewCycleCount: 6, ...overrides })
+
+  it('holds without a grant and offers one', () => {
+    const item = queued({})
+    expect(planOver(item).held).toMatchObject([{ reason: 'cycle-cap' }])
+    expect(decisionsOver(item).grant).toMatchObject({ available: true })
+  })
+
+  it('dispatches the revision after a grant and keeps it actionable on the next tick', () => {
+    const item = queued({ comments: [grant] })
+    expect(planOver(item).actionable).toMatchObject([{ stage: 'revise', cycle: { count: 6, cap: 7 } }])
+    expect(planOver(item).actionable).toMatchObject([{ stage: 'revise', cycle: { count: 6, cap: 7 } }])
+  })
+
+  it('holds again once a cycle is spent after the grant', () => {
+    const spent = review(7, 'needs revision', '2026-01-01T00:20:00Z')
+    const item = queued({ comments: [grant], reviews: [...reviews, spent], reviewCycleCount: 7 })
+    expect(planOver(item).held).toMatchObject([{ reason: 'cycle-cap' }])
+  })
+
+  it('reports the cap as used on the escalation, so a revision unblock carries the grant', () => {
+    const escalated = pullRequest(ticketAt('review', { kind: 'waiting-on-you', gate: 'escalation', detail: 'checks-pending' }, { reviewCycles: 6 }), { reviews, reviewCycleCount: 6, comments: [{ body: '## Pipeline Escalation\n\nx', createdAt: '2026-01-01T00:12:00Z' }] })
+    expect(decisionsOver(escalated).unblock).toMatchObject({ available: true, context: { cyclesUsed: 6, cap: 5 } })
+  })
+})

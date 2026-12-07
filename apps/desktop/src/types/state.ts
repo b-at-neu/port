@@ -112,7 +112,7 @@ export interface ReconciledItem {
   readonly sources: readonly ('github' | 'itemStates' | 'sessions' | 'worktrees' | 'denials')[]
   /** The plan's own ` ```files ` fence, parsed for issues only. `null` is "no file list" (dispatches unchecked); `[]` is a fence that parsed to nothing — the two are never collapsed. */
   readonly claimedFiles: readonly string[] | null
-  /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. Feeds `utils/pipeline/gates.ts`'s `cycleCapExceeded`/`zeroDiffGate`. */
+  /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. Feeds `utils/pipeline/gates.ts`'s `effectiveCycleCap`/`zeroDiffGate`. */
   readonly headRefOid: string | null
   /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. The branch a stack refresh rebases onto. */
   readonly baseRefName: string | null
@@ -124,7 +124,7 @@ export interface ReconciledItem {
   readonly mergeable: Mergeable
   readonly reviews: readonly ReviewNode[] | null
   readonly comments: readonly PullRequestCommentNode[] | null
-  /** `codeReviewCount(reviews)`, precomputed here so the renderer never re-derives it from raw review bodies — `null` for an issue. */
+  /** `codeReviewCount(reviews)` (verdictless reviews excluded, floored by the stored cycle count), precomputed here so the renderer never re-derives it from raw review bodies — `null` for an issue. */
   readonly reviewCycleCount: number | null
   /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. Feeds `utils/pipeline/checks.ts`'s `rollupVerdict` for the approval-withdrawal observation, and `zeroDiffChecksOf` for the zero-diff gate on `readyForReview`. */
   readonly checkRollup: readonly CheckContext[] | null

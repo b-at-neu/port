@@ -11,7 +11,7 @@ import type { ClaimedItem, OccupiedEntry } from '@/utils/pipeline/contention'
 import { gateCandidates } from '@/utils/pipeline/contention'
 import type { Disposition } from '@/utils/pipeline/checks'
 import { zeroDiffChecksOf } from '@/utils/pipeline/checks'
-import { cycleGrantCount, zeroDiffGate } from '@/utils/pipeline/gates'
+import { effectiveCycleCap, lastCycleAt, zeroDiffGate } from '@/utils/pipeline/gates'
 import { stageNameOf, stageRowOf, ticketViewOf } from '@/utils/pipeline/stages'
 import type { Run, Stage } from '@/utils/pipeline/ticket'
 import { parseDescription } from '@/utils/tickets/key'
@@ -157,7 +157,12 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
     }
 
     // The cycle-cap gate: a revision fires whatever the latest review said. A refresh is a rebase, never a review cycle, so it is never capped. The effective cap folds in any operator-granted cycles.
-    const effectiveCap = reviewCycleCap + cycleGrantCount(item.comments ?? undefined)
+    const effectiveCap = effectiveCycleCap({
+      count: item.reviewCycleCount ?? 0,
+      cap: reviewCycleCap,
+      comments: item.comments ?? undefined,
+      since: lastCycleAt({ reviews: item.reviews ?? undefined, history: item.ticket.history }),
+    })
     if (stage === 'revise' && item.ticket.status.kind === 'queued' && item.ticket.status.reason === 'changes-requested' && (item.reviewCycleCount ?? 0) >= effectiveCap) {
       held.push({ ...heldEntry, reason: 'cycle-cap', escalation: { kind: 'cycle-cap', count: item.reviewCycleCount ?? 0, cap: effectiveCap } })
       continue
