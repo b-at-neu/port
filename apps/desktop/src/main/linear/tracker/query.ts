@@ -104,7 +104,7 @@ export const TICKET_CONTEXT = `query TicketContext($key: String!, $number: Float
   }
 }`
 
-export const LEDGER_COMMENTS =`query LedgerComments($key: String!, $number: Float!) {
+export const LEDGER_COMMENTS = `query LedgerComments($key: String!, $number: Float!) {
   issues(filter: { team: { key: { eq: $key } }, number: { eq: $number } }, first: 2) {
     nodes {
       id
@@ -235,7 +235,7 @@ const contextNodeSchema = z.object({
 export const searchSchema = z.object({ searchIssues: z.object({ totalCount: z.number(), nodes: z.array(searchNodeSchema) }) })
 export const ticketContextSchema = z.object({ issues: z.object({ nodes: z.array(contextNodeSchema) }) })
 
-export const boardSweepSchema =z.object({ issues: z.object({ nodes: z.array(boardNodeSchema), pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }) }) })
+export const boardSweepSchema = z.object({ issues: z.object({ nodes: z.array(boardNodeSchema), pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }) }) })
 export const boardByNumberSchema = z.object({ issues: z.object({ nodes: z.array(boardNodeSchema), pageInfo: hasNext }) })
 export const boardLabelsSchema = z.object({
   teams: z.object({ nodes: z.array(z.object({ states: connection(z.object({ name: z.string() })) })) }),
@@ -279,6 +279,6 @@ export type LinearIssueNode = z.infer<typeof nodeSchema>
 export type LinearBoardNode = z.infer<typeof boardNodeSchema>
 export type LinearBacklogNode = z.infer<typeof backlogNodeSchema>
 export type LinearChildNode = z.infer<typeof childNodeSchema>
-export type LinearTicketNode =z.infer<typeof ticketNodeSchema>
+export type LinearTicketNode = z.infer<typeof ticketNodeSchema>
 export type LinearPerson = z.infer<typeof person>
 export type TeamCatalogueRead = z.infer<typeof catalogueSchema>
