@@ -65,7 +65,7 @@ export async function resumedImplSession() {
   await ctx.fs.writeText(`${BUNDLE}/agents/impl-agent.md`, AGENT_FILE)
   await ctx.fs.ensureDir(WORKTREE)
 
-  const launcher = createStageLauncher(ctx,BUNDLE, `${BUNDLE}/artifacts.mjs`)
+  const launcher = createStageLauncher(ctx, BUNDLE, `${BUNDLE}/artifacts.mjs`)
   const hostedStore = createHostedStore(ctx, storeOptions({ onStatus: (snapshot: HostedSessionSnapshot) => launcher.observe(snapshot) }))
   live['hostedStore'] = hostedStore
 

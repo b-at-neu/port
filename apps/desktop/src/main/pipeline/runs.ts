@@ -44,7 +44,8 @@ function changed(run: Run, change: RunChange, at: string): Run {
       return { ...ended, endedAt: run.endedAt ?? at, asking: null }
     }
     case 'asking':
-      return isOpen(run) || change.asking === null ? (run.asking === null && change.asking === null ? run : { ...run, asking: change.asking }) : run
+      if (change.asking === null) return run.asking === null ? run : { ...run, asking: null }
+      return isOpen(run) ? { ...run, asking: change.asking } : run
     case 'interrupted':
       return interrupt(run, change, at)
     case 'quit':
