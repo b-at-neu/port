@@ -10,8 +10,8 @@ import { sessionSnapshot } from '../../../../support/session-snapshot'
 const REPO = 'repo-a' as RepoId
 const READY = { id: REPO, path: '/work/repo-a', config: {} } as unknown as RepositoryEntry
 const DEFINITIONS: Record<string, FlowDefinition> = {
-  test: { name: 'test', label: 'Test', target: 'main', writePaths: [], tools: () => [] },
-  writer: { name: 'writer', label: 'Writer', target: 'main', writePaths: ['docs/**'], tools: () => [] },
+  test: { name: 'test', label: 'Test', target: 'main', writePaths: [], tools: () => ({ tools: [] }) },
+  writer: { name: 'writer', label: 'Writer', target: 'main', writePaths: ['docs/**'], tools: () => ({ tools: [] }) },
 }
 const INPUT: FlowStartInput = { repoId: REPO, flow: 'test', target: { kind: 'main' }, subject: 'a subject', message: 'go' }
 

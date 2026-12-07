@@ -1,5 +1,5 @@
 import type { ImageMediaType, ComposerAttachment } from '@/utils/hosting/attachments'
-import type { QuestionAnswerResult, PlanDecision, PlanAnswerResult, SetControlsResult } from '@/utils/hosting/controls'
+import type { QuestionAnswerResult, PlanDecision, PlanAnswerResult, ProposalAnswerResult, ProposalDecision, SetControlsResult } from '@/utils/hosting/controls'
 
 // Renderer-safe contract for a hosted session. No import here may reach a Node builtin — only `main/sessions/hosting/` spawns a `claude` child or holds a `Query`. `message: unknown` on the event envelope is deliberate: narrowing it is the renderer's own job, never a second guess at the SDK's union here.
 import type { RepoId } from '@/utils/repos'
@@ -384,6 +384,7 @@ export interface HostedHandle extends HandleQueue {
   setControls(patch: { readonly permissionMode?: SessionControls['permissionMode']; readonly model?: string; readonly effort?: SessionControls['effort'] }): Promise<SetControlsResult>
   answerQuestion(permissionId: string, answers: Readonly<Record<string, string>>): QuestionAnswerResult
   answerPlan(permissionId: string, decision: PlanDecision): PlanAnswerResult
+  answerProposal(permissionId: string, decision: ProposalDecision): ProposalAnswerResult
   history(): SessionHistory
   /** `unknown-task` for an id not in this handle's own `backgroundTasks` — never forwards an arbitrary id. */
   stopTask(taskId: string): Promise<SessionTaskStopResult>
@@ -392,33 +393,6 @@ export interface HostedHandle extends HandleQueue {
 export interface SessionMarksTracker {
   current(): SessionMarks
   set(kind: 'pinned' | 'archived', sessionId: string, on: boolean): SessionMarks
-}
-
-export interface HostingPersistence {
-  load(): Promise<HostingPersistedState>
-  /** Fire-and-forget, deduplicated by last-written JSON; only the newest pending state survives. */
-  save(state: HostingPersistedState): void
-  /** Drops every later `save` — called before quitting overwrites the persisted set. */
-  freeze(): void
-}
-
-export interface HostingPersistedState {
-  readonly limit: number
-  readonly open: readonly PersistedOpenEntry[]
-  readonly defaults: SessionDefaults
-  readonly marks: SessionMarks
-  readonly notifications: NotificationPrefs
-}
-
-export interface PersistedOpenEntry {
-  readonly repoId: RepoId | null
-  readonly claudeSessionId: string
-  readonly title: string | null
-  readonly startedAt: string
-  /** Additive, no version bump — a v1 file without it still restores through the registry path. */
-  readonly cwd?: string
-  /** Additive, no version bump — an older entry reads as not a flow. */
-  readonly flow?: FlowTag
 }
 
 export interface SessionProjectorWindow {
@@ -460,6 +434,7 @@ export interface HostedStore extends StoreQueue {
   setControls(sessionKey: SessionKey, patch: { readonly permissionMode?: SessionControls['permissionMode']; readonly model?: string; readonly effort?: SessionControls['effort'] }): Promise<SetControlsResult>
   answerQuestion(sessionKey: SessionKey, permissionId: string, answers: Readonly<Record<string, string>>): QuestionAnswerResult
   answerPlan(sessionKey: SessionKey, permissionId: string, decision: PlanDecision): PlanAnswerResult
+  answerProposal(sessionKey: SessionKey, permissionId: string, decision: ProposalDecision): ProposalAnswerResult
   /** Removes an ended handle — `still-open` for any other phase. A worktree session's `'remove'`/`'force'` choice removes the worktree first; `'dirty'`/`'failed'` outcomes leave the handle in place. */
   dismiss(sessionKey: SessionKey, worktree: WorktreeChoice): Promise<SessionDismissResult>
   snapshotOf(sessionKey: SessionKey): HostedSessionSnapshot | null

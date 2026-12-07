@@ -1,9 +1,10 @@
 // Narrows `AskUserQuestion`/`ExitPlanMode` canUseTool calls away from the
 // generic dialog, and builds the PermissionResults their answers send back.
 import { isRecord } from '@/utils/guards'
-import { flowToolName } from '@/main/sessions/hosting/flow-policy'
+import { PROPOSE_TOOL, flowToolName } from '@/main/sessions/hosting/flow-policy'
 import type { ProposedDocument } from '@/types/analyze'
-import type { AskQuestion, AskQuestionOption, PendingInteraction } from '@/utils/hosting/controls'
+import type { AskQuestion, AskQuestionOption, PendingInteraction, ProposalDecision } from '@/utils/hosting/controls'
+import { ticketProposal } from '@/utils/scope/proposal'
 import type { PermissionResult, PermissionUpdate } from '@/main/platform/sdk'
 
 function narrowOption(value: unknown): AskQuestionOption | null {
@@ -62,7 +63,19 @@ export function narrowInteraction(toolName: string, input: Readonly<Record<strin
   if (toolName === 'AskUserQuestion') return narrowAskUserQuestion(input)
   if (toolName === 'ExitPlanMode') return narrowExitPlanMode(input)
   if (toolName === flowToolName('propose_documents')) return narrowProposeDocuments(input)
+  if (toolName === flowToolName(PROPOSE_TOOL)) {
+    const parsed = ticketProposal.safeParse(input)
+    return parsed.success ? { kind: 'proposal', proposal: parsed.data } : null
+  }
   return null
+}
+
+export function proposalDenyResult(decision: Exclude<ProposalDecision, { kind: 'create' }>, toolUseID: string): PermissionResult {
+  const message =
+    decision.kind === 'recut'
+      ? `The operator wants this as ${decision.shape === 'epic' ? 'an epic' : 'one ticket'}. Re-cut it and call propose_tickets again.`
+      : `The operator wants changes: ${decision.feedback}\nKeep working, then call propose_tickets again.`
+  return { behavior: 'deny', message, toolUseID }
 }
 
 export function questionResult(input: Readonly<Record<string, unknown>>, answers: Readonly<Record<string, string>>, toolUseID: string): PermissionResult {

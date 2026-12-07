@@ -68,5 +68,5 @@ export const analyzeDefinition: FlowDefinition = {
   target: 'worktree',
   writePaths: [],
   fenceHint: 'Analyze writes its documents through the review step.',
-  tools: (ctx, run) => [gitHistory(ctx, run), proposeDocuments(ctx, run)],
+  tools: (ctx, run) => ({ tools: [gitHistory(ctx, run), proposeDocuments(ctx, run)] }),
 }

@@ -1,5 +1,6 @@
 import type { ZodRawShape } from 'zod'
 import type { StageAgentDefinition } from '@/types/stage'
+import type { TicketProposal } from '@/utils/scope/proposal'
 
 /** Identifies a flow session: `name` keys the registry, `label` titles the row (`Scope`), `subject` is what it works on. Serialisable, so it rides the snapshot, the persisted open entry and the session index. */
 export interface FlowTag {
@@ -23,6 +24,15 @@ export interface FlowTool {
   readonly handler: (args: Record<string, unknown>) => Promise<FlowToolResult>
 }
 
+/** Whether a flow can start for a repository: `hidden` offers no entry point, `disabled` explains why with a code the renderer words. */
+export type FlowAvailability = { readonly kind: 'hidden' } | { readonly kind: 'disabled'; readonly reason: 'linear-key' | 'not-ready' } | { readonly kind: 'ready' }
+
+/** A flow's in-process tools, plus the callback fired when the operator approves a ticket proposal. */
+export interface FlowToolset {
+  readonly tools: readonly FlowTool[]
+  readonly onApproved?: (proposal: TicketProposal) => void
+}
+
 /** What a flow session runs with: its identity, the inline agent, the edit globs it may write and the in-process tools it declares. */
 export interface FlowLaunch {
   readonly tag: FlowTag
@@ -32,4 +42,5 @@ export interface FlowLaunch {
   /** Appended to the edit-deny message when the flow may not edit at all. */
   readonly fenceHint?: string
   readonly tools: readonly FlowTool[]
+  readonly onApproved?: (proposal: TicketProposal) => void
 }

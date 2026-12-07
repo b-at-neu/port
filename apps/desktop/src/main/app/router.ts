@@ -32,6 +32,8 @@ import { sessionStart } from '@/main/features/session/actions/start'
 import { analyzeStartAction } from '@/main/features/analyze/actions/start'
 import { analyzeStatusAction } from '@/main/features/analyze/actions/status'
 import { flowStart } from '@/main/features/flow/actions/start'
+import { flowAvailability } from '@/main/features/flow/actions/availability'
+import { sessionProposalAnswer } from '@/main/features/session/actions/proposal-answer'
 import { sessionSend } from '@/main/features/session/actions/send'
 import { sessionInterrupt } from '@/main/features/session/actions/interrupt'
 import { sessionClose } from '@/main/features/session/actions/close'
@@ -130,6 +132,7 @@ export const actions = [
   flowStart,
   analyzeStartAction,
   analyzeStatusAction,
+  flowAvailability,
   sessionSend,
   sessionInterrupt,
   sessionClose,
@@ -150,6 +153,7 @@ export const actions = [
   sessionControlsSet,
   sessionQuestionAnswer,
   sessionPlanAnswer,
+  sessionProposalAnswer,
   sessionFiles,
   sessionChanges,
   sessionMarks,

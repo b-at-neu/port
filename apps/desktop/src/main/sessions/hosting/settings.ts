@@ -1,4 +1,5 @@
-import type { HostedSessionSnapshot, HostingCapacity, HostingPersistence, MintedRestorable, SessionDefaults, SessionMarkResult, SessionMarks, SessionMarksTracker, SessionRestoreDiscardResult } from '@/types/hosting'
+import type { HostingPersistence } from '@/types/hosting-persistence'
+import type { HostedSessionSnapshot, HostingCapacity, MintedRestorable, SessionDefaults, SessionMarkResult, SessionMarks, SessionMarksTracker, SessionRestoreDiscardResult } from '@/types/hosting'
 import { DEFAULT_SESSION_DEFAULTS } from '@/types/hosting'
 import { DEFAULT_NOTIFICATION_PREFS } from '@/types/settings'
 import type { NotificationPrefs } from '@/types/settings'

@@ -5,13 +5,13 @@ import type { HostedQueryFn } from '@/main/platform/sdk'
 import type { SessionWorkspace } from '@/types/workspace'
 import type { SessionReader } from '@/types/sessions'
 import type { RepoId } from '@/utils/repos'
-import type { PlanAnswerResult, PlanDecision, QuestionAnswerResult, SessionControls, SetControlsResult } from '@/utils/hosting/controls'
+import type { PlanAnswerResult, PlanDecision, ProposalAnswerResult, ProposalDecision, QuestionAnswerResult, SessionControls, SetControlsResult } from '@/utils/hosting/controls'
+import type { HostingPersistence } from '@/types/hosting-persistence'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { SessionQueueResult } from '@/types/send-queue'
 import type { FlowLaunch } from '@/types/flow'
 import type {
   HostedStore,
-  HostingPersistence,
   HostedSessionSnapshot,
   MintedRestorable,
   PermissionDecision,
@@ -279,6 +279,12 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     return handle.answerPlan(permissionId, decision)
   }
 
+  function answerProposal(sessionKey: SessionKey, permissionId: string, decision: ProposalDecision): ProposalAnswerResult {
+    const handle = handles.get(sessionKey)
+    if (!handle) return { ok: false, kind: 'unknown-session' }
+    return handle.answerProposal(permissionId, decision)
+  }
+
   async function dismiss(sessionKey: SessionKey, worktree: WorktreeChoice): Promise<SessionDismissResult> {
     const handle = handles.get(sessionKey)
     if (!handle) return { ok: false, kind: 'unknown-session' }
@@ -356,6 +362,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     setControls,
     answerQuestion,
     answerPlan,
+    answerProposal,
     dismiss,
     snapshotOf: (sessionKey) => handles.get(sessionKey)?.snapshot() ?? null,
     cwdOf: (sessionKey) => handles.get(sessionKey)?.cwd ?? null,

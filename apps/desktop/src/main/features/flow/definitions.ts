@@ -1,8 +1,9 @@
 // The registry of flows the app can start. A flow is a user-visible hosted session with a bundled prompt, a write policy and its own tools.
 import type { AppContext } from '@/main/app/context'
 import { analyzeDefinition } from '@/main/features/analyze/definition'
+import { scopeDefinition } from '@/main/features/flow/scope/definition'
 import type { ReadyEntry } from '@/types/actions'
-import type { FlowTool } from '@/types/flow'
+import type { FlowAvailability, FlowToolset } from '@/types/flow'
 
 /** What a flow's tools are built against: the repository the session works for and the folder it runs in. */
 export interface FlowRun {
@@ -19,10 +20,12 @@ export interface FlowDefinition {
   readonly writePaths: readonly string[]
   /** Appended to the edit-deny message of a flow with no write paths, saying where its writes go instead. */
   readonly fenceHint?: string
-  readonly tools: (ctx: AppContext, run: FlowRun) => readonly FlowTool[]
+  readonly tools: (ctx: AppContext, run: FlowRun) => FlowToolset
+  /** Absent means always ready. */
+  readonly available?: (ctx: AppContext, entry: ReadyEntry) => Promise<FlowAvailability>
 }
 
-export const FLOW_DEFINITIONS: Readonly<Record<string, FlowDefinition>> = { analyze: analyzeDefinition }
+export const FLOW_DEFINITIONS: Readonly<Record<string, FlowDefinition>> = { analyze: analyzeDefinition, scope: scopeDefinition }
 
 /** A definition that can never run is a programming error, so it throws instead of returning a value. */
 export function validateDefinition(definition: FlowDefinition): void {
