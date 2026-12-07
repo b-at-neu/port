@@ -24,6 +24,7 @@ import {
   PROBE_UNREACHABLE,
   REPO_STEP_LABEL,
   SETUP_INTRO,
+  SETUP_STANDARDS_LINE,
   SETUP_TITLE,
   SETUP_UNREACHABLE,
   SKIP_FOR_NOW,
@@ -124,6 +125,9 @@ export function SetupScreen() {
         <StepRow label={REPO_STEP_LABEL} step={model.repo} loading={model.repo.state === 'loading'} pending={addRepo.pending} onAction={() => void addRepository()} />
         {repoError !== null ? <ErrorBanner message={repoError} /> : null}
       </div>
+      <p data-slot="standards-line" className="text-small text-muted-foreground">
+        {SETUP_STANDARDS_LINE}
+      </p>
       <div className="flex items-center gap-2 pt-2">
         {model.complete ? (
           <Button onClick={() => void navigate({ to: ROUTE_IDS.board, search: { repo: firstReady?.id ?? null } })}>{OPEN_BOARD}</Button>
