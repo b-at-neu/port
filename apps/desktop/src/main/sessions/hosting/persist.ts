@@ -2,6 +2,7 @@
 // an empty state rather than refusing to load.
 import { DEFAULT_SESSION_DEFAULTS, SESSION_MODELS, SESSION_PERMISSION_MODES } from '@/types/hosting'
 import type { SessionDefaults, SessionMarks, SessionModel, SessionPermissionMode } from '@/types/hosting'
+import type { FlowTag } from '@/types/flow'
 import { DEFAULT_NOTIFICATION_PREFS } from '@/types/settings'
 import type { NotificationPrefs } from '@/types/settings'
 import { z } from 'zod'
@@ -79,6 +80,12 @@ function resolveNotifications(value: unknown): NotificationPrefs {
   }
 }
 
+export function isFlowTag(value: unknown): value is FlowTag {
+  if (typeof value !== 'object' || value === null) return false
+  const tag = value as Record<string, unknown>
+  return typeof tag.name === 'string' && typeof tag.label === 'string' && typeof tag.subject === 'string'
+}
+
 function isValidOpenEntry(value: unknown): value is PersistedOpenEntry {
   if (typeof value !== 'object' || value === null) return false
   const entry = value as Record<string, unknown>
@@ -89,6 +96,7 @@ function isValidOpenEntry(value: unknown): value is PersistedOpenEntry {
   return (
     repoIdValid &&
     cwdValid &&
+    (entry.flow === undefined || isFlowTag(entry.flow)) &&
     typeof entry.claudeSessionId === 'string' &&
     entry.claudeSessionId !== '' &&
     (entry.title === null || typeof entry.title === 'string') &&

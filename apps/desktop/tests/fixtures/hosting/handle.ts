@@ -132,6 +132,7 @@ export function baseParams(
     env: null,
     history: { kind: 'none' as const },
     stage: null,
+    flow: null,
     ...overrides,
   }
 }

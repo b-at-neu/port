@@ -24,6 +24,7 @@ export function sessionSnapshot(overrides: Partial<HostedSessionSnapshot> = {}):
     usage: null,
     backgroundTasks: [],
     stage: null,
+    flow: null,
     lastResult: null,
     recordedHandback: null,
     operatorJoinedAt: null,

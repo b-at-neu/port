@@ -3,7 +3,7 @@ import type { StageAgentLaunch } from '@/types/stage'
 
 // One hosted session: builds options, opens the query, runs the pump loop. The ring
 // exists only so a renderer attaching mid-stream is not blank; the on-disk transcript is the history.
-import type { HostedHandle } from '@/types/hosting'
+import type { FlowLaunch, HostedHandle } from '@/types/hosting'
 import type { HostedQueryFn, McpSdkServerConfigWithInstance, SDKMessage } from '@/main/platform/sdk'
 import type {
   HostedSessionSnapshot,
@@ -29,6 +29,7 @@ import { createControlsTracker } from '@/main/sessions/hosting/controls'
 
 import { createPermissionBroker } from '@/main/sessions/hosting/permissions'
 import { stagePolicy } from '@/main/sessions/hosting/stage-policy'
+import { flowPolicy } from '@/main/sessions/hosting/flow-policy'
 import { createHookDenialTracker } from '@/main/sessions/hosting/hook-denials'
 import { createSendQueue } from '@/main/sessions/hosting/send-queue'
 import { createSessionProjector } from '@/main/sessions/hosting/project'
@@ -79,6 +80,8 @@ interface CreateHostedHandleParams {
   readonly history: SessionHistory
   /** Non-null only for a stage session: carried on the snapshot, drives `buildSessionOptions`'s stage branch, and builds the `stagePolicy` the permission broker consults first. */
   readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly runId: string; readonly portServer: (record: RecordHandback) => McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
+  /** Non-null only for a flow session: carried on the snapshot, and builds the `flowPolicy` the broker and the PreToolUse hook both enforce. `mcpServer` is `null` when the flow declares no tools. */
+  readonly flow: (FlowLaunch & { readonly mcpServer: McpSdkServerConfigWithInstance | null }) | null
 }
 
 function resumeTargetFor(mode: SessionStartMode): string | null {
@@ -111,11 +114,12 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
   const input = createHostedInput()
   const controls = createControlsTracker({ defaults: params.defaults, onChange: () => emitStatus() })
   // Created before buildSessionOptions so an un-preapproved tool call routes through canUseTool, not a silent auto-deny.
+  const flowDecide = params.flow === null ? null : flowPolicy({ cwd: params.cwd, writePaths: params.flow.writePaths, toolNames: params.flow.tools.map((tool) => tool.name), pathOps })
   const broker = createPermissionBroker({
     now: params.now,
     onChange: () => emitStatus(),
     onPlanApproved: (mode) => controls.adoptApprovedMode(mode),
-    ...(params.stage !== null ? { policy: stagePolicy({ cwd: params.cwd, sessionRequiredPaths: params.stage.sessionRequiredPaths, editAllow: params.stage.editAllow, pathOps }), onDeny: params.stage.onDeny } : {}),
+    ...(params.stage !== null ? { policy: stagePolicy({ cwd: params.cwd, sessionRequiredPaths: params.stage.sessionRequiredPaths, editAllow: params.stage.editAllow, pathOps }), onDeny: params.stage.onDeny } : flowDecide !== null ? { policy: flowDecide } : {}),
   })
   // Cleared when a new user turn enters the SDK input, so a block recorded last turn never classifies the next one.
   let recordedHandback: RecordedHandback | null = null
@@ -134,6 +138,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     canUseTool: broker.canUseTool,
     defaults: params.defaults,
     stage: params.stage === null || portServer === null ? null : { ...params.stage, portServer },
+    flow: params.flow === null || flowDecide === null ? null : { agent: params.flow.agent, definition: params.flow.definition, mcpServer: params.flow.mcpServer, toolNames: params.flow.tools.map((tool) => tool.name), policy: flowDecide },
     env: params.env,
   })
   const startedAt = new Date(params.now()).toISOString()
@@ -185,6 +190,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       usage: usageReading?.usage ?? null,
       backgroundTasks: tasks.current(),
       stage: params.stage?.tag ?? null,
+      flow: params.flow?.tag ?? null,
       lastResult,
       recordedHandback,
       operatorJoinedAt,
@@ -234,8 +240,8 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       claudeSessionId = message.session_id
       // Only 'starting' -> 'ready' is assigned here, so a send() already in 'streaming' stays there.
       if (phase === 'starting') phase = 'ready'
-      if (firstInit && params.stage !== null && message.permissionMode !== 'default') {
-        console.warn(`[hosting] stage session ${params.sessionKey} started in ${message.permissionMode}; reset to default`)
+      if (firstInit && (params.stage !== null || params.flow !== null) && message.permissionMode !== 'default') {
+        console.warn(`[hosting] pinned session ${params.sessionKey} started in ${message.permissionMode}; reset to default`)
         pinDefaultMode()
         controls.adoptApprovedMode('default')
       }
@@ -274,7 +280,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       console.error(`[hosting] could not reset stage session ${params.sessionKey} to the default permission mode`, error)
     })
   }
-  if (params.stage !== null) pinDefaultMode()
+  if (params.stage !== null || params.flow !== null) pinDefaultMode()
 
   async function refreshContextWindow(): Promise<void> {
     const window = await readContextWindow(stream, params.sessionKey)

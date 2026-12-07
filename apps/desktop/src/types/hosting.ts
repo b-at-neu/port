@@ -13,6 +13,8 @@ import type { SessionUsage } from '@/utils/hosting/usage'
 import type { StageAgentLaunch } from '@/types/stage'
 import type { HandleQueue, QueuedSend, StoreQueue } from '@/types/send-queue'
 import type { SessionEditResendResult } from '@/types/session-results'
+import type { FlowTag, FlowTool } from '@/types/flow'
+import type { StageAgentDefinition } from '@/types/stage'
 
 declare const sessionKeyBrand: unique symbol
 
@@ -78,6 +80,8 @@ export interface HostedSessionSnapshot {
   readonly backgroundTasks: readonly BackgroundTask[]
   /** Non-`null` exactly for a session this app launched to run a pipeline stage — `null` for every operator-started session. */
   readonly stage: StageTag | null
+  /** Non-`null` exactly for a flow session — a user-visible session this app started to run a bundled flow, always with `stage: null`. */
+  readonly flow: FlowTag | null
   /** A structural read of this session's newest `result` message — `null` until one arrives. */
   readonly lastResult: SessionResult | null
   /** The hand-back the agent recorded through its `port` tools this turn — `null` for an operator session and until one is recorded. */
@@ -420,6 +424,8 @@ export interface PersistedOpenEntry {
   readonly startedAt: string
   /** Additive, no version bump — a v1 file without it still restores through the registry path. */
   readonly cwd?: string
+  /** Additive, no version bump — an older entry reads as not a flow. */
+  readonly flow?: FlowTag
 }
 
 export interface SessionProjectorWindow {
@@ -442,6 +448,7 @@ export interface MintedRestorable {
   readonly title: string | null
   readonly startedAt: string
   readonly cwd?: string
+  readonly flow?: FlowTag
 }
 
 export type StagePolicyDecision = { readonly kind: 'ask'; readonly protectedPath: string | null } | { readonly kind: 'deny'; readonly message: string } | { readonly kind: 'allow' }
@@ -476,7 +483,7 @@ export interface HostedStore extends StoreQueue {
   rename(sessionKey: SessionKey, title: string): Promise<SessionRenameResult>
   restorable(): Promise<readonly MintedRestorable[]>
   /** Starts through the normal `start` path, so capacity and `already-open` still apply. */
-  restore(restoreId: string, resolved: { readonly repoId: RepoId | null; readonly workspace: SessionWorkspace }): Promise<SessionRestoreResult>
+  restore(restoreId: string, resolved: { readonly repoId: RepoId | null; readonly workspace: SessionWorkspace }, flow?: FlowLaunch): Promise<SessionRestoreResult>
   discardRestorable(restoreId: string | null): Promise<SessionRestoreDiscardResult>
   marks(): Promise<SessionMarks>
   /** An empty or over-200-char id returns `invalid-session-id`, never thrown. */
@@ -484,6 +491,15 @@ export interface HostedStore extends StoreQueue {
   stopTask(sessionKey: SessionKey, taskId: string): Promise<SessionTaskStopResult>
   /** Forks this session from just before one of its prompts and sends the edited text into the fork. The source handle is never touched. */
   editResend(sessionKey: SessionKey, messageUuid: string, text: string): Promise<SessionEditResendResult>
+}
+
+/** What a flow session runs with: its identity, the inline agent, the edit globs it may write and the in-process tools it declares. */
+export interface FlowLaunch {
+  readonly tag: FlowTag
+  readonly agent: string
+  readonly definition: StageAgentDefinition
+  readonly writePaths: readonly string[]
+  readonly tools: readonly FlowTool[]
 }
 
 export interface StartSessionParams {
@@ -495,4 +511,6 @@ export interface StartSessionParams {
   readonly initialTitle?: string | null
   /** Non-null only for a stage launch — passed straight through to the handle; `main/dispatch/stage/` is the only caller that sets it. `onDeny` fires once per denied tool call, never for a protected-path or interaction `ask`. */
   readonly stage?: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly artifactsScript: string; readonly runId: string; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
+  /** Non-null only for a flow session, which never also carries `stage`. */
+  readonly flow?: FlowLaunch | null
 }

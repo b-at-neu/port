@@ -6,7 +6,8 @@ import { ESCALATION_BODY_GUARD_MESSAGE, escalationBodyProblem, prCommentBodyFile
 import { readTextFile } from '@/main/platform/files'
 import { pathOps } from '@/main/platform/paths'
 import type { SessionDefaults, SessionStartMode } from '@/types/hosting'
-import type { StageAgentLaunch } from '@/types/stage'
+import { FLOW_MCP_SERVER, flowToolName, type FlowDecide } from '@/main/sessions/hosting/flow-policy'
+import type { StageAgentDefinition, StageAgentLaunch } from '@/types/stage'
 
 /** Explicit, never omitted — `[]` would drop the repository's deny rules, plugins, and `CLAUDE.md`. */
 export const SETTING_SOURCES: readonly ('user' | 'project' | 'local')[] = ['user', 'project', 'local']
@@ -24,11 +25,13 @@ interface BuildSessionOptionsParams {
   readonly defaults: SessionDefaults
   /** Non-null only for a stage session: the inline agent, its model, and the bundle root it may read; `permissionMode` is always `'default'` — `defaults` is never read. */
   readonly stage: { readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly portServer: McpSdkServerConfigWithInstance; readonly model: string; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[] } | null
+  /** Non-null only for a flow session: the inline agent and its tools, with the model from `defaults`; `permissionMode` is always `'default'`. `policy` backs the all-tools deny hook. */
+  readonly flow: { readonly agent: string; readonly definition: StageAgentDefinition; readonly mcpServer: McpSdkServerConfigWithInstance | null; readonly toolNames: readonly string[]; readonly policy: FlowDecide } | null
   /** The SDK replaces `process.env` with this rather than merging, so a non-null value must already carry the inherited variables. */
   readonly env: Readonly<Record<string, string | undefined>> | null
 }
 
-function denyBash(reason: string) {
+function denyTool(reason: string) {
   return Promise.resolve({ hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const, permissionDecisionReason: reason } })
 }
 
@@ -37,12 +40,31 @@ const labelGuardHook = (cwd: string): HookCallback => async (input) => {
   if (input.hook_event_name !== 'PreToolUse' || input.tool_name !== 'Bash') return {}
   const command = typeof input.tool_input === 'object' && input.tool_input !== null && 'command' in input.tool_input ? input.tool_input.command : null
   if (typeof command !== 'string') return {}
-  if (labelWriteOf(command) !== null) return denyBash(LABEL_GUARD_MESSAGE)
-  if (issueBodyWriteOf(command)) return denyBash(ISSUE_BODY_GUARD_MESSAGE)
+  if (labelWriteOf(command) !== null) return denyTool(LABEL_GUARD_MESSAGE)
+  if (issueBodyWriteOf(command)) return denyTool(ISSUE_BODY_GUARD_MESSAGE)
   const bodyFile = prCommentBodyFileOf(command)
   if (bodyFile === null) return {}
   const body = await readTextFile(pathOps.resolveFrom(cwd, bodyFile))
-  return body.ok && escalationBodyProblem(body.value) ? denyBash(ESCALATION_BODY_GUARD_MESSAGE) : {}
+  return body.ok && escalationBodyProblem(body.value) ? denyTool(ESCALATION_BODY_GUARD_MESSAGE) : {}
+}
+
+/** The repository's own `settings.json` allow rules auto-approve a tool before `canUseTool` runs, and only a hook deny overrides them. */
+const flowPolicyHook = (policy: FlowDecide): HookCallback => async (input) => {
+  if (input.hook_event_name !== 'PreToolUse') return {}
+  const toolInput = typeof input.tool_input === 'object' && input.tool_input !== null ? (input.tool_input as Record<string, unknown>) : {}
+  const decision = policy(input.tool_name, toolInput)
+  return decision.kind === 'deny' ? denyTool(decision.message) : {}
+}
+
+function flowOptions(flow: NonNullable<BuildSessionOptionsParams['flow']>, defaults: SessionDefaults): Options {
+  return {
+    agents: { [flow.agent]: flow.definition },
+    agent: flow.agent,
+    ...(defaults.model !== null ? { model: defaults.model } : {}),
+    ...(flow.mcpServer !== null ? { mcpServers: { [FLOW_MCP_SERVER]: flow.mcpServer } } : {}),
+    allowedTools: flow.toolNames.map(flowToolName),
+    hooks: { PreToolUse: [{ matcher: '*', hooks: [flowPolicyHook(flow.policy)] }] },
+  }
 }
 
 function stageSettings(stage: NonNullable<BuildSessionOptionsParams['stage']>): NonNullable<Options['settings']> | null {
@@ -75,11 +97,11 @@ export function buildSessionOptions(params: BuildSessionOptionsParams): Options 
     pathToClaudeCodeExecutable: params.executablePath,
     persistSession: true,
     includePartialMessages: true,
-    permissionMode: params.stage !== null ? 'default' : params.defaults.permissionMode,
+    permissionMode: params.stage !== null || params.flow !== null ? 'default' : params.defaults.permissionMode,
     canUseTool: params.canUseTool,
     settingSources: [...SETTING_SOURCES],
     ...(params.env !== null ? { env: params.env } : {}),
-    ...(params.stage !== null ? stageOptions(params.stage, params.cwd) : params.defaults.model !== null ? { model: params.defaults.model } : {}),
+    ...(params.stage !== null ? stageOptions(params.stage, params.cwd) : params.flow !== null ? flowOptions(params.flow, params.defaults) : params.defaults.model !== null ? { model: params.defaults.model } : {}),
   }
 
   switch (params.mode.kind) {

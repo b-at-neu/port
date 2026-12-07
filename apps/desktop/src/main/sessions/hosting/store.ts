@@ -9,6 +9,7 @@ import type { PlanAnswerResult, PlanDecision, QuestionAnswerResult, SessionContr
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { SessionQueueResult } from '@/types/send-queue'
 import type {
+  FlowLaunch,
   HostedStore,
   HostingPersistence,
   HostedSessionSnapshot,
@@ -37,6 +38,7 @@ import { createHostedHandle } from '@/main/sessions/hosting/handle'
 import { createPortServer } from '@/main/sessions/hosting/port-server'
 import type { RecordHandback } from '@/main/sessions/hosting/handback-tools'
 import { modeOfStage } from '@/types/stage-labels'
+import { createFlowServer } from '@/main/sessions/hosting/flow-server'
 import { createHandleRegistry } from '@/main/sessions/hosting/handles'
 import { createHostingSettings } from '@/main/sessions/hosting/settings'
 import { readHistory } from '@/main/sessions/hosting/history'
@@ -88,7 +90,8 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
       if (existing !== null) return { ok: false, kind: 'already-open', sessionKey: existing.sessionKey }
     }
 
-    if (params.workspace.worktree === null) {
+    const flowParams = params.flow ?? null
+    if (params.workspace.worktree === null && flowParams === null) {
       const busy = handles.findFolderBusy(params.workspace.folder, (a, b) => pathOps.samePath(a, b))
       if (busy !== null) return { ok: false, kind: 'folder-busy', sessionKey: busy.sessionKey }
     }
@@ -137,6 +140,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
             skills,
             portServer: (record: RecordHandback) => createPortServer(sdk, { artifact: { run: ctx.run, cwd, script: stageParams.artifactsScript, pathOps }, mode: stageParams.tag.stage === undefined ? stageParams.tag.agent : modeOfStage(stageParams.tag.agent, stageParams.tag.stage), record }),
           }
+    const flow = flowParams === null ? null : { ...flowParams, mcpServer: createFlowServer(sdk, flowParams.tools) }
 
     function onSessionId(claudeSessionId: string): void {
       settings.dropAdopted(claudeSessionId)
@@ -148,7 +152,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
       if (mode.kind === 'fork' || mode.kind === 'fork-at') {
         void titleFork(sdk, options.listSessions, { parentSessionId: mode.sessionId, forkedSessionId: claudeSessionId, cwd }).then((titled) => handles.get(sessionKey)?.setTitled(titled))
       }
-      if (stage !== null && initialTitle !== null) {
+      if ((stage !== null || flow !== null) && initialTitle !== null) {
         void sdk.renameSession(claudeSessionId, initialTitle, { dir: cwd }).then(
           () => handles.get(sessionKey)?.setTitled(true),
           () => handles.get(sessionKey)?.setTitled(false),
@@ -175,6 +179,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
         env,
         history,
         stage,
+        flow,
       },
       queryFn,
     )
@@ -310,7 +315,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     const source = handles.get(sessionKey)
     if (!source) return { ok: false, kind: 'unknown-session' }
     const snapshot = source.snapshot()
-    if (snapshot.stage !== null) throw new Error(`session.editResend named stage session ${sessionKey}; the renderer never offers Edit there`)
+    if (snapshot.stage !== null || snapshot.flow !== null) throw new Error(`session.editResend named stage or flow session ${sessionKey}; the renderer never offers Edit there`)
     if (snapshot.claudeSessionId === null) return { ok: false, kind: 'not-ready' }
 
     const history = source.history()
@@ -329,11 +334,11 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     return { ok: true, snapshot: started.snapshot, sent }
   }
 
-  async function restore(restoreId: string, resolved: { readonly repoId: RepoId | null; readonly workspace: SessionWorkspace }): Promise<SessionRestoreResult> {
+  async function restore(restoreId: string, resolved: { readonly repoId: RepoId | null; readonly workspace: SessionWorkspace }, flow?: FlowLaunch): Promise<SessionRestoreResult> {
     await settings.ensureLoaded()
     const entry: MintedRestorable | undefined = settings.findRestorable(restoreId)
     if (entry === undefined) return { ok: false, kind: 'unknown-restore' }
-    const result = await start({ repoId: resolved.repoId, mode: { kind: 'resume', sessionId: entry.claudeSessionId }, workspace: resolved.workspace, initialTitle: entry.title })
+    const result = await start({ repoId: resolved.repoId, mode: { kind: 'resume', sessionId: entry.claudeSessionId }, workspace: resolved.workspace, initialTitle: entry.title, ...(flow !== undefined ? { flow } : {}) })
     if (result.ok || result.kind === 'already-open') settings.removeRestorable(restoreId)
     return result
   }

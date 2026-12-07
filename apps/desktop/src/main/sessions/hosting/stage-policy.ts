@@ -30,11 +30,11 @@ export interface StagePolicyParams {
   readonly pathOps: Pick<PathOps, 'contains' | 'resolveFrom' | 'toPosix'>
 }
 
-const EDIT_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
-const INTERACTION_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode'])
+export const EDIT_TOOLS: ReadonlySet<string> = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
+export const INTERACTION_TOOLS: ReadonlySet<string> = new Set(['AskUserQuestion', 'ExitPlanMode'])
 
 /** Reads `file_path` (or `notebook_path`, for `NotebookEdit`) off an edit-shaped `input` — `null` for anything else or a non-string value. */
-function editPathOf(toolName: string, input: Readonly<Record<string, unknown>>): string | null {
+export function editPathOf(toolName: string, input: Readonly<Record<string, unknown>>): string | null {
   const raw = toolName === 'NotebookEdit' ? input.notebook_path : input.file_path
   return typeof raw === 'string' && raw.length > 0 ? raw : null
 }

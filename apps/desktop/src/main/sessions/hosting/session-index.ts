@@ -4,6 +4,7 @@ import type { FileResult } from '@/types/platform'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { SessionIndex, SessionIndexEntry } from '@/types/session-index'
 import { createJsonStore } from '@/main/platform/json-store'
+import { isFlowTag } from '@/main/sessions/hosting/persist'
 
 const CURRENT_VERSION = 1
 export const SESSION_INDEX_CAP = 500
@@ -41,6 +42,7 @@ function isEntry(value: unknown): value is SessionIndexEntry {
     isNullableString(e.branch) &&
     isNullableString(e.title) &&
     (e.stage === null || isStageTag(e.stage)) &&
+    (e.flow === undefined || e.flow === null || isFlowTag(e.flow)) &&
     isNullableString(e.endedAt) &&
     (e.lastActiveAt === undefined || isNullableString(e.lastActiveAt)) &&
     (e.costUsd === null || typeof e.costUsd === 'number') &&
@@ -123,7 +125,7 @@ export function createSessionIndex(params: CreateSessionIndexParams): SessionInd
     }
     const loaded = new Map<string, SessionIndexEntry>()
     for (const entry of store.value().entries.filter(isEntry)) {
-      loaded.set(entry.claudeSessionId, { ...entry, lastActiveAt: entry.lastActiveAt ?? null })
+      loaded.set(entry.claudeSessionId, { ...entry, lastActiveAt: entry.lastActiveAt ?? null, flow: entry.flow ?? null })
     }
     // Anything observed before the load settled is newer than the file.
     for (const [id, entry] of entries) loaded.set(id, entry)
@@ -155,6 +157,7 @@ export function createSessionIndex(params: CreateSessionIndexParams): SessionInd
       branch: snapshot.workspace.worktree?.branch ?? null,
       title: snapshot.title ?? existing?.title ?? null,
       stage: snapshot.stage ?? existing?.stage ?? null,
+      flow: snapshot.flow ?? existing?.flow ?? null,
       startedAt: existing !== undefined && existing.startedAt < snapshot.startedAt ? existing.startedAt : snapshot.startedAt,
       endedAt: ended ? (existing?.endedAt ?? now.toISOString()) : null,
       lastActiveAt,

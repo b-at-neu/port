@@ -7,6 +7,8 @@ const THEME_REL = 'apps/desktop/src/renderer/styles/theme.css';
 const TEXT_CONTRAST = 4.5;
 const DOT_CONTRAST = 3.0;
 const BRAND_BORDER_CONTRAST = 3.0;
+const MIN_HUE_SEPARATION = 30;
+const ACHROMATIC_SATURATION = 0.2;
 
 const bare = (hex: string): string => hex.replace(/^#/, '').toLowerCase();
 const channel = (hex: string, from: number): number => parseInt(bare(hex).slice(from, from + 2), 16) / 255;
@@ -20,6 +22,24 @@ function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+function saturation(hex: string): number {
+  const rgb = [channel(hex, 0), channel(hex, 2), channel(hex, 4)];
+  const max = Math.max(...rgb);
+  return max === 0 ? 0 : (max - Math.min(...rgb)) / max;
+}
+
+/** HSV hue in degrees, `[0, 360)`. */
+function hue(hex: string): number {
+  const [r, g, b] = [channel(hex, 0), channel(hex, 2), channel(hex, 4)];
+  const max = Math.max(r, g, b);
+  const delta = max - Math.min(r, g, b);
+  if (delta === 0) return 0;
+  const sector = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  return (sector * 60 + 360) % 360;
+}
+
+const hueDistance = (a: number, b: number): number => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
 
 /** Every `--name: value` declared in one theme's `:root` block, comments stripped. */
 function themeBlock(css: string, theme: 'light' | 'dark'): Map<string, string> {
@@ -69,6 +89,28 @@ export default async function ({ expect, fail, ok }: Reporter) {
             bad = true;
             fail('phase-palette', `palette '${palette}' dot ${dot} on ${name} (${against}) is ${contrast(dot, against).toFixed(2)}:1 in the ${theme} theme, below ${DOT_CONTRAST} — darken the light dot or lighten the dark one`);
           }
+        }
+      }
+    }
+    if (!bad) ok();
+  }
+
+  // --- every coloured palette's light pill and dot sit at least 30° of hue from every other palette's ---
+  {
+    const hues = new Map<string, number[]>();
+    for (const palette of palettes) {
+      const colours = [resolved(themes.light, `phase-${palette}-pill`), resolved(themes.light, `phase-${palette}-dot`)];
+      const chromatic = colours.flatMap((hex) => (hex !== null && saturation(hex) >= ACHROMATIC_SATURATION ? [hue(hex)] : []));
+      if (chromatic.length > 0) hues.set(palette, chromatic);
+    }
+    let bad = false;
+    const names = [...hues.keys()];
+    for (const [i, a] of names.entries()) {
+      for (const b of names.slice(i + 1)) {
+        const apart = Math.min(...hues.get(a)!.flatMap((x) => hues.get(b)!.map((y) => hueDistance(x, y))));
+        if (apart < MIN_HUE_SEPARATION) {
+          bad = true;
+          fail('phase-palette', `palettes '${a}' and '${b}' are ${apart.toFixed(1)}° apart in the light theme, below ${MIN_HUE_SEPARATION}° — move one hue so the phases stay distinguishable`);
         }
       }
     }

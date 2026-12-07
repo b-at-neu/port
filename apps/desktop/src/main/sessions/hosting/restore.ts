@@ -12,7 +12,7 @@ export function persistedOpen(handles: readonly HostedSessionSnapshot[]): readon
     if (handle.phase === 'closing' || handle.phase === 'ended') continue
     if (handle.claudeSessionId === null) continue
     if (handle.stage !== null) continue
-    result.push({ repoId: handle.repoId, claudeSessionId: handle.claudeSessionId, title: handle.title, startedAt: handle.startedAt, cwd: handle.workspace.folder })
+    result.push({ repoId: handle.repoId, claudeSessionId: handle.claudeSessionId, title: handle.title, startedAt: handle.startedAt, cwd: handle.workspace.folder, ...(handle.flow !== null ? { flow: handle.flow } : {}) })
   }
   return result
 }
@@ -40,7 +40,7 @@ export function nextPersisted(params: NextPersistedParams): { readonly limit: nu
   for (const entry of params.restorable) {
     if (seen.has(entry.claudeSessionId)) continue
     seen.add(entry.claudeSessionId)
-    open.push({ repoId: entry.repoId, claudeSessionId: entry.claudeSessionId, title: entry.title, startedAt: entry.startedAt, cwd: entry.cwd })
+    open.push({ repoId: entry.repoId, claudeSessionId: entry.claudeSessionId, title: entry.title, startedAt: entry.startedAt, cwd: entry.cwd, ...(entry.flow !== undefined ? { flow: entry.flow } : {}) })
   }
   return { limit: params.limit, open }
 }
