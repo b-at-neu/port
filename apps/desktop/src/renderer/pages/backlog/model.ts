@@ -1,6 +1,7 @@
 // The Backlog page's pure decisions: what the body shows for the one repository, and which page state that is.
-import type { PageStateKind } from '@/renderer/components/page-state'
+import type { Dependency } from '@/renderer/components/readiness'
 import { backlogReposInvokeErrorCopy, backlogReposReadErrorCopy } from '@/renderer/pages/backlog/copy'
+import type { BacklogGroupView } from '@/types/backlog'
 import type { ReposListResponse } from '@/types/ipc'
 import { isReadyRepo } from '@/utils/repos'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
@@ -30,10 +31,24 @@ interface ReposQueryLike {
   readonly status: 'pending' | 'error' | 'success'
 }
 
+function reposDependency({ data, status }: ReposQueryLike): Dependency {
+  if (data === undefined) return status === 'error' ? { kind: 'failed', reason: backlogReposInvokeErrorCopy() } : { kind: 'pending' }
+  return data.ok ? { kind: 'settled' } : { kind: 'failed', reason: backlogReposReadErrorCopy(data.message) }
+}
+
+function groupDependency(group: BacklogGroupView): Dependency {
+  switch (group.kind) {
+    case 'loading':
+      return { kind: 'pending' }
+    case 'invoke-error':
+    case 'read-error':
+      return { kind: 'failed', reason: group.message }
+    case 'loaded':
+      return { kind: 'settled' }
+  }
+}
+
 /** A failed read with nothing in hand is an error, never "no repositories"; a reply that says `ok: false` is shown, not hidden. */
-export function backlogPageState(query: ReposQueryLike, body: BacklogBody): { readonly state: PageStateKind; readonly errorMessage: string } {
-  const { data, status } = query
-  if (data === undefined) return status === 'error' ? { state: 'error', errorMessage: backlogReposInvokeErrorCopy() } : { state: 'loading', errorMessage: '' }
-  if (!data.ok) return { state: 'error', errorMessage: backlogReposReadErrorCopy(data.message) }
-  return { state: body.kind === 'repo' ? 'ready' : 'empty', errorMessage: '' }
+export function backlogDependencies(reposQuery: ReposQueryLike, group: BacklogGroupView | undefined): readonly Dependency[] {
+  return group === undefined ? [reposDependency(reposQuery)] : [reposDependency(reposQuery), groupDependency(group)]
 }

@@ -36,6 +36,13 @@ export interface PipelineSessionRow {
 /** What the operator sees for a repo's run state: a drain with nothing left in flight reads `stopped`. */
 export type RunStateDisplay = 'dispatching' | 'draining' | 'stopped'
 
+/** `loading` and `error` are pre-read states, never a run state. */
+export type RepoPill = { readonly status: PillStatus; readonly label: string } & (
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'error'; readonly timedOut: boolean; readonly reason: string }
+  | { readonly kind: 'run-state'; readonly display: RunStateDisplay }
+)
+
 export interface ReadyPipelineRow {
   readonly ready: true
   readonly repoId: RepoId
@@ -43,7 +50,7 @@ export interface ReadyPipelineRow {
   readonly name: string
   /** The text shown in the sidebar header. */
   readonly label: string
-  readonly pill: { readonly status: PillStatus; readonly label: string }
+  readonly pill: RepoPill
   /** This repository's own cockpit ownership — `'none'` before the first read. */
   readonly owner: DispatchOwner
   /** Why dispatch is held for this repository's config version, or `null`. */

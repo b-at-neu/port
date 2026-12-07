@@ -2,9 +2,11 @@
 import type { DispatchControlResult, HaltReport, RepoRunState, RunStatesSnapshot } from '@/types/dispatch'
 import { formatShortTime } from '@/renderer/lib/time'
 
+export const RUN_STATE_LOADING = 'Loading the saved run state…'
+
 /** The row's store-aware line; the two store-level states override the repository's own persisted state. */
 export function runStateLineCopy(repoRunState: RepoRunState, store: RunStatesSnapshot['store']): string {
-  if (store.kind === 'unread') return 'Stopped — reading the saved pipeline state…'
+  if (store.kind === 'unread') return RUN_STATE_LOADING
   if (store.kind === 'unreadable') return `Stopped — pipeline-state.json can't be read (${store.message}). Fix or delete it, then run it again.`
 
   const { state, since } = repoRunState

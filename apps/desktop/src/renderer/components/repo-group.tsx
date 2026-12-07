@@ -5,9 +5,12 @@ import { PhaseDot } from '@/renderer/components/phase-dot'
 import { SessionRow } from '@/renderer/components/session-row'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { StatusPillMenu } from '@/renderer/components/status-pill-menu'
+import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { phaseLineOf } from '@/renderer/app/pipelines-model'
 import { REPO_SCREENS } from '@/renderer/app/repo-nav-model'
+import { runStateMenu } from '@/renderer/app/repo-pill'
+import type { RunStateMenuItem } from '@/renderer/app/repo-pill'
 import { LiveSessionEntry } from '@/renderer/app/sidebar-sessions'
 import type { ActiveRepoScreen, PipelineRow, PipelineSessionRow, SidebarSelection } from '@/types/shell'
 import type { SessionMarks } from '@/types/hosting'
@@ -25,47 +28,53 @@ function ownershipDisabledReason(owner: Extract<PipelineRow, { readonly ready: t
   return null
 }
 
-function RunStateMenu({ row }: { readonly row: Extract<PipelineRow, { readonly ready: true }> }) {
+function RunStateMenu({ row, onRetry }: { readonly row: Extract<PipelineRow, { readonly ready: true }>; readonly onRetry: () => void }) {
   const runState = useRunState()
   const ownershipReason = ownershipDisabledReason(row.owner, row.unreadableMessage)
+  const selectors: Record<RunStateMenuItem['key'], () => void> = {
+    run: () => runState.run(row.repoId, row.name),
+    drain: () => runState.drain(row.repoId, row.name),
+    stop: () => runState.stop(row.repoId, row.name),
+    retry: onRetry,
+  }
   return (
     <>
       <StatusPillMenu
         status={row.pill.status}
         label={row.pill.label}
         pending={runState.pending}
-        items={[
-          {
-            key: 'run',
-            label: 'Run',
-            hint: 'start dispatching',
-            current: row.pill.label === 'Running',
-            disabledReason: row.pill.label === 'Running' ? 'Already running' : ownershipReason,
-            onSelect: () => runState.run(row.repoId, row.name),
-          },
-          {
-            key: 'drain',
-            label: 'Drain',
-            hint: 'finish in-flight',
-            current: row.pill.label === 'Draining',
-            disabledReason: row.pill.label === 'Draining' ? 'Already draining' : row.pill.label === 'Stopped' ? 'Already stopped' : ownershipReason,
-            onSelect: () => runState.drain(row.repoId, row.name),
-          },
-          { key: 'stop', label: 'Stop', hint: 'stop now', current: row.pill.label === 'Stopped', disabledReason: row.pill.label === 'Stopped' ? 'Already stopped' : null, onSelect: () => runState.stop(row.repoId, row.name) },
-        ]}
+        items={runStateMenu(row.pill, ownershipReason).map((entry) => ({ ...entry, onSelect: selectors[entry.key] }))}
+        tooltip={row.pill.kind === 'error' ? row.pill.reason : undefined}
       />
       {runState.confirmDialog}
     </>
   )
 }
 
-function CountPill({ count }: { readonly count: number }) {
+export type RepoCountView = { readonly kind: 'loading' } | { readonly kind: 'error'; readonly copy: string } | { readonly kind: 'count'; readonly count: number }
+
+function CountPill({ view }: { readonly view: RepoCountView }) {
+  if (view.kind === 'loading') return <Skeleton aria-hidden className="h-4 w-5 rounded-full" />
+  if (view.kind === 'error') {
+    const copy = view.copy
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span aria-label={copy} className="rounded-full bg-idle-pill px-1.5 py-0.5 text-meta font-medium text-idle-pill-foreground">
+            ?
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{copy}</TooltipContent>
+      </Tooltip>
+    )
+  }
+  if (view.count === 0) return null
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="rounded-full bg-phase-needs-you-pill px-1.5 py-0.5 text-meta font-medium tabular-nums text-phase-needs-you-pill-foreground">{count}</span>
+        <span className="rounded-full bg-phase-needs-you-pill px-1.5 py-0.5 text-meta font-medium tabular-nums text-phase-needs-you-pill-foreground">{view.count}</span>
       </TooltipTrigger>
-      <TooltipContent>{count} waiting on you</TooltipContent>
+      <TooltipContent>{view.count} waiting on you</TooltipContent>
     </Tooltip>
   )
 }
@@ -106,12 +115,14 @@ function StageLinks({ sessions, selectedKey }: { readonly sessions: readonly Pip
 
 interface RepoGroupProps {
   readonly row: PipelineRow
+  readonly count: RepoCountView
   readonly collapsed: boolean
   readonly selectedKey: string | null
   readonly selection: SidebarSelection
   readonly activeScreen: ActiveRepoScreen | null
   readonly marks: SessionMarks | undefined
   readonly onToggle: () => void
+  readonly onRetry: () => void
 }
 
 function SessionsList({ row, selectedKey, selection, marks }: Pick<RepoGroupProps, 'row' | 'selectedKey' | 'selection' | 'marks'>) {
@@ -128,7 +139,7 @@ function SessionsList({ row, selectedKey, selection, marks }: Pick<RepoGroupProp
   )
 }
 
-export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen, marks, onToggle }: RepoGroupProps) {
+export function RepoGroup({ row, count, collapsed, selectedKey, selection, activeScreen, marks, onToggle, onRetry }: RepoGroupProps) {
   if (!row.ready) {
     return (
       <div>
@@ -162,8 +173,8 @@ export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen
           </Link>
         ) : (
           <>
-            {row.needsYouCount > 0 ? <CountPill count={row.needsYouCount} /> : null}
-            <RunStateMenu row={row} />
+            <CountPill view={count} />
+            <RunStateMenu row={row} onRetry={onRetry} />
           </>
         )}
       </div>
@@ -176,7 +187,7 @@ export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen
                 <Link key={key} to={to} search={{ repo: row.repoId }} data-slot="repo-screen" data-active={active} aria-current={active ? 'page' : undefined} className={cn(SCREEN_ROW_CLASS, active && 'bg-accent text-primary-text')}>
                   <Icon className="size-4 shrink-0" />
                   <span className="flex-1 truncate">{label}</span>
-                  {key === 'needsYou' && row.needsYouCount > 0 ? <CountPill count={row.needsYouCount} /> : null}
+                  {key === 'needsYou' ? <CountPill view={count} /> : null}
                 </Link>
               )
             })}

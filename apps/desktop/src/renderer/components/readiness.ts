@@ -17,7 +17,7 @@ export type Readiness =
   | { readonly kind: 'timeout'; readonly reason: string }
   | { readonly kind: 'ready' }
 
-interface QueryLike<D> {
+export interface QueryLike<D> {
   readonly data: D | undefined
   readonly status: 'pending' | 'error' | 'success'
   readonly error?: { readonly message: string } | null

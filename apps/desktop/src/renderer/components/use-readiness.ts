@@ -5,6 +5,8 @@ import type { Dependency, Readiness } from '@/renderer/components/readiness'
 interface UseReadiness {
   readonly readiness: Readiness
   readonly retry: () => void
+  /** Restarts only the clock, for a screen whose read starts later than its mount, such as a search submit. */
+  readonly restart: () => void
 }
 
 /** The deadline is a store, not an effect: the timer is armed only while a dependency is pending, and `retry` restarts the 15 seconds. */
@@ -21,9 +23,12 @@ export function useReadiness(deps: readonly Dependency[], retries: readonly (() 
     [pending, deadline],
   )
   const timedOut = useSyncExternalStore(subscribe, () => Date.now() >= deadline)
+  const restart = useCallback(() => {
+    setStartedAt(Date.now())
+  }, [])
   const retry = useCallback(() => {
     for (const run of retries) void run()
-    setStartedAt(Date.now())
-  }, [retries])
-  return { readiness: readinessOf(deps, timedOut), retry }
+    restart()
+  }, [retries, restart])
+  return { readiness: readinessOf(deps, timedOut), retry, restart }
 }

@@ -5,8 +5,8 @@ import { toast } from 'sonner'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Button } from '@/renderer/components/ui/button'
 import { ScreenHeader } from '@/renderer/components/screen-header'
-import { Page } from '@/renderer/components/page'
-import { pageState } from '@/renderer/components/page-state'
+import { Page, RETRY_LABEL } from '@/renderer/components/page'
+import { ErrorBanner } from '@/renderer/components/error-banner'
 import { EmptyState } from '@/renderer/components/empty-state'
 import { useIpcQuery } from '@/renderer/data/query'
 import { ROUTE_IDS } from '@/renderer/app/routes'
@@ -14,7 +14,7 @@ import { belongsToRepo } from '@/renderer/pipeline/needs-you'
 import { listNavigatorRef } from '@/renderer/app/list-navigator'
 import { useListSelection } from '@/renderer/app/list-selection'
 import { UNDO_LABEL } from '@/renderer/lib/copy'
-import { DISMISS_ALL_LABEL, NEEDS_YOU_READ_ERROR, NEEDS_YOU_TITLE, NOTHING_NEEDS_YOU, REFRESH_LABEL, dismissedToast, needsYouLeadCopy, nothingInRepoCopy, restoredToast, showDismissedAction, showDismissedLabel, staleCopy } from '@/renderer/pages/needs-you/copy'
+import { DISMISS_ALL_LABEL, NEEDS_YOU_TITLE, NOTHING_NEEDS_YOU, REFRESH_LABEL, dismissedToast, needsYouLeadCopy, nothingInRepoCopy, restoredToast, showDismissedAction, showDismissedLabel, staleCopy } from '@/renderer/pages/needs-you/copy'
 import { DismissedSection } from '@/renderer/pages/needs-you/dismissed-section'
 import { dismiss, undismiss } from '@/renderer/pages/needs-you/dismissed'
 import { dismissKeyOf } from '@/renderer/pages/needs-you/dismiss-key'
@@ -23,7 +23,8 @@ import { groupNeedsYou } from '@/renderer/pages/needs-you/groups'
 import { NeedsYouItem } from '@/renderer/pages/needs-you/item'
 import { actionFor, emptyStateOf, hasDetail, intentOf, staleForMs } from '@/renderer/pages/needs-you/model'
 import { useNeedsYouActions } from '@/renderer/pages/needs-you/row-actions'
-import { useDismissedNeedsYouItems, useNeedsYouItems } from '@/renderer/pages/needs-you/use-items'
+import { needsYouPageOf } from '@/renderer/pages/needs-you/readiness'
+import { useDismissedNeedsYouItems, useNeedsYouItems, useNeedsYouReadiness } from '@/renderer/pages/needs-you/use-items'
 import type { NeedsYouItem as NeedsYouItemModel } from '@/types/board'
 
 export function NeedsYouScreen() {
@@ -35,6 +36,7 @@ export function NeedsYouScreen() {
   const now = new Date()
 
   const scopedRepo = search.repo ?? null
+  const { readiness, retry, githubOf } = useNeedsYouReadiness(scopedRepo === null ? [] : [scopedRepo], { withRepos: true })
   const allItems = useNeedsYouItems()
   // A null repo means no repository is ready, so nothing is listed.
   const items = scopedRepo === null ? [] : allItems.filter((item) => belongsToRepo(item, scopedRepo))
@@ -81,6 +83,11 @@ export function NeedsYouScreen() {
   const dismissedSection = dismissedShown ? <DismissedSection items={dismissedList} now={now} onRestore={restoreItems} /> : null
   const emptyMessage = scopedRepo === null ? NOTHING_NEEDS_YOU : nothingInRepoCopy(scopedLabel)
   const emptyState = emptyStateOf({ dismissedCount: dismissedList.length, dismissedShown })
+  const page = needsYouPageOf({ readiness, github: scopedRepo === null ? null : githubOf(scopedRepo), itemCount: items.length })
+  const onRetry = (): void => {
+    void actions.refresh({ announce: false })
+    retry()
+  }
 
   return (
     <Page
@@ -109,9 +116,10 @@ export function NeedsYouScreen() {
         </ScreenHeader>
       }
       variant="list"
-      state={pageState({ data: snapshotQuery.data, status: snapshotQuery.status }, () => items.length === 0)}
-      errorMessage={NEEDS_YOU_READ_ERROR}
-      onRetry={() => void snapshotQuery.refetch()}
+      lead={page.banner === null ? undefined : <ErrorBanner message={page.banner} action={{ label: RETRY_LABEL, onClick: onRetry }} />}
+      state={page.state}
+      errorMessage={page.errorMessage}
+      onRetry={onRetry}
       empty={
         <>
           <EmptyState
