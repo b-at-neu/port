@@ -8,6 +8,8 @@ import { StatusPillMenu } from '@/renderer/components/status-pill-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { phaseLineOf } from '@/renderer/app/pipelines-model'
 import { REPO_SCREENS } from '@/renderer/app/repo-nav-model'
+import { runStateMenu } from '@/renderer/app/repo-pill'
+import type { RunStateMenuItem } from '@/renderer/app/repo-pill'
 import { LiveSessionEntry } from '@/renderer/app/sidebar-sessions'
 import type { ActiveRepoScreen, PipelineRow, PipelineSessionRow, SidebarSelection } from '@/types/shell'
 import type { SessionMarks } from '@/types/hosting'
@@ -25,34 +27,23 @@ function ownershipDisabledReason(owner: Extract<PipelineRow, { readonly ready: t
   return null
 }
 
-function RunStateMenu({ row }: { readonly row: Extract<PipelineRow, { readonly ready: true }> }) {
+function RunStateMenu({ row, onRetry }: { readonly row: Extract<PipelineRow, { readonly ready: true }>; readonly onRetry: () => void }) {
   const runState = useRunState()
   const ownershipReason = ownershipDisabledReason(row.owner, row.unreadableMessage)
+  const selectors: Record<RunStateMenuItem['key'], () => void> = {
+    run: () => runState.run(row.repoId, row.name),
+    drain: () => runState.drain(row.repoId, row.name),
+    stop: () => runState.stop(row.repoId, row.name),
+    retry: onRetry,
+  }
   return (
     <>
       <StatusPillMenu
         status={row.pill.status}
         label={row.pill.label}
         pending={runState.pending}
-        items={[
-          {
-            key: 'run',
-            label: 'Run',
-            hint: 'start dispatching',
-            current: row.pill.label === 'Running',
-            disabledReason: row.pill.label === 'Running' ? 'Already running' : ownershipReason,
-            onSelect: () => runState.run(row.repoId, row.name),
-          },
-          {
-            key: 'drain',
-            label: 'Drain',
-            hint: 'finish in-flight',
-            current: row.pill.label === 'Draining',
-            disabledReason: row.pill.label === 'Draining' ? 'Already draining' : row.pill.label === 'Stopped' ? 'Already stopped' : ownershipReason,
-            onSelect: () => runState.drain(row.repoId, row.name),
-          },
-          { key: 'stop', label: 'Stop', hint: 'stop now', current: row.pill.label === 'Stopped', disabledReason: row.pill.label === 'Stopped' ? 'Already stopped' : null, onSelect: () => runState.stop(row.repoId, row.name) },
-        ]}
+        items={runStateMenu(row.pill, ownershipReason).map((entry) => ({ ...entry, onSelect: selectors[entry.key] }))}
+        tooltip={row.pill.kind === 'error' ? row.pill.reason : undefined}
       />
       {runState.confirmDialog}
     </>
@@ -112,6 +103,7 @@ interface RepoGroupProps {
   readonly activeScreen: ActiveRepoScreen | null
   readonly marks: SessionMarks | undefined
   readonly onToggle: () => void
+  readonly onRetry: () => void
 }
 
 function SessionsList({ row, selectedKey, selection, marks }: Pick<RepoGroupProps, 'row' | 'selectedKey' | 'selection' | 'marks'>) {
@@ -128,7 +120,7 @@ function SessionsList({ row, selectedKey, selection, marks }: Pick<RepoGroupProp
   )
 }
 
-export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen, marks, onToggle }: RepoGroupProps) {
+export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen, marks, onToggle, onRetry }: RepoGroupProps) {
   if (!row.ready) {
     return (
       <div>
@@ -163,7 +155,7 @@ export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen
         ) : (
           <>
             {row.needsYouCount > 0 ? <CountPill count={row.needsYouCount} /> : null}
-            <RunStateMenu row={row} />
+            <RunStateMenu row={row} onRetry={onRetry} />
           </>
         )}
       </div>

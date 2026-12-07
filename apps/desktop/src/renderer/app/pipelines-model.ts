@@ -11,8 +11,10 @@ import { orderSessions } from '@/utils/shell/session-order'
 import type { TicketIndex } from '@/types/ticket'
 import { repoNeedsYou } from '@/renderer/pipeline/needs-you'
 import { ticketIndex, ticketLabel, ticketLabelFor } from '@/utils/tickets/ticket'
-import type { PhaseTone, PillStatus } from '@/types/components'
-import type { PipelineRow, PipelineSessionRow, RunStateDisplay, SidebarModel } from '@/types/shell'
+import type { PhaseTone } from '@/types/components'
+import type { PipelineRow, PipelineSessionRow, RepoPill, RunStateDisplay, SidebarModel } from '@/types/shell'
+import type { Readiness } from '@/renderer/components/readiness'
+import { PILL_FAILED, PILL_LOADING, PILL_TIMED_OUT } from '@/renderer/app/repo-pill'
 import { liveStageOf, STAGE_TABLE, stageNameOf, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { phaseTone } from '@/renderer/pipeline/phase-model'
 
@@ -85,23 +87,23 @@ export function displayRunState(snapshot: BoardSnapshot | undefined, repoId: Rep
 
 /** Ownership gates the pill ahead of run state — `unreadable` has its own fixed pill,
  *  never `dispatching`/`draining`/`stopped`. */
-function pillFor(snapshot: BoardSnapshot | undefined, repoId: RepoId, owner: DispatchOwner, sessions: readonly HostedSessionSnapshot[]): { readonly status: PillStatus; readonly label: string } {
-  if (snapshot === undefined) return { status: 'idle', label: 'Stopped' }
-  const { store } = snapshot.runStates
-  if (store.kind === 'unread') return { status: 'idle', label: 'Stopped' }
-  if (store.kind === 'unreadable') return { status: 'danger', label: 'Stopped' }
-  if (owner === 'unreadable') return { status: 'danger', label: 'Stopped' }
+function pillFor(readiness: Readiness, snapshot: BoardSnapshot | undefined, repoId: RepoId, owner: DispatchOwner, sessions: readonly HostedSessionSnapshot[]): RepoPill {
+  if (readiness.kind === 'error') return { kind: 'error', timedOut: false, status: 'danger', label: PILL_FAILED, reason: readiness.reason }
+  if (readiness.kind === 'timeout') return { kind: 'error', timedOut: true, status: 'danger', label: PILL_TIMED_OUT, reason: readiness.reason }
+  if (readiness.kind === 'loading' || snapshot === undefined || snapshot.runStates.store.kind === 'unread') return { kind: 'loading', status: 'idle', label: PILL_LOADING }
+  if (snapshot.runStates.store.kind === 'unreadable' || owner === 'unreadable') return { kind: 'run-state', display: 'stopped', status: 'danger', label: 'Stopped' }
 
   const display = displayRunState(snapshot, repoId, sessions)
-  if (display === 'dispatching') return { status: 'success', label: 'Running' }
-  if (display === 'draining') return { status: 'attention', label: 'Draining' }
-  return { status: 'idle', label: 'Stopped' }
+  if (display === 'dispatching') return { kind: 'run-state', display, status: 'success', label: 'Running' }
+  if (display === 'draining') return { kind: 'run-state', display, status: 'attention', label: 'Draining' }
+  return { kind: 'run-state', display, status: 'idle', label: 'Stopped' }
 }
 
-/** Lists every live session, and their dots pulse — in red while the session needs the operator. A not-`ready` repository gets a bare row with no menu; before the first read a ready row falls back to stopped. Every row carries its own user sessions, and the rest go to `otherSessions`. */
+/** Lists every live session, and their dots pulse — in red while the session needs the operator. A not-`ready` repository gets a bare row with no menu; before the first read a ready row's pill is loading. Every row carries its own user sessions, and the rest go to `otherSessions`. */
 export function pipelinesModel(
   repos: readonly RepositoryEntry[],
   snapshot: BoardSnapshot | undefined,
+  readiness: Readiness,
   needsYou: readonly NeedsYouItem[],
   sessions: readonly HostedSessionSnapshot[] = [],
   marks?: SessionMarks,
@@ -109,7 +111,7 @@ export function pipelinesModel(
   const userSessions = orderSessions(sessions, marks)
   const registered = new Set<RepoId>(repos.map((entry) => entry.id))
   return {
-    repos: repoRows(repos, snapshot, needsYou, sessions, userSessions),
+    repos: repoRows(repos, snapshot, readiness, needsYou, sessions, userSessions),
     otherSessions: userSessions.filter((session) => session.repoId === null || !registered.has(session.repoId)),
   }
 }
@@ -117,6 +119,7 @@ export function pipelinesModel(
 function repoRows(
   repos: readonly RepositoryEntry[],
   snapshot: BoardSnapshot | undefined,
+  readiness: Readiness,
   needsYou: readonly NeedsYouItem[],
   sessions: readonly HostedSessionSnapshot[],
   userSessions: readonly HostedSessionSnapshot[],
@@ -153,7 +156,7 @@ function repoRows(
       repoId: entry.id,
       name: entry.config.repo,
       label: repoShortName(entry.config.repo),
-      pill: pillFor(snapshot, entry.id, owner, sessions),
+      pill: pillFor(readiness, snapshot, entry.id, owner, sessions),
       owner,
       held,
       unreadableMessage: dispatchStatus?.unreadableMessage ?? null,

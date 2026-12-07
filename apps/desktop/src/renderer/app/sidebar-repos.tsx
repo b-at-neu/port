@@ -1,12 +1,16 @@
 // The sidebar body — one collapsible group per repository, then the sessions that belong to none.
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from '@tanstack/react-router'
+import { useActionMutation } from '@/renderer/actions/use-action-mutation'
+import { useReadiness } from '@/renderer/components/use-readiness'
+import { repoPillDependencies } from '@/renderer/app/repo-pill'
 import { FolderGit2 } from 'lucide-react'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { EmptyState } from '@/renderer/components/empty-state'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { RepoGroup } from '@/renderer/components/repo-group'
-import { useIpcQuery } from '@/renderer/data/query'
+import { ipcQueryOptions, useIpcQuery } from '@/renderer/data/query'
 import { pipelinesModel } from '@/renderer/app/pipelines-model'
 import { activeRepoScreen } from '@/renderer/app/repo-nav-model'
 import { OtherSessions } from '@/renderer/app/sidebar-sessions'
@@ -29,6 +33,11 @@ export function SidebarRepos() {
   const selection = useSidebarSelection()
   const location = useLocation()
   const [collapsedRepos, setCollapsedRepos] = useState<ReadonlySet<string>>(() => new Set(shellPrefs().collapsedRepos))
+  const queryClient = useQueryClient()
+  const refresh = useActionMutation('board.refresh', {
+    onResult: (fresh) => queryClient.setQueryData(ipcQueryOptions('board.snapshot').queryKey, fresh),
+  })
+  const { readiness, retry } = useReadiness(repoPillDependencies(snapshot), [() => refresh.request({})])
 
   const searchRepo = (location.search as { readonly repo?: RepoId | null }).repo
   const activeScreen = activeRepoScreen(location.pathname, searchRepo)
@@ -52,13 +61,13 @@ export function SidebarRepos() {
     return <EmptyState icon={FolderGit2} message="No repositories yet." action={{ label: 'Add a repository', onClick: () => void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } }) }} className="px-2 py-2 text-left" />
   }
 
-  const model = pipelinesModel(repos.data.repositories, snapshot.data, needsYou, sessions.data ?? [], marks.data)
+  const model = pipelinesModel(repos.data.repositories, snapshot.data, readiness, needsYou, sessions.data ?? [], marks.data)
   const selectedKey = selectedPipelineRowKey(model.repos, selection)
 
   return (
     <div className="flex flex-col gap-1">
       {model.repos.map((row) => (
-        <RepoGroup key={row.repoId} row={row} collapsed={row.ready && collapsedRepos.has(row.repoId)} selectedKey={selectedKey} selection={selection} activeScreen={activeScreen} marks={marks.data} onToggle={() => toggle(row.repoId)} />
+        <RepoGroup key={row.repoId} row={row} collapsed={row.ready && collapsedRepos.has(row.repoId)} selectedKey={selectedKey} selection={selection} activeScreen={activeScreen} marks={marks.data} onToggle={() => toggle(row.repoId)} onRetry={retry} />
       ))}
       <OtherSessions sessions={model.otherSessions} marks={marks.data} selection={selection} />
     </div>
