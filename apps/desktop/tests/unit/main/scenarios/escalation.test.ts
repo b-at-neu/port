@@ -73,7 +73,7 @@ describe('a pull request at the review cycle cap', () => {
   })
 })
 
-describe('a pull request over the cap after a verdictless review (PR #1088)', () => {
+describe('a pull request over the cap after a verdictless review', () => {
   const review = (cycle: number, verdict: string, submittedAt: string) => ({ body: `## Code Review — Cycle ${String(cycle)} · ${verdict}`, submittedAt, commitOid: 'sha1' })
   const reviews = [
     review(1, 'needs revision', '2026-01-01T00:01:00Z'),
