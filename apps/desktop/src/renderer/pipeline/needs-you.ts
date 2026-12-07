@@ -161,6 +161,27 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
     })
   }
 
+  for (const session of sessions) {
+    if (session.flow === null || session.repoId === null) continue
+    const oldest = [...session.pendingPermissions].filter((permission) => permission.interaction !== null).sort((a, b) => a.requestedAt.localeCompare(b.requestedAt))[0]
+    if (oldest?.interaction === null || oldest?.interaction === undefined) continue
+    items.push({
+      kind: 'flow-waiting',
+      repoId: session.repoId,
+      repo: null,
+      number: null,
+      title: null,
+      url: null,
+      ticket: null,
+      at: oldest.requestedAt,
+      matchedRow: null,
+      sessionKey: session.sessionKey,
+      permissionId: oldest.permissionId,
+      flowLabel: session.flow.label,
+      question: oldest.interaction.kind === 'question' ? (oldest.interaction.questions[0]?.question ?? null) : null,
+    })
+  }
+
   const sessionByKey = new Map(sessions.map((session) => [session.sessionKey, session] as const))
   const usageLimited: InterruptedStage[] = []
 

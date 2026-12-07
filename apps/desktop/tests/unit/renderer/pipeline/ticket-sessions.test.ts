@@ -16,7 +16,7 @@ const TARGETS: readonly StageLinkTarget[] = [
 ]
 
 function entry(id: string, startedAt: string, stage: StageTag | null = { agent: 'plan', number: 1, kind: 'issue' }): SessionIndexEntry {
-  return { claudeSessionId: id, repoId: REPO, cwd: '/repo', branch: null, title: null, stage, startedAt, endedAt: null, lastActiveAt: null, costUsd: null, operatorJoinedAt: null }
+  return { claudeSessionId: id, repoId: REPO, cwd: '/repo', branch: null, title: null, stage, flow: null, startedAt, endedAt: null, lastActiveAt: null, costUsd: null, operatorJoinedAt: null }
 }
 
 function work(sessionId: string, lastActivityAt: string): WorkSession {

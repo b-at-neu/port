@@ -1,4 +1,6 @@
-import type { HostedStore, SessionCloseResult, SessionKey, WorktreeChoice, RestorableSession, SessionStartMode, SessionStartTarget } from '@/types/hosting'
+import { FLOW_DEFINITIONS } from '@/main/features/flow/definitions'
+import { buildFlowLaunch } from '@/main/features/flow/launch'
+import type { FlowLaunch, HostedStore, SessionCloseResult, SessionKey, WorktreeChoice, RestorableSession, SessionStartMode, SessionStartTarget } from '@/types/hosting'
 import type { SessionFilesResult } from '@/types/session-results'
 import type { ReposListResponse } from '@/types/ipc'
 import type { RepoId, RepoProblem } from '@/utils/repos'
@@ -125,11 +127,19 @@ export async function restoreList(ctx: Pick<Platform, 'fs'> & WithRepos & WithLi
 }
 
 /** Returns `repo-unavailable`/`folder-missing` as values rather than throwing — an operator can hit either in normal use. */
-export async function restoreSession(ctx: Pick<Platform, 'git' | 'fs'> & WithRepos & WithLive<'hostedStore'>, input: { readonly restoreId: string }): ReturnType<HostedStore['restore']> {
+export async function restoreSession(ctx: AppContext, input: { readonly restoreId: string }): ReturnType<HostedStore['restore']> {
   const { hostedStore } = ctx.live
   const entries = await hostedStore.restorable()
   const entry = entries.find((candidate) => candidate.restoreId === input.restoreId)
   if (entry === undefined) return { ok: false, kind: 'unknown-restore' }
+
+  let flow: FlowLaunch | undefined
+  if (entry.flow !== undefined) {
+    const definition = FLOW_DEFINITIONS[entry.flow.name]
+    const built = definition === undefined ? null : await buildFlowLaunch(ctx, definition, entry.flow)
+    if (built === null || !built.ok) return { ok: false, kind: 'repo-unavailable', reason: 'This flow is no longer available.' }
+    flow = built.launch
+  }
 
   const list = await ctx.repos.list()
   const repositories = list.ok ? list.repositories : []
@@ -137,7 +147,7 @@ export async function restoreSession(ctx: Pick<Platform, 'git' | 'fs'> & WithRep
   if (entry.cwd !== undefined) {
     if (!(await ctx.fs.exists(entry.cwd))) return { ok: false, kind: 'folder-missing', path: entry.cwd }
     const { workspace, repoId } = await resolveWorkspace(ctx, entry.cwd, repositories)
-    return hostedStore.restore(input.restoreId, { repoId, workspace })
+    return hostedStore.restore(input.restoreId, { repoId, workspace }, flow)
   }
 
   if (!list.ok) return { ok: false, kind: 'repo-unavailable', reason: list.message }
@@ -146,5 +156,5 @@ export async function restoreSession(ctx: Pick<Platform, 'git' | 'fs'> & WithRep
   if (!isReadyEntry(repository)) return { ok: false, kind: 'repo-unavailable', reason: problemReason(repository.problem) }
 
   const { workspace, repoId } = await resolveWorkspace(ctx, repository.path, repositories)
-  return hostedStore.restore(input.restoreId, { repoId, workspace })
+  return hostedStore.restore(input.restoreId, { repoId, workspace }, flow)
 }

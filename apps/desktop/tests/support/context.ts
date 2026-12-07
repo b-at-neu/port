@@ -120,6 +120,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
 
   return {
     ...platform,
+    stagePrompts: '/test/stage-prompts',
     emit: <E extends EventName>(event: E, payload: EventMap[E]) => {
       emitted.push({ event, payload })
     },
