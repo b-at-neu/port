@@ -31,6 +31,17 @@ function sessionReasonOf(members: readonly ReconciledItem[], sessions: readonly 
   return newest === null ? null : newest.reason
 }
 
+/** The newest live run waiting on an `ask_human` call, shown as the questions tag with its first question. */
+function askingReasonOf(members: readonly ReconciledItem[]): BlockedOn['session'] {
+  const waiting = members
+    .flatMap((member) => member.ticket?.runs ?? [])
+    .filter((run) => run.endedAt === null && run.interruption === null && run.asking !== null && run.sessionKey !== null)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
+  const first = waiting?.asking?.questions[0]
+  if (waiting === undefined || first === undefined || waiting.sessionKey === null) return null
+  return { kind: 'questions', text: capHandbackText(first.question), sessionKey: waiting.sessionKey }
+}
+
 const DECISION_LABEL = /^\**Decision needed\b/i
 const DECISION_PREFIX = /^\**Decision needed:\**\s*|^\**Decision needed\**:\s*/i
 
@@ -64,7 +75,7 @@ function commentReasonOf(issue: ReconciledItem | null): BlockedOn['comment'] {
 /** `null` unless the ticket is `blocked` or an idle session's open hand-back is `BLOCKED:` or questions — open `blockedBy` links alone never make a ticket blocked. */
 export function blockedOnOf(params: BlockedOnParams): BlockedOn | null {
   const members = [params.ticket.issue, params.ticket.pullRequest].filter((member): member is ReconciledItem => member !== null)
-  const session = sessionReasonOf(members, params.sessions, params.repoId)
+  const session = sessionReasonOf(members, params.sessions, params.repoId) ?? askingReasonOf(members)
   if (!params.blocked && session === null) return null
   return { dependencies: params.ticket.issue?.blockers ?? null, session, comment: commentReasonOf(params.ticket.issue) }
 }

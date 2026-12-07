@@ -2,7 +2,8 @@ import type { StagePolicyDecision } from '@/types/hosting'
 
 // The per-session permission broker: every call becomes a pending request, settled by
 // an operator answer or by the SDK's own AbortSignal, never by a timer of its own.
-import type { QuestionAnswerResult, PlanAnswerResult, PlanDecision } from '@/utils/hosting/controls'
+import { isRecord } from '@/utils/guards'
+import type { AskQuestion, QuestionAnswerResult, PlanAnswerResult, PlanDecision } from '@/utils/hosting/controls'
 import type { PendingPermission, PermissionDecision, SessionPermissionAnswerResult } from '@/types/hosting'
 import { narrowSessionGrant } from '@/main/sessions/hosting/grant'
 import { answersMatch, narrowInteraction, planApproveResult, planKeepResult, questionResult } from '@/main/sessions/hosting/interactions'
@@ -22,6 +23,8 @@ interface CreatePermissionBrokerParams {
   readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void
 }
 
+export type AskOutcome = { readonly kind: 'answered'; readonly answers: Readonly<Record<string, string>> } | { readonly kind: 'denied'; readonly message: string }
+
 interface PermissionBroker {
   /** Typed `Promise<PermissionResult>`, never `| null` — the SDK treats `null` as "already answered" and hangs. */
   readonly canUseTool: CanUseTool
@@ -29,10 +32,14 @@ interface PermissionBroker {
   answer(permissionId: string, decision: PermissionDecision, message: string | null): SessionPermissionAnswerResult
   answerQuestion(permissionId: string, answers: Readonly<Record<string, string>>): QuestionAnswerResult
   answerPlan(permissionId: string, decision: PlanDecision): PlanAnswerResult
+  /** Opens a question entry for an in-process tool; never resolves `null` and never times out. */
+  ask(params: { readonly toolName: string; readonly questions: readonly AskQuestion[]; readonly signal: AbortSignal | null }): Promise<AskOutcome>
+  cancelAsks(): void
   cancelAll(): void
 }
 
 interface Entry {
+  readonly ask?: true
   readonly pending: PendingPermission
   readonly toolUseID: string
   readonly input: Readonly<Record<string, unknown>>
@@ -156,11 +163,58 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
     return { ok: true }
   }
 
+  function ask({ toolName, questions, signal }: { readonly toolName: string; readonly questions: readonly AskQuestion[]; readonly signal: AbortSignal | null }): Promise<AskOutcome> {
+    return new Promise<AskOutcome>((resolve) => {
+      if (signal?.aborted === true) {
+        resolve({ kind: 'denied', message: DEFAULT_DENY_MESSAGE })
+        return
+      }
+      const permissionId = globalThis.crypto.randomUUID()
+      const input = { questions }
+      const answers = (result: PermissionResult): AskOutcome => {
+        if (result.behavior === 'allow' && result.updatedInput !== undefined && isRecord(result.updatedInput['answers'])) {
+          return { kind: 'answered', answers: result.updatedInput['answers'] as Readonly<Record<string, string>> }
+        }
+        return { kind: 'denied', message: result.behavior === 'deny' ? result.message : DEFAULT_DENY_MESSAGE }
+      }
+      entries.set(permissionId, {
+        ask: true,
+        pending: {
+          permissionId,
+          toolName,
+          input,
+          title: null,
+          displayName: null,
+          description: null,
+          decisionReason: null,
+          blockedPath: null,
+          protectedPath: null,
+          agentId: null,
+          requestedAt: new Date(params.now()).toISOString(),
+          sessionGrant: null,
+          interaction: { kind: 'question', questions },
+        },
+        toolUseID: permissionId,
+        input,
+        grantUpdates: null,
+        resolve: (result) => resolve(answers(result)),
+      })
+      signal?.addEventListener('abort', () => settle(permissionId, { behavior: 'deny', message: DEFAULT_DENY_MESSAGE, toolUseID: permissionId }), { once: true })
+      params.onChange()
+    })
+  }
+
+  function cancelAsks(): void {
+    for (const [permissionId, entry] of [...entries]) {
+      if (entry.ask === true) settle(permissionId, { behavior: 'deny', message: DEFAULT_DENY_MESSAGE, toolUseID: entry.toolUseID })
+    }
+  }
+
   function cancelAll(): void {
     for (const [permissionId, entry] of [...entries]) {
       settle(permissionId, { behavior: 'deny', message: DEFAULT_DENY_MESSAGE, toolUseID: entry.toolUseID })
     }
   }
 
-  return { canUseTool, pending, answer, answerQuestion, answerPlan, cancelAll }
+  return { canUseTool, pending, answer, answerQuestion, answerPlan, ask, cancelAsks, cancelAll }
 }

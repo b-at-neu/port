@@ -1,4 +1,4 @@
-// Pure routing for a stage session's `canUseTool`: the app's own `port` tools are always allowed, `AskUserQuestion`/`ExitPlanMode` always pause, an edit under `sessionRequiredPaths` or on the worktree's own edit allowlist pauses as protected, and everything else the repository's own allowlist did not already auto-approve is denied at once.
+// Pure routing for a stage session's `canUseTool`: every tool of the app's own `port` server is always allowed, `AskUserQuestion`/`ExitPlanMode` always pause, an edit under `sessionRequiredPaths` or on the worktree's own edit allowlist pauses as protected, and everything else the repository's own allowlist did not already auto-approve is denied at once.
 import type { PathOps } from '@/types/platform'
 import type { StagePolicyDecision } from '@/types/hosting'
 import { PORT_TOOLS } from '@/main/sessions/hosting/handback-tools'

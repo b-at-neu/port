@@ -7,6 +7,7 @@ import type { StageOutcome, StageOutcomeKind } from '@/types/stage-session'
 import type { StagePlanFile } from '@/types/stage-labels'
 import type { StageAgent } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
+import type { AskQuestion } from '@/utils/hosting/controls'
 import type { StageResumeRequest } from '@/types/stage'
 import type { Run } from '@/utils/pipeline/ticket'
 import type { StageLaunchContext } from '@/main/dispatch/context'
@@ -93,6 +94,14 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     }
   }
 
+  /** The questions a session's `ask_human` call is waiting on, kept on its run while pending. */
+  function askRecorder(params: { readonly repoId: RepoId; readonly runId: string }) {
+    return (questions: readonly AskQuestion[] | null): void => {
+      const asking = questions === null ? null : { questions: questions.map(({ header, question }) => ({ header, question })), at: ctx.clock.now().toISOString() }
+      void runs.asking(params.repoId, params.runId, asking)
+    }
+  }
+
   /** An operator's or the sweeper's resume: the kept worktree as a session again, its run open once more. */
   async function resume(request: StageResumeRequest): Promise<StageLaunchResult> {
     const { entry, root, prompt } = request
@@ -122,6 +131,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         model: entry.model,
         sessionRequiredPaths: root.sessionRequiredPaths,
         onDeny: denialRecorder({ repoId: entry.repoId, agent: entry.agent, number: entry.number }),
+        onAsk: askRecorder({ repoId: entry.repoId, runId: entry.id }),
       },
     })
     if (!startResult.ok) {
@@ -199,6 +209,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         model: request.model,
         sessionRequiredPaths: request.entry.config.sessionRequiredPaths,
         onDeny,
+        onAsk: askRecorder({ repoId: request.entry.id, runId }),
       },
     })
 
@@ -236,6 +247,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       failure: null,
       interruption: null,
       networkRetries: 0,
+      asking: null,
     }
     await runs.start(request.entry.id, run)
     return { ok: true, sessionKey }

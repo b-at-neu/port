@@ -27,7 +27,7 @@ function interrupt(run: Run, change: Extract<RunChange, { kind: 'interrupted' }>
   const retries = change.reason === 'network' ? run.networkRetries : 0
   const backoff = NETWORK_BACKOFF_MS[Math.min(retries, NETWORK_BACKOFF_MS.length - 1)] ?? 0
   const resetsAt = change.reason === 'network' ? new Date(Date.parse(at) + backoff).toISOString() : change.resetsAt
-  return { ...base, costUsd: change.costUsd ?? base.costUsd, endedAt: run.endedAt ?? at, networkRetries: retries, interruption: { reason: change.reason, detail: change.detail, at, resetsAt } }
+  return { ...base, costUsd: change.costUsd ?? base.costUsd, endedAt: run.endedAt ?? at, networkRetries: retries, asking: null, interruption: { reason: change.reason, detail: change.detail, at, resetsAt } }
 }
 
 /** The run after `change`, or the same object when nothing changes. */
@@ -38,17 +38,19 @@ function changed(run: Run, change: RunChange, at: string): Run {
     case 'joined':
       return run.operatorJoinedAt === null ? { ...run, operatorJoinedAt: change.at } : run
     case 'handback':
-      return outcomeFields(run, change.outcome)
+      return { ...outcomeFields(run, change.outcome), asking: null }
     case 'ended': {
       const ended = change.outcome === null ? run : outcomeFields(run, change.outcome)
-      return { ...ended, endedAt: run.endedAt ?? at }
+      return { ...ended, endedAt: run.endedAt ?? at, asking: null }
     }
+    case 'asking':
+      return isOpen(run) || change.asking === null ? (run.asking === null && change.asking === null ? run : { ...run, asking: change.asking }) : run
     case 'interrupted':
       return interrupt(run, change, at)
     case 'quit':
       return isOpen(run) ? interrupt(run, { kind: 'interrupted', reason: 'quit', detail: null, resetsAt: null, costUsd: null, outcome: null }, at) : run
     case 'resumed':
-      return { ...run, sessionKey: change.sessionKey, endedAt: null, interruption: null, outcome: null, handback: null, failure: null, networkRetries: run.interruption?.reason === 'network' ? run.networkRetries + 1 : run.networkRetries }
+      return { ...run, sessionKey: change.sessionKey, endedAt: null, asking: null, interruption: null, outcome: null, handback: null, failure: null, networkRetries: run.interruption?.reason === 'network' ? run.networkRetries + 1 : run.networkRetries }
     case 'cleared': {
       if (run.interruption === null) return run
       const open = run.outcome === null || run.outcome === 'questions' || run.outcome === 'blocked'

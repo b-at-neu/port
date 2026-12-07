@@ -70,6 +70,8 @@ export type InterruptedReason = (typeof INTERRUPTED_REASONS)[number]
 
 export const STAGE_AGENTS = ['plan', 'impl', 'review', 'revise'] as const
 
+const askingSchema = z.object({ questions: z.array(z.object({ header: z.string(), question: z.string() })).min(1), at: timestamp })
+
 export const runSchema = z.object({
   id: z.string().min(1),
   stage: stageSchema,
@@ -90,8 +92,11 @@ export const runSchema = z.object({
   interruption: z.object({ reason: z.enum(INTERRUPTED_REASONS), detail: z.string().nullable(), at: timestamp, resetsAt: timestamp.nullable() }).nullable(),
   /** How many times a network interruption was resumed; survives the resume that clears `interruption`. */
   networkRetries: z.int().min(0),
+  /** The `ask_human` questions the live session is waiting on; never answers. */
+  asking: askingSchema.nullable().default(null),
 })
 export type Run = z.infer<typeof runSchema>
+export type RunAsking = z.infer<typeof askingSchema>
 
 export const eventSchema = z.object({
   at: timestamp,
