@@ -21,8 +21,6 @@ function eventOf(item: NeedsYouItem): string {
       return `${item.interrupted.id}@${item.interrupted.interruptedAt}`
     case 'usage-limit':
       return `${item.resetsAt ?? ''}|${item.entries.map((entry) => entry.id).sort().join(',')}`
-    case 'stage-denial':
-      return item.denial.id
     case 'stage-question':
     case 'flow-waiting':
     case 'stage-approval':

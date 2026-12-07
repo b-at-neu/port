@@ -16,7 +16,6 @@ export const GROUP_NAMES: Readonly<Record<NeedsYouGroupKey, string>> = {
   blocked: 'Blocked',
   questions: 'Questions',
   approvals: 'Edit approvals',
-  denied: 'Denied commands',
   interrupted: 'Interrupted',
   'usage-limit': 'Usage limit',
   held: 'Held',
@@ -215,8 +214,6 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
       return `${label} has questions for you — open its session to answer`
     case 'flow-waiting':
       return item.question === null ? `${item.flowLabel} has a plan for you to approve` : `${item.flowLabel} is asking: ${item.question}`
-    case 'stage-denial':
-      return `${agentStageName(item.denial.agent)} ${label} was denied ${item.denial.rule}`
     case 'stage-interrupted':
       return interruptedCopy(item, label)
     case 'usage-limit':
@@ -243,8 +240,6 @@ export function approvedEditToast(path: string): string {
 export function deniedEditToast(path: string): string {
   return `Denied the edit to ${path}.`
 }
-
-export const ENDED_DENIAL_LINE = 'The session has ended. Allowing it applies to future runs.'
 
 export const NEEDS_YOU_TITLE = 'Needs you'
 
@@ -284,7 +279,6 @@ export const ACTION_LABELS = {
   answer: 'Answer',
   approve: 'Approve edit',
   deny: 'Deny',
-  allow: 'Allow from now on',
   copyPath: 'Copy path',
   resume: 'Resume',
   resumeAll: 'Resume all',
@@ -342,42 +336,6 @@ export const FORCE_DISPATCH_WARNING = 'Both will edit these files at once, so wh
 export function forceDispatchPending(number: number): string {
   return `Dispatching #${String(number)}…`
 }
-
-export const ALLOW_TITLE = 'Allow this from now on?'
-
-export const ALLOW_EXPLANATION = 'Opens a PR into the integration branch that adds this rule to .claude/settings.json and extraAllow in .claude/port.config.json. Stage sessions get it once the PR merges.'
-
-export const ALLOW_RULE_LABEL = 'Rule'
-
-export const ALLOW_CONFIRM_LABEL = 'Open allow PR'
-
-export const ALLOW_PENDING = 'Opening the allow PR…'
-
-export const ALLOW_DISMISS_PENDING = 'Dismissing the denial…'
-
-export const ALLOW_DISMISSED_TOAST = 'Dismissed the denial.'
-
-export function allowProposedTitle(number: number, rule: string): string {
-  return `Opened PR#${String(number)} to allow ${rule}. Merge it to apply.`
-}
-
-export function allowAlreadyProposedTitle(number: number, rule: string): string {
-  return `PR#${String(number)} already proposes ${rule}. Merge it to apply.`
-}
-
-export function allowAlreadyAllowedTitle(rule: string, integration: string): string {
-  return `${rule} is already allowed on ${integration}.`
-}
-
-export function allowInvalidTitle(rule: string, reason: string): string {
-  return `Couldn't allow ${rule}: ${reason}.`
-}
-
-export function allowFailedTitle(step: string, message: string): string {
-  return `Couldn't open the allow PR (${step}): ${message}`
-}
-
-export const ALLOW_UNKNOWN_DENIAL = "That denial isn't tracked any more."
 
 export function restartedTitle(number: number | null): string {
   return `Restarted ${ticketRef(number)}.`

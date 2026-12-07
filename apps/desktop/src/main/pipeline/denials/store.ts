@@ -1,16 +1,15 @@
-// denial-ledger.json's only writer. A file this build cannot read for an I/O reason is never overwritten; a malformed or newer-version one is recounted from the runs and replaced.
+// denial-ledger.json's only writer. A file this build cannot read for an I/O reason is never overwritten; a malformed or newer-version one starts empty and is replaced.
 import { createJsonStore } from '@/main/platform/json-store'
-import { emptyLedger, ledgerView, recordHit, seedLedger } from '@/main/pipeline/denials/model'
+import { emptyLedger, ledgerView, recordHit } from '@/main/pipeline/denials/model'
 import { pathOps } from '@/main/platform/paths'
 import type { Platform } from '@/main/platform'
 import type { DenialLedgerStore } from '@/types/denial-ledger'
-import type { PipelineStateStore } from '@/types/pipeline-state'
 import { DENIAL_LEDGER_VERSION, denialLedgerFileSchema } from '@/utils/pipeline/denial-ledger'
 import type { DenialLedgerFile } from '@/utils/pipeline/denial-ledger'
 
 export const DENIAL_LEDGER_FILE = 'denial-ledger.json'
 
-export function createDenialLedger(ctx: Pick<Platform, 'fs' | 'paths' | 'clock'>, pipelineState: PipelineStateStore): DenialLedgerStore {
+export function createDenialLedger(ctx: Pick<Platform, 'fs' | 'paths'>): DenialLedgerStore {
   const path = pathOps.join(ctx.paths.userData, DENIAL_LEDGER_FILE)
   const store = createJsonStore({
     file: path,
@@ -41,12 +40,10 @@ export function createDenialLedger(ctx: Pick<Platform, 'fs' | 'paths' | 'clock'>
         console.error(`[denial-ledger] could not read ${path}: ${status.message} — leaving it untouched this launch`)
       } else {
         unreadable = 'reset'
-        console.error(`[denial-ledger] ${path} is malformed or was written by a newer version of Port — starting over from the runs`)
+        console.error(`[denial-ledger] ${path} is malformed or was written by a newer version of Port — starting over`)
       }
     }
     file = store.value()
-    await pipelineState.ready
-    if (file.seededAt === null) await persist(seedLedger(pipelineState.allTickets(), ctx.clock.now().toISOString()))
   }
 
   const ready = load()

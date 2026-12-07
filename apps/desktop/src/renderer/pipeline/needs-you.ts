@@ -1,8 +1,8 @@
 // Pure "needs you" derivation, built on `projectBoard`'s own rows so
 // `actions`/`decisions` availability is reused, never re-derived.
 import type { BudgetNote } from '@/types/dispatch'
-import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
-import type { InterruptedStage, StageDenial } from '@/types/stage'
+import type { HostedSessionSnapshot } from '@/types/hosting'
+import type { InterruptedStage } from '@/types/stage'
 import type { RepoId } from '@/utils/repos'
 import type { TickHeld } from '@/types/tick'
 import { isRunningSession, openHandbackOf } from '@/utils/stage/live'
@@ -46,14 +46,6 @@ function compareItems(a: NeedsYouItem, b: NeedsYouItem, displayNameOf: ReadonlyM
 function stageHandbackText(result: HostedSessionSnapshot['lastResult']): string | null {
   if (result?.text === null || result?.text === undefined) return null
   return capHandbackText(result.text)
-}
-
-/** A denial is live only while its own session is still open and idle after it; every other denial still shows, since Allow applies to future runs. */
-function isLiveDenial(denial: StageDenial, sessionByKey: ReadonlyMap<SessionKey, HostedSessionSnapshot>): boolean {
-  if (denial.sessionKey === null) return false
-  const session = sessionByKey.get(denial.sessionKey)
-  if (session === undefined || session.phase !== 'ready' || session.lastResult === null) return false
-  return Date.parse(session.lastResult.at) >= Date.parse(denial.at)
 }
 
 function latest(instants: readonly string[]): string | null {
@@ -182,26 +174,9 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
     })
   }
 
-  const sessionByKey = new Map(sessions.map((session) => [session.sessionKey, session] as const))
   const usageLimited: InterruptedStage[] = []
 
   for (const dispatch of snapshot.dispatch) {
-    for (const denial of dispatch.denials) {
-      const matched = rowByKey.get(rowKey(dispatch.repoId, denial.number)) ?? null
-      items.push({
-        kind: 'stage-denial',
-        repoId: dispatch.repoId,
-        repo: matched?.item.repo ?? null,
-        number: denial.number,
-        title: matched?.item.title ?? null,
-        url: matched?.item.url ?? null,
-        ticket: matched?.ticket.ref ?? null,
-        at: denial.at,
-        matchedRow: matched,
-        denial,
-        live: isLiveDenial(denial, sessionByKey),
-      })
-    }
     if (dispatch.owner === 'app' && dispatch.state.kind === 'active') {
       for (const { record, attempts } of failingDispatches(dispatch.state.recent)) {
         const matched = rowByKey.get(rowKey(dispatch.repoId, record.number)) ?? null

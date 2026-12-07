@@ -9,7 +9,7 @@ import type { WriteOutcome } from '@/types/writes'
 import { refKey } from '@/utils/pipeline/item-ref'
 import { ticketSchema, type Ticket } from '@/utils/pipeline/ticket'
 
-export const FILE_VERSION = 3
+export const FILE_VERSION = 4
 
 export function emptyFile(): PipelineStateFile {
   return { version: FILE_VERSION, dispatch: {}, repositories: {} }

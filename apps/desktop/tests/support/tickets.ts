@@ -24,7 +24,6 @@ export function runOf(overrides: Partial<Run> = {}): Run {
     failure: null,
     interruption: null,
     networkRetries: 0,
-    denials: [],
     ...overrides,
   }
 }

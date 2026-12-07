@@ -1,4 +1,5 @@
 import { pathOps } from '@/main/platform/paths'
+import { FILE_VERSION } from '@/main/pipeline/state/model'
 import { createRunStore } from '@/main/pipeline/state/run-store'
 import { createPipelineStateStore } from '@/main/pipeline/state/store'
 import type { Platform } from '@/main/platform'
@@ -34,7 +35,7 @@ export function memoryStore(repoId: RepoId, options: MemoryStoreOptions) {
   const file =
     options.tickets === null
       ? { ok: false as const, kind: 'not-found' as const, message: 'missing' }
-      : { ok: true as const, value: { version: 3, dispatch: {}, repositories: { [repoId]: { seededAt: AT, tickets: Object.fromEntries(options.tickets.map((ticket) => [String(ticket.ticket), ticket])) } } } }
+      : { ok: true as const, value: { version: FILE_VERSION, dispatch: {}, repositories: { [repoId]: { seededAt: AT, tickets: Object.fromEntries(options.tickets.map((ticket) => [String(ticket.ticket), ticket])) } } } }
   const store = createPipelineStateStore(
     storeCtx(
       {

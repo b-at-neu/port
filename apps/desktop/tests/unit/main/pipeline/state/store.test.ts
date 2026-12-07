@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { pathOps } from '@/main/platform/paths'
+import { FILE_VERSION } from '@/main/pipeline/state/model'
 import { createPipelineStateStore } from '@/main/pipeline/state/store'
 import type { TicketEvent } from '@/types/stage-labels'
 import type { FileResult } from '@/types/platform'
@@ -71,11 +72,22 @@ describe('createPipelineStateStore — loading', () => {
     expect(restarted.store.view(REPO)).toMatchObject({ kind: 'store', items: [{ number: 7 }] })
   })
 
-  it('loads a version-1 file as version 3, and writes the migrated file back', async () => {
+  it('loads a version-3 file with run denials as the current version, written once, with the denials gone', async () => {
+    const ticket = ticketOf({ ticket: 7, repo: REPO, runs: [runOf({ id: 'run-1', endedAt: AT, outcome: 'completed' })] })
+    const denial = { id: 'd1', toolName: 'Bash', inputSummary: 'x', rule: 'r', at: AT }
+    const v3 = { version: 3, dispatch: {}, repositories: { [REPO]: { seededAt: AT, tickets: { '7': { ...ticket, runs: ticket.runs.map((run) => ({ ...run, denials: [denial] })) } } } } }
+    const { store, writes } = rig({ file: { ok: true, value: v3 } })
+    await store.ready
+    expect(writes).toHaveLength(1)
+    expect(writes[0]).toEqual({ version: FILE_VERSION, dispatch: {}, repositories: { [REPO]: { seededAt: AT, tickets: { '7': ticket } } } })
+    expect(store.ticket(REPO, ISSUE)?.runs[0]).not.toHaveProperty('denials')
+  })
+
+  it('loads a version-1 file as the current version, and writes the migrated file back', async () => {
     const { store, writes } = rig({ file: { ok: true, value: v1 } })
     await store.ready
     expect(writes).toHaveLength(1)
-    expect(writes[0]).toMatchObject({ version: 3, dispatch: {}, repositories: { 'repo-a': { tickets: { '101': { pr: { number: 201 } } } } } })
+    expect(writes[0]).toMatchObject({ version: FILE_VERSION, dispatch: {}, repositories: { 'repo-a': { tickets: { '101': { pr: { number: 201 } } } } } })
     expect(store.ticket('repo-a' as RepoId, { kind: 'pull-request', number: 201 })?.ticket).toBe(101)
     expect(store.tracked('repo-b' as RepoId)?.map((ref) => ref.number)).toEqual([5, 6, 7])
   })
@@ -93,10 +105,10 @@ describe('createPipelineStateStore — loading', () => {
 describe('createPipelineStateStore — version 2 and its run files', () => {
   const legacy = { [LEGACY.dispatch]: dispatch, [LEGACY.sessions]: sessions, [LEGACY.denials]: denials }
 
-  it('loads them as version 3, and deletes the old files only once the new one is written', async () => {
+  it('loads them as the current version, and deletes the old files, the denials file included, only once the new one is written', async () => {
     const { store, writes, removed } = rig({ file: { ok: true, value: v2 }, legacy })
     await store.ready
-    expect(writes[0]).toMatchObject({ version: 3, dispatch: { 'repo-a': { state: 'dispatching' } } })
+    expect(writes[0]).toMatchObject({ version: FILE_VERSION, dispatch: { 'repo-a': { state: 'dispatching' } } })
     expect(removed.sort()).toEqual(Object.values(LEGACY).sort())
     expect(store.runStates()['repo-b']).toMatchObject({ state: 'draining' })
     expect(store.ticket('repo-a' as RepoId, { kind: 'issue', number: 999 })?.runs.map((run) => run.id)).toEqual(['run-orphan'])
@@ -183,7 +195,7 @@ describe('createPipelineStateStore — runs', () => {
     await store.ready
     expect(await store.writeRunStates({ [REPO]: { state: 'paused', since: AT } })).toEqual({ ok: true, value: undefined })
     expect(store.runStates()).toEqual({ [REPO]: { state: 'paused', since: AT } })
-    expect(writes.at(-1)).toMatchObject({ version: 3, dispatch: { [REPO]: { state: 'paused' } } })
+    expect(writes.at(-1)).toMatchObject({ version: FILE_VERSION, dispatch: { [REPO]: { state: 'paused' } } })
   })
 })
 

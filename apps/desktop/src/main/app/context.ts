@@ -134,7 +134,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const pipelineState = createPipelineStateStore(platform)
   const runs = createRunStore({ store: pipelineState, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now })
   const runStates = createRunStateStore(pipelineState, pathOps.join(userData, PIPELINE_STATE_FILE))
-  const denialLedger = createDenialLedger(platform, pipelineState)
+  const denialLedger = createDenialLedger(platform)
 
   const sessionIndex = createSessionIndex({ path: join(userData, 'session-index.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now })
   void sessionIndex.load()

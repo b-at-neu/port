@@ -6,6 +6,7 @@ import { vi } from 'vitest'
 import type { AppContext } from '@/main/app/context'
 import { createDispatcher } from '@/main/dispatch/dispatcher'
 import { pathOps } from '@/main/platform/paths'
+import { FILE_VERSION } from '@/main/pipeline/state/model'
 import { createRefreshMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
 import { planTick } from '@/main/pipeline/tick/plan'
 import type { BoardSnapshot } from '@/types/board'
@@ -50,7 +51,7 @@ export interface ScenarioOptions {
 /** The disk an earlier app run left behind: these tickets seeded in the pipeline state file. */
 export async function diskWith(...tickets: readonly Ticket[]): Promise<PlatformFs> {
   const fs = createFakeFs()
-  await fs.writeJsonAtomic(STATE_FILE, { version: 3, dispatch: {}, repositories: { [SCENARIO_REPO]: { seededAt: AT, tickets: Object.fromEntries(tickets.map((ticket) => [String(ticket.ticket), ticket])) } } })
+  await fs.writeJsonAtomic(STATE_FILE, { version: FILE_VERSION, dispatch: {}, repositories: { [SCENARIO_REPO]: { seededAt: AT, tickets: Object.fromEntries(tickets.map((ticket) => [String(ticket.ticket), ticket])) } } })
   return fs
 }
 

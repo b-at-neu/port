@@ -1,13 +1,12 @@
 // Pure: the run half of the transition table, the projections over `Ticket.runs`, boot recovery and the unmatched-claim ladder. No I/O.
 import { SOURCE_BASE_INTERVAL_MS } from '@/types/board'
 import type { StageRecord } from '@/types/dispatch'
-import type { InterruptedStage, StageDenial } from '@/types/stage'
+import type { InterruptedStage } from '@/types/stage'
 import type { RunChange, RunEvent, TableResult } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
 import { NETWORK_BACKOFF_MS, RUN_CAP, type Run, type Stage, type Ticket } from '@/utils/pipeline/ticket'
 
 const MOVED: TableResult = { ok: false, reason: 'moved' }
-const DENIAL_LIMIT = 20
 
 /** A run whose session may still be going: launched, not interrupted, and not past a final outcome. */
 export function isOpen(run: Run): boolean {
@@ -55,12 +54,6 @@ function changed(run: Run, change: RunChange, at: string): Run {
       const open = run.outcome === null || run.outcome === 'questions' || run.outcome === 'blocked'
       return { ...run, interruption: null, endedAt: run.endedAt ?? at, outcome: open ? 'interrupted' : run.outcome }
     }
-    case 'denied':
-      return { ...run, denials: [...run.denials.filter((d) => d.rule !== change.denial.rule), change.denial].slice(-DENIAL_LIMIT) }
-    case 'denial-dismissed':
-      return run.denials.some((d) => d.id === change.id) ? { ...run, denials: run.denials.filter((d) => d.id !== change.id) } : run
-    case 'denials-cleared':
-      return run.denials.some((d) => d.rule === change.rule) ? { ...run, denials: run.denials.filter((d) => d.rule !== change.rule) } : run
   }
 }
 
@@ -134,15 +127,6 @@ export function interruptedRuns(tickets: readonly Ticket[]): readonly Interrupte
 
 export function openRuns(tickets: readonly Ticket[]): readonly InterruptedStage[] {
   return tickets.flatMap((ticket) => ticket.runs.filter(isOpen).flatMap((run) => interruptedOf(ticket, run) ?? []))
-}
-
-/** Newest per rule, the last `DENIAL_LIMIT` of them, oldest first. */
-export function denialsOf(tickets: readonly Ticket[]): readonly StageDenial[] {
-  const all = tickets.flatMap((ticket) =>
-    ticket.runs.flatMap((run) => run.denials.map((denial): StageDenial => ({ id: denial.id, repoId: ticket.repo, agent: run.agent, number: run.item.number, toolName: denial.toolName, inputSummary: denial.inputSummary, rule: denial.rule, at: denial.at, sessionKey: run.sessionKey }))),
-  )
-  const newest = all.filter((denial) => !all.some((other) => other.rule === denial.rule && other.at > denial.at))
-  return newest.sort((a, b) => a.at.localeCompare(b.at)).slice(-DENIAL_LIMIT)
 }
 
 /** The outcome a run's own fields stand for; an interruption with none recorded reads as `interrupted`, and `null` means the run is still undecided. */

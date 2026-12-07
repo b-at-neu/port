@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
+import { FILE_VERSION } from '@/main/pipeline/state/model'
 import { createPipelineStateStore } from '@/main/pipeline/state/store'
 import type { FileResult } from '@/types/platform'
 import type { RepoId } from '@/utils/repos'
@@ -41,7 +42,7 @@ describe('createRunStateStore', () => {
     const first = rig()
     await first.store.ready
     expect(await first.runStates.set([A, B], 'dispatching', AT)).toEqual({ ok: true })
-    expect(first.writes.at(-1)).toMatchObject({ version: 3, dispatch: { [A]: { state: 'dispatching', since: AT }, [B]: { state: 'dispatching', since: AT } } })
+    expect(first.writes.at(-1)).toMatchObject({ version: FILE_VERSION, dispatch: { [A]: { state: 'dispatching', since: AT }, [B]: { state: 'dispatching', since: AT } } })
 
     const restarted = rig({ file: { ok: true, value: first.writes.at(-1) } })
     await restarted.store.ready

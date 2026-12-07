@@ -10,7 +10,7 @@ export const REFRESH_LABEL = 'Refresh'
 export const SHOW_ALL_ACTION = 'Show all denials'
 export const EMPTY_UNFILTERED = "No denials recorded. port counts a rule here each time a stage session's policy denies a tool call."
 export const INVOKE_ERROR = "Couldn't load the denials. Refresh to try again."
-export const RESET_FOOTNOTE = "The denial ledger couldn't be read, so port rebuilt it from the denials runs still hold. Older counts may be lower."
+export const RESET_FOOTNOTE = "The denial ledger couldn't be read, so port started a new one. Earlier counts are lost."
 export const RECENT_HITS_HEADING = 'Recent hits'
 export const NO_COMMAND = '—'
 

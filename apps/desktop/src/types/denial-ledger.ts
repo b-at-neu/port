@@ -17,7 +17,7 @@ export interface DenialRowView {
 }
 
 export interface DenialLedgerStore {
-  /** Settles once the file is loaded and seeded. */
+  /** Settles once the file is loaded. */
   readonly ready: Promise<void>
   /** Never rejects: a lost write costs a count, never the session. */
   record: (repoId: RepoId, denial: { readonly rule: string } & DenialHit) => Promise<void>

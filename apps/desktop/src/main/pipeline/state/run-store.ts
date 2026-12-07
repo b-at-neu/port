@@ -1,5 +1,5 @@
 // The one door every run write and run read goes through: each write is one `RunChange` on the pipeline state, each read a projection of `Ticket.runs`.
-import { denialsOf, dispatchRecordOf, interruptedRuns, openRuns, outcomeOf } from '@/main/pipeline/runs'
+import { dispatchRecordOf, interruptedRuns, openRuns, outcomeOf } from '@/main/pipeline/runs'
 import type { StageRecord } from '@/types/dispatch'
 import type { PipelineStateStore } from '@/types/pipeline-state'
 import type { RunStore, UnsettledStage } from '@/types/stage'
@@ -26,10 +26,6 @@ export function createRunStore({ store, newId, now }: CreateRunStoreParams): Run
     return (store.tickets(repoId) ?? []).flatMap((ticket) => ticket.runs.map((run) => ({ ticket, run })))
   }
 
-  async function clearRule(repoId: RepoId, rule: string): Promise<void> {
-    for (const { run } of repoRuns(repoId).filter(({ run: candidate }) => candidate.denials.some((denial) => denial.rule === rule))) await change(repoId, run.id, { kind: 'denials-cleared', rule })
-  }
-
   return {
     start: (repoId, run) => log(`run ${run.id}`, store.startRun(repoId, run)),
     launchFailed: (repoId, failure) => {
@@ -53,7 +49,6 @@ export function createRunStore({ store, newId, now }: CreateRunStoreParams): Run
         failure: failure.message,
         interruption: null,
         networkRetries: 0,
-        denials: [],
       }
       return log(`failed launch of #${String(failure.number)}`, store.startRun(repoId, run))
     },
@@ -64,18 +59,9 @@ export function createRunStore({ store, newId, now }: CreateRunStoreParams): Run
     ended: (repoId, runId, outcome) => change(repoId, runId, { kind: 'ended', outcome }),
     interrupt: (repoId, runId, interruption) => change(repoId, runId, { kind: 'interrupted', ...interruption }),
     cleared: (repoId, runId) => change(repoId, runId, { kind: 'cleared' }),
-    denied: (repoId, runId, denial) => change(repoId, runId, { kind: 'denied', denial }),
-    async dismissDenial(repoId, id) {
-      const rule = repoRuns(repoId)
-        .flatMap(({ run }) => run.denials)
-        .find((denial) => denial.id === id)?.rule
-      if (rule !== undefined) await clearRule(repoId, rule)
-    },
-    clearRule,
     quitAll: () => store.quitRuns(),
     list: (repoId) => interruptedRuns(store.allTickets()).filter((entry) => repoId === undefined || entry.repoId === repoId),
     running: () => openRuns(store.allTickets()),
-    denials: (repoId) => denialsOf(store.tickets(repoId) ?? []),
     records: (repoId): readonly StageRecord[] => repoRuns(repoId).map(({ run }) => dispatchRecordOf(run)).sort((a, b) => a.at.localeCompare(b.at)),
     runsOf: (repoId, kind, number) => store.ticket(repoId, { kind, number })?.runs ?? [],
     unsettled: (repoId): readonly UnsettledStage[] =>

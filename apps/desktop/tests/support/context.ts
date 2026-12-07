@@ -6,6 +6,7 @@ import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
 import { createDenialLedger } from '@/main/pipeline/denials/store'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
+import { FILE_VERSION } from '@/main/pipeline/state/model'
 import { createPipelineStateStore, PIPELINE_STATE_FILE } from '@/main/pipeline/state/store'
 import { createForceDispatch, createRefreshMemo, createRerunMemo, createStackLinkMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
 import { createRecentsStore } from '@/main/features/folders/recents'
@@ -103,14 +104,14 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
   const path = (file: string): string => `${platform.paths.userData}/${file}`
   if (options.tickets !== undefined) {
     const { repoId, tickets } = options.tickets
-    void platform.fs.writeJsonAtomic(path(PIPELINE_STATE_FILE), { version: 3, dispatch: {}, repositories: { [repoId]: { seededAt: SEEDED_AT, tickets: Object.fromEntries(tickets.map((ticket) => [String(ticket.ticket), ticket])) } } })
+    void platform.fs.writeJsonAtomic(path(PIPELINE_STATE_FILE), { version: FILE_VERSION, dispatch: {}, repositories: { [repoId]: { seededAt: SEEDED_AT, tickets: Object.fromEntries(tickets.map((ticket) => [String(ticket.ticket), ticket])) } } })
   }
   const state = createPipelineStateStore(platform)
   const stores = {
     runs: createRunStore({ store: state, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now }),
     runStates: createRunStateStore(state, path(PIPELINE_STATE_FILE)),
     pipelineState: state,
-    denialLedger: createDenialLedger(platform, state),
+    denialLedger: createDenialLedger(platform),
     incidentLog: createIncidentLog(platform),
     sessionIndex: createSessionIndex({ path: path('session-index.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now }),
     usageLedger: createUsageLedger({ path: path('usage-ledger.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now, bootId: 'test-boot' }),
