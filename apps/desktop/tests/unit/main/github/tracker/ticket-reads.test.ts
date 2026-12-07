@@ -39,8 +39,15 @@ describe('searchTickets on GitHub', () => {
     const read = await tracker.searchTickets({ repo, query: 'dark mode', state: 'closed', first: 5 })
     expect(read).toMatchObject({ ok: true, total: 3, hits: [{ number: 3, state: 'CLOSED', labels: ['planning'] }] })
     const body = JSON.parse(requests[0]?.body ?? '{}') as { query: string; variables: { q: string; first: string } }
-    expect(body.variables.q).toBe('repo:o/a is:issue is:closed dark mode')
+    expect(body.variables.q).toBe('repo:o/a is:issue is:closed "dark mode"')
     expect(body.query).not.toContain('dark mode')
+  })
+
+  it('keeps a qualifier typed in the phrase inside one quoted literal', async () => {
+    const { tracker, requests } = scripted({ data: { search: { issueCount: 0, nodes: [] } } })
+    await tracker.searchTickets({ repo, query: 'x" repo:other/private \\', state: 'all', first: 5 })
+    const body = JSON.parse(requests[0]?.body ?? '{}') as { variables: { q: string } }
+    expect(body.variables.q).toBe('repo:o/a is:issue "x\\" repo:other/private \\\\"')
   })
 
   it('reports a GraphQL error on search as no-data, never as no hits', async () => {

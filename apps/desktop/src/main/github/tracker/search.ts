@@ -29,10 +29,14 @@ function hitOf(node: unknown): TicketSearchHit | undefined {
   }
 }
 
-/** The phrase only ever lands in a variable; the repository qualifier is fixed, so a search cannot leave the repository. */
+function quotedPhrase(phrase: string): string {
+  return `"${phrase.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+}
+
+/** The phrase is sent as one quoted literal, so a qualifier typed inside it is text and cannot add a second scope. */
 export async function searchTickets(ctx: GitHubReadContext, params: TicketSearchParams): Promise<TicketSearchResponse> {
   const fetchedAt = ctx.clock.now().toISOString()
-  const q = `repo:${params.repo.owner}/${params.repo.name} is:issue ${STATE_QUALIFIER[params.state]}${params.query}`
+  const q = `repo:${params.repo.owner}/${params.repo.name} is:issue ${STATE_QUALIFIER[params.state]}${quotedPhrase(params.query)}`
   const result = await ctx.githubHttp(graphqlRequest(SEARCH_DOCUMENT, { q, first: String(params.first) }))
 
   const text = bodyOf(result)
