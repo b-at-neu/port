@@ -89,11 +89,11 @@ export default async function ({ expect, fail, ok }: Reporter) {
     }
 
     const markerLine = 'Blocked only by checks:';
-    for (const rel of ['plugins/port/agents/review-agent.md', 'plugins/port/docs/FORMATS.md', 'plugins/port/docs/PIPELINE.md', 'plugins/port/bin/artifacts.mjs']) {
+    for (const rel of ['plugins/port/agents/review-agent.md', 'plugins/port/docs/FORMATS.md', 'plugins/port/docs/PIPELINE.md', 'plugins/port/tools/artifacts.mjs']) {
       expect(readFileSync(join(root, rel), 'utf8').includes(markerLine), 'zero-diff-review', `${rel} never names the check-only marker '${markerLine}'`);
     }
     const basisLine = 'Blocked by code findings.';
-    for (const rel of ['plugins/port/agents/review-agent.md', 'plugins/port/docs/FORMATS.md', 'plugins/port/bin/artifacts.mjs']) {
+    for (const rel of ['plugins/port/agents/review-agent.md', 'plugins/port/docs/FORMATS.md', 'plugins/port/tools/artifacts.mjs']) {
       expect(readFileSync(join(root, rel), 'utf8').includes(basisLine), 'zero-diff-review', `${rel} never names the basis line '${basisLine}'`);
     }
     expect(readFileSync(join(root, 'plugins/port/agents/revise-agent.md'), 'utf8').includes('gh run rerun --job'), 'zero-diff-review', `plugins/port/agents/revise-agent.md never names 'gh run rerun --job'`);

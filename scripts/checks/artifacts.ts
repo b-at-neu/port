@@ -7,7 +7,7 @@ import type { Reporter } from '#lib/report.ts';
 export default async function ({ expect, fail, ok }: Reporter) {
   // --- Artifact validator's LABELS table matches labels.json: must agree on keys, names, and modules, both directions.
   {
-    const { LABELS }: { LABELS: Record<string, any> } = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+    const { LABELS }: { LABELS: Record<string, any> } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
     const canonical = new Map<string, any>(readJson('plugins/port/data/labels.legacy.json').labels.map((l: any) => [l.key, l]));
     for (const [key, entry] of Object.entries(LABELS)) {
       const c = canonical.get(key);
@@ -30,7 +30,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // guard: the audit failing by construction on a head the gate itself allowed. ---
   {
     const gates: any = await import(pathToFileURL(join(root, 'scripts/port-tick/gates.ts')).href);
-    const mod: any = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+    const mod: any = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
     expect(gates.MAX_REVIEWS_PER_SHA === mod.MAX_REVIEWS_PER_SHA, 'artifacts-sha-cap', `gates.ts's MAX_REVIEWS_PER_SHA is ${gates.MAX_REVIEWS_PER_SHA}, artifacts.mjs's is ${mod.MAX_REVIEWS_PER_SHA} — the gate would allow a review the audit fails`);
 
     const cap = mod.MAX_REVIEWS_PER_SHA;
@@ -43,7 +43,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // --- Artifact registry claims every heading constant, both directions: a `*_HEADING`
   // export with no matching CHECKS entry is unreachable from `check`; two entries sharing one heading means one artifact carries two kind names. ---
   {
-    const mod: any = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+    const mod: any = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
     const headingExports = Object.keys(mod).filter((k) => /_HEADING$/.test(k));
     const registryHeadings = Object.values<any>(mod.CHECKS).map((e) => e.heading).filter((h) => h != null);
     for (const name of headingExports) {
@@ -62,7 +62,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // case uses the real historical failure: a paragraph with no '#N ' prefix. ---
   {
     const { COMMIT_SUBJECT, REVIEW_HEADING, OPERATOR_ONLY_STEP, CHECKS } =
-      await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+      await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
 
     const cases = [
       [
@@ -153,7 +153,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
     // pin: `CHANGES_REQUESTED_HEADING` ↔ its literal rendering in
     // revise-agent.md, review-agent.md, SKILL.md, and FORMATS.md.
     {
-      const { CHANGES_REQUESTED_HEADING } = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+      const { CHANGES_REQUESTED_HEADING } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
       for (const rel of [
         'plugins/port/agents/revise-agent.md',
         'plugins/port/agents/review-agent.md',
@@ -167,7 +167,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
 
   // --- Review validator's check-only marker: accepted on `needs revision`, rejected on any other verdict or when malformed. ---
   {
-    const { CHECKS } = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+    const { CHECKS } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
     const review = (verdict: string, marker: string | null) =>
       JSON.stringify({ event: 'COMMENT', body: `## Code Review — Cycle 2 · ${verdict}\n${marker === null ? '1 Critical' : `1 Critical\n${marker}`}`, comments: [] });
     const run = CHECKS.review.run;
@@ -196,7 +196,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // --- Screenshots: the pr-body section rules and the publisher's pure helpers accept a good case and reject each bad one. ---
   {
     const { CHECKS, manifestViolation, screenshotUrl, renderScreenshots } =
-      await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+      await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
     const head = 'Closes #1\n\n## Summary\n- s\n\n## Changes\n- c\n\n## Testing plan\n- [ ] t\n\n';
     const tail = '\n## Automated checks\n- ok\n';
     const body = (shots: string | null) => head + (shots === null ? '' : `## Screenshots\n${shots}\n`) + tail;
@@ -246,7 +246,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // --- stageViolation: pair-wise pull-request stage legality. Legal: at most one stage
   // label, beside at most one refresh label — the sanctioned co-presence. A failing case's message must name the labels actually offending, not just a count. ---
   {
-    const { stageViolation } = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+    const { stageViolation } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
     const legal = [
       [['ready for review'], ['refresh branch']],
       [['approved'], ['refreshing']],
@@ -272,7 +272,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // pin: `artifacts.mjs`'s `PR_STAGE_KEYS` ∪ `PR_REFRESH_KEYS` ↔ `data/labels.json`'s non-marker `pr`-surface keys, both directions
   {
     const { ISSUE_STAGE_KEYS, PR_STAGE_KEYS, PR_REFRESH_KEYS, stageViolation } =
-      await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+      await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
     const { LABEL_ROLES, LABEL_SURFACE } = await import(pathToFileURL(join(root, 'scripts/port-tick/config.ts')).href);
 
     const issueKeys = new Set(

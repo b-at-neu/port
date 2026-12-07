@@ -17,8 +17,8 @@ Every pipeline agent reads this before working. Plans account for it, implementa
 - **`scripts/checks.ts` only wires.** It discovers every `scripts/checks/<topic>.ts`, runs each, then calls `report()`. A new check goes in its topic module, never the runner. Assert with `expect(cond, check, detail)`; use `fail`/`ok` only when the logic branches. `scripts/lib/report.ts` decides nothing; `scripts/lib/files.ts` holds the shared file helpers.
 - **In `scripts/`,** every `catch` uses `message(e)` from `scripts/lib/errors.ts`. JSON from `readJson` stays `any`; config shape comes from the schema, never a hand-written interface.
 - **The trajectory record is write-only.** `scripts/port-tick/events.ts` exports nothing named `read*`/`parse*`, and only `port-tick.ts` and `report.ts` may import it or `report.ts`.
-- **A file an adopter copies alone is self-contained.** `plugins/port/bin/*.mjs` have no relative imports and must work on Windows (no `execSync`, no `shell: true`). This is why §7's line limit exempts `bin/`.
-- **`plugins/port/` is one contract per directory:** `templates/` holds fill-in templates only, `bin/` self-contained executables only, `data/` canonical data only (`labels.json`, `labels.legacy.json`; the desktop app keeps its own copies under `apps/desktop/src/utils/labels/`).
+- **A file an adopter copies alone is self-contained.** `plugins/port/tools/*.mjs` have no relative imports and must work on Windows (no `execSync`, no `shell: true`). This is why §7's line limit exempts `tools/`.
+- **`plugins/port/` is one contract per directory:** `templates/` holds fill-in templates only, `tools/` self-contained executables only, `data/` canonical data only (`labels.json`, `labels.legacy.json`; the desktop app keeps its own copies under `apps/desktop/src/utils/labels/`).
 - **No repository-specific literal in prompt text.** Label, check and branch names and the repository slug come from `.claude/port.config.json` or PIPELINE.md's default table. Test: would it work in a freshly `/port:init`-ed repository with renamed labels, one branch and different CI checks?
 - **Shipped files reference only shipped paths.** Nothing under `plugins/port/` may point at `docs/USAGE.md`, `CONTRIBUTING.md`, `scripts/` or other repository-only files.
 - **Under root `scripts/`, cross-folder imports use the `imports` map** (`#lib/…`, `#port-tick/…`, `#plugins/…`, `#desktop/…`), never `../`.
@@ -85,7 +85,7 @@ Every plan, review, comment and cockpit line is user-facing.
 
 - `pnpm-lock.yaml` — generated.
 - `schema/fixtures/**` — the content is the thing under test.
-- `plugins/port/bin/**` — copied alone into adopters (§1), so it cannot be split.
+- `plugins/port/tools/**` — copied alone into adopters (§1), so it cannot be split.
 
 - **`scripts/` runs `noUncheckedIndexedAccess: false` deliberately;** `apps/desktop` runs it on. `tsconfig.scripts.json` sets `erasableSyntaxOnly` (no `enum`/`namespace`/parameter properties) and `allowImportingTsExtensions`.
 - **A check that cannot fail is not a check.** Assert every validator against a passing and a failing example, and break each new rule once on purpose.

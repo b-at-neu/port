@@ -280,7 +280,7 @@ node --version
 
 **Node present and the operator accepts:**
 
-- Copy `${CLAUDE_PLUGIN_ROOT}/bin/artifacts.mjs` to `scripts/port-artifacts.mjs`.
+- Copy `${CLAUDE_PLUGIN_ROOT}/tools/artifacts.mjs` to `scripts/port-artifacts.mjs`.
 - Copy `${CLAUDE_PLUGIN_ROOT}/templates/artifacts.yml` to `.github/workflows/artifacts.yml`, substituting `{{artifactsCommand}}` with `node scripts/port-artifacts.mjs`, `{{markerLabel}}` with the configured marker label name, and `{{approvedLabel}}` with the configured approved label name.
 - If either file already exists, diff it rather than overwriting, and ask.
 - Set `commands.artifacts` to `"node scripts/port-artifacts.mjs"` in `.claude/port.config.json`.
@@ -294,7 +294,7 @@ node --version
 
 **Node present and the operator accepts:**
 
-- Copy `${CLAUDE_PLUGIN_ROOT}/bin/worktrees.mjs` to `scripts/port-worktrees.mjs`. If it already exists, diff it rather than overwriting, and ask.
+- Copy `${CLAUDE_PLUGIN_ROOT}/tools/worktrees.mjs` to `scripts/port-worktrees.mjs`. If it already exists, diff it rather than overwriting, and ask.
 - Set `commands.worktrees` to `"node scripts/port-worktrees.mjs"` in `.claude/port.config.json`.
 - Add `Bash(node scripts/port-worktrees.mjs *)` to **both** `.claude/settings.json`'s `permissions.allow` and `.claude/port.config.json`'s `extraAllow`, so a later reconcile keeps it.
 
@@ -306,7 +306,7 @@ node --version
 
 **Node present and the operator accepts:**
 
-- Copy `${CLAUDE_PLUGIN_ROOT}/bin/budget.mjs` to `scripts/port-budget.mjs`. If it already exists, diff it rather than overwriting, and ask.
+- Copy `${CLAUDE_PLUGIN_ROOT}/tools/budget.mjs` to `scripts/port-budget.mjs`. If it already exists, diff it rather than overwriting, and ask.
 - Set `commands.budget` to `"node scripts/port-budget.mjs"` in `.claude/port.config.json`.
 - Add `Bash(node scripts/port-budget.mjs *)` to **both** `.claude/settings.json`'s `permissions.allow` and `.claude/port.config.json`'s `extraAllow`, so a later reconcile keeps it.
 
@@ -318,7 +318,7 @@ node --version
 
 **Node present and the operator accepts:**
 
-- Copy `${CLAUDE_PLUGIN_ROOT}/bin/tracker.mjs` to `scripts/port-tracker.mjs`. If it already exists, diff it rather than overwriting, and ask.
+- Copy `${CLAUDE_PLUGIN_ROOT}/tools/tracker.mjs` to `scripts/port-tracker.mjs`. If it already exists, diff it rather than overwriting, and ask.
 - Set `commands.tracker` to `"node scripts/port-tracker.mjs"` in `.claude/port.config.json`.
 - Add `Bash(node scripts/port-tracker.mjs *)` to **both** `.claude/settings.json`'s `permissions.allow` and `.claude/port.config.json`'s `extraAllow`, so a later reconcile keeps it.
 

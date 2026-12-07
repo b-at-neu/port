@@ -13,7 +13,7 @@ async function importEngine(rel: string): Promise<any> {
 // The label-state reconciliation contract.
 export default async function ({ expect, fail, ok }: Reporter) {
   // --- allOpenPRs is unconditional and carries the duplicate sweep's fields.
-  // pin: `scripts/port-tick/reconcile.ts`'s `REFRESH_PAIR` ↔ `plugins/port/bin/artifacts.mjs`'s exported `PR_REFRESH_KEYS`
+  // pin: `scripts/port-tick/reconcile.ts`'s `REFRESH_PAIR` ↔ `plugins/port/tools/artifacts.mjs`'s exported `PR_REFRESH_KEYS`
   const queryText = readFileSync(join(root, TICK_DIR, 'query.ts'), 'utf8');
   const buildQuerySrc = queryText.slice(queryText.indexOf('export function buildQuery'), queryText.indexOf('): string {'));
   expect(!/\bmodules\b/.test(buildQuerySrc), 'tick-reconcile', `${TICK_DIR}/query.ts still names a 'modules' parameter on buildQuery — allOpenPRs must be unconditional (#220)`);
@@ -28,7 +28,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   expect(!/if\s*\(\s*modules\.approvalGate\s*\)\s*\{\s*parts\.push\(\s*['"`]allOpenPRs/.test(queryText), 'tick-reconcile', `${TICK_DIR}/query.ts still gates the allOpenPRs alias behind modules.approvalGate — it must be unconditional (#220)`);
 
   const { REFRESH_PAIR } = await importEngine(`${TICK_DIR}/reconcile.ts`);
-  const artifactsText = readFileSync(join(root, 'plugins/port/bin/artifacts.mjs'), 'utf8');
+  const artifactsText = readFileSync(join(root, 'plugins/port/tools/artifacts.mjs'), 'utf8');
   const m = /PR_REFRESH_KEYS\s*=\s*\[([^\]]*)\]/.exec(artifactsText);
   const artifactsPair = m ? m[1].split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean) : [];
   const sameSet = REFRESH_PAIR.length === artifactsPair.length && REFRESH_PAIR.every((k: string) => artifactsPair.includes(k));

@@ -18,6 +18,6 @@ describe('bundledArtifactsScript', () => {
   })
 
   it('reads from the checkout in dev', () => {
-    expect(bundledArtifactsScript({ isPackaged: false, mainDir: '/r/apps/desktop/out/main', resourcesPath: '/res' })).toBe(join('/r', 'plugins/port/bin/artifacts.mjs'))
+    expect(bundledArtifactsScript({ isPackaged: false, mainDir: '/r/apps/desktop/out/main', resourcesPath: '/res' })).toBe(join('/r', 'plugins/port/tools/artifacts.mjs'))
   })
 })

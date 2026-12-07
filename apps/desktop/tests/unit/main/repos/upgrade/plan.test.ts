@@ -53,7 +53,7 @@ describe('planUpgrade files', () => {
     const texts = legacyTexts({ 'scripts/port-worktrees.mjs': 'a', 'scripts/port-budget.mjs': 'b', 'scripts/port-artifacts.mjs': 'c' })
     const files = filesOf(texts)
     expect(files.filter((file) => file.change === 'delete').map((file) => file.path).sort()).toEqual(['scripts/port-artifacts.mjs', 'scripts/port-budget.mjs', 'scripts/port-worktrees.mjs'])
-    const elsewhere = { ...legacy, commands: { ...legacy.commands, budget: 'node plugins/port/bin/budget.mjs' } }
+    const elsewhere = { ...legacy, commands: { ...legacy.commands, budget: 'node plugins/port/tools/budget.mjs' } }
     const kept = filesOf({ [CONFIG_PATH]: JSON.stringify(elsewhere) })
     expect(kept.some((file) => file.change === 'delete')).toBe(false)
     expect(Object.keys(configOf(kept).commands as object)).not.toContain('budget')
@@ -84,9 +84,9 @@ describe('planUpgrade files', () => {
     expect(configOf(files)).toMatchObject({ commands: { tracker: TRACKER_COMMAND }, extraAllow: [TRACKER_ALLOW] })
     expect(rowFor(files, TRACKER_SCRIPT_PATH)?.change).toBe('create')
 
-    const custom = { ...legacy, commands: { ...legacy.commands, tracker: 'node plugins/port/bin/tracker.mjs' } }
+    const custom = { ...legacy, commands: { ...legacy.commands, tracker: 'node plugins/port/tools/tracker.mjs' } }
     const customFiles = filesOf({ [CONFIG_PATH]: JSON.stringify(custom) })
-    expect(configOf(customFiles).commands).toMatchObject({ tracker: 'node plugins/port/bin/tracker.mjs' })
+    expect(configOf(customFiles).commands).toMatchObject({ tracker: 'node plugins/port/tools/tracker.mjs' })
     expect(rowFor(customFiles, TRACKER_SCRIPT_PATH)).toBeUndefined()
   })
 

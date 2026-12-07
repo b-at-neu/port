@@ -107,7 +107,7 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
       ['schema/port.config.schema.json', 'fail'],
       ['plugins/port/skills/pipeline/SKILL.md', 'fail'],
       ['${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md', 'pass'],
-      ['bin/artifacts.mjs', 'pass'],
+      ['tools/artifacts.mjs', 'pass'],
       ['skills/pipeline/SKILL.md', 'pass'],
       ['.claude/port.config.json', 'skip'],
       ['.claude-plugin/marketplace.json', 'skip'],
@@ -133,7 +133,7 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
       ['node <root>/scripts/checks.ts', 'fail'],
       ['node scripts/checks.ts; <anything>', 'fail'],
       // Still-legitimate forms: a shipped path behind a command prefix, an adopter-only install target, a templated path whose placeholder is only part of a segment.
-      ['node bin/artifacts.mjs check commit .temp/m.txt', 'pass'],
+      ['node tools/artifacts.mjs check commit .temp/m.txt', 'pass'],
       ['Bash(node scripts/port-artifacts.mjs *)', 'skip'],
       ['repos/<repo>/pulls/<pr-number>/comments', 'skip'],
       ['scripts/checks-<topic>.ts', 'skip'],

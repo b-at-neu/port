@@ -110,7 +110,7 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
       'absolute artifacts.mjs invocation with quoted args is allowed',
       decide({
         payload: subagentPayload(
-          `node "${root}/plugins/port/bin/artifacts.mjs" check review "${root}/.temp/r.json" --cycle 2`,
+          `node "${root}/plugins/port/tools/artifacts.mjs" check review "${root}/.temp/r.json" --cycle 2`,
         ),
         matchers,
         sessionRequiredPaths: [],

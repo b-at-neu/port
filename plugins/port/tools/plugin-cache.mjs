@@ -52,7 +52,7 @@ export function classify({ installed, exists, cacheDirs, plugins = DEFAULT_PLUGI
   return { deadRecords, liveRecords, unreferenced };
 }
 
-// Case-insensitive on win32 only, mirroring bin/worktrees.mjs's pathKey.
+// Case-insensitive on win32 only, mirroring tools/worktrees.mjs's pathKey.
 function pathKeyOf(p) {
   const r = resolve(p);
   return process.platform === 'win32' ? r.toLowerCase() : r;
