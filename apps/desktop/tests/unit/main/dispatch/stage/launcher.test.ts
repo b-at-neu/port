@@ -29,7 +29,11 @@ const ENTRY: InterruptedStage = {
   networkRetries: 0,
 }
 
-const AGENT_FILE = '---\nname: impl-agent\ndescription: implements\n---\nbody'
+interface StartRequest {
+  readonly stage: { readonly onDeny: (toolName: string, input: Readonly<Record<string, unknown>>) => void }
+}
+
+const AGENT_FILE ='---\nname: impl-agent\ndescription: implements\n---\nbody'
 
 async function resumedLauncher() {
   const interrupt = vi.fn(() => Promise.resolve())
@@ -37,7 +41,7 @@ async function resumedLauncher() {
   const recordOutcome = vi.fn()
   const dismiss = vi.fn(() => Promise.resolve({ ok: true as const }))
   const record = vi.fn(() => Promise.resolve())
-  const start = vi.fn((_request: { readonly stage: { readonly onDeny: (toolName: string, input: Readonly<Record<string, unknown>>) => void } }) => Promise.resolve({ ok: true as const, snapshot: sessionSnapshot({ sessionKey: KEY }) }))
+  const start = vi.fn<(request: StartRequest) => Promise<{ ok: true; snapshot: HostedSessionSnapshot }>>(() => Promise.resolve({ ok: true, snapshot: sessionSnapshot({ sessionKey: KEY }) }))
   const ctx = {
     fs: { readText: (file: string) => Promise.resolve(file.endsWith('impl-agent.md') ? { ok: true as const, value: AGENT_FILE } : { ok: false as const, kind: 'not-found' as const, message: 'missing' }) },
     paths: { userData: '/user' },
