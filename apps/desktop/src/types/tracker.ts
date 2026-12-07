@@ -3,6 +3,7 @@ import type { BoardHalf, BoardHalfFailure, ClaimPreflightFetch, GatePreflightFet
 import type { TrackedRef } from '@/types/pipeline-state'
 import type { GithubPrecheckOutcome } from '@/types/state'
 import type { TicketContextResponse, TicketSearchParams, TicketSearchResponse } from '@/types/ticket-read'
+import type { BlockedByParams, CreateTicketParams, LinkParentParams, TicketWriteResult, UpdateTicketParams } from '@/types/ticket-writes'
 import type { ApplyLabelsParams, PostCommentParams, WriteOutcome } from '@/types/writes'
 import type { DisplayVocabulary } from '@/utils/labels/display'
 import type { RepoLabels } from '@/utils/labels/vocabulary'
@@ -100,4 +101,9 @@ export interface Tracker {
   readonly postPlanBody: (params: PostCommentParams) => Promise<WriteOutcome>
   readonly postComment: (params: PostCommentParams) => Promise<WriteOutcome>
   readonly mirrorIssue: (params: MirrorIssueParams) => Promise<WriteOutcome>
+  readonly createTicket: (params: CreateTicketParams) => Promise<TicketWriteResult>
+  readonly linkParent: (params: LinkParentParams) => Promise<TicketWriteResult>
+  readonly addBlockedBy: (params: BlockedByParams) => Promise<TicketWriteResult>
+  /** Refused with `taken-up` when port has already taken the ticket up. */
+  readonly updateTicket: (params: UpdateTicketParams) => Promise<TicketWriteResult>
 }

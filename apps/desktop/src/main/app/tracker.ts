@@ -1,6 +1,9 @@
 // Picks the vendor per call from the repository's own config. Issue-kind refs go to Linear on a Linear repository; pull requests, and every repository that is not on Linear, stay on GitHub.
 import type { LinearTracker } from '@/main/linear/tracker'
 import { appendAudit } from '@/main/github/writes/audit'
+import { auditedTicketWrite, type TicketAuditBase } from '@/main/github/writes/ticket-audit'
+import { checkTakenUp, type RecordState } from '@/main/app/ticket-guard'
+import type { TakenUpRefusal, TicketWriteResult, TicketWriteTarget, VendorTicketWrite } from '@/types/ticket-writes'
 import type { Platform } from '@/main/platform'
 import type { Repos } from '@/main/repos'
 import { readOwnership } from '@/main/repos/ownership'
@@ -31,17 +34,33 @@ interface WriteTarget {
 
 const isIssue = (ref: ItemRef): boolean => ref.kind === 'issue'
 
-export function createRoutedTracker(ctx: RouterContext, deps: { readonly github: Tracker; readonly linear: LinearTracker; readonly repos: Repos }): Tracker {
-  const { github, linear, repos } = deps
+export function createRoutedTracker(ctx: RouterContext, deps: { readonly github: Tracker; readonly linear: LinearTracker; readonly repos: Repos; readonly records: (repoId: RepoId, number: number) => RecordState }): Tracker {
+  const { github, linear, repos, records } = deps
 
-  /** An unknown repository, an unready one or a list that cannot be read falls back to GitHub, as before Linear existed. */
-  async function linearRepoOf(repo: string): Promise<LinearRepo | null> {
+  async function configOf(repo: string): Promise<ResolvedRepoConfig | null> {
     const list = await repos.list()
     if (!list.ok) return null
     for (const entry of list.repositories) {
-      if ('config' in entry && entry.config.repo === repo && entry.config.tracker === 'linear') return { config: entry.config }
+      if ('config' in entry && entry.config.repo === repo) return entry.config
     }
     return null
+  }
+
+  /** An unknown repository, an unready one or a list that cannot be read falls back to GitHub, as before Linear existed. */
+  async function linearRepoOf(repo: string): Promise<LinearRepo | null> {
+    const config = await configOf(repo)
+    return config !== null && config.tracker === 'linear' ? { config } : null
+  }
+
+  /** Ownership is checked before the write, and the attempt leaves one audit entry. Only Linear and refused writes come through here; a GitHub write audits itself. */
+  function ticketWrite(
+    config: ResolvedRepoConfig | null,
+    target: TicketWriteTarget,
+    base: Omit<TicketAuditBase, 'repo' | 'repoId'>,
+    run: () => Promise<VendorTicketWrite>,
+  ): Promise<TicketWriteResult> {
+    const place = { repoRoot: target.repoRoot, auditDir: target.auditDir, prefix: config?.ticketPrefix ?? '#' }
+    return auditedTicketWrite(ctx, place, { ...base, repo: `${target.repo.owner}/${target.repo.name}`, repoId: target.repoId }, run)
   }
 
   /** Ownership is checked before every Linear write, and every attempt leaves one audit entry. */
@@ -170,6 +189,40 @@ export function createRoutedTracker(ctx: RouterContext, deps: { readonly github:
       const repo = await linearRepoOf(params.repo)
       if (repo === null) return github.mirrorIssue(params)
       return audited({ ...params, kind: 'issue', commentBytes: null }, () => linear.mirrorIssue(repo.config, params))
+    },
+
+    async createTicket(params) {
+      const { target } = params
+      const repo = await linearRepoOf(`${target.repo.owner}/${target.repo.name}`)
+      if (repo === null) return github.createTicket(params)
+      return ticketWrite(repo.config, target, { action: 'ticket-create', number: null, related: null, bodyBytes: Buffer.byteLength(params.body, 'utf8'), titleChanged: true }, () => linear.createTicket(repo.config, params))
+    },
+
+    async linkParent(params) {
+      const { target } = params
+      const repo = await linearRepoOf(`${target.repo.owner}/${target.repo.name}`)
+      if (repo === null) return github.linkParent(params)
+      return ticketWrite(repo.config, target, { action: 'ticket-link-parent', number: params.child, related: params.parent, bodyBytes: null, titleChanged: false }, () => linear.linkParent(repo.config, params))
+    },
+
+    async addBlockedBy(params) {
+      const { target } = params
+      const repo = await linearRepoOf(`${target.repo.owner}/${target.repo.name}`)
+      if (repo === null) return github.addBlockedBy(params)
+      return ticketWrite(repo.config, target, { action: 'ticket-block', number: params.blocked, related: params.by, bodyBytes: null, titleChanged: false }, () => linear.addBlockedBy(repo.config, params))
+    },
+
+    async updateTicket(params) {
+      const { target, number } = params
+      const config = await configOf(`${target.repo.owner}/${target.repo.name}`)
+      const base = { action: 'ticket-update', number, related: null, bodyBytes: params.body === null ? null : Buffer.byteLength(params.body, 'utf8'), titleChanged: params.title !== null } as const
+      const refusal: TakenUpRefusal | null =
+        config === null
+          ? { kind: 'unverifiable', message: 'the repository is not registered with port' }
+          : await checkTakenUp({ readClaimPreflight: (p) => (config.tracker === 'linear' ? linear.readClaimPreflight(config, p) : github.readClaimPreflight(p)) }, records, { repoId: target.repoId, repo: target.repo, number, vocabulary: config.displayVocabulary })
+      if (refusal !== null) return ticketWrite(config, target, base, () => Promise.resolve({ result: { ok: false, kind: 'taken-up', reason: refusal }, call: null }))
+      if (config?.tracker === 'linear') return ticketWrite(config, target, base, () => linear.updateTicket(config, params))
+      return github.updateTicket(params)
     },
   }
 }

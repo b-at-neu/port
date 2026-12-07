@@ -29,7 +29,7 @@ function splitRepo(repo: string): GitHubRepoRef {
 }
 
 // Four kinds carry no `stderr` at all — described from their own fields instead.
-function describeGhFailure(result: Exclude<GhResult, { ok: true }>): string {
+export function describeGhFailure(result: Exclude<GhResult, { ok: true }>): string {
   switch (result.kind) {
     case 'not-found':
       return `gh not found on PATH (searched: ${result.searched.join(', ')})`

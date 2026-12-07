@@ -138,6 +138,18 @@ export const COMMENT_CREATE = `mutation CommentCreate($input: CommentCreateInput
   commentCreate(input: $input) { success comment { url } }
 }`
 
+export const TEAM_ID = `query TeamId($key: String!) {
+  teams(filter: { key: { eq: $key } }, first: 2) { nodes { id } }
+}`
+
+export const ISSUE_CREATE = `mutation IssueCreate($input: IssueCreateInput!) {
+  issueCreate(input: $input) { success issue { number identifier url } }
+}`
+
+export const RELATION_CREATE = `mutation RelationCreate($input: IssueRelationCreateInput!) {
+  issueRelationCreate(input: $input) { success }
+}`
+
 const nodeSchema = z.object({
   id: z.string(),
   identifier: z.string(),
@@ -275,7 +287,11 @@ export const issueUpdateSchema = z.object({
 
 export const commentCreateSchema = z.object({ commentCreate: z.object({ success: z.boolean(), comment: z.object({ url: z.string() }).nullable() }) })
 
-export type LinearIssueNode = z.infer<typeof nodeSchema>
+export const teamIdSchema = z.object({ teams: z.object({ nodes: z.array(z.object({ id: z.string() })) }) })
+export const issueCreateSchema = z.object({ issueCreate: z.object({ success: z.boolean(), issue: z.object({ number: z.number(), identifier: z.string(), url: z.string() }).nullable() }) })
+export const relationCreateSchema = z.object({ issueRelationCreate: z.object({ success: z.boolean() }) })
+
+export type LinearIssueNode =z.infer<typeof nodeSchema>
 export type LinearBoardNode = z.infer<typeof boardNodeSchema>
 export type LinearBacklogNode = z.infer<typeof backlogNodeSchema>
 export type LinearChildNode = z.infer<typeof childNodeSchema>

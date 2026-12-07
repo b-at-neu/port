@@ -7,6 +7,7 @@ import type { PillStatus } from '@/types/components'
 import type { ReleaseAuditEntry } from '@/types/release'
 import type { IncidentIntent } from '@/types/incidents'
 import type { LabelChange } from '@/types/label-migration'
+import type { TicketAuditEntry } from '@/types/ticket-writes'
 
 export type AssigneeExpectation = { readonly kind: 'any' } | { readonly kind: 'unassigned' } | { readonly kind: 'exactly'; readonly logins: readonly string[] }
 
@@ -271,11 +272,12 @@ export interface AllowWriteContext {
 
 export type ConfigPrResult = { readonly ok: true; readonly number: number; readonly url: string } | { readonly ok: false; readonly step: 'commit' | 'pr'; readonly message: string }
 
-export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | AdoptAuditEntry | LabelMigrationAuditEntry | UpgradeAuditEntry
+export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | AdoptAuditEntry | LabelMigrationAuditEntry | UpgradeAuditEntry | TicketAuditEntry
 
 const RELEASE_ACTIONS: readonly string[] = ['release-bump', 'release-pr', 'release-publish', 'release-hook']
+const TICKET_ACTIONS: readonly string[] = ['ticket-create', 'ticket-update', 'ticket-link-parent', 'ticket-block']
 
-// The worktree, release, allow, linear-connect, adopt, upgrade, re-run and retarget actions are the only `action` values `LabelAuditEntry` never takes.
+// The worktree, release, allow, linear-connect, adopt, upgrade, re-run, retarget and ticket actions are the only `action` values `LabelAuditEntry` never takes.
 export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
   return (
     entry.action !== 'worktree-reclaim' &&
@@ -288,8 +290,13 @@ export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
     entry.action !== 'observe-rerun-checks' &&
     entry.action !== 'observe-stack-retarget' &&
     entry.action !== 'observe-stack-link' &&
-    !RELEASE_ACTIONS.includes(entry.action)
+    !RELEASE_ACTIONS.includes(entry.action) &&
+    !TICKET_ACTIONS.includes(entry.action)
   )
+}
+
+export function isTicketAuditEntry(entry: AuditEntry): entry is TicketAuditEntry {
+  return TICKET_ACTIONS.includes(entry.action)
 }
 
 export function isLinearConnectAuditEntry(entry: AuditEntry): entry is LinearConnectAuditEntry {

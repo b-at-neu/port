@@ -8,6 +8,8 @@ import { applyMirror } from '@/main/linear/tracker/mirror'
 import { createPrecheck } from '@/main/linear/tracker/precheck'
 import { searchTickets } from '@/main/linear/tracker/search'
 import { readTicketContext } from '@/main/linear/tracker/ticket-context'
+import { addBlockedBy, createTicket, linkParent, updateTicket } from '@/main/linear/tracker/tickets'
+import type { BlockedByParams, CreateTicketParams, LinkParentParams, UpdateTicketParams, VendorTicketWrite } from '@/types/ticket-writes'
 import type { TicketContextResponse, TicketSearchParams, TicketSearchResponse } from '@/types/ticket-read'
 import { readClaimPreflight, readGatePreflight, readItemsByNumber, readItemStates, type LinearReadContext } from '@/main/linear/tracker/reads'
 import type { BacklogDetailResponse, BacklogResponse } from '@/types/backlog'
@@ -36,6 +38,10 @@ export interface LinearTracker {
   readonly postComment: (subject: LinearSetupSubject, params: PostCommentParams) => Promise<WriteOutcome>
   readonly postPlanBody: (subject: LinearSetupSubject, params: PostCommentParams) => Promise<WriteOutcome>
   readonly mirrorIssue: (subject: LinearSetupSubject, params: MirrorIssueParams) => Promise<WriteOutcome>
+  readonly createTicket: (subject: LinearSetupSubject, params: CreateTicketParams) => Promise<VendorTicketWrite>
+  readonly updateTicket: (subject: LinearSetupSubject, params: UpdateTicketParams) => Promise<VendorTicketWrite>
+  readonly linkParent: (subject: LinearSetupSubject, params: LinkParentParams) => Promise<VendorTicketWrite>
+  readonly addBlockedBy: (subject: LinearSetupSubject, params: BlockedByParams) => Promise<VendorTicketWrite>
 }
 
 export function createLinearTracker(ctx: LinearReadContext): LinearTracker {
@@ -58,5 +64,9 @@ export function createLinearTracker(ctx: LinearReadContext): LinearTracker {
     postComment: (subject, params) => postComment(ctx, subject, params),
     postPlanBody: (subject, params) => postPlanBody(ctx, subject, params),
     mirrorIssue: (subject, params) => applyMirror(ctx, subject, catalogues, params),
+    createTicket: (subject, params) => createTicket(ctx, subject, params),
+    updateTicket: (subject, params) => updateTicket(ctx, subject, params),
+    linkParent: (subject, params) => linkParent(ctx, subject, params),
+    addBlockedBy: (subject, params) => addBlockedBy(ctx, subject, params),
   }
 }
