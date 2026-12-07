@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ledgerView, recordHit, seedLedger } from '@/main/pipeline/denials/model'
 import { RECENT_HIT_LIMIT } from '@/utils/pipeline/denial-ledger'
 import type { DenialHit } from '@/utils/pipeline/denial-ledger'
+import type { RepoId } from '@/utils/repos'
 import { runOf, ticketOf } from '../../../../support/tickets'
 
 const RULE = 'Bash(curl *)'
@@ -46,17 +47,19 @@ describe('recordHit', () => {
 })
 
 describe('seedLedger', () => {
+  const ONE = 'a/one' as RepoId
+  const TWO = 'b/two' as RepoId
   const denial = (id: string, minute: number, rule = RULE) => ({ id, toolName: 'Bash', inputSummary: `curl ${String(minute)}`, rule, at: hitAt(minute).at })
 
   it('counts each run denial once across runs and repositories and stamps seededAt', () => {
     const tickets = [
-      ticketOf({ repo: 'a/one' as never, runs: [runOf({ denials: [denial('d1', 1), denial('d2', 3)] }), runOf({ id: 'run-2', agent: 'plan', item: { kind: 'issue', number: 12 }, denials: [denial('d3', 2)] })] }),
-      ticketOf({ repo: 'b/two' as never, runs: [runOf({ denials: [denial('d4', 4, 'WebFetch')] })] }),
+      ticketOf({ repo: ONE, runs: [runOf({ denials: [denial('d1', 1), denial('d2', 3)] }), runOf({ id: 'run-2', agent: 'plan', item: { kind: 'issue', number: 12 }, denials: [denial('d3', 2)] })] }),
+      ticketOf({ repo: TWO, runs: [runOf({ denials: [denial('d4', 4, 'WebFetch')] })] }),
     ]
     const file = seedLedger(tickets, '2026-02-01T00:00:00.000Z')
     expect(file.seededAt).toBe('2026-02-01T00:00:00.000Z')
-    expect(file.repositories['a/one']?.[RULE]).toMatchObject({ count: 3, firstSeenAt: hitAt(1).at, lastSeenAt: hitAt(3).at, agent: 'impl', number: 843 })
-    expect(file.repositories['b/two']?.['WebFetch']?.count).toBe(1)
+    expect(file.repositories[ONE]?.[RULE]).toMatchObject({ count: 3, firstSeenAt: hitAt(1).at, lastSeenAt: hitAt(3).at, agent: 'impl', number: 843 })
+    expect(file.repositories[TWO]?.['WebFetch']?.count).toBe(1)
   })
 
   it('seeds an empty ledger from tickets with no denials', () => {
@@ -68,7 +71,7 @@ describe('ledgerView', () => {
   it('orders repositories by id and entries newest first', () => {
     let b = recordHit(undefined, 'old', hitAt(1))
     b = recordHit(b, 'new', hitAt(9))
-    const view = ledgerView({ version: 1, seededAt: null, repositories: { 'z/last': b, 'a/first': b } })
+    const view = ledgerView({ version: 1, seededAt: null, repositories: { ['z/last' as RepoId]: b, ['a/first' as RepoId]: b } })
     expect(view.map((repo) => repo.repoId)).toEqual(['a/first', 'z/last'])
     expect(view[0]?.entries.map((entry) => entry.rule)).toEqual(['new', 'old'])
   })
