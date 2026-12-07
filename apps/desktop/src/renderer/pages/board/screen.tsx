@@ -19,8 +19,11 @@ import { BoardBanners } from '@/renderer/pages/board/banners'
 import { BoardHeader } from '@/renderer/pages/board/header'
 import { ItemPane } from '@/renderer/pages/board/item-pane'
 import { Page } from '@/renderer/components/page'
-import { pageState } from '@/renderer/components/page-state'
-import { BOARD_UNREACHABLE, NOTHING_ASSIGNED_EMPTY, NO_REPOSITORIES_EMPTY, OPEN_REPOSITORIES_LABEL } from '@/renderer/pages/board/copy'
+import { pageStateOf, reposListDependency, snapshotDependency } from '@/renderer/components/readiness'
+import type { Dependency } from '@/renderer/components/readiness'
+import { useReadiness } from '@/renderer/components/use-readiness'
+import { NOTHING_ASSIGNED_EMPTY, NO_REPOSITORIES_EMPTY, OPEN_REPOSITORIES_LABEL, githubReadFailedCopy } from '@/renderer/pages/board/copy'
+import { boardEmptyOf, boardGithubRead } from '@/renderer/pages/board/model'
 import { PhaseDot } from '@/renderer/components/phase-dot'
 import { boardPhaseGroups } from '@/renderer/pipeline/phase-groups'
 import type { BoardPhaseGroup } from '@/renderer/pipeline/phase-groups'
@@ -48,6 +51,7 @@ export function BoardScreen() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const query = useIpcQuery('board.snapshot')
+  const reposQuery = useIpcQuery('repos.list')
   const sessions = useIpcQuery('session.list')
   const refresh = useActionMutation('board.refresh', {
     onResult: (fresh) => queryClient.setQueryData(ipcQueryOptions('board.snapshot').queryKey, fresh),
@@ -119,22 +123,30 @@ export function BoardScreen() {
     )
   }
 
-  const noRepositories = snapshot !== null && snapshot.state.repositories.length === 0
+  const emptyKind = snapshot !== null ? boardEmptyOf(snapshot, repo) : null
   const banners = snapshot !== null && projection !== null ? <BoardBanners snapshot={snapshot} projection={projection} /> : null
+
+  const deps: Dependency[] = [reposListDependency(reposQuery), snapshotDependency(query)]
+  if (snapshot !== null) {
+    deps.push(snapshot.runStates.store.kind === 'unread' ? { kind: 'pending' } : { kind: 'settled' })
+    const github = boardGithubRead(snapshot)
+    deps.push(github.kind === 'failed' ? { kind: 'failed', reason: githubReadFailedCopy(github.failure, github.message) } : github)
+  }
+  const { readiness, retry } = useReadiness(deps, [() => refresh.request({}), () => reposQuery.refetch()])
 
   const empty = (
     <>
       {banners}
-      {noRepositories ? (
+      {emptyKind === 'no-repositories' ? (
         <EmptyState
           icon={LayoutGrid}
           message={NO_REPOSITORIES_EMPTY}
           action={{ label: OPEN_REPOSITORIES_LABEL, onClick: () => void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } }) }}
           className="px-4 py-6"
         />
-      ) : (
+      ) : emptyKind === 'nothing-assigned' ? (
         <EmptyState icon={LayoutGrid} message={NOTHING_ASSIGNED_EMPTY} className="px-4 py-6" />
-      )}
+      ) : null}
     </>
   )
 
@@ -155,10 +167,10 @@ export function BoardScreen() {
       }
       variant="list"
       bodyClassName={kanban ? 'flex flex-col overflow-hidden' : undefined}
-      state={pageState({ data: snapshot ?? undefined, status: query.status }, () => noRepositories || allRows.length === 0)}
+      state={pageStateOf(readiness, emptyKind === 'no-repositories' || allRows.length === 0)}
       loading={kanban ? <BoardKanbanSkeleton /> : undefined}
-      errorMessage={BOARD_UNREACHABLE}
-      onRetry={() => void query.refetch()}
+      errorMessage={readiness.kind === 'error' || readiness.kind === 'timeout' ? readiness.reason : ''}
+      onRetry={retry}
       empty={empty}
       aside={selectedRow !== null ? <ItemPane row={selectedRow} report={report} owner={owner} onClose={() => selectRow(null)} pageMinWidth={kanban ? KANBAN_MIN_WIDTH_PX : undefined} /> : undefined}
     >

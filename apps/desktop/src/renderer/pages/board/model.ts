@@ -2,11 +2,42 @@
 // and which controls the item pane's actions row shows — no copy here.
 import { OPERATOR_DECISIONS } from '@/types/actions'
 import type { OperatorDecision, OverrideStage } from '@/types/actions'
-import type { BlockedOn, BoardItemRow } from '@/types/board'
+import type { BlockedOn, BoardItemRow, BoardSnapshot } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
+import type { PipelineFailureKind } from '@/types/github'
 import type { TickHeld } from '@/types/tick'
+import type { RepoId } from '@/utils/repos'
 import { needsYouKindOf } from '@/utils/pipeline/stages'
 import type { Gate, Hold } from '@/utils/pipeline/ticket'
+
+export type BoardGithubRead = { readonly kind: 'pending' } | { readonly kind: 'settled' } | { readonly kind: 'failed'; readonly failure: PipelineFailureKind; readonly message: string }
+
+/** Folds every ready repository's first GitHub read into one value; a failed repo among loaded ones is the partial case and settles. */
+export function boardGithubRead(snapshot: BoardSnapshot): BoardGithubRead {
+  let ready = 0
+  let first: { failure: PipelineFailureKind; message: string } | null = null
+  let failed = 0
+  for (const state of snapshot.state.repositories) {
+    if (!state.ok && state.reason === 'not-ready') continue
+    ready += 1
+    if (state.ok) continue
+    const attempted = snapshot.health.find((entry) => entry.repoId === state.repoId)?.github.lastAttemptAt ?? null
+    if (attempted === null) return { kind: 'pending' }
+    failed += 1
+    first ??= { failure: state.kind, message: state.message }
+  }
+  if (ready > 0 && failed === ready && first !== null) return { kind: 'failed', ...first }
+  return { kind: 'settled' }
+}
+
+export type BoardEmpty = 'no-repositories' | 'nothing-assigned' | 'repo-unread'
+
+export function boardEmptyOf(snapshot: BoardSnapshot, repo: RepoId | null): BoardEmpty {
+  if (snapshot.state.repositories.length === 0) return 'no-repositories'
+  const scoped = repo !== null ? snapshot.state.repositories.find((state) => state.repoId === repo) : undefined
+  if (scoped !== undefined && !scoped.ok && scoped.reason === 'github-unavailable') return 'repo-unread'
+  return 'nothing-assigned'
+}
 
 export type HoldReason =
   | { readonly kind: 'blocked'; readonly blockedOn: BlockedOn }
