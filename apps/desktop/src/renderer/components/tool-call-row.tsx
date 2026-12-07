@@ -94,12 +94,12 @@ export function ToolCallRow({ row, childCount, marks, children }: { readonly row
         ) : (
           <div className="flex flex-col gap-1">
             <span className="text-meta font-medium text-muted-foreground">Input</span>
-            <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.input.text}</pre>
+            <pre className="break-words rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.input.text}</pre>
             {row.input.omittedChars > 0 ? <p className="text-meta text-muted-foreground">{row.input.omittedChars} characters not shown</p> : null}
             {row.result.kind !== 'none' ? (
               <div className="flex flex-col gap-1">
                 <span className="text-meta font-medium text-muted-foreground">Result</span>
-                <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
+                <pre className="break-words rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
                 {row.result.payload.omittedChars > 0 ? <p className="text-meta text-muted-foreground">{row.result.payload.omittedChars} characters not shown</p> : null}
               </div>
             ) : null}

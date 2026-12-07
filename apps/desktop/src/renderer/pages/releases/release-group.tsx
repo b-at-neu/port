@@ -192,7 +192,7 @@ function HookBanner({ notice }: { readonly notice: HookNotice | null }) {
   return (
     <div className="flex flex-col gap-2 px-4 py-2">
       <ErrorBanner message={hookFailureCopy(notice.version, notice.outcome, notice.command)} />
-      {notice.outcome.kind === 'failed' && notice.outcome.stderr.trim() !== '' ? <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-meta text-foreground">{notice.outcome.stderr.trim()}</pre> : null}
+      {notice.outcome.kind === 'failed' && notice.outcome.stderr.trim() !== '' ? <pre className="rounded-md bg-muted p-2 font-mono text-meta break-words whitespace-pre-wrap text-foreground">{notice.outcome.stderr.trim()}</pre> : null}
     </div>
   )
 }

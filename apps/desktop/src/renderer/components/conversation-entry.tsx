@@ -43,7 +43,7 @@ function PromptText({ row, editInfo, onSubmit }: PromptTextProps) {
           </span>
         ) : null}
       </div>
-      <pre className="overflow-x-auto font-sans text-body leading-[1.6] whitespace-pre-wrap">{shown}</pre>
+      <pre className="break-words font-sans text-body leading-[1.6] whitespace-pre-wrap">{shown}</pre>
       {clamped && !expanded ? (
         <button type="button" onClick={() => setExpanded(true)} className="mt-1 text-meta text-primary-text hover:underline">
           Show all
@@ -62,7 +62,7 @@ function ThinkingRow({ row }: { readonly row: Extract<RowView, { readonly kind: 
         Thinking · {row.wordCount} words
       </CollapsibleTrigger>
       <CollapsibleContent className="px-1 py-1 text-small text-muted-foreground">
-        <pre className="overflow-x-auto font-sans whitespace-pre-wrap">{row.text.text}</pre>
+        <pre className="break-words font-sans whitespace-pre-wrap">{row.text.text}</pre>
       </CollapsibleContent>
     </Collapsible>
   )
