@@ -2,7 +2,15 @@
 import type { AuditEntry, AuditRowView, LabelAuditEntry, PurgeAuditEntry, ReclaimAuditEntry } from '@/types/writes'
 import type { ReleaseAuditEntry } from '@/types/release'
 import { isAdoptAuditEntry, isAllowAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
+import type { ActionOutput, ReposListResponse } from '@/types/ipc'
+import { okDependency, optionalDependency } from '@/renderer/components/readiness'
+import type { Dependency, QueryLike } from '@/renderer/components/readiness'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
+import { INVOKE_ERROR, failureCopy } from '@/renderer/pages/settings/audit/copy'
+
+export function auditDependencies(audit: QueryLike<ActionOutput<'audit.list'>>, repos: QueryLike<ReposListResponse>): readonly Dependency[] {
+  return [okDependency(audit, (data) => failureCopy(data.kind, data.message), () => INVOKE_ERROR), optionalDependency(repos)]
+}
 
 type Outcome = AuditRowView['outcome']
 

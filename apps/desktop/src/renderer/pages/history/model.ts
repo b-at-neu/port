@@ -2,13 +2,15 @@
 import type { SessionMarks } from '@/types/hosting'
 import type { AgentRecord, SessionRecord, SessionScan } from '@/types/sessions'
 import type { HistoryGroups } from '@/types/history'
+import type { ReposListResponse } from '@/types/ipc'
 import type { RepoId } from '@/utils/repos'
-import { failureCopy, footnote } from '@/renderer/pages/history/copy'
+import { okDependency, optionalDependency } from '@/renderer/components/readiness'
+import type { Dependency, QueryLike } from '@/renderer/components/readiness'
+import { SCAN_UNREACHABLE, failureCopy, footnote } from '@/renderer/pages/history/copy'
 
 export type HistoryGroupKind = 'pinned' | 'recent' | 'archived'
 
 export type HistoryView =
-  | { readonly kind: 'failed'; readonly message: string }
   | { readonly kind: 'empty' }
   | { readonly kind: 'all-archived' }
   | {
@@ -45,8 +47,11 @@ export function groupHistory(sessions: readonly SessionRecord[], marks: SessionM
   return { pinned, recent, archived }
 }
 
-export function historyView(scan: SessionScan, params: HistoryViewParams): HistoryView {
-  if (!scan.ok) return { kind: 'failed', message: failureCopy(scan.kind, scan.message) }
+export function historyDependencies(scan: QueryLike<SessionScan>, marks: QueryLike<SessionMarks>, repos: QueryLike<ReposListResponse>): readonly Dependency[] {
+  return [okDependency(scan, (data) => failureCopy(data.kind, data.message), () => SCAN_UNREACHABLE), optionalDependency(marks), optionalDependency(repos)]
+}
+
+export function historyView(scan: Extract<SessionScan, { readonly ok: true }>, params: HistoryViewParams): HistoryView {
   const { repo, marks, showArchived } = params
   const filtered = (repo === null ? scan.sessions : scan.sessions.filter((session) => session.repoId === repo)).slice().sort((a, b) => a.idleMs - b.idleMs)
   if (filtered.length === 0) return { kind: 'empty' }

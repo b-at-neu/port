@@ -2,11 +2,14 @@
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
+import { snapshotDependency } from '@/renderer/components/readiness'
+import { ReadinessStates } from '@/renderer/components/readiness-states'
 import { SettingsCard } from '@/renderer/components/settings-card'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { WIDE_CARD } from '@/renderer/lib/layout'
 import { CHECKING_LABEL, GITHUB_API_NOTE, GITHUB_API_TITLE, LOCAL_READS_TITLE, NO_REPOSITORY_READ, RECHECK_LABEL, REPOSITORY_READS_TITLE } from '@/renderer/pages/settings/copy'
+import { connectionsDependencies } from '@/renderer/pages/settings/connections-model'
 import { GhSection } from '@/renderer/pages/settings/gh-section'
 import { RuntimeSection } from '@/renderer/pages/settings/runtime-section'
 import { useConnectionOverview } from '@/renderer/app/use-connection-overview'
@@ -15,8 +18,10 @@ import type { PillStatus } from '@/types/components'
 const TONE_PILL: Readonly<Record<'success' | 'attention' | 'danger' | 'idle', PillStatus>> = { success: 'success', attention: 'attention', danger: 'danger', idle: 'idle' }
 
 export function ConnectionsTab() {
-  const { lines, snapshot } = useConnectionOverview()
+  const { lines, snapshot, board, repos } = useConnectionOverview()
   const refresh = useActionMutation('board.refresh')
+  const dependencies = connectionsDependencies(board, repos)
+  const retries = [() => refresh.perform({}), board.refetch, repos.refetch]
   const github = lines.find((line) => line.key === 'github')
   const repositoryLines = lines.filter((line) => line.key.startsWith('repo:'))
   const sourceLines = lines.filter((line) => line.key.startsWith('source:'))
@@ -39,13 +44,13 @@ export function ConnectionsTab() {
       <RuntimeSection />
       <GhSection />
       <SettingsCard title={GITHUB_API_TITLE} actions={recheck}>
-        {github !== undefined ? <StatusPill status={TONE_PILL[github.tone]} label={github.state} /> : null}
-        <p className="text-small text-muted-foreground">{GITHUB_API_NOTE}</p>
+        <ReadinessStates deps={dependencies} retries={retries} isEmpty={false} empty={null}>
+          {github !== undefined ? <StatusPill status={TONE_PILL[github.tone]} label={github.state} /> : null}
+          <p className="text-small text-muted-foreground">{GITHUB_API_NOTE}</p>
+        </ReadinessStates>
       </SettingsCard>
       <SettingsCard title={REPOSITORY_READS_TITLE} className={WIDE_CARD} actions={recheck}>
-        {repositoryLines.length === 0 ? (
-          <p className="text-small text-muted-foreground">{NO_REPOSITORY_READ}</p>
-        ) : (
+        <ReadinessStates deps={dependencies} retries={retries} isEmpty={repositoryLines.length === 0} empty={<p className="text-small text-muted-foreground">{NO_REPOSITORY_READ}</p>}>
           <div>
             {repositoryLines.map((line) => {
               const lastError = snapshot?.health.find((health) => `repo:${health.repoId}` === line.key)?.github.lastError ?? null
@@ -67,9 +72,9 @@ export function ConnectionsTab() {
               )
             })}
           </div>
-        )}
+        </ReadinessStates>
       </SettingsCard>
-      {sourceLines.length > 0 ? (
+      {snapshotDependency(board).kind === 'settled' && sourceLines.length > 0 ? (
         <SettingsCard title={LOCAL_READS_TITLE} className={WIDE_CARD}>
           <div>
             {sourceLines.map((line) => (

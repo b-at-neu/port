@@ -193,10 +193,11 @@ export interface ReleaseAuditEntry {
 }
 
 /** A group's view, built by `renderer/pages/releases/model.ts` from one repository's query state. */
-export type ReleaseGroupView =
-  | { readonly kind: 'loading'; readonly repoId: RepoId; readonly repo: string }
-  | { readonly kind: 'error'; readonly repoId: RepoId; readonly repo: string; readonly message: string }
-  | { readonly kind: 'loaded'; readonly repoId: RepoId; readonly repo: string; readonly status: ReleaseStatus }
+export interface ReleaseGroupView {
+  readonly repoId: RepoId
+  readonly repo: string
+  readonly status: ReleaseStatus
+}
 
 /** The slice of a TanStack query the model reads; `status` stays `'success'` on a failed refetch over good data, so `isError`/`dataUpdatedAt` say so. */
 export interface ReleaseQueryLike {

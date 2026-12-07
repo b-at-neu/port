@@ -21,6 +21,7 @@ export interface QueryLike<D> {
   readonly data: D | undefined
   readonly status: 'pending' | 'error' | 'success'
   readonly error?: { readonly message: string } | null
+  readonly refetch?: () => unknown
 }
 
 const PENDING: Dependency = { kind: 'pending' }
@@ -35,11 +36,30 @@ export function readinessOf(deps: readonly Dependency[], timedOut: boolean): Rea
   return { kind: 'ready' }
 }
 
-export function queryDependency<D>(query: QueryLike<D>): Dependency {
+export function queryDependency<D>(query: QueryLike<D>, rejected?: (message: string) => string): Dependency {
   const state = pageState(query, () => false)
   if (state === 'loading') return PENDING
-  if (state === 'error') return { kind: 'failed', reason: query.error?.message || READ_FAILED }
+  if (state === 'error') {
+    const message = query.error?.message || READ_FAILED
+    return { kind: 'failed', reason: rejected === undefined ? message : rejected(query.error?.message ?? READ_FAILED) }
+  }
   return SETTLED
+}
+
+/** For `{ ok: false }` read envelopes: a rejected invoke and an unsuccessful result both fail the dependency. */
+export function okDependency<D extends { readonly ok: boolean }>(
+  query: QueryLike<D>,
+  failure: (data: Extract<D, { readonly ok: false }>) => string,
+  rejected?: (message: string) => string,
+): Dependency {
+  const layer = queryDependency(query, rejected)
+  if (layer.kind !== 'settled' || query.data === undefined) return layer
+  return query.data.ok ? SETTLED : { kind: 'failed', reason: failure(query.data as Extract<D, { readonly ok: false }>) }
+}
+
+/** A decoration read: it holds the screen while pending but never fails it. */
+export function optionalDependency<D>(query: QueryLike<D>): Dependency {
+  return query.data === undefined && query.status !== 'error' ? PENDING : SETTLED
 }
 
 export function snapshotDependency(query: QueryLike<BoardSnapshot>): Dependency {

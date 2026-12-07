@@ -109,7 +109,7 @@ export function summaryParts(config: ResolvedRepoConfig): readonly string[] {
 
 export type RegistryErrorReason = 'unreadable' | 'malformed' | 'unsupported-version'
 
-export const REPO_INVOKE_ERROR = "Couldn't reach the main process. Restart port."
+export const REPO_INVOKE_ERROR = "Couldn't reach the main process to read the repository list."
 export const NOT_READ_YET = 'Not read yet. port reads it on the next poll.'
 export const NOT_REGISTERED = "That repository isn't registered."
 export const OPEN_REPOSITORIES = 'Open Repositories'

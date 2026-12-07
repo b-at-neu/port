@@ -4,17 +4,14 @@ import { FolderGit2 } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { EmptyState } from '@/renderer/components/empty-state'
-import { ErrorBanner } from '@/renderer/components/error-banner'
-import { PageStates } from '@/renderer/components/page'
-import { pageState } from '@/renderer/components/page-state'
+import { ReadinessStates } from '@/renderer/components/readiness-states'
 import { SettingsCard } from '@/renderer/components/settings-card'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { useIpcQuery } from '@/renderer/data/query'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
-import { REPO_INVOKE_ERROR } from '@/renderer/pages/repositories/copy'
-import { addResultToast, registryFailureCopy, repoName, versionPillOf } from '@/renderer/pages/repositories/model'
+import { addResultToast, repoName, repositoriesDependency, versionPillOf } from '@/renderer/pages/repositories/model'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { useListSelection } from '@/renderer/app/list-selection'
 import { WIDE_CARD } from '@/renderer/lib/layout'
@@ -84,24 +81,20 @@ export function RepositoriesTab() {
         </>
       }
     >
-      <PageStates
+      <ReadinessStates
+        deps={[repositoriesDependency(reposQuery)]}
+        retries={[reposQuery.refetch]}
+        isEmpty={reposQuery.data?.ok === true && reposQuery.data.repositories.length === 0}
         loading={
           <div className="flex flex-col gap-1">
             <Skeleton className="h-9 w-full" />
             <Skeleton className="h-9 w-full" />
           </div>
         }
-        state={pageState({ data: reposQuery.data, status: reposQuery.status }, (data) => data.ok && data.repositories.length === 0)}
-        errorMessage={REPO_INVOKE_ERROR}
-        onRetry={() => void reposQuery.refetch()}
         empty={<EmptyState icon={FolderGit2} message="Add a port-managed repository to see its pipeline." action={{ label: 'Add repository', onClick: () => add.request(undefined) }} className="py-6" />}
       >
-        {reposQuery.data?.ok === false ? (
-          <ErrorBanner message={registryFailureCopy(reposQuery.data.kind)} />
-        ) : (
-          <div>{repositories.map((entry) => <RepoRow key={entry.id} entry={entry} rowProps={selection.rowProps(entry.id)} onOpen={() => openRepo(entry.id)} />)}</div>
-        )}
-      </PageStates>
+        <div>{repositories.map((entry) => <RepoRow key={entry.id} entry={entry} rowProps={selection.rowProps(entry.id)} onOpen={() => openRepo(entry.id)} />)}</div>
+      </ReadinessStates>
     </SettingsCard>
     </div>
   )

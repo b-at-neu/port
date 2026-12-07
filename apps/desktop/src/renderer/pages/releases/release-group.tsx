@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ExternalLink, Loader2, Tag } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
-import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { EmptyState } from '@/renderer/components/empty-state'
 import { ErrorBanner } from '@/renderer/components/error-banner'
@@ -224,30 +223,15 @@ export function ReleaseGroup({ group, now, rowProps }: ReleaseGroupProps) {
 
   return (
     <div>
-      {group.kind === 'loading' ? (
-        <div className="flex flex-col gap-1 px-4 py-2">
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-      ) : group.kind === 'error' ? (
-        <div className="px-4 py-2">
-          <ErrorBanner message={group.message} />
-        </div>
+      <HookBanner notice={notice} />
+      <Upcoming status={group.status} now={now} pending={run.pending} onCut={() => setCutting(true)} onRun={(request) => void onRun(group.status.postPublishHook, request)} />
+      <p className="px-4 pt-3 text-meta font-medium text-muted-foreground">{PREVIOUS_RELEASES}</p>
+      {group.status.releases.length === 0 ? (
+        <EmptyState icon={Tag} message={NO_RELEASES} data-slot="releases-empty" className="px-4" />
       ) : (
-        <>
-          <HookBanner notice={notice} />
-          <Upcoming status={group.status} now={now} pending={run.pending} onCut={() => setCutting(true)} onRun={(request) => void onRun(group.status.postPublishHook, request)} />
-          <p className="px-4 pt-3 text-meta font-medium text-muted-foreground">{PREVIOUS_RELEASES}</p>
-          {group.status.releases.length === 0 ? (
-            <EmptyState icon={Tag} message={NO_RELEASES} data-slot="releases-empty" className="px-4" />
-          ) : (
-            group.status.releases.map((release) => <ReleaseRow key={release.tagName} release={release} repoId={group.repoId} now={now} rowProps={rowProps(releaseKey(group.repoId, release.tagName))} />)
-          )}
-          <CutDialog open={cutting} status={group.status} onCancel={() => setCutting(false)} onConfirm={(version) => void onRun(group.status.postPublishHook, { step: 'open', version })} />
-        </>
+        group.status.releases.map((release) => <ReleaseRow key={release.tagName} release={release} repoId={group.repoId} now={now} rowProps={rowProps(releaseKey(group.repoId, release.tagName))} />)
       )}
+      <CutDialog open={cutting} status={group.status} onCancel={() => setCutting(false)} onConfirm={(version) => void onRun(group.status.postPublishHook, { step: 'open', version })} />
     </div>
   )
 }
