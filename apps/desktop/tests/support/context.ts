@@ -4,6 +4,7 @@ import type { PipelineMemos } from '@/main/pipeline/context'
 import { actions } from '@/main/app/router'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
+import { createDenialLedger } from '@/main/pipeline/denials/store'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
 import { createPipelineStateStore, PIPELINE_STATE_FILE } from '@/main/pipeline/state/store'
 import { createForceDispatch, createRefreshMemo, createRerunMemo, createStackLinkMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
@@ -109,6 +110,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     runs: createRunStore({ store: state, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now }),
     runStates: createRunStateStore(state, path(PIPELINE_STATE_FILE)),
     pipelineState: state,
+    denialLedger: createDenialLedger(platform, state),
     incidentLog: createIncidentLog(platform),
     sessionIndex: createSessionIndex({ path: path('session-index.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now }),
     usageLedger: createUsageLedger({ path: path('usage-ledger.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now, bootId: 'test-boot' }),

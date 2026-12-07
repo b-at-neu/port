@@ -83,9 +83,14 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
   }
 
   /** A denial can only fire once the session exists, and lands on its run. */
-  function denialRecorder(repoId: RepoId, runId: string) {
+  function denialRecorder(params: { readonly repoId: RepoId; readonly runId: string; readonly agent: StageAgent; readonly number: number }) {
     return (toolName: string, input: Readonly<Record<string, unknown>>): void => {
-      void runs.denied(repoId, runId, { id: globalThis.crypto.randomUUID(), toolName, inputSummary: inputSummaryOf(input), rule: proposedRule(toolName, input), at: ctx.clock.now().toISOString() })
+      const { repoId, runId, agent, number } = params
+      const inputSummary = inputSummaryOf(input)
+      const rule = proposedRule(toolName, input)
+      const at = ctx.clock.now().toISOString()
+      void runs.denied(repoId, runId, { id: globalThis.crypto.randomUUID(), toolName, inputSummary, rule, at })
+      void ctx.stores.denialLedger.record(repoId, { rule, at, toolName, inputSummary, agent, number })
     }
   }
 
@@ -116,7 +121,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         artifactsScript,
         model: entry.model,
         sessionRequiredPaths: root.sessionRequiredPaths,
-        onDeny: denialRecorder(entry.repoId, entry.id),
+        onDeny: denialRecorder({ repoId: entry.repoId, runId: entry.id, agent: entry.agent, number: entry.number }),
       },
     })
     if (!startResult.ok) {
@@ -178,7 +183,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     }
 
     const runId = globalThis.crypto.randomUUID()
-    const onDeny = denialRecorder(request.entry.id, runId)
+    const onDeny = denialRecorder({ repoId: request.entry.id, runId, agent: request.agent, number: request.number })
 
     const startResult = await ctx.live.hostedStore.start({
       repoId: request.entry.id,

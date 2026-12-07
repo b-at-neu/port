@@ -5,7 +5,7 @@ import { RUN_TARGET } from '@/types/dispatch'
 import type { TranscriptSource } from '@/utils/sessions/transcript'
 import { DEFAULT_SESSION_DEFAULTS } from '@/types/hosting'
 import { DEFAULT_NOTIFICATION_PREFS } from '@/types/settings'
-import { fixtureStorageReport, fixtureUsageSummary } from './settings'
+import { fixtureDenialLedger, fixtureStorageReport, fixtureUsageSummary } from './settings'
 import { fixtureBoardSnapshot } from './board'
 import { fixtureAuditRead } from './audit'
 import { FIXTURE_LINEAR_CONNECT, FIXTURE_LINEAR_TEAMS, fixtureLinearCreate, fixtureLinearSetupFor } from './linear'
@@ -179,6 +179,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'notify.prefsSet': (request) => request,
     'storage.report': () => fixtureStorageReport(),
     'usage.summary': () => fixtureUsageSummary(now),
+    'denials.list': () => fixtureDenialLedger(now),
     'release.status': (request) => fixtureReleaseStatus(now, scenario, request.repoId),
     'release.issues': (request) => fixtureReleaseIssues(scenario, request),
     'update.state': () => fixtureUpdateState(now, scenario, 'startup'),

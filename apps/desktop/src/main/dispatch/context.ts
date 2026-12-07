@@ -3,6 +3,7 @@ import type { GitHubReadContext } from '@/main/github/context'
 import type { PipelineMemos, StateWriteContext } from '@/main/pipeline/context'
 import type { Platform } from '@/main/platform'
 import type { Repos } from '@/main/repos'
+import type { DenialLedgerStore } from '@/types/denial-ledger'
 import type { Dispatcher, RunStateStore } from '@/types/dispatch'
 import type { HostedStore } from '@/types/hosting'
 import type { LinearSetupGate } from '@/types/linear'
@@ -41,7 +42,7 @@ export type HaltContext = StateWriteContext &
   }
 
 export type StageLaunchContext = Pick<Platform, 'git' | 'fs' | 'clock' | 'paths'> & {
-  readonly stores: { readonly runs: RunStore }
+  readonly stores: { readonly runs: RunStore; readonly denialLedger: Pick<DenialLedgerStore, 'record'> }
   readonly live: {
     readonly hostedStore: Pick<HostedStore, 'list' | 'close' | 'start' | 'send' | 'dismiss'>
     readonly dispatcher: Pick<Dispatcher, 'recordOutcome' | 'recordResumedTurn'>

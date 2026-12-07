@@ -3,6 +3,7 @@ import { app, BrowserWindow, session, shell } from 'electron'
 import { join } from 'node:path'
 import type { EventMap, EventName } from '@/main/app/events'
 import { chooseDirectory, chooseFolder, chooseSavePath } from '@/main/app/shell/dialogs'
+import { createDenialLedger } from '@/main/pipeline/denials/store'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
@@ -40,6 +41,7 @@ import { createUpdate } from '@/main/features/update/create'
 import { createFileDownloader } from '@/main/platform/download'
 import { createNativeUpdater } from '@/main/platform/native-updater'
 import type { RestartSeams } from '@/types/update'
+import type { DenialLedgerStore } from '@/types/denial-ledger'
 import type { AutoPlanner, Dispatcher, RunStateStore } from '@/types/dispatch'
 import type { HostedStore } from '@/types/hosting'
 import type { LinearSetupGate } from '@/types/linear'
@@ -63,6 +65,7 @@ export type AppContext = Platform & {
     readonly sessionIndex: SessionIndex
     readonly usageLedger: UsageLedger
     readonly runs: RunStore
+    readonly denialLedger: DenialLedgerStore
     readonly recents: RecentsStore
     readonly pipelineState: PipelineStateStore
     readonly incidentLog: IncidentLog
@@ -129,6 +132,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const pipelineState = createPipelineStateStore(platform)
   const runs = createRunStore({ store: pipelineState, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now })
   const runStates = createRunStateStore(pipelineState, pathOps.join(userData, PIPELINE_STATE_FILE))
+  const denialLedger = createDenialLedger(platform, pipelineState)
 
   const sessionIndex = createSessionIndex({ path: join(userData, 'session-index.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now })
   void sessionIndex.load()
@@ -138,7 +142,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
 
   // `live` is assigned once every service exists; a read before then is a construction-order bug.
   let live: AppContext['live'] | null = null
-  const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, recents, pipelineState, incidentLog }
+  const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, denialLedger, recents, pipelineState, incidentLog }
   const ctx: AppContext = {
     ...platform,
     emit,
