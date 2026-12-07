@@ -37,7 +37,7 @@ describe('startAnalyze', () => {
   })
 
   it('stops when the integration branch cannot be fetched', async () => {
-    const git: Platform['git'] = () => Promise.resolve({ ok: false as const, kind: 'unknown' as const, stdout: '', stderr: 'offline' })
+    const git: Platform['git'] = () => Promise.resolve({ ok: false as const, kind: 'nonzero' as const, code: 1, stdout: '', stderr: 'offline' })
     expect(await startAnalyze(contextWith(git), { repoId: ID })).toMatchObject({ ok: false, kind: 'start-failed' })
     expect(startFlow).not.toHaveBeenCalled()
   })

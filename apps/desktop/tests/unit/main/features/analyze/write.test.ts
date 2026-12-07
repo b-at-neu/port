@@ -29,7 +29,7 @@ function scenario(world: World = {}) {
     if (args[0] === 'branch') return Promise.resolve({ ok: true as const, stdout: 'port/analyze-2026-01-01\n', stderr: '' })
     if (args[0] === 'show') {
       const text = world.head?.[(args[1] ?? '').slice('HEAD:'.length)]
-      return Promise.resolve(text === undefined ? { ok: false as const, kind: 'unknown' as const, stdout: '', stderr: 'missing' } : { ok: true as const, stdout: text, stderr: '' })
+      return Promise.resolve(text === undefined ? { ok: false as const, kind: 'nonzero' as const, code: 1, stdout: '', stderr: 'missing' } : { ok: true as const, stdout: text, stderr: '' })
     }
     return Promise.reject(new Error(`unscripted git ${args.join(' ')}`))
   }
