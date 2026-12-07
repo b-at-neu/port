@@ -8,8 +8,8 @@ import type { RepoId } from '@/utils/repos'
 import type { PlanAnswerResult, PlanDecision, QuestionAnswerResult, SessionControls, SetControlsResult } from '@/utils/hosting/controls'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { SessionQueueResult } from '@/types/send-queue'
+import type { FlowLaunch } from '@/types/flow'
 import type {
-  FlowLaunch,
   HostedStore,
   HostingPersistence,
   HostedSessionSnapshot,
@@ -24,7 +24,6 @@ import type {
   SessionInvokeResult,
   SessionKey,
   SessionPermissionAnswerResult,
-  SessionRenameResult,
   SessionRestoreResult,
   SessionSendResult,
   SessionStartMode,
@@ -33,7 +32,7 @@ import type {
   StartSessionParams,
   WorktreeChoice,
 } from '@/types/hosting'
-import type { SessionEditResendResult } from '@/types/session-results'
+import type { SessionEditResendResult, SessionRenameResult } from '@/types/session-results'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
 import { createPortServer } from '@/main/sessions/hosting/port-server'
 import type { RecordHandback } from '@/main/sessions/hosting/handback-tools'

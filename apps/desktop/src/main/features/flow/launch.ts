@@ -3,7 +3,7 @@ import type { AppContext } from '@/main/app/context'
 import { loadFlowDefinition } from '@/main/dispatch/stage/bundle'
 import type { FlowDefinition } from '@/main/features/flow/definitions'
 import type { FlowTag } from '@/types/flow'
-import type { FlowLaunch } from '@/types/hosting'
+import type { FlowLaunch } from '@/types/flow'
 
 type LaunchResult = { readonly ok: true; readonly launch: FlowLaunch } | { readonly ok: false; readonly message: string }
 

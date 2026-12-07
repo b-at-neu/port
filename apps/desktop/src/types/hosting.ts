@@ -12,9 +12,8 @@ import type { RecordedHandback, SessionResult, StageTag } from '@/types/stage-se
 import type { SessionUsage } from '@/utils/hosting/usage'
 import type { StageAgentLaunch } from '@/types/stage'
 import type { HandleQueue, QueuedSend, StoreQueue } from '@/types/send-queue'
-import type { SessionEditResendResult } from '@/types/session-results'
-import type { FlowTag, FlowTool } from '@/types/flow'
-import type { StageAgentDefinition } from '@/types/stage'
+import type { SessionEditResendResult, SessionRenameResult } from '@/types/session-results'
+import type { FlowLaunch, FlowTag } from '@/types/flow'
 
 declare const sessionKeyBrand: unique symbol
 
@@ -335,12 +334,6 @@ export interface SessionDefaults {
 
 export const DEFAULT_SESSION_DEFAULTS: SessionDefaults = { model: null, permissionMode: 'default' }
 
-// A session's rename title ceiling, once trimmed.
-export const SESSION_TITLE_MAX = 80
-
-// `not-ready` is a handle with no claudeSessionId yet; the title changes only after the rename lands.
-export type SessionRenameResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'not-ready' } | { readonly ok: false; readonly kind: 'rename-failed'; readonly message: string }
-
 /** One live, non-ambient background task — rides the snapshot the same way `pendingPermissions` does. `toolUseId`/`description` fill in only once `system/task_started` names them. */
 export interface BackgroundTask {
   readonly taskId: string
@@ -491,15 +484,6 @@ export interface HostedStore extends StoreQueue {
   stopTask(sessionKey: SessionKey, taskId: string): Promise<SessionTaskStopResult>
   /** Forks this session from just before one of its prompts and sends the edited text into the fork. The source handle is never touched. */
   editResend(sessionKey: SessionKey, messageUuid: string, text: string): Promise<SessionEditResendResult>
-}
-
-/** What a flow session runs with: its identity, the inline agent, the edit globs it may write and the in-process tools it declares. */
-export interface FlowLaunch {
-  readonly tag: FlowTag
-  readonly agent: string
-  readonly definition: StageAgentDefinition
-  readonly writePaths: readonly string[]
-  readonly tools: readonly FlowTool[]
 }
 
 export interface StartSessionParams {

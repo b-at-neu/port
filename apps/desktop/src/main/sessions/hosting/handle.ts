@@ -3,7 +3,8 @@ import type { StageAgentLaunch } from '@/types/stage'
 
 // One hosted session: builds options, opens the query, runs the pump loop. The ring
 // exists only so a renderer attaching mid-stream is not blank; the on-disk transcript is the history.
-import type { FlowLaunch, HostedHandle } from '@/types/hosting'
+import type { HostedHandle } from '@/types/hosting'
+import type { FlowLaunch } from '@/types/flow'
 import type { HostedQueryFn, McpSdkServerConfigWithInstance, SDKMessage } from '@/main/platform/sdk'
 import type {
   HostedSessionSnapshot,
