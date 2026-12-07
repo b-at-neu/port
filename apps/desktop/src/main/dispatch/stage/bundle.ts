@@ -31,7 +31,7 @@ function commaList(value: string | undefined): string[] | undefined {
   return items.length > 0 ? items : undefined
 }
 
-function parseFrontmatter(text: string): { readonly fields: ReadonlyMap<string, string> } | null {
+function parseFrontmatter(text: string): { readonly fields: ReadonlyMap<string, string>; readonly body: string } | null {
   const match = /^---\n([\s\S]*?)\n---\n/.exec(text)
   if (match === null) return null
   const fields = new Map<string, string>()
@@ -39,7 +39,7 @@ function parseFrontmatter(text: string): { readonly fields: ReadonlyMap<string, 
     const split = /^([\w-]+):\s*(.*)$/.exec(line)
     if (split?.[1] !== undefined) fields.set(split[1], (split[2] ?? '').trim())
   }
-  return { fields }
+  return { fields, body: text.slice(match[0].length) }
 }
 
 /** Sessions started before the instructions moved into the system prompt still carry them in their first message, so a resume of one points at that block. */
@@ -62,5 +62,29 @@ export async function loadStageAgentDefinition(ctx: Pick<Platform, 'fs'>, params
     ok: true,
     name,
     definition: { description, prompt: params.prompt, ...(tools !== undefined ? { tools } : {}), ...(disallowedTools !== undefined ? { disallowedTools } : {}) },
+  }
+}
+
+interface LoadFlowDefinitionParams {
+  readonly root: string
+  readonly flow: string
+}
+
+/** A flow prompt is `<root>/flows/<flow>.md`: frontmatter with a description, then the body that becomes the system prompt. Never throws. */
+export async function loadFlowDefinition(ctx: Pick<Platform, 'fs'>, params: LoadFlowDefinitionParams): Promise<StageAgentDefinitionResult> {
+  const file = pathOps.join(params.root, 'flows', `${params.flow}.md`)
+  const read = await ctx.fs.readText(file)
+  if (!read.ok) return { ok: false, message: `couldn't read ${file}: ${read.message}` }
+  const parsed = parseFrontmatter(read.value.replaceAll('\r\n', '\n'))
+  const description = parsed?.fields.get('description')
+  if (parsed === null || description === undefined || description === '') return { ok: false, message: `${file} has no frontmatter with a description` }
+  const prompt = parsed.body.trim()
+  if (prompt === '') return { ok: false, message: `${file} has no prompt after its frontmatter` }
+  const tools = commaList(parsed.fields.get('tools'))
+  const disallowedTools = commaList(parsed.fields.get('disallowedTools'))
+  return {
+    ok: true,
+    name: `port-flow-${params.flow}`,
+    definition: { description, prompt, ...(tools !== undefined ? { tools } : {}), ...(disallowedTools !== undefined ? { disallowedTools } : {}) },
   }
 }

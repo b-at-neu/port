@@ -12,8 +12,8 @@ export function hex6(random: () => string): string {
 
 export const defaultRandom = (): string => randomBytes(4).toString('hex')
 
-export async function headSha(git: GitRunner, root: string): Promise<string | null> {
-  const result = await git(['rev-parse', 'HEAD'], root)
+export async function headSha(git: GitRunner, root: string, ref = 'HEAD'): Promise<string | null> {
+  const result = await git(['rev-parse', '--verify', `${ref}^{commit}`], root)
   if (!result.ok) return null
   const sha = result.stdout.trim()
   return sha === '' ? null : sha
@@ -53,21 +53,21 @@ export async function createSessionWorktree(ctx: Pick<Platform, 'git' | 'fs'>, p
   const { root } = params
   const random = params.random ?? defaultRandom
 
-  const sha = await headSha(git, root)
-  if (sha === null) return { ok: false, message: 'could not resolve HEAD in the root repository' }
+  const sha = await headSha(git, root, params.base)
+  if (sha === null) return { ok: false, message: `could not resolve ${params.base ?? 'HEAD'} in the root repository` }
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const suffix = hex6(random)
+    const suffix = params.branch === undefined ? hex6(random) : params.branch.replace(/[^A-Za-z0-9._-]/g, '-')
     // Forward slashes: git accepts them as a pathspec on every platform, including Windows.
-    const relativePath = `.claude/worktrees/session-${suffix}`
-    const path = pathOps.join(root, '.claude', 'worktrees', `session-${suffix}`)
-    const branch = `session/${suffix}`
+    const relativePath = `.claude/worktrees/${params.branch === undefined ? 'session-' : ''}${suffix}`
+    const path = pathOps.join(root, '.claude', 'worktrees', `${params.branch === undefined ? 'session-' : ''}${suffix}`)
+    const branch = params.branch ?? `session/${suffix}`
 
     const added = await git(['worktree', 'add', '-b', branch, path, sha], root)
     if (!added.ok) {
       // A collision (path or branch already exists) is the one failure worth retrying with fresh hex.
       const message = added.kind === 'nonzero' ? added.stderr : added.kind
-      if (attempt === 0 && added.kind === 'nonzero' && /already exists|already checked out/i.test(message)) continue
+      if (attempt === 0 && params.branch === undefined && added.kind === 'nonzero' && /already exists|already checked out/i.test(message)) continue
       return { ok: false, message: `git worktree add failed: ${message}` }
     }
 

@@ -46,6 +46,7 @@ describe('buildSessionOptions fork-at', () => {
       canUseTool: () => Promise.reject(new Error('unused')),
       defaults: DEFAULT_SESSION_DEFAULTS,
       stage: null,
+      flow: null,
       env: null,
     })
     expect(options).toMatchObject({ resume: 's1', resumeSessionAt: 'a1', forkSession: true })

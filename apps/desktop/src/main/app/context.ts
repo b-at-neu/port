@@ -55,6 +55,8 @@ import type { UsageLedger } from '@/types/settings'
 import type { AppCommand } from '@/utils/shell/commands'
 
 export type AppContext = Platform & {
+  /** The app's bundled stage-prompts directory; flow prompts live under `flows/`. */
+  readonly stagePrompts: string
   /** The one broadcast to every renderer window. */
   readonly emit: <E extends EventName>(event: E, payload: EventMap[E]) => void
   readonly repos: Repos
@@ -143,8 +145,10 @@ export function createAppContext(restart: RestartSeams): AppContext {
   // `live` is assigned once every service exists; a read before then is a construction-order bug.
   let live: AppContext['live'] | null = null
   const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, denialLedger, recents, pipelineState, incidentLog }
+  const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
   const ctx: AppContext = {
     ...platform,
+    stagePrompts: stageBundleRoot(bundleInput),
     emit,
     repos,
     tracker,
@@ -176,8 +180,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
   const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch() }
-  const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
-  const stageLauncher = createStageLauncher(ctx, stageBundleRoot(bundleInput), bundledArtifactsScript(bundleInput))
+  const stageLauncher = createStageLauncher(ctx, ctx.stagePrompts, bundledArtifactsScript(bundleInput))
   const dispatcher = createDispatcher(ctx)
   const autoPlanner = createAutoPlanner(ctx)
   const stageSweeper = createInterruptedSweeper(ctx)

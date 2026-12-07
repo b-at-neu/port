@@ -138,6 +138,7 @@ export function actionFor(item: NeedsYouItem, now: Date = new Date()): NeedsYouA
     case 'stage-question':
       return { label: ACTION_LABELS.answer, kind: 'answer', disabledReason: null }
     case 'stage-questions':
+    case 'flow-waiting':
       return { label: OPEN_SESSION_LABEL, kind: 'open', disabledReason: null }
     case 'stage-approval':
       return { label: ACTION_LABELS.approve, kind: 'approve', disabledReason: null, secondaryLabel: ACTION_LABELS.deny }
@@ -208,7 +209,7 @@ export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIn
     case 'grant':
       return decisionIntent(item, action.kind)
     case 'open':
-      if (item.kind === 'stage-questions') return { kind: 'session', sessionKey: item.sessionKey }
+      if (item.kind === 'stage-questions' || item.kind === 'flow-waiting') return { kind: 'session', sessionKey: item.sessionKey }
       return item.url === null ? null : { kind: 'url', url: item.url }
     case 'answer':
       return { kind: 'expand' }

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { IMAGE_MEDIA_TYPES, MAX_ATTACHMENT_NAME_LENGTH, MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_PDF_BYTES, MAX_TEXT_BYTES, MAX_TOTAL_BYTES } from '@/utils/hosting/attachments'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
-import { SESSION_TITLE_MAX } from '@/types/hosting'
+import { SESSION_TITLE_MAX } from '@/types/session-results'
 import { sessionKey } from '@/main/app/schemas'
 
 export const MAX_INVOKE_ARGS_CHARS = 8_000

@@ -267,6 +267,8 @@ export type NeedsYouItem =
   | (NeedsYouItemBase & { readonly kind: 'stage-question'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly questions: readonly AskQuestion[] })
   | (NeedsYouItemBase & { readonly kind: 'stage-approval'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly agent: StageAgent; readonly toolName: string; readonly path: string })
   | (NeedsYouItemBase & { readonly kind: 'stage-questions'; readonly sessionKey: SessionKey; readonly text: string | null })
+  /** `question` is the first question's text, `null` for a plan approval. */
+  | (NeedsYouItemBase & { readonly kind: 'flow-waiting'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly flowLabel: string; readonly question: string | null })
   /** `live` is true while the denial's own session is still open and idle after it; otherwise the session has ended and Allow applies to future runs. */
   | (NeedsYouItemBase & { readonly kind: 'stage-denial'; readonly denial: StageDenial; readonly live: boolean })
   | (NeedsYouItemBase & { readonly kind: 'stage-interrupted'; readonly interrupted: InterruptedStage })
@@ -287,7 +289,7 @@ export const PHASE_KEYS = ['plan', 'implement', 'review', 'revision', 'merge'] a
 export type PhaseKey = (typeof PHASE_KEYS)[number]
 
 /** The colour family a stage row or phase segment paints with. */
-export type Palette = 'plan' | 'implement' | 'review' | 'revise' | 'refresh' | 'needs-you' | 'done'
+export type Palette = 'plan' | 'implement' | 'review' | 'revise' | 'refresh' | 'needs-you' | 'done' | 'flow'
 
 export type PhaseSegmentState = 'finished' | 'current-working' | 'current-attention' | 'complete' | 'pending'
 

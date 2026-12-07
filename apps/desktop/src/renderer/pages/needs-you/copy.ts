@@ -213,6 +213,8 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
       return `${agentStageName(item.agent)} ${label} wants to edit ${item.path}`
     case 'stage-questions':
       return `${label} has questions for you — open its session to answer`
+    case 'flow-waiting':
+      return item.question === null ? `${item.flowLabel} has a plan for you to approve` : `${item.flowLabel} is asking: ${item.question}`
     case 'stage-denial':
       return `${agentStageName(item.denial.agent)} ${label} was denied ${item.denial.rule}`
     case 'stage-interrupted':
