@@ -20,7 +20,8 @@ import type {
 } from '@/types/hosting'
 import type { RepoId } from '@/utils/repos'
 import type { SessionWorkspace } from '@/types/workspace'
-import type { SessionResult, StageTag } from '@/types/stage-session'
+import type { RecordedHandback, SessionResult, StageTag } from '@/types/stage-session'
+import type { RecordHandback } from '@/main/sessions/hosting/handback-tools'
 import { createHostedInput } from '@/main/sessions/hosting/input'
 import { buildSessionOptions } from '@/main/sessions/hosting/options'
 import { classifyEnd } from '@/main/sessions/hosting/classify'
@@ -77,7 +78,7 @@ interface CreateHostedHandleParams {
   /** Read before spawn and kept frozen on the handle for its whole life. */
   readonly history: SessionHistory
   /** Non-null only for a stage session: carried on the snapshot, drives `buildSessionOptions`'s stage branch, and builds the `stagePolicy` the permission broker consults first. */
-  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly mcpServer: McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
+  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly runId: string; readonly portServer: (record: RecordHandback) => McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
 }
 
 function resumeTargetFor(mode: SessionStartMode): string | null {
@@ -116,13 +117,23 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     onPlanApproved: (mode) => controls.adoptApprovedMode(mode),
     ...(params.stage !== null ? { policy: stagePolicy({ cwd: params.cwd, sessionRequiredPaths: params.stage.sessionRequiredPaths, editAllow: params.stage.editAllow, pathOps }), onDeny: params.stage.onDeny } : {}),
   })
+  // Cleared when a new user turn enters the SDK input, so a block recorded last turn never classifies the next one.
+  let recordedHandback: RecordedHandback | null = null
+  const stageRunId = params.stage?.runId
+  const portServer =
+    params.stage === null || stageRunId === undefined
+      ? null
+      : params.stage.portServer((record) => {
+          recordedHandback = { ...record, runId: stageRunId, at: params.now() }
+          emitStatus()
+        })
   const options = buildSessionOptions({
     mode: params.mode,
     cwd: params.cwd,
     executablePath: params.executablePath,
     canUseTool: broker.canUseTool,
     defaults: params.defaults,
-    stage: params.stage,
+    stage: params.stage === null || portServer === null ? null : { ...params.stage, portServer },
     env: params.env,
   })
   const startedAt = new Date(params.now()).toISOString()
@@ -175,6 +186,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       backgroundTasks: tasks.current(),
       stage: params.stage?.tag ?? null,
       lastResult,
+      recordedHandback,
       operatorJoinedAt,
       queuedSends: sendQueue.current(),
     }
@@ -305,6 +317,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
    *  `invoke()` passes the composed `/name args` text and no attachment. */
   function doSend(content: string | ContentBlock[], titleText: string, firstAttachmentName: string | null): string {
     if (title === null) title = promptTitle(titleText, firstAttachmentName)
+    recordedHandback = null
     const { uuid } = input.push(content)
     emitEntries(projector.recordSend(uuid, content, new Date(params.now()).toISOString()))
     // Streaming input mode accepts a send immediately; the CLI never echoes it back without --replay-user-messages.

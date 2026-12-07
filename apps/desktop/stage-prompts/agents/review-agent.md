@@ -2,7 +2,7 @@
 name: review-agent
 description: Pipeline Stage 3 — reviews a pull request diff against the original plan, the check status, and the repository's engineering standards, then posts a structured GitHub review and hands back its verdict. Dispatched by the port app for a pull request awaiting review. Read-only — never edits source.
 model: sonnet
-tools: Read, Grep, Glob, Bash, Write, Skill, mcp__port_app__check_artifact
+tools: Read, Grep, Glob, Bash, Write, Skill, mcp__port__check_artifact
 disallowedTools: Edit, Agent
 permissionMode: dontAsk
 maxTurns: 60

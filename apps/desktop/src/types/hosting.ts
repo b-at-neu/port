@@ -8,7 +8,7 @@ import type { NotificationPrefs } from '@/types/settings'
 import type { EntryPatch, TranscriptEntry } from '@/utils/sessions/transcript'
 import type { SessionWorkspace } from '@/types/workspace'
 import type { PendingInteraction, SessionControls, SessionModels } from '@/utils/hosting/controls'
-import type { SessionResult, StageTag } from '@/types/stage-session'
+import type { RecordedHandback, SessionResult, StageTag } from '@/types/stage-session'
 import type { SessionUsage } from '@/utils/hosting/usage'
 import type { StageAgentLaunch } from '@/types/stage'
 import type { HandleQueue, QueuedSend, StoreQueue } from '@/types/send-queue'
@@ -80,6 +80,8 @@ export interface HostedSessionSnapshot {
   readonly stage: StageTag | null
   /** A structural read of this session's newest `result` message — `null` until one arrives. */
   readonly lastResult: SessionResult | null
+  /** The hand-back the agent recorded through its `port` tools this turn — `null` for an operator session and until one is recorded. */
+  readonly recordedHandback: RecordedHandback | null
   /** Stamped once, on the first `session:send` with `source: 'operator'` into a stage session — `null` for every operator session and for a stage session no operator has typed into. */
   readonly operatorJoinedAt: string | null
   /** Messages sent mid-turn that port is holding, oldest first — empty when idle and cleared on end. */
@@ -492,5 +494,5 @@ export interface StartSessionParams {
   /** The restore path's own resolved title, or a stage launch's ticket title — omitted for every other start path. */
   readonly initialTitle?: string | null
   /** Non-null only for a stage launch — passed straight through to the handle; `main/dispatch/stage/` is the only caller that sets it. `onDeny` fires once per denied tool call, never for a protected-path or interaction `ask`. */
-  readonly stage?: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly artifactsScript: string; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
+  readonly stage?: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly artifactsScript: string; readonly runId: string; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
 }

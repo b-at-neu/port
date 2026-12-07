@@ -1,5 +1,6 @@
 // Every state write a stage session needs — claim, rollback, hand-back, next turn — as one typed ticket event through `writeEvent` and nowhere else.
-import { accepts, actionOf, handbackRefusal, pullRequestNumberOf, ticketEventOf } from '@/main/pipeline/transitions'
+import { accepts, actionOf, handbackRefusal, ticketEventOf } from '@/main/pipeline/transitions'
+import { pullRequestNumberOf } from '@/utils/stage/handback-tokens'
 import type { ReadyEntry } from '@/types/actions'
 import type { ResolvedItem } from '@/types/github'
 import { modeOfStage } from '@/types/stage-labels'

@@ -1,10 +1,10 @@
-// The one in-process MCP tool every stage session gets: it runs the app's bundled artifacts.mjs, so a stage never needs a repository-allowlisted Bash call to validate an artifact.
+// The in-process `check_artifact` tool every stage session gets: it runs the app's bundled artifacts.mjs, so a stage never needs a repository-allowlisted Bash call to validate an artifact.
 import { z } from 'zod'
-import type { McpSdkServerConfigWithInstance, SdkModule } from '@/main/platform/sdk'
+import type { SdkModule } from '@/main/platform/sdk'
 import type { CommandResult, CommandRunner, PathOps } from '@/types/platform'
 
-export const STAGE_MCP_SERVER = 'port_app'
-export const CHECK_ARTIFACT_TOOL = 'mcp__port_app__check_artifact'
+export const STAGE_MCP_SERVER = 'port'
+export const CHECK_ARTIFACT_TOOL = 'mcp__port__check_artifact'
 
 const RUN_TIMEOUT_MS = 120_000
 
@@ -87,15 +87,13 @@ export function artifactTool(params: ArtifactToolParams): (input: ArtifactInput)
   }
 }
 
-export function createArtifactServer(sdk: Pick<SdkModule, 'createSdkMcpServer' | 'tool'>, params: ArtifactToolParams): McpSdkServerConfigWithInstance {
+export function artifactToolDefinition(sdk: Pick<SdkModule, 'tool'>, params: ArtifactToolParams) {
   const handler = artifactTool(params)
-  const tools = [
-    sdk.tool(
-      'check_artifact',
-      'Validates a stage artifact with the app\'s artifacts.mjs. kind is commit (a commit message file), pr-body (a pull request body file), review (a review body file, with cycle), rebase-required, or screenshots (publishes the screenshots JSON, needs issue and out). An error result carries the script\'s own FAIL and expected lines.',
-      artifactShape,
-      async (args) => handler(args),
-    ),
-  ]
-  return sdk.createSdkMcpServer({ name: STAGE_MCP_SERVER, tools })
+  return sdk.tool(
+    'check_artifact',
+    'Validates a stage artifact with the app\'s artifacts.mjs. kind is commit (a commit message file), pr-body (a pull request body file), review (a review body file, with cycle), rebase-required, or screenshots (publishes the screenshots JSON, needs issue and out). An error result carries the script\'s own FAIL and expected lines.',
+    artifactShape,
+    async (args) => handler(args),
+    { alwaysLoad: true },
+  )
 }
