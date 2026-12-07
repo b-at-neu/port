@@ -40,7 +40,7 @@ function cannedEntries(now: Date, attention: boolean): readonly AuditEntry[] {
       action: 'worktree-reclaim',
       issue: null,
       force: null,
-      call: ['node', 'plugins/port/bin/worktrees.mjs', 'reclaim'],
+      call: ['node', 'plugins/port/tools/worktrees.mjs', 'reclaim'],
       removed: attention ? ['impl-30'] : ['impl-30', 'impl-33'],
       failed: attention ? ['impl-33'] : [],
       result: attention ? 'partial' : 'applied',

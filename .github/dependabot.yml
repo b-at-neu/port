@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Only the pinned Claude Code CLI that CI validates the plugin with. Other
+  # dependencies are bumped by hand.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: '@anthropic-ai/claude-code'
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: '#0'

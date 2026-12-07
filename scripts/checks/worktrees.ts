@@ -4,12 +4,12 @@ import { pathToFileURL } from 'node:url';
 import { root, readJson } from '#lib/files.ts';
 import type { Reporter } from '#lib/report.ts';
 
-// The four worktree-reclamation blocks, named to mirror scripts/checks/artifacts.ts, which pins bin/artifacts.mjs the same way this pins bin/worktrees.mjs.
+// The four worktree-reclamation blocks, named to mirror scripts/checks/artifacts.ts, which pins tools/artifacts.mjs the same way this pins tools/worktrees.mjs.
 export default async function ({ expect, fail, ok }: Reporter) {
   // --- Worktree reclamation template reaches outside its contract: never shell out via a
   // POSIX-only binary name or a shell string. Self-containment is layout.ts's job; this keeps only contract-specific assertions. ---
   {
-    const rel = 'plugins/port/bin/worktrees.mjs';
+    const rel = 'plugins/port/tools/worktrees.mjs';
     const text = readFileSync(join(root, rel), 'utf8');
 
     expect(!/\bexecSync\b/.test(text), 'worktrees-template', `${rel} uses execSync — every child process must use spawnSync with an explicit argv array`);
@@ -27,7 +27,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // --- Worktree reclamation classifier: unit-tests the pure functions in isolation from every git/gh call. ---
   {
     const { parsePorcelain, correlate, classifyCandidate } =
-      await import(pathToFileURL(join(root, 'plugins/port/bin/worktrees.mjs')).href);
+      await import(pathToFileURL(join(root, 'plugins/port/tools/worktrees.mjs')).href);
 
     // parsePorcelain: main worktree first, a linked one, a locked one with a
     // reason, and a detached one.

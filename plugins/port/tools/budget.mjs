@@ -119,7 +119,7 @@ export function unavailableAliases(errors) {
   return new Set(paths.filter((seg) => typeof seg === 'string'));
 }
 
-/** The same `Closes #N` grammar `bin/artifacts.mjs`'s `checkPrBody` validates. */
+/** The same `Closes #N` grammar `tools/artifacts.mjs`'s `checkPrBody` validates. */
 export function issueFromPrBody(body) {
   const m = /^Closes #(\d+)$/.exec((body ?? '').split('\n')[0]?.trim() ?? '');
   return m ? Number(m[1]) : null;

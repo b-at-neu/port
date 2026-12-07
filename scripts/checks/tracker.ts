@@ -9,7 +9,7 @@ type Run = (bin: string, args: string[]) => { status: number | null; stdout: str
 
 // The vendor-neutral tracker CLI and the /port:scope skill that calls it.
 export default async function ({ expect }: Reporter) {
-  const cliRel = 'plugins/port/bin/tracker.mjs';
+  const cliRel = 'plugins/port/tools/tracker.mjs';
   const cliText = readFileSync(join(root, cliRel), 'utf8');
 
   expect(!/\bexecSync\b/.test(cliText), 'tracker-template', `${cliRel} uses execSync — every child process must use spawnSync with an explicit argv array`);
@@ -175,7 +175,7 @@ export default async function ({ expect }: Reporter) {
   expect(!scopeFront.includes('Bash(gh'), 'tracker-skill', "skills/scope/SKILL.md's frontmatter must not grant Bash(gh …)");
   expect(scopeText.includes('commands.tracker'), 'tracker-skill', 'skills/scope/SKILL.md must name commands.tracker');
   const initText = readFileSync(join(root, 'plugins/port/skills/init/SKILL.md'), 'utf8');
-  expect(initText.includes('bin/tracker.mjs') && initText.includes('Bash(node scripts/port-tracker.mjs *)'), 'tracker-install', 'skills/init/SKILL.md must install bin/tracker.mjs and add Bash(node scripts/port-tracker.mjs *)');
+  expect(initText.includes('tools/tracker.mjs') && initText.includes('Bash(node scripts/port-tracker.mjs *)'), 'tracker-install', 'skills/init/SKILL.md must install tools/tracker.mjs and add Bash(node scripts/port-tracker.mjs *)');
 
   // --- Schema and template ---
   const schema = readJson('schema/port.config.schema.json');

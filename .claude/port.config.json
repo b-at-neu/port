@@ -9,11 +9,11 @@
   "commands": {
     "bootstrap": ["pnpm install"],
     "checks": [{ "run": "node scripts/checks.ts", "fix": null }],
-    "artifacts": "node plugins/port/bin/artifacts.mjs",
+    "artifacts": "node plugins/port/tools/artifacts.mjs",
     "screenshots": { "run": "pnpm screenshots", "dir": "apps/desktop/out/screenshots" },
-    "worktrees": "node plugins/port/bin/worktrees.mjs",
-    "budget": "node plugins/port/bin/budget.mjs",
-    "tracker": "node plugins/port/bin/tracker.mjs",
+    "worktrees": "node plugins/port/tools/worktrees.mjs",
+    "budget": "node plugins/port/tools/budget.mjs",
+    "tracker": "node plugins/port/tools/tracker.mjs",
     "tick": "node scripts/port-tick.ts"
   },
   "docs": {
@@ -55,10 +55,10 @@
   "extraAllow": [
     "Bash(node scripts/checks.ts)",
     "Bash(node scripts/checks.ts *)",
-    "Bash(node plugins/port/bin/artifacts.mjs *)",
-    "Bash(node plugins/port/bin/worktrees.mjs *)",
-    "Bash(node plugins/port/bin/budget.mjs *)",
-    "Bash(node plugins/port/bin/tracker.mjs *)",
+    "Bash(node plugins/port/tools/artifacts.mjs *)",
+    "Bash(node plugins/port/tools/worktrees.mjs *)",
+    "Bash(node plugins/port/tools/budget.mjs *)",
+    "Bash(node plugins/port/tools/tracker.mjs *)",
     "Bash(node scripts/port-tick.ts *)",
     "Bash(pnpm screenshots)",
     "Bash(node scripts/dev-window.ts)",

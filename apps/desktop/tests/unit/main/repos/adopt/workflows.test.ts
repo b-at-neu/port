@@ -56,12 +56,12 @@ describe('buildArtifactsWorkflow', () => {
   const build = (appVersion: string, existing: string | null = null) => buildArtifactsWorkflow({ existing, vocabulary, releaseRepo: 'b-at-neu/port', appVersion })
 
   it('pins a release tag', () => {
-    expect(content(build('1.6.4'))).toContain('https://raw.githubusercontent.com/b-at-neu/port/v1.6.4/plugins/port/bin/artifacts.mjs')
+    expect(content(build('1.6.4'))).toContain('https://raw.githubusercontent.com/b-at-neu/port/v1.6.4/plugins/port/tools/artifacts.mjs')
     expect(build('1.6.4')).toMatchObject({ summary: "Add the artifacts workflow, running port `v1.6.4`'s checker in CI" })
   })
 
   it('pins main for a build that is not a release', () => {
-    expect(content(build('1.6.4-dev'))).toContain('/b-at-neu/port/main/plugins/port/bin/artifacts.mjs')
+    expect(content(build('1.6.4-dev'))).toContain('/b-at-neu/port/main/plugins/port/tools/artifacts.mjs')
     expect(build('1.6.4-dev')).toMatchObject({ summary: "Add the artifacts workflow, running port `main`'s checker in CI (this build isn't a release)" })
   })
 

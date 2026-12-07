@@ -6,7 +6,7 @@ import type { Reporter } from '#lib/report.ts';
 import { message } from '#lib/errors.ts';
 
 // One-contract-per-directory rail for the three-way split under plugins/port/: templates/
-// keeps only fill-in templates, bin/ only self-contained executables, data/ only canonical JSON.
+// keeps only fill-in templates, tools/ only self-contained executables, data/ only canonical JSON.
 export default async function ({ expect, fail, note, ok }: Reporter) {
   // --- templates/ holds only fill-in templates, both directions — a manifest forces a
   // decision about a new file's role instead of silently accepting it. ---
@@ -24,30 +24,30 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     ]);
     const actual = new Set(readdirSync(join(root, dir)).filter((f) => statSync(join(root, dir, f)).isFile()));
     for (const f of actual) {
-      expect(expected.has(f), 'layout-templates', `${dir}/${f} is not in this check's fill-in-template manifest — move it to plugins/port/bin/ (an executable) or plugins/port/data/ (canonical data), or extend the manifest if it genuinely is a fill-in template`);
+      expect(expected.has(f), 'layout-templates', `${dir}/${f} is not in this check's fill-in-template manifest — move it to plugins/port/tools/ (an executable) or plugins/port/data/ (canonical data), or extend the manifest if it genuinely is a fill-in template`);
     }
     for (const f of expected) {
       expect(actual.has(f), 'layout-templates', `${dir}/${f} is in this check's manifest but does not exist on disk`);
     }
   }
 
-  // --- bin/ holds only self-contained .mjs — an adopting repository copies each alone, so
+  // --- tools/ holds only self-contained .mjs — an adopting repository copies each alone, so
   // none may carry a relative import, enforced directory-wide. ---
   {
-    const dir = 'plugins/port/bin';
+    const dir = 'plugins/port/tools';
     for (const f of readdirSync(join(root, dir))) {
       const abs = join(root, dir, f);
       if (!statSync(abs).isFile()) {
-        fail('layout-bin', `${dir}/${f} is not a file — bin/ holds only self-contained executables`);
+        fail('layout-tools', `${dir}/${f} is not a file — tools/ holds only self-contained executables`);
         continue;
       }
       if (!f.endsWith('.mjs')) {
-        fail('layout-bin', `${dir}/${f} is not a .mjs file — bin/ holds only self-contained executables`);
+        fail('layout-tools', `${dir}/${f} is not a .mjs file — tools/ holds only self-contained executables`);
         continue;
       }
       const text = readFileSync(abs, 'utf8');
       const relativeImport = /\bfrom\s+['"]\.\.?\//.exec(text);
-      expect(!relativeImport, 'layout-bin', () => `${dir}/${f} has a relative import (${JSON.stringify(relativeImport![0])}) — every file an adopter copies alone must be self-contained`);
+      expect(!relativeImport, 'layout-tools', () => `${dir}/${f} has a relative import (${JSON.stringify(relativeImport![0])}) — every file an adopter copies alone must be self-contained`);
     }
   }
 
@@ -82,7 +82,7 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
         scanned++;
         for (const b of banned) {
           if (text.includes(b)) {
-            fail('layout-stale-path', `${relOf(abs)}: still names '${b}', which moved to plugins/port/bin/ or plugins/port/data/ (#171)`);
+            fail('layout-stale-path', `${relOf(abs)}: still names '${b}', which moved to plugins/port/tools/ or plugins/port/data/ (#171)`);
           }
         }
       }

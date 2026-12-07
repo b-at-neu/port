@@ -107,15 +107,19 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'pnpm'
+      # The CLI version is pinned in the root package.json so Dependabot
+      # bumps it by PR; the validator's rules change between releases.
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+        run: pnpm install --frozen-lockfile --filter port-workspace
       - name: Validate plugin
-        run: claude plugin validate ./plugins/port --strict
+        run: pnpm exec claude plugin validate ./plugins/port --strict
       - name: Validate dev marketplace
-        run: claude plugin validate ./plugins --strict
+        run: pnpm exec claude plugin validate ./plugins --strict
 
   # apps/desktop's typecheck/lint/test/build. Deliberately CI-only and out of
   # commands.checks — see CONTRIBUTING.md → "Working on the desktop app".

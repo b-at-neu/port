@@ -6,7 +6,7 @@ import type { Reporter } from '#lib/report.ts';
 
 // Per-ticket dispatch cost accounting.
 export default async function ({ expect, fail, ok }: Reporter) {
-  const templateRel = 'plugins/port/bin/budget.mjs';
+  const templateRel = 'plugins/port/tools/budget.mjs';
   const templatePath = join(root, templateRel);
   const templateText = readFileSync(templatePath, 'utf8');
 

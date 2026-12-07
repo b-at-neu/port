@@ -9,7 +9,7 @@ import type { Reporter } from '#lib/report.ts';
 // Checks cross-platform worktree removal: longpaths handling, an fs.rmSync fallback for a
 // half-succeeded git worktree remove, an orphan scan, and a cross-platform purge mode.
 export default async function ({ expect, fail, note, ok }: Reporter) {
-  const scriptPath = join(root, 'plugins/port/bin/worktrees.mjs');
+  const scriptPath = join(root, 'plugins/port/tools/worktrees.mjs');
   const { fallbackDecision, classifyRemovalFailure, orphanVerdict, longPathAdvisory, pathKey, stripExtendedPrefix, removeWorktree } =
     await import(pathToFileURL(scriptPath).href);
 

@@ -11,7 +11,7 @@ describe('bundled adoption copies', () => {
   it.each([
     ['permissions.base.json', JSON.stringify(permissionsBase), JSON.stringify(JSON.parse(read('plugins/port/templates/permissions.base.json')))],
     ['approval-check.yml', approvalCheck, read('plugins/port/templates/approval-check.yml')],
-    ['tracker.mjs', trackerScript, read('plugins/port/bin/tracker.mjs')],
+    ['tracker.mjs', trackerScript, read('plugins/port/tools/tracker.mjs')],
   ])('%s equals its plugin source', (_name, bundled, source) => {
     expect(bundled).toBe(source)
   })

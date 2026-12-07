@@ -48,18 +48,18 @@ To add a flow:
 
 The output formats live in `FORMATS.md` prose and, until now, were asserted nowhere. The one that matters most is the review heading — the cockpit **counts** occurrences of the literal `## Code Review` to derive the cycle number, so renaming it silently breaks the cycle cap and the escalating bar, with no error anywhere. That is why the literal prefix is asserted separately from the rest of the heading.
 
-`plugins/port/bin/artifacts.mjs` is the one executable statement of these patterns. Two modes read from the exact same constants, so there is nothing to keep in sync between them:
+`plugins/port/tools/artifacts.mjs` is the one executable statement of these patterns. Two modes read from the exact same constants, so there is nothing to keep in sync between them:
 
 ```bash
-node plugins/port/bin/artifacts.mjs check commit .temp/commit-msg.txt --issue 149      # one artifact file, offline
-node plugins/port/bin/artifacts.mjs check pr-body .temp/pr-149.md --issue 149
-node plugins/port/bin/artifacts.mjs check review .temp/review-65.json --cycle 1
-node plugins/port/bin/artifacts.mjs check withdrawn .temp/withdrawn-196.md
-node plugins/port/bin/artifacts.mjs check rebase-required .temp/rebase-required-196.md
+node plugins/port/tools/artifacts.mjs check commit .temp/commit-msg.txt --issue 149      # one artifact file, offline
+node plugins/port/tools/artifacts.mjs check pr-body .temp/pr-149.md --issue 149
+node plugins/port/tools/artifacts.mjs check review .temp/review-65.json --cycle 1
+node plugins/port/tools/artifacts.mjs check withdrawn .temp/withdrawn-196.md
+node plugins/port/tools/artifacts.mjs check rebase-required .temp/rebase-required-196.md
 
-node plugins/port/bin/artifacts.mjs audit 65      # audit named pull requests
-node plugins/port/bin/artifacts.mjs audit         # the 5 most recent, plus the parked sweep
-node plugins/port/bin/artifacts.mjs audit --limit 10
+node plugins/port/tools/artifacts.mjs audit 65      # audit named pull requests
+node plugins/port/tools/artifacts.mjs audit         # the 5 most recent, plus the parked sweep
+node plugins/port/tools/artifacts.mjs audit --limit 10
 ```
 
 **`check <kind> <file>` is the earlier net, not a second layer.** It is what `commands.artifacts` points the three stage agents at: each validates the file it just wrote — a commit message, a pull request body, a review payload — before producing it, so a malformed one fails in the worktree seconds after it is written instead of after `<labels.approved>`. It is offline: no `gh`, no network, no config read, and it works in any worktree, including one with no `.claude/port.config.json`. A repository with no Node leaves `commands.artifacts` null and gets no production-time validation at all — `audit` below is then the only net.
