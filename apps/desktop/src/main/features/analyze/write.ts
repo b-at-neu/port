@@ -8,7 +8,7 @@ import { pathOps } from '@/main/platform/paths'
 import { CONFIG_PATH } from '@/main/repos/config/paths'
 import type { DocKind, ProposedDocument } from '@/types/analyze'
 import type { AnalyzeAuditEntry } from '@/types/writes'
-import { docTargets, stripTiers } from '@/utils/analyze/documents'
+import { docTargets, isSafeDocPath, stripTiers } from '@/utils/analyze/documents'
 import { commitMessage, prBody, prTitle, withDocs } from '@/utils/analyze/pr'
 
 export type AnalyzeWriteContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths'>
@@ -37,6 +37,7 @@ export async function writeDocuments(ctx: AnalyzeWriteContext, run: FlowRun, inp
   if (new Set(kinds).size !== kinds.length) return 'Each document kind may appear once.'
   for (const document of input.documents) {
     if (document.path !== targets[document.kind]) return `Path ${document.path} isn't an analyze document target.`
+    if (!isSafeDocPath(document.path)) return `${document.path} isn't a safe document path.`
   }
 
   const documents = input.documents.map((document) => ({ ...document, content: stripTiers(document.content) }))
@@ -62,14 +63,14 @@ export async function writeDocuments(ctx: AnalyzeWriteContext, run: FlowRun, inp
   const files = [...changedDocs.map((document) => ({ path: document.path, content: document.content })), ...(patched.text !== configText ? [{ path: CONFIG_PATH, content: patched.text }] : [])]
   if (changedDocs.length === 0 && files.length === 0) return 'No changes from the current documents; nothing written and no PR opened.'
 
+  if (base.openPr !== null) return `PR #${String(base.openPr.number)} is already open for this run: ${base.openPr.url}`
+
   for (const file of files) {
     const target = pathOps.join(cwd, file.path)
     const dir = await ctx.fs.ensureDir(pathOps.dirname(target))
     const written = dir.ok ? await ctx.fs.writeText(target, file.content) : dir
     if (!written.ok) return `Couldn't write ${file.path}: ${written.message}`
   }
-
-  if (base.openPr !== null) return `PR #${String(base.openPr.number)} is already open for this run: ${base.openPr.url}`
 
   const rerun = changedDocs.every((document) => base.texts[document.path] !== null && base.texts[document.path] !== undefined)
   const changedKinds: DocKind[] = changedDocs.length > 0 ? changedDocs.map((document) => document.kind) : kinds
