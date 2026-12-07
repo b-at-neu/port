@@ -5,7 +5,7 @@ import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { openSession } from '@/renderer/app/navigation'
 import { QuestionCard } from '@/renderer/session/question-card'
 import { QUESTION_SKIPPED_MESSAGE } from '@/renderer/session/copy'
-import { CLEANUP_FAILED_HELP, ENDED_DENIAL_LINE, LAUNCH_FAILED_HELP, LAUNCH_FAILED_NO_DETAIL, OPEN_SESSION_LABEL, PROTECTED_PATH_HELP, SHARED_FILES_LABEL, usageLimitEntryLine } from '@/renderer/pages/needs-you/copy'
+import { CLEANUP_FAILED_HELP, LAUNCH_FAILED_HELP, LAUNCH_FAILED_NO_DETAIL, OPEN_SESSION_LABEL, PROTECTED_PATH_HELP, SHARED_FILES_LABEL, usageLimitEntryLine } from '@/renderer/pages/needs-you/copy'
 import type { NeedsYouItem } from '@/types/board'
 
 function StageQuestionCard({ item }: { readonly item: Extract<NeedsYouItem, { readonly kind: 'stage-question' }> }) {
@@ -59,16 +59,6 @@ export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
     return (
       <div className="border-t border-border px-4 py-2">
         <StageQuestionCard item={item} />
-      </div>
-    )
-  }
-  if (item.kind === 'stage-denial') {
-    return (
-      <div className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
-        <p className="font-mono">
-          {item.denial.toolName}: {item.denial.inputSummary}
-        </p>
-        {item.live ? null : <p>{ENDED_DENIAL_LINE}</p>}
       </div>
     )
   }

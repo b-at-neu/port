@@ -4,7 +4,7 @@ import type { NeedsYouItem } from '@/types/board'
 import type { SessionKey } from '@/types/hosting'
 import type { ActionInput } from '@/types/ipc'
 import type { HeldForceDispatchResult } from '@/types/dispatch'
-import type { InterruptedStage, StageAllowResult, StageDenial, StageRestartResult, StageResumeResult } from '@/types/stage'
+import type { InterruptedStage, StageRestartResult, StageResumeResult } from '@/types/stage'
 import type { ActionToast } from '@/types/toast'
 import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
 import type { openDecision } from '@/renderer/actions/decision/controller'
@@ -12,8 +12,6 @@ import { DECISION_BUTTON_LABELS, actionResultCopy, moveResultOf } from '@/render
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import {
   ACTION_LABELS,
-  ALLOW_DISMISSED_TOAST,
-  ALLOW_UNKNOWN_DENIAL,
   APPROVAL_GONE_TOAST,
   DECISION_REFUSAL_COPY,
   NOT_RUNNING_REPO_REASON,
@@ -23,11 +21,6 @@ import {
   REVISE_CYCLE_CAP_REASON,
   RESTART_CONFIRM_LABEL,
   UNREADABLE_STATE_REASON,
-  allowAlreadyAllowedTitle,
-  allowAlreadyProposedTitle,
-  allowFailedTitle,
-  allowInvalidTitle,
-  allowProposedTitle,
   approvedEditToast,
   deniedEditToast,
   forceDispatchedTitle,
@@ -55,7 +48,7 @@ import {
   refreshedToast,
 } from '@/renderer/pages/needs-you/copy'
 
-type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'approve' | 'allow' | 'resume' | 'resume-all' | 'force' | 'copy-path'
+type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'approve' | 'resume' | 'resume-all' | 'force' | 'copy-path'
 
 export interface NeedsYouAction {
   readonly label: string
@@ -142,8 +135,6 @@ export function actionFor(item: NeedsYouItem, now: Date = new Date()): NeedsYouA
       return { label: OPEN_SESSION_LABEL, kind: 'open', disabledReason: null }
     case 'stage-approval':
       return { label: ACTION_LABELS.approve, kind: 'approve', disabledReason: null, secondaryLabel: ACTION_LABELS.deny }
-    case 'stage-denial':
-      return { label: ACTION_LABELS.allow, kind: 'allow', disabledReason: null }
     case 'stage-interrupted':
       return interruptedAction(item)
     case 'usage-limit':
@@ -163,7 +154,6 @@ export type NeedsYouIntent =
   | { readonly kind: 'review-plan'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
   | { readonly kind: 'decision'; readonly request: DecisionRequest }
   | { readonly kind: 'expand' }
-  | { readonly kind: 'allow'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly denial: StageDenial }
   | { readonly kind: 'approve'; readonly decision: 'allow-once' | 'deny'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly path: string }
   | { readonly kind: 'resume'; readonly id: string; readonly number: number }
   | { readonly kind: 'resume-all'; readonly entries: readonly InterruptedStage[] }
@@ -213,8 +203,6 @@ export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIn
       return item.url === null ? null : { kind: 'url', url: item.url }
     case 'answer':
       return { kind: 'expand' }
-    case 'allow':
-      return item.kind === 'stage-denial' && item.repoId !== null ? { kind: 'allow', repoId: item.repoId, denial: item.denial } : null
     case 'approve':
       return item.kind === 'stage-approval' ? { kind: 'approve', decision: 'allow-once', sessionKey: item.sessionKey, permissionId: item.permissionId, path: item.path } : null
     case 'resume':
@@ -257,7 +245,6 @@ export function hasDetail(item: NeedsYouItem): boolean {
       return item.held.reason === 'contended' && item.held.contention !== null
     case 'usage-limit':
     case 'stage-question':
-    case 'stage-denial':
     case 'stage-approval':
     case 'dispatch-failed':
       return true
@@ -297,10 +284,6 @@ export function refreshedToastOf(count: number): ActionToast {
   return toast('success', refreshedToast(count))
 }
 
-export function dismissedDenialToast(): ActionToast {
-  return toast('success', ALLOW_DISMISSED_TOAST)
-}
-
 export function restartToastOf(number: number | null, result: StageRestartResult): ActionToast {
   switch (result.kind) {
     case 'ok':
@@ -324,24 +307,6 @@ export function forceDispatchToastOf(number: number, result: HeldForceDispatchRe
       return toast('info', notHeldTitle(number))
     case 'not-owned':
       return toast('error', notOwnedTitle(number))
-  }
-}
-
-export function allowToastOf(rule: string, result: StageAllowResult, openUrl: (url: string) => void): ActionToast {
-  const openPr = (url: string) => ({ label: ACTION_LABELS.openPr, onClick: () => openUrl(url) })
-  switch (result.kind) {
-    case 'proposed':
-      return toast('success', allowProposedTitle(result.number, rule), openPr(result.url))
-    case 'already-proposed':
-      return toast('info', allowAlreadyProposedTitle(result.number, rule), openPr(result.url))
-    case 'already-allowed':
-      return toast('info', allowAlreadyAllowedTitle(rule, result.integration))
-    case 'invalid-rule':
-      return toast('error', allowInvalidTitle(rule, result.reason))
-    case 'failed':
-      return toast('error', allowFailedTitle(result.step, result.message))
-    case 'unknown-denial':
-      return toast('info', ALLOW_UNKNOWN_DENIAL)
   }
 }
 

@@ -82,14 +82,13 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     chain = chain.then(fn, fn)
   }
 
-  /** A denial can only fire once the session exists, and lands on its run. */
-  function denialRecorder(params: { readonly repoId: RepoId; readonly runId: string; readonly agent: StageAgent; readonly number: number }) {
+  /** Counts a policy-denied call in the denial ledger. */
+  function denialRecorder(params: { readonly repoId: RepoId; readonly agent: StageAgent; readonly number: number }) {
     return (toolName: string, input: Readonly<Record<string, unknown>>): void => {
-      const { repoId, runId, agent, number } = params
+      const { repoId, agent, number } = params
       const inputSummary = inputSummaryOf(input)
       const rule = proposedRule(toolName, input)
       const at = ctx.clock.now().toISOString()
-      void runs.denied(repoId, runId, { id: globalThis.crypto.randomUUID(), toolName, inputSummary, rule, at })
       void ctx.stores.denialLedger.record(repoId, { rule, at, toolName, inputSummary, agent, number })
     }
   }
@@ -122,7 +121,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         runId: entry.id,
         model: entry.model,
         sessionRequiredPaths: root.sessionRequiredPaths,
-        onDeny: denialRecorder({ repoId: entry.repoId, runId: entry.id, agent: entry.agent, number: entry.number }),
+        onDeny: denialRecorder({ repoId: entry.repoId, agent: entry.agent, number: entry.number }),
       },
     })
     if (!startResult.ok) {
@@ -184,7 +183,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     }
 
     const runId = globalThis.crypto.randomUUID()
-    const onDeny = denialRecorder({ repoId: request.entry.id, runId, agent: request.agent, number: request.number })
+    const onDeny = denialRecorder({ repoId: request.entry.id, agent: request.agent, number: request.number })
 
     const startResult = await ctx.live.hostedStore.start({
       repoId: request.entry.id,
@@ -237,7 +236,6 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       failure: null,
       interruption: null,
       networkRetries: 0,
-      denials: [],
     }
     await runs.start(request.entry.id, run)
     return { ok: true, sessionKey }

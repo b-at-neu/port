@@ -70,8 +70,6 @@ export type InterruptedReason = (typeof INTERRUPTED_REASONS)[number]
 
 export const STAGE_AGENTS = ['plan', 'impl', 'review', 'revise'] as const
 
-export const denialSchema = z.object({ id: z.string().min(1), toolName: z.string(), inputSummary: z.string(), rule: z.string(), at: timestamp })
-
 export const runSchema = z.object({
   id: z.string().min(1),
   stage: stageSchema,
@@ -92,10 +90,8 @@ export const runSchema = z.object({
   interruption: z.object({ reason: z.enum(INTERRUPTED_REASONS), detail: z.string().nullable(), at: timestamp, resetsAt: timestamp.nullable() }).nullable(),
   /** How many times a network interruption was resumed; survives the resume that clears `interruption`. */
   networkRetries: z.int().min(0),
-  denials: z.array(denialSchema),
 })
 export type Run = z.infer<typeof runSchema>
-export type RunDenial = z.infer<typeof denialSchema>
 
 export const eventSchema = z.object({
   at: timestamp,

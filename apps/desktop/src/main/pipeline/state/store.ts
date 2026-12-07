@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { createJsonStore } from '@/main/platform/json-store'
 import { migrateV1 } from '@/main/pipeline/state/migrate'
+import { dropRunDenials } from '@/main/pipeline/state/migrate-denials'
 import { migrateRuns, NO_RUN_FILES, type RunFiles } from '@/main/pipeline/state/migrate-runs'
 import { FILE_VERSION, emptyFile, parseFile, prune, recordMirror, seedFrom, ticketFor, trackedOf, viewOf, withTicket } from '@/main/pipeline/state/model'
 import { isOpen, recoverRuns, ticketOfRun } from '@/main/pipeline/runs'
@@ -16,15 +17,16 @@ import type { RepoId } from '@/utils/repos'
 
 export const PIPELINE_STATE_FILE = 'pipeline-state.json'
 
-/** The three files version 3 replaces, read once for the migration and deleted once the new file is written. */
+/** The three files version 3 replaced: dispatch and sessions are read once for the migration, and all three are deleted once the new file is written. */
 const LEGACY_FILES = { dispatch: 'dispatch.json', sessions: 'stage-sessions.json', denials: 'stage-denials.json' } as const
 
 // `reset`: a missing, malformed or newer-version file is empty and the next write replaces it, so every repository reads paused and reseeds from labels, and only history and runs are lost; a bad ticket is dropped by `parseFile`, never its repository.
 const fileSchema = z.object({ version: z.literal(FILE_VERSION), dispatch: z.record(z.string(), z.unknown()), repositories: z.record(z.string(), z.object({ seededAt: z.string(), tickets: z.record(z.string(), z.unknown()) })) })
 
 function migrateFile(from: number, raw: unknown, files: RunFiles | undefined): unknown {
-  if (from === 1) return migrateRuns(migrateV1(from, raw), NO_RUN_FILES)
-  if (from === 2) return migrateRuns(raw, files ?? NO_RUN_FILES)
+  if (from === 1) return dropRunDenials(migrateRuns(migrateV1(from, raw), NO_RUN_FILES))
+  if (from === 2) return dropRunDenials(migrateRuns(raw, files ?? NO_RUN_FILES))
+  if (from === 3) return dropRunDenials(raw)
   throw new Error(`no migration from pipeline state version ${String(from)}`)
 }
 
@@ -71,7 +73,7 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
     return commit(withRecord(repoId, record))
   }
 
-  /** The three old files, only when the file on disk is version 2: older ones pre-date them. */
+  /** The two old run files, only when the file on disk is version 2: older ones pre-date them. */
   async function legacyFiles(): Promise<RunFiles | null> {
     const peek = await params.readJson<{ version?: unknown }>(params.path)
     if (!peek.ok || peek.value.version !== 2) return null
@@ -79,7 +81,7 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
       const result = await params.readJson<unknown>(path)
       return result.ok ? result.value : null
     }
-    return { dispatch: await read(params.legacy.dispatch), sessions: await read(params.legacy.sessions), denials: await read(params.legacy.denials) }
+    return { dispatch: await read(params.legacy.dispatch), sessions: await read(params.legacy.sessions) }
   }
 
   async function removeLegacy(): Promise<void> {

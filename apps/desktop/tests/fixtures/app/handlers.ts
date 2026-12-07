@@ -171,8 +171,6 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.queueCancel': () => ({ ok: true }),
     'session.queueEdit': () => ({ ok: true }),
 
-    'stage.allow': () => ({ kind: 'unknown-denial' }),
-    'stage.dismissDenial': () => undefined,
     'stage.resume': () => ({ kind: 'unknown-stage' }),
     'stage.restart': () => ({ kind: 'unknown-stage' }),
     'held.forceDispatch': () => ({ kind: 'ok' }),

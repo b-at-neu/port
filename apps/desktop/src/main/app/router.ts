@@ -75,8 +75,6 @@ import { incidentsList } from '@/main/features/incidents/actions/list'
 import { incidentsExport } from '@/main/features/incidents/actions/export'
 import { foldersList } from '@/main/features/folders/actions/list'
 import { foldersChoose } from '@/main/features/folders/actions/choose'
-import { stageAllow } from '@/main/features/stage/actions/allow'
-import { stageDismissDenial } from '@/main/features/stage/actions/dismiss-denial'
 import { stageResume } from '@/main/features/stage/actions/resume'
 import { stageRestart } from '@/main/features/stage/actions/restart'
 import { heldForceDispatch } from '@/main/features/held/actions/force-dispatch'
@@ -173,8 +171,6 @@ export const actions = [
   incidentsExport,
   foldersList,
   foldersChoose,
-  stageAllow,
-  stageDismissDenial,
   stageResume,
   stageRestart,
   heldForceDispatch,

@@ -67,7 +67,7 @@ describe('projectBoard — the marker filter', () => {
   ] as const)('needsYouItems for %s (%s stage) yields %i dispatch-failed items', (_name, stage, expected) => {
     const ticket = ticketAt(stage, queuedAt('new'), { ticket: 1 })
     const record: DispatchRecord = { agent: 'revise', number: 1, kind: 'issue', state: 'failed', at: '2026-01-01T00:00:00Z', detail: 'boom', outcome: null, sessionKey: null, claudeSessionId: null, operatorJoinedAt: null }
-    const status: RepoDispatchStatus = { repoId: 'repo-a' as RepoId, owner: 'app', state: { kind: 'active', recent: [record] }, runState: 'dispatching', ownedSince: null, unreadableMessage: null, budget: null, observed: [], denials: [], interrupted: [] }
+    const status: RepoDispatchStatus = { repoId: 'repo-a' as RepoId, owner: 'app', state: { kind: 'active', recent: [record] }, runState: 'dispatching', ownedSince: null, unreadableMessage: null, budget: null, observed: [], interrupted: [] }
     const dispatch: BoardSnapshot['dispatch'] = [status]
     const snapshot = boardSnapshot([repositoryState([issue(1, { ticket })])], undefined, { dispatch })
     expect(needsYouItems(snapshot, NOW).filter((item) => item.kind === 'dispatch-failed')).toHaveLength(expected)

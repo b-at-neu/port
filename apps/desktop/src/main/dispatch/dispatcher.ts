@@ -89,12 +89,6 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
   function holdsSessionRequired(repoId: RepoId): boolean {
     return stateFor(repoId).owner !== 'app'
   }
-  function dismissDenial(repoId: RepoId, id: string): void {
-    void runs.dismissDenial(repoId, id).then(() => ctx.live.watcher.republish())
-  }
-  function clearDenialsFor(repoId: RepoId, rule: string): void {
-    void runs.clearRule(repoId, rule).then(() => ctx.live.watcher.republish())
-  }
 
   /** Ends the runs whose sessions are gone and records an operator joining one, so the loop reads what the hosted sessions say. */
   async function syncRuns(repoId: RepoId): Promise<void> {
@@ -263,7 +257,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
   }
 
   function status(): readonly RepoDispatchStatus[] {
-    return statusOf(repoStates, (repoId) => runs.denials(repoId), (repoId) => runs.list(repoId))
+    return statusOf(repoStates, (repoId) => runs.list(repoId))
   }
   function liveStages(repoId: RepoId): readonly string[] {
     return liveStagesOf(runs.records(repoId), prefixOf(repoId))
@@ -304,5 +298,5 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     stopped = true
   }
 
-  return { consider, status, stopFor, standDown, liveStages, stageLiveness, endedStages, liveStageSessions, shutdown, recordOutcome, recordResumedTurn, holdsSessionRequired, dismissDenial, clearDenialsFor }
+  return { consider, status, stopFor, standDown, liveStages, stageLiveness, endedStages, liveStageSessions, shutdown, recordOutcome, recordResumedTurn, holdsSessionRequired }
 }

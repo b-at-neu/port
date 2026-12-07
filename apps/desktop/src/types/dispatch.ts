@@ -18,7 +18,7 @@ import type { StageAgent, TickObservationKind } from '@/types/tick'
 import type { WriteOutcome } from '@/types/writes'
 import type { StageOutcome } from '@/types/stage-session'
 import type { SessionKey } from '@/types/hosting'
-import type { InterruptedStage, StageDenial } from '@/types/stage'
+import type { InterruptedStage } from '@/types/stage'
 import type { StageWorktreeTarget } from '@/types/workspace'
 import type { ReviewDispatchFacts } from '@/utils/pipeline/gates'
 import type { Stage } from '@/utils/pipeline/ticket'
@@ -166,8 +166,6 @@ export interface RepoDispatchStatus {
   readonly budget: BudgetStatus | null
   /** The machine-observation writes this app has made for this repository, newest last — `[]` while `owner !== 'app'`, or before the first observation pass runs. */
   readonly observed: readonly ObservationRecord[]
-  /** Off-allowlist tool calls a stage session's policy denied, deduped by proposed rule and bounded to 20 — they survive a relaunch on their runs. */
-  readonly denials: readonly StageDenial[]
   /** Stage sessions that ended without reaching a hand-back — they survive a relaunch on their runs, cleared once the item no longer carries the in-flight label. */
   readonly interrupted: readonly InterruptedStage[]
 }
@@ -216,9 +214,6 @@ export interface Dispatcher {
   recordResumedTurn(repoId: RepoId, sessionKey: SessionKey): void
   /** `true` unless this app currently owns `repoId` — an unread repository (`'none'`) holds, the fail direction for `SESSION REQUIRED`. */
   holdsSessionRequired(repoId: RepoId): boolean
-  /** Stage-denial bookkeeping: dismiss by id (operator's own Dismiss), or clear every denial proposing a given rule (once Allow succeeds or reports `already-allowed`). */
-  dismissDenial(repoId: RepoId, id: string): void
-  clearDenialsFor(repoId: RepoId, rule: string): void
 }
 
 /** The tick's own view of a ticket when a hand-back decision was made, kept for the incident it may raise. */

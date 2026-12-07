@@ -1,6 +1,6 @@
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { BudgetStatus, DispatchOwner, DispatcherState, ObservationRecord, OwnershipRead, RepoDispatchStatus, RunState, StageRecord, StageSessionSummary } from '@/types/dispatch'
-import type { InterruptedStage, StageDenial } from '@/types/stage'
+import type { InterruptedStage } from '@/types/stage'
 import type { RunChange, StageLabelResult } from '@/types/stage-labels'
 import type { EndedStage, TickActionable } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
@@ -155,7 +155,7 @@ export function liveStageSessionsOf(repoIds: readonly RepoId[], recordsOf: (repo
   )
 }
 
-export function statusOf(states: ReadonlyMap<RepoId, RepoDispatcherState>, denialsOf: (repoId: RepoId) => readonly StageDenial[], interruptedOf: (repoId: RepoId) => readonly InterruptedStage[]): readonly RepoDispatchStatus[] {
+export function statusOf(states: ReadonlyMap<RepoId, RepoDispatcherState>, interruptedOf: (repoId: RepoId) => readonly InterruptedStage[]): readonly RepoDispatchStatus[] {
   return [...states.entries()].map(([repoId, s]) => ({
     repoId,
     owner: s.owner,
@@ -165,7 +165,6 @@ export function statusOf(states: ReadonlyMap<RepoId, RepoDispatcherState>, denia
     unreadableMessage: s.unreadableMessage,
     budget: s.budget,
     observed: s.observed,
-    denials: denialsOf(repoId),
     interrupted: interruptedOf(repoId),
   }))
 }

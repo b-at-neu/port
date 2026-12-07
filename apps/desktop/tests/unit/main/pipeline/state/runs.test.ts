@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyRunChange, denialsOf, dispatchRecordOf, interruptedOf, interruptedRuns, isOpen, outcomeOf, recoverRuns, unmatchedClaimOf } from '@/main/pipeline/runs'
+import { applyRunChange, dispatchRecordOf, interruptedOf, interruptedRuns, isOpen, outcomeOf, recoverRuns, unmatchedClaimOf } from '@/main/pipeline/runs'
 import { applyEvent } from '@/main/pipeline/transitions'
 import type { RunChange } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
@@ -27,9 +27,7 @@ describe('applyRunChange — the table', () => {
     ['handback records the outcome and stays open', { kind: 'handback', outcome: { ...OUTCOME, kind: 'questions', handback: null } }, { outcome: 'questions', endedAt: null }],
     ['ended with an outcome closes the run', { kind: 'ended', outcome: OUTCOME }, { outcome: 'completed', handback: { token: 'pr-opened', arg: '#8' }, costUsd: 0.5, endedAt: LATER }],
     ['ended with none only closes it', { kind: 'ended', outcome: null }, { outcome: null, endedAt: LATER }],
-    ['quit interrupts an open run', { kind: 'quit' }, { interruption: { reason: 'quit', detail: null, at: LATER, resetsAt: null }, endedAt: LATER }],
-    ['denied appends', { kind: 'denied', denial: { id: 'd1', toolName: 'Bash', inputSummary: 'x', rule: 'r', at: LATER } }, { denials: [{ id: 'd1', toolName: 'Bash', inputSummary: 'x', rule: 'r', at: LATER }] }],
-  ])('%s', (_name, next, expected) => {
+    ['quit interrupts an open run', { kind: 'quit' }, { interruption: { reason: 'quit', detail: null, at: LATER, resetsAt: null }, endedAt: LATER }],  ])('%s', (_name, next, expected) => {
     expect(onlyRun(change(held, 'run-1', next).ticket)).toMatchObject(expected)
   })
 
@@ -62,21 +60,6 @@ describe('applyRunChange — the table', () => {
     const cleared = onlyRun(change(running('run-1', [interrupted]), 'run-1', { kind: 'cleared' }).ticket)
     expect(cleared).toMatchObject({ interruption: null, outcome: 'interrupted' })
     expect(isOpen(cleared)).toBe(false)
-  })
-
-  it('denied replaces a denial of the same rule, and is capped at twenty', () => {
-    const denial = (id: string, rule: string) => ({ kind: 'denied', denial: { id, toolName: 'Bash', inputSummary: '', rule, at: LATER } }) as const
-    let ticket = change(held, 'run-1', denial('a', 'same')).ticket
-    ticket = change(ticket, 'run-1', denial('b', 'same')).ticket
-    expect(onlyRun(ticket).denials.map((d) => d.id)).toEqual(['b'])
-    for (let i = 0; i < 25; i++) ticket = change(ticket, 'run-1', denial(`n${String(i)}`, `rule-${String(i)}`)).ticket
-    expect(onlyRun(ticket).denials).toHaveLength(20)
-  })
-
-  it('denial-dismissed removes one denial and denials-cleared every one of a rule', () => {
-    const withDenials = running('run-1', [runOf({ denials: [{ id: 'a', toolName: 'Bash', inputSummary: '', rule: 'r1', at: NOW }, { id: 'b', toolName: 'Bash', inputSummary: '', rule: 'r2', at: NOW }] })])
-    expect(onlyRun(change(withDenials, 'run-1', { kind: 'denial-dismissed', id: 'a' }).ticket).denials.map((d) => d.id)).toEqual(['b'])
-    expect(onlyRun(change(withDenials, 'run-1', { kind: 'denials-cleared', rule: 'r2' }).ticket).denials.map((d) => d.id)).toEqual(['a'])
   })
 
   it('an unknown run id is moved', () => {
@@ -153,17 +136,6 @@ describe('the projections', () => {
     expect(outcomeOf(runOf())).toBeNull()
   })
 
-  it('denialsOf keeps the newest denial per rule across the repository, the last twenty, oldest first', () => {
-    const denial = (id: string, rule: string, at: string) => ({ id, toolName: 'Bash', inputSummary: '', rule, at })
-    const first = ticketOf({ ticket: 1, runs: [runOf({ id: 'r1', denials: [denial('old', 'same', '2026-11-23T10:00:00.000Z'), denial('only', 'solo', '2026-11-23T10:30:00.000Z')] })] })
-    const second = ticketOf({ ticket: 2, runs: [runOf({ id: 'r2', item: { kind: 'issue', number: 2 }, denials: [denial('new', 'same', '2026-11-23T11:00:00.000Z')] })] })
-    expect(denialsOf([first, second]).map((d) => d.id)).toEqual(['only', 'new'])
-
-    const many = ticketOf({ runs: [runOf({ denials: Array.from({ length: 20 }, (_unused, n) => denial(`d${String(n)}`, `rule-${String(n)}`, `2026-11-23T10:${String(n).padStart(2, '0')}:00.000Z`)) }), runOf({ id: 'r2', denials: [denial('extra', 'extra', '2026-11-23T12:00:00.000Z')] })] })
-    const kept = denialsOf([many])
-    expect(kept).toHaveLength(20)
-    expect(kept.map((d) => d.id)).not.toContain('d0')
-  })
 })
 
 describe('recoverRuns', () => {

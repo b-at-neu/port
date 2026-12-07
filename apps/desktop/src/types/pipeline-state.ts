@@ -61,7 +61,7 @@ export interface DispatchEntry {
 }
 
 export interface PipelineStateFile {
-  readonly version: 3
+  readonly version: 4
   /** Keyed by repository id; a repository with no entry reads paused. */
   readonly dispatch: Readonly<Record<string, DispatchEntry>>
   readonly repositories: Readonly<Record<string, RepoRecord>>

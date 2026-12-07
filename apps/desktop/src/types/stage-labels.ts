@@ -3,7 +3,7 @@ import type { OperatorMove } from '@/types/actions'
 import type { SessionKey } from '@/types/hosting'
 import type { StageHandback, StageOutcome, StageOutcomeKind } from '@/types/stage-session'
 import type { HandoffRefusal, StageAgent } from '@/types/tick'
-import type { InterruptedReason, Run, RunDenial, Stage, Ticket } from '@/utils/pipeline/ticket'
+import type { InterruptedReason, Run, Stage, Ticket } from '@/utils/pipeline/ticket'
 
 /** `revise` split by its trigger: a refresh runs the same agent against a different set of labels and tokens. */
 export type StageMode = StageAgent | 'refresh'
@@ -41,9 +41,6 @@ export type RunChange =
   | { readonly kind: 'resumed'; readonly sessionKey: SessionKey }
   | { readonly kind: 'cleared' }
   | { readonly kind: 'quit' }
-  | { readonly kind: 'denied'; readonly denial: RunDenial }
-  | { readonly kind: 'denial-dismissed'; readonly id: string }
-  | { readonly kind: 'denials-cleared'; readonly rule: string }
 
 /** A change to one of a ticket's runs. It writes no history row and never moves the ticket. */
 export type RunEvent = { readonly kind: 'run-start'; readonly run: Run } | { readonly kind: 'run'; readonly runId: string; readonly change: RunChange }

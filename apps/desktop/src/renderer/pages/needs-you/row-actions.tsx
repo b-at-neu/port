@@ -14,11 +14,7 @@ import { stageNameOf } from '@/utils/pipeline/stages'
 import { openDecision } from '@/renderer/actions/decision/controller'
 import { openReviewDialog } from '@/renderer/actions/gate/controller'
 import { openSession } from '@/renderer/app/navigation'
-import { AllowDialog } from '@/renderer/pages/needs-you/allow-dialog'
-import type { AllowTarget } from '@/renderer/pages/needs-you/allow-dialog'
 import {
-  ALLOW_DISMISS_PENDING,
-  ALLOW_PENDING,
   FORCE_CONFIRM_LABEL,
   FORCE_DISPATCH_WARNING,
   PROTECTED_EDIT_DENY_MESSAGE,
@@ -32,9 +28,7 @@ import {
 import { dismissedKeys, visibleItems } from '@/renderer/pages/needs-you/dismissed'
 import { dismissKeyOf } from '@/renderer/pages/needs-you/dismiss-key'
 import {
-  allowToastOf,
   approvalToastOf,
-  dismissedDenialToast,
   findHeld,
   findInterrupted,
   forceDispatchToastOf,
@@ -81,7 +75,6 @@ function forceDispatchConfirm(number: number, contention: TickContention | null)
 
 export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
   const client = useQueryClient()
-  const [allowTarget, setAllowTarget] = useState<AllowTarget | null>(null)
   const [pendingKey, setPendingKey] = useState<string | null>(null)
   const sessionListKey = ipcQueryOptions('session.list').queryKey
 
@@ -126,23 +119,6 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       result: (result, { number }) => forceDispatchToastOf(number, result),
     },
     invalidates: ['board.snapshot'],
-  })
-
-  const allow = useActionMutation('stage.allow', {
-    toast: {
-      pending: ALLOW_PENDING,
-      id: ({ repoId, denialId }) => `allow:${repoId}:${denialId}`,
-      result: (result, { rule }) => allowToastOf(rule, result, openUrl),
-    },
-    invalidates: ['board.snapshot'],
-  })
-
-  const dismissDenial = useActionMutation('stage.dismissDenial', {
-    toast: {
-      pending: ALLOW_DISMISS_PENDING,
-      id: ({ repoId, denialId }) => `allow-dismiss:${repoId}:${denialId}`,
-      result: () => dismissedDenialToast(),
-    },
   })
 
   const answerEdit = useActionMutation('session.permissionAnswer')
@@ -217,9 +193,6 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
         return
       case 'expand':
         return
-      case 'allow':
-        setAllowTarget({ repoId: intent.repoId, denial: intent.denial })
-        return
       case 'approve':
         void approve(intent)
         return
@@ -251,15 +224,6 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       {restart.confirmDialog}
       {override.confirmDialog}
       {force.confirmDialog}
-      {allowTarget === null ? null : (
-        <AllowDialog
-          key={allowTarget.denial.id}
-          target={allowTarget}
-          onAllow={({ repoId, denial }, rule) => void allow.perform({ repoId, denialId: denial.id, rule })}
-          onDismiss={({ repoId, denial }) => void dismissDenial.perform({ repoId, denialId: denial.id })}
-          onClose={() => setAllowTarget(null)}
-        />
-      )}
     </>
   )
 

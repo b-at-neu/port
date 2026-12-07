@@ -30,7 +30,6 @@ export const DENIAL_LEDGER_VERSION = 1
 
 export const denialLedgerFileSchema = z.object({
   version: z.literal(DENIAL_LEDGER_VERSION),
-  seededAt: timestamp.nullable(),
   repositories: z.record(repoId, z.record(z.string(), denialLedgerEntrySchema)),
 })
 export type DenialLedgerFile = z.infer<typeof denialLedgerFileSchema>

@@ -1,4 +1,4 @@
-// Pure: the version 3 file, from the version 2 pipeline state and the three run files it replaces.
+// Pure: the version 3 file, from the version 2 pipeline state and the two run files it replaces.
 import { capped } from '@/main/pipeline/runs'
 import { ticketOfKeys } from '@/main/pipeline/state/migrate'
 import { RUN_STATES } from '@/types/dispatch'
@@ -6,31 +6,18 @@ import type { DispatchEntry } from '@/types/pipeline-state'
 import { INTERRUPTED_REASONS, runSchema, STAGE_AGENTS, type Run, type Stage } from '@/utils/pipeline/ticket'
 import type { RepoId } from '@/utils/repos'
 
-/** The raw JSON of the three files, `null` for one that was missing or unparseable. */
+/** The raw JSON of the two files, `null` for one that was missing or unparseable. */
 export interface RunFiles {
   readonly dispatch: unknown
   readonly sessions: unknown
-  readonly denials: unknown
 }
 
-export const NO_RUN_FILES: RunFiles = { dispatch: null, sessions: null, denials: null }
+export const NO_RUN_FILES: RunFiles = { dispatch: null, sessions: null }
 
 type Agent = (typeof STAGE_AGENTS)[number]
 type Json = Record<string, unknown>
-interface Denial {
-  readonly id: string
-  readonly repoId: string
-  readonly agent: Agent
-  readonly number: number
-  readonly toolName: string
-  readonly inputSummary: string
-  readonly rule: string
-  readonly at: string
-}
 
 const STAGE_OF_AGENT: Readonly<Record<Agent, Stage>> = { plan: 'plan', impl: 'implement', review: 'review', revise: 'revise' }
-const KIND_OF_AGENT: Readonly<Record<Agent, 'issue' | 'pull-request'>> = { plan: 'issue', impl: 'issue', review: 'pull-request', revise: 'pull-request' }
-const DENIAL_LIMIT = 20
 
 function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -80,20 +67,12 @@ function registryRun(raw: unknown): { readonly repoId: string; readonly run: Run
     failure: null,
     interruption: interrupted && reason !== undefined ? { reason, detail: text(raw.detail), at: interruptedAt, resetsAt: text(raw.resetsAt) } : null,
     networkRetries: typeof raw.networkRetries === 'number' ? raw.networkRetries : 0,
-    denials: [],
   })
   if (!parsed.success) {
     console.error(`[pipeline-state] dropped run ${String(raw.id)}: ${parsed.error.message}`)
     return null
   }
   return { repoId: raw.repoId, run: parsed.data }
-}
-
-function denialOf(raw: unknown): Denial | null {
-  if (!isRecord(raw) || !isAgent(raw.agent)) return null
-  const { id, repoId, number, toolName, inputSummary, rule, at } = raw
-  if (typeof id !== 'string' || id === '' || typeof repoId !== 'string' || typeof number !== 'number' || typeof toolName !== 'string' || typeof inputSummary !== 'string' || typeof rule !== 'string' || typeof at !== 'string') return null
-  return { id, repoId, agent: raw.agent, number, toolName, inputSummary, rule, at }
 }
 
 /** A repository's tickets as they are in the file, with the runs this migration adds. */
@@ -122,37 +101,6 @@ function runsOf(ticket: Json): Run[] {
   return Array.isArray(ticket.runs) ? (ticket.runs as Run[]) : []
 }
 
-function withDenials(run: Run, denials: readonly Denial[]): Run {
-  const all = [...run.denials, ...denials.map(({ id, toolName, inputSummary, rule, at }) => ({ id, toolName, inputSummary, rule, at }))]
-  const newest = all.filter((denial) => !all.some((other) => other.rule === denial.rule && other.at > denial.at))
-  return { ...run, denials: newest.sort((a, b) => a.at.localeCompare(b.at)).slice(-DENIAL_LIMIT) }
-}
-
-function denialRun(denials: readonly Denial[], first: Denial): Run {
-  const newest = denials.reduce((latest, denial) => (denial.at > latest ? denial.at : latest), first.at)
-  return {
-    id: `migrated-${first.id}`,
-    stage: STAGE_OF_AGENT[first.agent],
-    item: { kind: KIND_OF_AGENT[first.agent], number: first.number },
-    agent: first.agent,
-    model: '',
-    title: null,
-    sessionKey: null,
-    claudeSessionId: null,
-    worktree: null,
-    startedAt: newest,
-    endedAt: newest,
-    outcome: null,
-    handback: null,
-    costUsd: null,
-    operatorJoinedAt: null,
-    failure: null,
-    interruption: null,
-    networkRetries: 0,
-    denials: [],
-  }
-}
-
 /** Version 2's repositories as mutable records; a repository that is not one is dropped, as `parseFile` would. */
 function reposOf(file: Json): Record<string, Repo> {
   const repos: Record<string, Repo> = {}
@@ -174,18 +122,7 @@ function place(repos: Record<string, Repo>, repoId: string, run: Run): boolean {
   return true
 }
 
-function attach(repos: Record<string, Repo>, denial: Denial): boolean {
-  const repo = repos[denial.repoId]
-  if (repo === undefined) return false
-  const held = ticketFor(repo, KIND_OF_AGENT[denial.agent], denial.number)
-  const runs = held === null ? [] : runsOf(held)
-  const target = runs.filter((run) => run.agent === denial.agent && run.startedAt <= denial.at).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
-  if (held === null || target === undefined) return false
-  repo.tickets[String(held.ticket)] = { ...held, runs: runs.map((run) => (run === target ? withDenials(run, [denial]) : run)) }
-  return true
-}
-
-/** The version 3 file: registry entries and denials become runs on their tickets, and `dispatch.json` becomes the `dispatch` section. History and `rev` are untouched. */
+/** The version 3 file: registry entries become runs on their tickets, and `dispatch.json` becomes the `dispatch` section. History and `rev` are untouched. */
 export function migrateRuns(v2: unknown, files: RunFiles): unknown {
   if (!isRecord(v2)) throw new Error('pipeline state is not an object')
   const repos = reposOf(v2)
@@ -197,17 +134,6 @@ export function migrateRuns(v2: unknown, files: RunFiles): unknown {
     const repo = repos[entry.repoId]
     if (repo !== undefined) for (const [key, ticket] of Object.entries(repo.tickets)) repo.tickets[key] = { ...ticket, runs: runsOf(ticket).filter((run) => run.id !== entry.run.id) }
     if (!place(repos, entry.repoId, entry.run)) console.error(`[pipeline-state] dropped run ${entry.run.id}: ${entry.repoId} has no seeded record`)
-  }
-
-  const denials = entriesOf(files.denials).flatMap((raw) => denialOf(raw) ?? [])
-  const unplaced = denials.filter((denial) => !attach(repos, denial))
-  const groups = new Map<string, Denial[]>()
-  for (const denial of unplaced) groups.set(`${denial.repoId}#${String(denial.number)}#${denial.agent}`, [...(groups.get(`${denial.repoId}#${String(denial.number)}#${denial.agent}`) ?? []), denial])
-  for (const group of groups.values()) {
-    const [first] = group
-    if (first === undefined) continue
-    const run = withDenials(denialRun(group, first), group)
-    if (!place(repos, first.repoId, run)) console.error(`[pipeline-state] dropped ${String(group.length)} denial(s) of ${first.repoId}: it has no seeded record`)
   }
 
   const repositories = Object.fromEntries(
