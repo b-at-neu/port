@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest'
+import { flowPolicy } from '@/main/sessions/hosting/flow-policy'
+import { pathOps } from '@/main/platform/paths'
+
+const policy = flowPolicy({ cwd: '/work/wt', writePaths: ['docs/**', 'notes/*.md'], toolNames: ['save'], pathOps })
+const readOnly = flowPolicy({ cwd: '/work/wt', writePaths: [], toolNames: [], pathOps })
+
+describe('flowPolicy', () => {
+  it.each([
+    ['a read', 'Read', {}, { kind: 'allow' }],
+    ['a search', 'Grep', {}, { kind: 'allow' }],
+    ['a declared flow tool', 'mcp__port_flow__save', {}, { kind: 'allow' }],
+    ['a question', 'AskUserQuestion', {}, { kind: 'ask', protectedPath: null }],
+    ['a plan approval', 'ExitPlanMode', {}, { kind: 'ask', protectedPath: null }],
+    ['an edit under a write glob', 'Write', { file_path: '/work/wt/docs/a/b.md' }, { kind: 'allow' }],
+    ['a relative edit under a write glob', 'Edit', { file_path: 'notes/x.md' }, { kind: 'allow' }],
+    ['a notebook edit under a write glob', 'NotebookEdit', { notebook_path: 'docs/n.ipynb' }, { kind: 'allow' }],
+  ])('allows or pauses %s', (_name, tool, input, expected) => {
+    expect(policy(tool, input)).toEqual(expected)
+  })
+
+  it.each([
+    ['Bash', {}],
+    ['WebFetch', {}],
+    ['mcp__port_flow__undeclared', {}],
+    ['mcp__other__save', {}],
+    ['Write', { file_path: '/work/wt/src/a.ts' }],
+    ['Write', { file_path: 'notes/deep/x.md' }],
+    ['Write', { file_path: '/elsewhere/docs/a.md' }],
+    ['Write', { file_path: '/work/wt/../outside/docs/a.md' }],
+    ['Write', {}],
+    ['Edit', { file_path: 7 }],
+  ])('denies %s %j', (tool, input) => {
+    expect(policy(tool, input)).toMatchObject({ kind: 'deny' })
+  })
+
+  it('names the write paths in an edit denial', () => {
+    expect(policy('Write', { file_path: 'src/a.ts' })).toEqual({ kind: 'deny', message: 'This flow can only edit docs/**, notes/*.md.' })
+  })
+
+  it('denies every edit when the flow declares no write paths', () => {
+    expect(readOnly('Write', { file_path: 'docs/a.md' })).toEqual({ kind: 'deny', message: 'This flow can only edit nothing.' })
+  })
+})
