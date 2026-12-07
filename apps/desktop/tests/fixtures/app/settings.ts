@@ -1,5 +1,6 @@
 // Canned Settings reads for the visual harness: Usage & storage's two channels. Pure, never I/O.
 import type { DenialLedgerRead } from '@/types/denial-ledger'
+import type { FixtureScenario } from '@/types/fixtures'
 import type { StorageReport, UsageSummary } from '@/types/settings'
 import type { DenialHit, DenialLedgerEntry } from '@/utils/pipeline/denial-ledger'
 import { GADGETS_ID, WIDGETS_ID } from './repos'
@@ -15,8 +16,10 @@ function ledgerEntry(now: Date, rule: string, toolName: string, inputSummary: st
   return { rule, count, firstSeenAt: at(minutesAgo + count * 60), lastSeenAt: at(minutesAgo), ...hit(Math.min(count, 10) - 1), recent }
 }
 
-/** Two repositories, three rules; `curl *` is past the recent-hit cap. */
-export function fixtureDenialLedger(now: Date): DenialLedgerRead {
+/** Two repositories, three rules; `curl *` is past the recent-hit cap. `empty` holds nothing; `failing` cannot be read. */
+export function fixtureDenialLedger(now: Date, scenario: FixtureScenario): DenialLedgerRead {
+  if (scenario === 'empty') return { unreadable: null, repositories: [] }
+  if (scenario === 'failing') return { unreadable: 'EACCES: permission denied', repositories: [] }
   return {
     unreadable: null,
     repositories: [
