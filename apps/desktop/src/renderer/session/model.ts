@@ -10,6 +10,7 @@ import { CONTROLS_CLOSING_REASON, CONTROLS_ENDED_REASON, CONTROLS_STAGE_REASON, 
 import {
   COMPOSER_DOCUMENTS_PLACEHOLDER,
   COMPOSER_PLAN_PLACEHOLDER,
+  COMPOSER_PROPOSAL_PLACEHOLDER,
   COMPOSER_QUESTION_PLACEHOLDER,
   NEEDS_YOU_PILL,
   PHASE_COPY,
@@ -105,7 +106,7 @@ interface ComposerState {
   readonly placeholder: string
 }
 
-const COMPOSER_PLACEHOLDERS = { question: COMPOSER_QUESTION_PLACEHOLDER, plan: COMPOSER_PLAN_PLACEHOLDER, documents: COMPOSER_DOCUMENTS_PLACEHOLDER } as const
+const COMPOSER_PLACEHOLDERS = { question: COMPOSER_QUESTION_PLACEHOLDER, plan: COMPOSER_PLAN_PLACEHOLDER, documents: COMPOSER_DOCUMENTS_PLACEHOLDER, proposal: COMPOSER_PROPOSAL_PLACEHOLDER } as const
 
 /** `sessionGone` disables the composer whatever the phase says, since nothing tells the phase machine the session died. */
 export function composerState(phase: SessionPhase, sessionGone: boolean, interaction: PendingInteraction | null): ComposerState {
