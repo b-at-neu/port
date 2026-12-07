@@ -38,8 +38,10 @@ describe('searchTickets on GitHub', () => {
     })
     const read = await tracker.searchTickets({ repo, query: 'dark mode', state: 'closed', first: 5 })
     expect(read).toMatchObject({ ok: true, total: 3, hits: [{ number: 3, state: 'CLOSED', labels: ['planning'] }] })
-    const body = JSON.parse(requests[0]?.body ?? '{}') as { query: string; variables: { q: string; first: string } }
-    expect(body.variables.q).toBe('repo:o/a is:issue is:closed "dark mode"')
+    const body = JSON.parse(requests[0]?.body ?? '{}') as { query: string; variables: Record<string, unknown> }
+    expect(body.variables).toEqual({ q: 'repo:o/a is:issue is:closed "dark mode"' })
+    expect(body.query).toContain('first: 5')
+    expect(body.query).not.toContain('$first')
     expect(body.query).not.toContain('dark mode')
   })
 

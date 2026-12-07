@@ -7,12 +7,14 @@ import type { TicketSearchHit, TicketSearchParams, TicketSearchResponse, TicketS
 
 const LABEL_PAGE_SIZE = 20
 
-const SEARCH_DOCUMENT = `query($q: String!, $first: Int!) {
-  search(query: $q, type: ISSUE, first: $first) {
+function searchDocument(first: number): string {
+  return `query($q: String!) {
+  search(query: $q, type: ISSUE, first: ${String(first)}) {
     issueCount
     nodes { ... on Issue { number title url state labels(first: ${LABEL_PAGE_SIZE}) { nodes { name } } } }
   }
 }`
+}
 
 const STATE_QUALIFIER: Readonly<Record<TicketSearchState, string>> = { open: 'is:open ', closed: 'is:closed ', all: '' }
 
@@ -37,7 +39,7 @@ function quotedPhrase(phrase: string): string {
 export async function searchTickets(ctx: GitHubReadContext, params: TicketSearchParams): Promise<TicketSearchResponse> {
   const fetchedAt = ctx.clock.now().toISOString()
   const q = `repo:${params.repo.owner}/${params.repo.name} is:issue ${STATE_QUALIFIER[params.state]}${quotedPhrase(params.query)}`
-  const result = await ctx.githubHttp(graphqlRequest(SEARCH_DOCUMENT, { q, first: String(params.first) }))
+  const result = await ctx.githubHttp(graphqlRequest(searchDocument(params.first), { q }))
 
   const text = bodyOf(result)
   const parsed = text !== undefined ? parseEnvelope(text) : undefined
