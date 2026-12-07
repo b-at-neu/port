@@ -7,6 +7,27 @@ export const BACKLOG_TITLE = 'Backlog'
 
 export const BACKLOG_REFRESH = 'Refresh'
 
+export const NEW_TICKET_BUTTON = 'New ticket'
+export const NEW_TICKET_TITLE = 'New ticket'
+export const NEW_TICKET_LABEL = 'Describe the feature or bug'
+export const NEW_TICKET_PLACEHOLDER = 'What should change, and why? Paste a bug report as-is.'
+export const NEW_TICKET_CANCEL = 'Cancel'
+export const NEW_TICKET_START = 'Start'
+export const NEW_TICKET_STARTING = 'Starting…'
+export const NEW_TICKET_SUBJECT_MAX = 60
+
+export function newTicketDisabledCopy(reason: 'linear-key' | 'not-ready'): string {
+  return reason === 'linear-key' ? 'Add a Linear API key on Repositories to create tickets.' : 'Finish setting up this repository to create tickets.'
+}
+
+export function newTicketStartFailed(reason: string): string {
+  return `Couldn't start Scope: ${reason}`
+}
+
+export function newTicketReusedToast(repo: string): string {
+  return `Scope is already running for ${repo}. Opened it.`
+}
+
 export const BACKLOG_WORK_ON = 'Work on'
 
 export const BACKLOG_NO_REPOS = 'Register a repository to see its open tickets.'

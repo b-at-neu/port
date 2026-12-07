@@ -112,6 +112,8 @@ export const scopeSummary = z.object({
 
 export type ScopeSummary = z.infer<typeof scopeSummary>
 
+export const REPORT_TICKETS_TOOL = 'mcp__port_flow__report_tickets'
+
 export function parseScopeSummary(text: string): ScopeSummary | null {
   let raw: unknown
   try {

@@ -47,6 +47,7 @@ import { backlogRowPress, findEpicGroup } from '@/renderer/pages/backlog/detail'
 import { BacklogDetailPane } from '@/renderer/pages/backlog/detail-panel'
 import { EpicGroup } from '@/renderer/pages/backlog/epic-group'
 import { LabelFilterMenu } from '@/renderer/pages/backlog/label-filter-menu'
+import { NewTicket } from '@/renderer/pages/backlog/new-ticket'
 import type { RepoId } from '@/utils/repos'
 
 type RowProps = ReturnType<ReturnType<typeof useListSelection>['rowProps']>
@@ -63,6 +64,7 @@ function BacklogHeader({
   stale,
   now,
   labelFilter,
+  newTicket,
   isFetching,
   onRefresh,
 }: {
@@ -70,6 +72,7 @@ function BacklogHeader({
   readonly stale: number | null
   readonly now: Date
   readonly labelFilter: ReactNode
+  readonly newTicket: ReactNode
   readonly isFetching: boolean
   readonly onRefresh: () => void
 }) {
@@ -82,6 +85,7 @@ function BacklogHeader({
       <div className="flex items-center gap-2">
         {stale !== null ? <span className="text-meta font-normal text-attention-dot">{backlogUpdatedCopy(formatAgo(now.getTime() - stale))}</span> : null}
         {labelFilter}
+        {newTicket}
         <Button variant="ghost" size="small" onClick={onRefresh} disabled={isFetching}>
           <RefreshCw aria-hidden="true" className={isFetching ? 'size-3.5 animate-spin' : 'size-3.5'} />
           {BACKLOG_REFRESH}
@@ -311,7 +315,7 @@ export function BacklogScreen() {
       <Page
         ref={navigatorRef}
         onMouseDown={onSurfaceMouseDown}
-        header={<BacklogHeader count={count} stale={stale} now={now} labelFilter={labelFilter} isFetching={isFetching} onRefresh={refreshAll} />}
+        header={<BacklogHeader count={count} stale={stale} now={now} labelFilter={labelFilter} newTicket={body.kind === 'repo' ? <NewTicket repoId={body.repo.id} repo={body.repo.repo} /> : null} isFetching={isFetching} onRefresh={refreshAll} />}
         variant="list"
         state={pageStateOf(readiness, body.kind !== 'repo')}
         errorMessage={readiness.kind === 'error' || readiness.kind === 'timeout' ? readiness.reason : ''}
