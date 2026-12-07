@@ -109,7 +109,7 @@ export function DenialsTab() {
           <div className="flex flex-col">
             <LedgerNotice read={ledger.data} />
             <div className="flex" {...selection.surfaceProps()}>
-              <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
                 {rows.map((row) => (
                   <DenialRow key={row.key} row={row} showRepo={repoId === null} now={new Date()} rowProps={selection.rowProps(row.key)} />
                 ))}
