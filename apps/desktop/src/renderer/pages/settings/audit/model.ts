@@ -1,7 +1,8 @@
 // The one `AuditEntry` → row mapping — pure, no DOM.
 import type { AuditEntry, AuditRowView, LabelAuditEntry, PurgeAuditEntry, ReclaimAuditEntry } from '@/types/writes'
 import type { ReleaseAuditEntry } from '@/types/release'
-import { isAdoptAuditEntry, isAllowAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
+import type { TicketAuditEntry } from '@/types/ticket-writes'
+import { isAdoptAuditEntry, isAllowAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isTicketAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
 import type { ActionOutput, ReposListResponse } from '@/types/ipc'
 import { okDependency, optionalDependency } from '@/renderer/components/readiness'
 import type { Dependency, QueryLike } from '@/renderer/components/readiness'
@@ -68,8 +69,75 @@ function releaseOutcome(result: ReleaseAuditEntry['result']): Outcome {
   return result === 'applied' ? { tone: 'success', label: 'Applied' } : { tone: 'danger', label: 'Failed' }
 }
 
+function ticketOutcome(result: TicketAuditEntry['result']): Outcome {
+  switch (result) {
+    case 'applied':
+      return { tone: 'success', label: 'Applied' }
+    case 'refused':
+      return { tone: 'attention', label: 'Refused' }
+    case 'uncertain':
+      return { tone: 'attention', label: 'May exist' }
+    case 'failed':
+      return { tone: 'danger', label: 'Failed' }
+  }
+}
+
+function refusalText(entry: TicketAuditEntry): string {
+  const key = entry.key ?? 'the ticket'
+  const reason = entry.refusal
+  if (reason === null) return entry.failure === null ? `Refused: ${key}.` : `Refused: ${entry.failure}.`
+  switch (reason.kind) {
+    case 'pipeline-label':
+      return `Refused: ${key} is already in the pipeline (label ${reason.label}).`
+    case 'port-marker':
+      return `Refused: ${key} is already in the pipeline (port marker ${reason.label}).`
+    case 'pipeline-record':
+      return `Refused: ${key} is already in the pipeline (pipeline record).`
+    case 'unverifiable':
+      return `Refused: couldn't confirm ${key} is not in the pipeline — ${reason.message}.`
+  }
+}
+
+function appliedText(entry: TicketAuditEntry): string {
+  const key = entry.key ?? 'a ticket'
+  const bytes = entry.bodyBytes === null ? null : `${entry.bodyBytes.toLocaleString('en-US')}-byte body`
+  switch (entry.action) {
+    case 'ticket-create':
+      return bytes === null ? `Created ${key}.` : `Created ${key} (${bytes}).`
+    case 'ticket-update': {
+      const changed = [...(entry.titleChanged ? ['title'] : []), ...(bytes === null ? [] : [bytes])]
+      return `Updated ${key} (${changed.join(', ')}).`
+    }
+    case 'ticket-link-parent':
+      return `Linked ${key} under ${entry.relatedKey ?? 'its parent'}.`
+    case 'ticket-block':
+      return `Marked ${key} blocked by ${entry.relatedKey ?? 'a blocker'}.`
+  }
+}
+
+const ATTEMPT: Readonly<Record<TicketAuditEntry['action'], string>> = {
+  'ticket-create': 'Creating the ticket failed.',
+  'ticket-update': 'Updating the ticket failed.',
+  'ticket-link-parent': 'Linking the ticket under its parent failed.',
+  'ticket-block': 'Marking the ticket blocked failed.',
+}
+
+function ticketDetail(entry: TicketAuditEntry): string {
+  switch (entry.result) {
+    case 'applied':
+      return appliedText(entry)
+    case 'refused':
+      return refusalText(entry)
+    case 'uncertain':
+      return "The ticket may have been created, but its key couldn't be read back. Check the tracker before creating it again."
+    case 'failed':
+      return `${ATTEMPT[entry.action]} ${entry.failure ?? ''}`.trimEnd()
+  }
+}
+
 export function outcomeOf(entry: AuditEntry): Outcome {
   if (isLabelAuditEntry(entry)) return labelOutcome(entry.result)
+  if (isTicketAuditEntry(entry)) return ticketOutcome(entry.result)
   if (isPurgeAuditEntry(entry)) return purgeOutcome(entry.result)
   if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isAdoptAuditEntry(entry) || isUpgradeAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
   return isReleaseAuditEntry(entry) ? releaseOutcome(entry.result) : reclaimOutcome(entry.result)
@@ -112,6 +180,7 @@ function resultDetail(result: LabelAuditEntry['result']): string | null {
 }
 
 export function detailOf(entry: AuditEntry): string | null {
+  if (isTicketAuditEntry(entry)) return ticketDetail(entry)
   if (isPurgeAuditEntry(entry)) return entry.failure === null ? `Directory ${entry.path}.` : `Directory ${entry.path}. ${entry.failure}`
   if (isAllowAuditEntry(entry)) return entry.failure === null ? `Allow ${entry.rule}.` : `Allow ${entry.rule}. ${entry.failure}`
   if (isLinearConnectAuditEntry(entry)) return entry.failure === null ? `Connect Linear team ${entry.team}.` : `Connect Linear team ${entry.team}. ${entry.failure}`
@@ -143,13 +212,18 @@ export function detailOf(entry: AuditEntry): string | null {
   return entry.commentBytes === null ? null : `Comment of ${String(entry.commentBytes)} bytes.`
 }
 
+function targetOf(entry: AuditEntry): AuditRowView['target'] {
+  if (isLabelAuditEntry(entry)) return { kind: entry.kind, number: entry.number }
+  return isTicketAuditEntry(entry) && entry.number !== null ? { kind: 'issue', number: entry.number } : null
+}
+
 function rowOf(entry: AuditEntry, index: number): AuditRowView {
   return {
     key: `${String(index)}-${entry.at}`,
     at: entry.at,
     repo: entry.repo,
     repoId: entry.repoId,
-    target: isLabelAuditEntry(entry) ? { kind: entry.kind, number: entry.number } : null,
+    target: targetOf(entry),
     actor: actorOf(entry.action),
     action: entry.action,
     outcome: outcomeOf(entry),

@@ -120,18 +120,19 @@ export function createAppContext(restart: RestartSeams): AppContext {
   })
   const repos = createRepos(platform)
   const linearSetup = createLinearSetupGate(platform)
+  // Loading it once at boot marks every run a lost process left open `crash`.
+  const pipelineState = createPipelineStateStore(platform)
   const tracker = createRoutedTracker(platform, {
     github: createGithubTracker(platform),
     linear: createLinearTracker({ ...platform, linearSetup, githubViewer: createViewerReader(platform) }),
     repos,
+    records: (repoId, number) => (pipelineState.ticket(repoId, { kind: 'issue', number }) !== null ? 'tracked' : pipelineState.tickets(repoId) === null ? 'unknown' : 'untracked'),
   })
 
   const recents = createRecentsStore(platform, { dir: userData })
 
   const incidentLog = createIncidentLog(platform)
 
-  // Loading it once at boot marks every run a lost process left open `crash`.
-  const pipelineState = createPipelineStateStore(platform)
   const runs = createRunStore({ store: pipelineState, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now })
   const runStates = createRunStateStore(pipelineState, pathOps.join(userData, PIPELINE_STATE_FILE))
   const denialLedger = createDenialLedger(platform)
