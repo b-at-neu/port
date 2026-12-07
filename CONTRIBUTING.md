@@ -107,7 +107,7 @@ A hook records a harness decision; it never re-derives one. Re-implementing perm
 
 ## Commit messages
 
-Subject: `#<issue> <imperative lowercase summary>`, under 80 characters, no trailing period. Use `#0` when a commit genuinely has no issue.
+Subject: `#<issue> <imperative lowercase summary>`, under 80 characters, no trailing period. Use `#0` when a commit genuinely has no issue. Dependabot commits are the one exception and keep Dependabot's own style (see `docs/TESTING.md`, Layer 2).
 
 Write the message to a file and `git commit -F <file>` rather than using inline `-m`, which collapses on Windows and drops the subject and co-authorship.
 

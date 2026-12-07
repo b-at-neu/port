@@ -79,7 +79,9 @@ node plugins/port/tools/artifacts.mjs audit --limit 10
 | An operator-only testing step on the issue plan reaches the pull request's testing plan | Session-required tickets |
 | Reviews sharing one `commit.oid`: two is a note (the operator-authorized zero-diff re-review), three or more is a failure | Zero-diff review |
 
-**A pull request without the `claude` marker is skipped, never failed.** A human or dependency-bot pull request is not a deviation, and the marker is what makes one the pipeline's.
+**A pull request without the `port` marker is skipped, never failed.** A human or dependency-bot pull request is not a deviation, and the marker is what makes one the pipeline's.
+
+**Dependabot pull requests are outside the artifact rules.** They never carry `port`, so `audit` skips them, the approval check skips them, and their commits and bodies keep Dependabot's own format rather than `#N` / `Closes #N`. A human reviews one directly on GitHub and merges it once every required check is green (`run-static-checks`, `run-app-checks`, `run-plugin-validate`, `run-scripts-typecheck`). A Claude Code CLI bump that turns `run-plugin-validate` red is fixed in the plugin in a follow-up ticket before the pull request merges, never silenced. Never add `port` to a Dependabot pull request: that would put it through the artifact rules, which its commits cannot pass.
 
 **Items parked in an in-flight label are notes, never failures.** An agent may legitimately still be running, and this layer cannot tell the difference.
 
