@@ -6,25 +6,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { EmptyState } from '@/renderer/components/empty-state'
-import { ErrorBanner } from '@/renderer/components/error-banner'
-import { PageStates } from '@/renderer/components/page'
-import { pageState } from '@/renderer/components/page-state'
+import { ReadinessStates } from '@/renderer/components/readiness-states'
 import { SettingsCard } from '@/renderer/components/settings-card'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { useIpcQuery } from '@/renderer/data/query'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import { WIDE_CARD } from '@/renderer/lib/layout'
 import { formatAgoSince } from '@/renderer/lib/time'
-import { auditRows } from '@/renderer/pages/settings/audit/model'
+import { auditDependencies, auditRows } from '@/renderer/pages/settings/audit/model'
 import {
   ACTOR_LABEL,
   ALL_REPOSITORIES,
   AUDIT_TITLE,
   EMPTY_UNFILTERED,
   emptyFilteredCopy,
-  failureCopy,
   footnotes,
-  INVOKE_ERROR,
   NO_COMMAND,
   REFRESH_LABEL,
   REMOVE_TICKET_FILTER,
@@ -80,10 +76,11 @@ export function AuditTab() {
 
   return (
     <SettingsCard title={AUDIT_TITLE} className={WIDE_CARD} actions={actions}>
-      <PageStates
-        state={pageState({ data: audit.data, status: audit.status }, (data) => data.ok && data.entries.length === 0)}
-        errorMessage={INVOKE_ERROR}
-        onRetry={() => void audit.refetch()}
+      <ReadinessStates
+        key={`${repoId ?? 'all'}:${number === null ? '' : String(number)}`}
+        deps={auditDependencies(audit, repos)}
+        retries={[audit.refetch, repos.refetch]}
+        isEmpty={audit.data?.ok === true && audit.data.entries.length === 0}
         empty={
           filtered ? (
             <EmptyState icon={ScrollText} message={emptyFilteredCopy(repoName, number)} action={{ label: SHOW_ALL_ACTION, onClick: () => setFilters({ repo: null, number: null }) }} className="py-6" data-slot="audit-empty" />
@@ -92,9 +89,7 @@ export function AuditTab() {
           )
         }
       >
-        {audit.data === undefined ? null : !audit.data.ok ? (
-          <ErrorBanner message={failureCopy(audit.data.kind, audit.data.message)} />
-        ) : (
+        {audit.data?.ok !== true ? null : (
           <div className="flex flex-col">
             {auditRows(audit.data.entries).map((row) => (
               <AuditRow key={row.key} row={row} readAt={readAt} />
@@ -106,7 +101,7 @@ export function AuditTab() {
             ))}
           </div>
         )}
-      </PageStates>
+      </ReadinessStates>
     </SettingsCard>
   )
 }

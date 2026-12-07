@@ -1,7 +1,9 @@
 // Pure decisions behind the Repositories screen and its list tab — no React, no data hooks.
 import type { PageStateKind } from '@/renderer/components/page-state'
+import { okDependency } from '@/renderer/components/readiness'
+import type { Dependency, QueryLike } from '@/renderer/components/readiness'
 import { inspectDenials } from '@/renderer/pipeline/denials/inspect'
-import { problemCopy, problemLabel, registryBannerCopy } from '@/renderer/pages/repositories/copy'
+import { REPO_INVOKE_ERROR, problemCopy, problemLabel, registryBannerCopy } from '@/renderer/pages/repositories/copy'
 import type { RegistryErrorReason } from '@/renderer/pages/repositories/copy'
 import { MISSING_VERSION_HELP, NOT_ADOPTED_HELP, NOT_ADOPTED_LABEL, versionHelp, versionLabel } from '@/renderer/pages/repositories/version-copy'
 import type { BoardSnapshot } from '@/types/board'
@@ -15,6 +17,10 @@ type DenialInspection = ReturnType<typeof inspectDenials>
 interface ListQuery {
   readonly data: ReposListResponse | undefined
   readonly status: 'pending' | 'error' | 'success'
+}
+
+export function repositoriesDependency(query: QueryLike<ReposListResponse>): Dependency {
+  return okDependency(query, (data) => registryFailureCopy(data.kind), () => REPO_INVOKE_ERROR)
 }
 
 interface RepoLookup {

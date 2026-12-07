@@ -20,11 +20,11 @@ export const SECTION_LABEL: Readonly<Record<SettingsSection, string>> = {
 export const SETTINGS_GRID = 'grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3'
 
 export function cardReadError(subject: string): string {
-  return `Couldn't reach the main process to read ${subject}. Restart port to try again.`
+  return `Couldn't reach the main process to read ${subject}.`
 }
 
 export function cardCheckError(subject: string): string {
-  return `Couldn't reach the main process to check ${subject}. Restart port to try again.`
+  return `Couldn't reach the main process to check ${subject}.`
 }
 
 export const SHORTCUT_SCOPE_LABEL = { global: 'Global', composer: 'Composer', list: 'Lists' } as const
@@ -112,7 +112,7 @@ export const GITHUB_API_TITLE = 'GitHub API'
 export const GITHUB_API_NOTE = 'One gh login serves every repository, so one rate-limit reading is shared.'
 export const REPOSITORY_READS_TITLE = 'Repository reads'
 export const LOCAL_READS_TITLE = 'Local reads'
-export const NO_REPOSITORY_READ = 'No repository has been read yet.'
+export const NO_REPOSITORY_READ = 'No ready repository to read.'
 
 export const SPEND_TITLE = 'Spend'
 export const SPEND_SUBJECT = 'usage'

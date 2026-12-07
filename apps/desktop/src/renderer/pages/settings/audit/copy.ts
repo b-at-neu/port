@@ -8,7 +8,7 @@ export const REFRESH_LABEL = 'Refresh'
 export const SHOW_ALL_ACTION = 'Show all writes'
 export const NO_COMMAND = 'No command ran'
 export const EMPTY_UNFILTERED = "port hasn't written to GitHub yet. Writes appear here as you act on tickets."
-export const INVOKE_ERROR = "Couldn't load the audit log. Refresh to try again."
+export const INVOKE_ERROR = "Couldn't load the audit log."
 export const REMOVE_TICKET_FILTER = 'Clear ticket filter'
 
 export const ACTOR_LABEL = { you: 'You', port: 'port' } as const

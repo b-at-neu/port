@@ -1,6 +1,9 @@
 // The one incident group/record → row mapping — pure, no DOM.
-import { BUCKET_LABEL, exportedToast, exportFailedToast } from '@/renderer/pages/settings/incidents/copy'
+import { BUCKET_LABEL, exportedToast, exportFailedToast, failureCopy, INVOKE_ERROR, LIST_ERROR } from '@/renderer/pages/settings/incidents/copy'
+import { okDependency, optionalDependency } from '@/renderer/components/readiness'
+import type { Dependency, QueryLike } from '@/renderer/components/readiness'
 import type { PillStatus } from '@/types/components'
+import type { ActionOutput, ReposListResponse } from '@/types/ipc'
 import type { IncidentBucket, IncidentExportResult, IncidentGroup, IncidentGroupRow, IncidentRecord } from '@/types/incidents'
 import type { ActionToast } from '@/types/toast'
 
@@ -15,6 +18,14 @@ export const BUCKET_TONE: Readonly<Record<IncidentBucket, PillStatus>> = {
   'leftover-worktree': 'attention',
   'network-interrupt': 'idle',
   unknown: 'idle',
+}
+
+export function incidentsDependencies(incidents: QueryLike<ActionOutput<'incidents.groups'>>, repos: QueryLike<ReposListResponse>): readonly Dependency[] {
+  return [okDependency(incidents, (data) => failureCopy(data.kind, data.message), () => INVOKE_ERROR), optionalDependency(repos)]
+}
+
+export function incidentRecordsDependency(list: QueryLike<ActionOutput<'incidents.list'>>): Dependency {
+  return okDependency(list, (data) => failureCopy(data.kind, data.message), () => LIST_ERROR)
 }
 
 interface IncidentRecordRow {

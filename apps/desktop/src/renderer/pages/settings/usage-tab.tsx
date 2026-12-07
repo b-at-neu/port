@@ -5,6 +5,7 @@ import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { EmptyState } from '@/renderer/components/empty-state'
+import { optionalDependency } from '@/renderer/components/readiness'
 import { useIpcQuery } from '@/renderer/data/query'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import {
@@ -53,6 +54,8 @@ function SpendCard() {
       title={SPEND_TITLE}
       className={WIDE_CARD}
       query={usage}
+      waitFor={[optionalDependency(repos)]}
+      onRetry={() => void repos.refetch()}
       errorMessage={cardReadError(SPEND_SUBJECT)}
       loading={<Skeleton className="h-24 w-full" />}
       isEmpty={(summary) => summary.rows.length === 0}

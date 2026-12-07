@@ -1,36 +1,38 @@
 // The pure query-state → group-view projection for the Releases screen.
-import type { ReleaseGroupView, ReleaseQueryLike, ReleaseStatusResponse } from '@/types/release'
+import type { ReleaseQueryLike, ReleaseStatusResponse } from '@/types/release'
 import type { ReposListResponse } from '@/types/ipc'
 import { isReadyRepo } from '@/utils/repos'
-import type { RepoId } from '@/utils/repos'
+import type { RepoId, RepositoryEntry } from '@/utils/repos'
+import { READ_FAILED, okDependency } from '@/renderer/components/readiness'
+import type { Dependency, QueryLike } from '@/renderer/components/readiness'
 import { readFailureCopy, repoListFailureCopy } from '@/renderer/pages/releases/copy'
 
 export const WATCH_INTERVAL_MS = 60_000
 
 export type ReleasesBody =
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'no-repos' }
   | { readonly kind: 'unknown-repo'; readonly repoId: RepoId }
   | { readonly kind: 'not-ready'; readonly label: string }
   | { readonly kind: 'repo'; readonly repo: { readonly id: RepoId; readonly repo: string } }
 
-/** An unreadable repository list shows as no repositories, never as a repository that is missing. */
-export function releasesBody(reposData: ReposListResponse | undefined, scopedRepo: RepoId | null, readError: string | null): ReleasesBody {
-  if (reposData === undefined) return readError === null ? { kind: 'loading' } : { kind: 'error', message: repoListFailureCopy(readError) }
-  if (scopedRepo === null || !reposData.ok) return { kind: 'no-repos' }
-  const entry = reposData.repositories.find((candidate) => candidate.id === scopedRepo)
+/** Reads a repository list that has already loaded; readiness of the read itself is `releasesDependencies`. */
+export function releasesBody(repositories: readonly RepositoryEntry[], scopedRepo: RepoId | null): ReleasesBody {
+  if (scopedRepo === null) return { kind: 'no-repos' }
+  const entry = repositories.find((candidate) => candidate.id === scopedRepo)
   if (entry === undefined) return { kind: 'unknown-repo', repoId: scopedRepo }
   if (!isReadyRepo(entry)) return { kind: 'not-ready', label: entry.displayName }
   return { kind: 'repo', repo: { id: entry.id, repo: entry.config.repo } }
 }
 
-export function buildReleaseGroup(repoId: RepoId, repo: string, query: ReleaseQueryLike): ReleaseGroupView {
+export function releaseDependency(repo: string, query: ReleaseQueryLike): Dependency {
   if (query.data === undefined) {
-    return query.status === 'error' || query.isError ? { kind: 'error', repoId, repo, message: readFailureCopy(repo, query.errorMessage ?? 'the read was rejected') } : { kind: 'loading', repoId, repo }
+    return query.status === 'error' || query.isError ? { kind: 'failed', reason: readFailureCopy(repo, query.errorMessage ?? READ_FAILED) } : { kind: 'pending' }
   }
-  if (!query.data.ok) return { kind: 'error', repoId, repo, message: readFailureCopy(repo, query.data.message) }
-  return { kind: 'loaded', repoId, repo, status: query.data.status }
+  return query.data.ok ? { kind: 'settled' } : { kind: 'failed', reason: readFailureCopy(repo, query.data.message) }
+}
+
+export function releasesDependencies(repos: QueryLike<ReposListResponse>, release: { readonly repo: string; readonly query: ReleaseQueryLike } | null): readonly Dependency[] {
+  return [okDependency(repos, (data) => repoListFailureCopy(data.message), repoListFailureCopy), ...(release === null ? [] : [releaseDependency(release.repo, release.query)])]
 }
 
 /** A refetch runs only while a release waits on a merge — nothing else moves without the operator. */

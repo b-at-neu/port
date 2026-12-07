@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { READ_FAILED, READ_TIMED_OUT, READ_TIMEOUT_MS, pageStateOf, queryDependency, readinessOf, reposListDependency, snapshotDependency } from '@/renderer/components/readiness'
+import { READ_FAILED, READ_TIMED_OUT, READ_TIMEOUT_MS, okDependency, optionalDependency, pageStateOf, queryDependency, readinessOf, reposListDependency, snapshotDependency } from '@/renderer/components/readiness'
 import type { Dependency } from '@/renderer/components/readiness'
 import type { BoardSnapshot, SnapshotRead } from '@/types/board'
 import type { ReposListResponse } from '@/types/ipc'
@@ -37,6 +37,36 @@ describe('queryDependency', () => {
     ['success', { data: 1, status: 'success' }, settled],
   ] as const)('%s', (_name, query, expected) => {
     expect(queryDependency(query)).toEqual(expected)
+  })
+})
+
+describe('queryDependency with a rejected option', () => {
+  it('uses the supplied copy for a rejected invoke', () => {
+    expect(queryDependency({ data: undefined, status: 'error', error: { message: 'nope' } }, (message) => `Could not read: ${message}`)).toEqual({ kind: 'failed', reason: 'Could not read: nope' })
+  })
+})
+
+describe('okDependency', () => {
+  type Envelope = { readonly ok: true } | { readonly ok: false; readonly message: string }
+  const failure = (data: { readonly message: string }): string => data.message
+  it.each([
+    ['no data', { data: undefined, status: 'pending' }, pending],
+    ['rejected', { data: undefined, status: 'error', error: { message: 'nope' } }, { kind: 'failed', reason: 'rejected: nope' }],
+    ['ok false', { data: { ok: false, message: 'bad' }, status: 'success' }, { kind: 'failed', reason: 'bad' }],
+    ['ok true', { data: { ok: true }, status: 'success' }, settled],
+  ] as const)('%s', (_name, query, expected) => {
+    const envelope: { data: Envelope | undefined; status: 'pending' | 'error' | 'success'; error?: { message: string } | null } = { ...query }
+    expect(okDependency(envelope, failure, (message) => `rejected: ${message}`)).toEqual(expected)
+  })
+})
+
+describe('optionalDependency', () => {
+  it.each([
+    ['pending', { data: undefined, status: 'pending' }, pending],
+    ['errored', { data: undefined, status: 'error' }, settled],
+    ['loaded', { data: 1, status: 'success' }, settled],
+  ] as const)('%s', (_name, query, expected) => {
+    expect(optionalDependency(query)).toEqual(expected)
   })
 })
 
