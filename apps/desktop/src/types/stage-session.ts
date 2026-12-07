@@ -22,8 +22,7 @@ export interface SessionResult {
 
 export const SESSION_RESULT_TEXT_CAP = 8000
 
-/** Every hand-back a stage session can end in — `classifyHandback` is the one place that produces one. */
-// 'questions' is a legacy persisted value that is no longer produced; questions now go through `ask_human`.
+/** Every hand-back a stage session can end in — `classifyHandback` is the one place that produces one. `'questions'` is a legacy persisted value that is no longer produced; questions now go through `ask_human`. */
 export const STAGE_OUTCOME_KINDS = ['completed', 'questions', 'blocked', 'error', 'usage-limit', 'interrupted'] as const
 
 export type StageOutcomeKind = (typeof STAGE_OUTCOME_KINDS)[number]

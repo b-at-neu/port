@@ -123,7 +123,7 @@ export async function resumedImplSession(options: ImplSessionOptions = {}) {
     hostedStore,
     sessionKey,
     sent,
-    run:(): Run => {
+    run: (): Run => {
       const found = ctx.stores.runs.runsOf(REPO, 'issue', 52)[0]
       if (found === undefined) throw new Error('the run is gone')
       return found
