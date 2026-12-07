@@ -1,9 +1,12 @@
+import { join, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { flowPolicy } from '@/main/sessions/hosting/flow-policy'
 import { pathOps } from '@/main/platform/paths'
 
-const policy = flowPolicy({ cwd: '/work/wt', writePaths: ['docs/**', 'notes/*.md'], toolNames: ['save'], pathOps })
-const readOnly = flowPolicy({ cwd: '/work/wt', writePaths: [], toolNames: [], pathOps })
+const root = resolve('work', 'wt')
+const outside = resolve('elsewhere')
+const policy = flowPolicy({ cwd: root, writePaths: ['docs/**', 'notes/*.md'], toolNames: ['save'], pathOps })
+const readOnly = flowPolicy({ cwd: root, writePaths: [], toolNames: [], pathOps })
 
 describe('flowPolicy', () => {
   it.each([
@@ -12,7 +15,7 @@ describe('flowPolicy', () => {
     ['a declared flow tool', 'mcp__port_flow__save', {}, { kind: 'allow' }],
     ['a question', 'AskUserQuestion', {}, { kind: 'ask', protectedPath: null }],
     ['a plan approval', 'ExitPlanMode', {}, { kind: 'ask', protectedPath: null }],
-    ['an edit under a write glob', 'Write', { file_path: '/work/wt/docs/a/b.md' }, { kind: 'allow' }],
+    ['an edit under a write glob', 'Write', { file_path: join(root, 'docs', 'a', 'b.md') }, { kind: 'allow' }],
     ['a relative edit under a write glob', 'Edit', { file_path: 'notes/x.md' }, { kind: 'allow' }],
     ['a notebook edit under a write glob', 'NotebookEdit', { notebook_path: 'docs/n.ipynb' }, { kind: 'allow' }],
   ])('allows or pauses %s', (_name, tool, input, expected) => {
@@ -24,10 +27,10 @@ describe('flowPolicy', () => {
     ['WebFetch', {}],
     ['mcp__port_flow__undeclared', {}],
     ['mcp__other__save', {}],
-    ['Write', { file_path: '/work/wt/src/a.ts' }],
+    ['Write', { file_path: join(root, 'src', 'a.ts') }],
     ['Write', { file_path: 'notes/deep/x.md' }],
-    ['Write', { file_path: '/elsewhere/docs/a.md' }],
-    ['Write', { file_path: '/work/wt/../outside/docs/a.md' }],
+    ['Write', { file_path: join(outside, 'docs', 'a.md') }],
+    ['Write', { file_path: `${root}${sep}..${sep}outside${sep}docs${sep}a.md` }],
     ['Write', {}],
     ['Edit', { file_path: 7 }],
   ])('denies %s %j', (tool, input) => {

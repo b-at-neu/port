@@ -52,7 +52,8 @@ export async function startFlow(ctx: AppContext, input: FlowStartInput, definiti
   if (repository === undefined || !isReadyEntry(repository)) return { ok: false, kind: 'repo-unavailable', reason: 'This repository is not available.' }
 
   const { hostedStore } = ctx.live
-  const running = hostedStore.list().find((snapshot) => snapshot.repoId === input.repoId && snapshot.flow?.name === input.flow && snapshot.phase !== 'ended')
+  const findRunning = () => hostedStore.list().find((snapshot) => snapshot.repoId === input.repoId && snapshot.flow?.name === input.flow && snapshot.phase !== 'ended')
+  const running = findRunning()
   if (running !== undefined) return { ok: true, snapshot: running, reused: true }
 
   const tag: FlowTag = { name: definition.name, label: definition.label, subject: input.subject }
@@ -68,6 +69,12 @@ export async function startFlow(ctx: AppContext, input: FlowStartInput, definiti
     if (!worktree.ok) return { ok: false, kind: 'start-failed', reason: worktree.message }
     created = { root: repository.path, path: worktree.path, branch: worktree.branch }
     workspace = (await resolveWorkspace(ctx, worktree.path, list.repositories)).workspace
+  }
+
+  const raced = findRunning()
+  if (raced !== undefined) {
+    if (created !== null) await discardWorktree(ctx, created.root, created.path, created.branch)
+    return { ok: true, snapshot: raced, reused: true }
   }
 
   const started = await hostedStore.start({ repoId: input.repoId, mode: { kind: 'fresh' }, workspace, initialTitle: titleFor(definition.label, input.subject), flow: built.launch })
