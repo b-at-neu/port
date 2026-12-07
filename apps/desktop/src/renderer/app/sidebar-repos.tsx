@@ -10,6 +10,8 @@ import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { EmptyState } from '@/renderer/components/empty-state'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { RepoGroup } from '@/renderer/components/repo-group'
+import type { RepoCountView } from '@/renderer/components/repo-group'
+import { needsYouCountErrorCopy } from '@/renderer/pages/needs-you/copy'
 import { ipcQueryOptions, useIpcQuery } from '@/renderer/data/query'
 import { pipelinesModel } from '@/renderer/app/pipelines-model'
 import { activeRepoScreen } from '@/renderer/app/repo-nav-model'
@@ -69,8 +71,10 @@ export function SidebarRepos() {
 
   const model = pipelinesModel(repos.data.repositories, snapshot.data, readiness, needsYou, sessions.data ?? [], marks.data)
   const selectedKey = selectedPipelineRowKey(model.repos, selection)
-  const countViewOf = (row: PipelineRow): NeedsYouCountView =>
-    needsYouCountOf({ readiness: counts.readiness, github: counts.githubOf(row.repoId) ?? PENDING_READ, count: row.ready ? row.needsYouCount : 0, held: row.ready && row.held !== null })
+  const countViewOf = (row: PipelineRow): RepoCountView => {
+    const view: NeedsYouCountView = needsYouCountOf({ readiness: counts.readiness, github: counts.githubOf(row.repoId) ?? PENDING_READ, count: row.ready ? row.needsYouCount : 0, held: row.ready && row.held !== null })
+    return view.kind === 'error' ? { kind: 'error', copy: needsYouCountErrorCopy(view.reason) } : view
+  }
 
   return (
     <div className="flex flex-col gap-1">

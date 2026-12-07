@@ -7,8 +7,6 @@ import { StatusPill } from '@/renderer/components/status-pill'
 import { StatusPillMenu } from '@/renderer/components/status-pill-menu'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
-import { needsYouCountErrorCopy } from '@/renderer/pages/needs-you/copy'
-import type { NeedsYouCountView } from '@/renderer/pages/needs-you/readiness'
 import { phaseLineOf } from '@/renderer/app/pipelines-model'
 import { REPO_SCREENS } from '@/renderer/app/repo-nav-model'
 import { runStateMenu } from '@/renderer/app/repo-pill'
@@ -53,10 +51,12 @@ function RunStateMenu({ row, onRetry }: { readonly row: Extract<PipelineRow, { r
   )
 }
 
-function CountPill({ view }: { readonly view: NeedsYouCountView }) {
+export type RepoCountView = { readonly kind: 'loading' } | { readonly kind: 'error'; readonly copy: string } | { readonly kind: 'count'; readonly count: number }
+
+function CountPill({ view }: { readonly view: RepoCountView }) {
   if (view.kind === 'loading') return <Skeleton aria-hidden className="h-4 w-5 rounded-full" />
   if (view.kind === 'error') {
-    const copy = needsYouCountErrorCopy(view.reason)
+    const copy = view.copy
     return (
       <Tooltip>
         <TooltipTrigger asChild>
@@ -115,7 +115,7 @@ function StageLinks({ sessions, selectedKey }: { readonly sessions: readonly Pip
 
 interface RepoGroupProps {
   readonly row: PipelineRow
-  readonly count: NeedsYouCountView
+  readonly count: RepoCountView
   readonly collapsed: boolean
   readonly selectedKey: string | null
   readonly selection: SidebarSelection

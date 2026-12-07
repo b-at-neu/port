@@ -10,7 +10,7 @@ describe('searchDependency', () => {
     ['rejected', { data: undefined, status: 'error' }, { kind: 'failed', reason: SEARCH_UNREACHABLE }],
     [
       'sessions unavailable',
-      { data: { ok: false, kind: 'sessions-unavailable', sessionsKind: 'projects-unreadable', message: 'denied' } as SearchResult, status: 'success' },
+      { data: { ok: false, kind: 'sessions-unavailable', sessionsKind: 'projects-unreadable', message: 'denied' }, status: 'success' },
       { kind: 'failed', reason: "port couldn't list local sessions, so there is nothing to search: denied" },
     ],
     ['ok', { data: { ok: true } as SearchResult, status: 'success' }, { kind: 'settled' }],
