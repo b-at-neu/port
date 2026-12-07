@@ -22,6 +22,7 @@ import { claimApply } from '@/main/features/claim/actions/apply'
 import { itemAction } from '@/main/features/item/actions/action'
 import { itemDecide } from '@/main/features/item/actions/decide'
 import { itemOverride } from '@/main/features/item/actions/override'
+import { denialsList } from '@/main/features/denials/actions/list'
 import { dispatchControl } from '@/main/features/dispatch/actions/control'
 import { runtimePreflightAction } from '@/main/features/runtime/actions/preflight'
 import { runtimeProbe } from '@/main/features/runtime/actions/probe'
@@ -180,6 +181,7 @@ export const actions = [
   notifyPrefsSet,
   storageReport,
   usageSummary,
+  denialsList,
   releaseStatus,
   releaseIssues,
   releaseRun,

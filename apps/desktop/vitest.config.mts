@@ -12,6 +12,7 @@ const GATED = [
   'src/main/pipeline/tick/**',
   'src/main/pipeline/board/reconcile.ts',
   'src/main/pipeline/handback.ts',
+  'src/main/pipeline/denials/model.ts',
   'src/utils/stage/handback-text.ts',
   'src/main/github/budget-ledger.ts',
   'src/main/features/worktrees/classify.ts',
