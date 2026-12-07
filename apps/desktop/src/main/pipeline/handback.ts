@@ -1,17 +1,16 @@
 // Pure classification of a stage session's final state into a StageOutcome — the hand-back contract's own decision logic, no I/O.
-import type { SessionEnd, SessionRateLimit } from '@/types/hosting'
+import type { SessionEnd, SessionPhase, SessionRateLimit } from '@/types/hosting'
 import type { RecordedHandback, SessionResult, StageOutcome } from '@/types/stage-session'
 import type { SessionUsage } from '@/utils/hosting/usage'
-import { classifyHandbackText } from '@/utils/stage/handback-text'
 
 export interface ClassifyHandbackParams {
   readonly lastResult: SessionResult | null
   readonly end: SessionEnd | null
   readonly rateLimit: SessionRateLimit | null
   readonly usage: SessionUsage | null
-  readonly phase: 'starting' | 'ready' | 'streaming' | 'interrupting' | 'closing' | 'ended'
+  readonly phase: SessionPhase
   readonly operatorJoinedAt: string | null
-  /** What the agent recorded through its `port` tools; wins over the final text when the turn produced a result. */
+  /** What the agent recorded through its `port` tools — the only hand-back channel. */
   readonly recorded: RecordedHandback | null
 }
 
@@ -52,18 +51,24 @@ export function classifyHandback(params: ClassifyHandbackParams): StageOutcome |
   }
 
   if (params.lastResult !== null) {
-    const text = params.lastResult.text ?? ''
-    const parsed = classifyHandbackText(text)
-    if (parsed?.kind === 'questions') {
-      return { kind: 'questions', detail: null, costUsd, resetsAt: null, worktree: 'kept', operatorJoined, handback: null }
-    }
-    if (parsed?.kind === 'blocked') {
-      return { kind: 'blocked', detail: parsed.line, costUsd, resetsAt: null, worktree: 'kept', operatorJoined, handback: null }
-    }
-    const handback = parsed?.kind === 'handback' ? { token: parsed.token, arg: parsed.arg } : null
-    return { kind: 'completed', detail: null, costUsd, resetsAt: null, worktree: 'removed', operatorJoined, handback }
+    return { kind: 'completed', detail: null, costUsd, resetsAt: null, worktree: 'removed', operatorJoined, handback: null }
   }
 
   // phase === 'ended' with no lastResult at all.
   return { kind: 'interrupted', detail: params.end?.reason ?? null, costUsd, resetsAt: null, worktree: 'kept', operatorJoined, handback: null }
+}
+
+export type MissingHandbackStep = 'settle' | 'nudge' | 'wait' | 'give-up'
+
+/** Agent-facing text sent once into a session that ended its turn without calling a hand-back tool. */
+export const HANDBACK_NUDGE_PROMPT =
+  'You ended your turn without handing back. Call the `handback` tool with your stage\'s token — or `ask_human` if you need an answer, or `report_blocked` if something blocks you — then end your turn.'
+
+/** What to do about a bare completion: a hand-back or any other outcome settles; otherwise nudge once, then give up. */
+export function missingHandbackStep(params: { readonly outcome: StageOutcome; readonly phase: SessionPhase; readonly nudged: boolean }): MissingHandbackStep {
+  const { outcome, phase, nudged } = params
+  if (outcome.kind !== 'completed' || outcome.handback !== null) return 'settle'
+  if (nudged || phase === 'ended' || phase === 'closing') return 'give-up'
+  if (phase === 'ready') return 'nudge'
+  return 'wait'
 }

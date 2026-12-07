@@ -33,6 +33,8 @@ const permission: PendingPermission = {
 }
 
 const stageTag = { agent: 'impl', number: NUMBER, kind: 'issue' } as const
+const blocked = { kind: 'blocked', reason: 'no access', command: null, runId: 'r', at: 1 } as const
+const handedBack = { kind: 'handback', token: 'ready-to-merge', arg: null, runId: 'r', at: 1 } as const
 const result = (text: string) => ({ subtype: 'success', isError: false, text, at: '2026-01-01T00:00:00Z' })
 const activeAgent = { sessionId: 'sdk-1', agentId: 'a1', activity: 'active' } as unknown as ReconciledItem['agents'][number]
 
@@ -48,12 +50,11 @@ describe('sidebar stage session rows', () => {
   it.each([
     { name: 'streaming session', session: stageSession({ repoId: REPO, stage: stageTag }), present: true, needsYou: false },
     { name: 'pending permission', session: stageSession({ repoId: REPO, stage: stageTag, pendingPermissions: [permission] }), present: true, needsYou: true },
-    { name: 'ready with questions hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('QUESTIONS FOR HUMAN: which?') }), present: true, needsYou: true },
-    { name: 'streaming after questions hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'streaming', lastResult: result('QUESTIONS FOR HUMAN: which?') }), present: true, needsYou: false },
-    { name: 'ready with blocked hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('BLOCKED: no access') }), present: true, needsYou: true },
-    { name: 'ready with HANDBACK hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('All done.\n\nHANDBACK: ready-to-merge') }), present: true, needsYou: false },
-    { name: 'running with HANDBACK hand-back', session: stageSession({ repoId: REPO, stage: stageTag, lastResult: result('All done.\n\nHANDBACK: ready-to-merge') }), present: true, needsYou: false },
-    { name: 'HANDBACK with pending permission', session: stageSession({ repoId: REPO, stage: stageTag, lastResult: result('All done.\n\nHANDBACK: ready-to-merge'), pendingPermissions: [permission] }), present: true, needsYou: true },
+    { name: 'ready with blocked report', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('stopped'), recordedHandback: blocked }), present: true, needsYou: true },
+    { name: 'streaming after blocked report', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'streaming', lastResult: result('stopped'), recordedHandback: blocked }), present: true, needsYou: false },
+    { name: 'ready with a handback', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('All done.'), recordedHandback: handedBack }), present: true, needsYou: false },
+    { name: 'running with a handback', session: stageSession({ repoId: REPO, stage: stageTag, lastResult: result('All done.'), recordedHandback: handedBack }), present: true, needsYou: false },
+    { name: 'a handback with pending permission', session: stageSession({ repoId: REPO, stage: stageTag, lastResult: result('All done.'), recordedHandback: handedBack, pendingPermissions: [permission] }), present: true, needsYou: true },
     { name: 'ready without hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready' }), present: true, needsYou: false },
     { name: 'closing', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'closing' }), present: false, needsYou: false },
     { name: 'ended', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ended' }), present: false, needsYou: false },

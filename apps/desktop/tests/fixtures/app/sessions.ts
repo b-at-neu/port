@@ -10,7 +10,7 @@ import { fixtureAttachEntries, fixtureHistoryEntries, fixtureStageEntries } from
 /** Matches the board fixture's `fixture-stage-impl-38` dispatch record, so that item's current-phase line shows live elapsed time and cost. */
 export const STAGE_IMPL_38_KEY = 'fixture-stage-impl-38' as SessionKey
 
-/** A live implementation session for the board fixture's blocked item, carrying its `BLOCKED:` hand-back. */
+/** A live implementation session for the board fixture's blocked item, carrying its blocked report. */
 export const STAGE_IMPL_51_KEY = 'fixture-stage-impl-51' as SessionKey
 /** A live plan session for the board fixture's queued item, dispatched before its agent swaps a label. */
 export const STAGE_PLAN_44_KEY = 'fixture-stage-plan-44' as SessionKey
@@ -94,7 +94,7 @@ const FIXTURE_USAGE = {
   observedAt: new Date(0).toISOString(),
 } as const
 
-/** Under `attention` the ended session crashed and a blocked stage session carries a `BLOCKED:` hand-back; every other scenario ends cleanly with neither. */
+/** Under `attention` the ended session crashed and a blocked stage session carries a blocked report; every other scenario ends cleanly with neither. */
 export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = 'populated'): readonly HostedSessionSnapshot[] {
   const attention = scenario === 'attention'
   const endedWith: SessionEnd = attention
@@ -387,11 +387,13 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
             title: '#51 backfill order totals for Q3',
             usage: null,
             stage: { agent: 'impl', number: 51, kind: 'issue' },
-            lastResult: {
-              subtype: 'success',
-              isError: false,
-              text: "BLOCKED: The Q3 ledger export has no currency column. Should totals use the account's default currency or skip mixed-currency orders?",
-              at: t(1),
+            lastResult: { subtype: 'success', isError: false, text: 'Stopped: the Q3 ledger export has no currency column.', at: t(1) },
+            recordedHandback: {
+              kind: 'blocked',
+              reason: "The Q3 ledger export has no currency column. Should totals use the account's default currency or skip mixed-currency orders?",
+              command: null,
+              runId: 'fixture-run-impl-51',
+              at: 1,
             },
             operatorJoinedAt: null,
           } satisfies HostedSessionSnapshot,

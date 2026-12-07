@@ -20,7 +20,7 @@ export function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${re}$`)
 }
 
-export const STAGE_DENY_MESSAGE = "This tool call isn't on this repository's allowlist, so port denied it. Carry on without it, or end with BLOCKED: naming the exact call."
+export const STAGE_DENY_MESSAGE = "This tool call isn't on this repository's allowlist, so port denied it. Carry on without it, or call `report_blocked` naming the exact call."
 
 export interface StagePolicyParams {
   readonly cwd: string

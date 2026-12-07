@@ -47,20 +47,6 @@ describe('projectBoard — the marker filter', () => {
   })
 
   it.each([
-    ['ready', 1],
-    ['streaming', 0],
-  ] as const)('needsYouItems yields %s questions hand-back items: %i', (phase, expected) => {
-    const session = sessionSnapshot({
-      repoId: 'repo-a' as RepoId,
-      phase,
-      stage: { agent: 'impl', number: 1, kind: 'issue' },
-      lastResult: { subtype: 'success', isError: false, text: 'QUESTIONS FOR HUMAN:\nWhich?', at: '2026-01-01T00:00:00Z' },
-    })
-    const snapshot = boardSnapshot([repositoryState([issue(1)])])
-    expect(needsYouItems(snapshot, NOW, [session]).filter((item) => item.kind === 'stage-questions')).toHaveLength(expected)
-  })
-
-  it.each([
     ['a revise dispatch against a refresh-stage ticket', 'refresh', 1],
     ['a revise dispatch against a revise-stage ticket', 'revise', 1],
     ['a revise dispatch against an implement-stage ticket', 'implement', 0],

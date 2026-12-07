@@ -122,6 +122,8 @@ function interruptedCopy(item: Extract<NeedsYouItem, { readonly kind: 'stage-int
       return `${phase} ${label} lost its connection${i.resetsAt !== null ? `, retrying at ${formatShortClock(i.resetsAt)}` : ''}`
     case 'superseded-by-merge':
       return `${phase} ${label} stopped because its pull request merged`
+    case 'no-handback':
+      return `${phase} ${label} ended without a hand-back`
   }
 }
 
@@ -136,8 +138,8 @@ export function copyPathFailedToast(path: string): string {
 }
 
 const HANDOFF_REFUSAL_COPY: Readonly<Record<HandoffRefusal, string>> = {
-  'no-handback': 'it ended without a hand-back line',
-  'unknown-handback': "its hand-back line isn't one port knows",
+  'no-handback': 'it ended without a hand-back',
+  'unknown-handback': "its hand-back isn't one port knows",
   'pr-unverified': "the pull request it named isn't open on its branch",
   moved: 'its stage changed while it ran',
   'write-failed': 'GitHub kept refusing the change',
@@ -211,8 +213,6 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
       return `${label} is asking: ${item.questions[0]?.header ?? 'a question'}`
     case 'stage-approval':
       return `${agentStageName(item.agent)} ${label} wants to edit ${item.path}`
-    case 'stage-questions':
-      return `${label} has questions for you — open its session to answer`
     case 'flow-waiting':
       if (item.waitingOn === 'documents') return `${item.flowLabel} has documents for you to review`
       return item.question === null ? `${item.flowLabel} has a plan for you to approve` : `${item.flowLabel} is asking: ${item.question}`
@@ -231,7 +231,7 @@ export function refreshedToast(count: number): string {
   return count === 0 ? 'Refreshed. Nothing needs you.' : `Refreshed. ${String(count)} item${count === 1 ? '' : 's'} need${count === 1 ? 's' : ''} you.`
 }
 
-export const PROTECTED_EDIT_DENY_MESSAGE = 'The operator denied this protected edit. Carry on without it, or end with BLOCKED: naming the file.'
+export const PROTECTED_EDIT_DENY_MESSAGE = 'The operator denied this protected edit. Carry on without it, or call `report_blocked` naming the file.'
 
 export const APPROVAL_GONE_TOAST = 'That edit is no longer waiting — the session moved on.'
 
