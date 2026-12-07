@@ -6,12 +6,12 @@ import { useNavigate, useSearch } from '@tanstack/react-router'
 import { RefreshCw, ListTodo } from 'lucide-react'
 import { unknownRepoCopy } from '@/renderer/lib/copy'
 import { Button } from '@/renderer/components/ui/button'
-import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { ScreenHeader } from '@/renderer/components/screen-header'
 import { ConfirmDialog } from '@/renderer/components/confirm-dialog'
 import { EmptyState } from '@/renderer/components/empty-state'
-import { ErrorBanner } from '@/renderer/components/error-banner'
 import { Page } from '@/renderer/components/page'
+import { pageStateOf } from '@/renderer/components/readiness'
+import { useReadiness } from '@/renderer/components/use-readiness'
 import { ipcQueryOptions, useIpcQuery } from '@/renderer/data/query'
 import { useWorkOn } from '@/renderer/actions/claim/use-work-on'
 import { listNavigatorRef } from '@/renderer/app/list-navigator'
@@ -37,7 +37,7 @@ import { workOnReasons } from '@/renderer/pages/backlog/confirm'
 import { isEpic } from '@/renderer/pages/backlog/epics'
 import { workOnConfirmSpec } from '@/renderer/pages/backlog/work-on-confirm'
 import { EMPTY_FILTER } from '@/renderer/pages/backlog/filter'
-import { backlogPageState, backlogView } from '@/renderer/pages/backlog/model'
+import { backlogDependencies, backlogView } from '@/renderer/pages/backlog/model'
 import type { BacklogBody } from '@/renderer/pages/backlog/model'
 import { readBacklogCollapsedEpics, readBacklogFilters, setBacklogCollapsedEpic, setBacklogFilter } from '@/renderer/pages/backlog/prefs'
 import { navigableRows } from '@/renderer/pages/backlog/sections'
@@ -120,7 +120,7 @@ function GroupBody({
   onPick,
   onClearFilter,
 }: {
-  readonly group: BacklogGroupView
+  readonly group: Extract<BacklogGroupView, { readonly kind: 'loaded' }>
   readonly now: Date
   readonly rowPropsFor: (key: string) => RowProps
   readonly menuOpenKey: string | null
@@ -132,22 +132,6 @@ function GroupBody({
   readonly onPick: (row: BacklogRowView, planGate: PlanGateChoice) => boolean
   readonly onClearFilter: () => void
 }) {
-  if (group.kind === 'loading') {
-    return (
-      <div className="flex flex-col gap-1 px-4 py-2">
-        <Skeleton className="h-5 w-full" />
-        <Skeleton className="h-5 w-full" />
-        <Skeleton className="h-5 w-full" />
-      </div>
-    )
-  }
-  if (group.kind === 'invoke-error' || group.kind === 'read-error') {
-    return (
-      <div className="px-4 py-2">
-        <ErrorBanner message={group.message} />
-      </div>
-    )
-  }
   if (group.items.length === 0) {
     if (group.totalCount > 0) {
       return <EmptyState icon={ListTodo} message={backlogFilteredEmptyCopy(group.repo)} action={{ label: BACKLOG_FILTER_CLEAR, onClick: onClearFilter }} className="px-4" />
@@ -199,7 +183,6 @@ export function BacklogScreen() {
 
   const body = backlogView({ reposData: reposQuery.data, scopedRepo })
   const shownRepos = body.kind === 'repo' ? [body.repo] : []
-  const { state, errorMessage } = backlogPageState(reposQuery, body)
   const queries = useQueries({
     queries: shownRepos.map((r) => ipcQueryOptions('backlog.list', { repoId: r.id })),
   })
@@ -237,6 +220,7 @@ export function BacklogScreen() {
   })
 
   const group = groups[0]
+  const { readiness, retry } = useReadiness(backlogDependencies(reposQuery, group), [() => reposQuery.refetch(), refreshAll])
   const flatRows = navigableRows(groups, collapsedEpics)
   const flatKeys = flatRows.map((row) => rowKey(row.repoId, row.number))
   const selection = useListSelection(flatKeys)
@@ -329,13 +313,13 @@ export function BacklogScreen() {
         onMouseDown={onSurfaceMouseDown}
         header={<BacklogHeader count={count} stale={stale} now={now} labelFilter={labelFilter} isFetching={isFetching} onRefresh={refreshAll} />}
         variant="list"
-        state={state}
-        errorMessage={errorMessage}
-        onRetry={() => void reposQuery.refetch()}
+        state={pageStateOf(readiness, body.kind !== 'repo')}
+        errorMessage={readiness.kind === 'error' || readiness.kind === 'timeout' ? readiness.reason : ''}
+        onRetry={retry}
         empty={<BacklogEmpty body={body} onOpenRepositories={() => void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } })} />}
         aside={detailRow !== null ? <BacklogDetailPane row={detailRow} epic={detailEpic} now={now} onClose={() => setDetailKey(null)} /> : undefined}
       >
-        {group === undefined ? null : (
+        {group?.kind !== 'loaded' ? null : (
           <div data-slot="backlog-group" data-repo={group.repo}>
             <GroupBody
               group={group}

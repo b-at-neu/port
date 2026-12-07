@@ -7,8 +7,8 @@ import { Input } from '@/renderer/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/renderer/components/ui/select'
 import { useIpcQuery } from '@/renderer/data/query'
 import { Page } from '@/renderer/components/page'
-import { pageState } from '@/renderer/components/page-state'
-import type { PageStateKind } from '@/renderer/components/page-state'
+import { useReadiness } from '@/renderer/components/use-readiness'
+import { searchDependency, searchStateOf } from '@/renderer/pages/search/model'
 import { ScreenHeader } from '@/renderer/components/screen-header'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import { ALL_REPOSITORIES, SEARCH_ACTION } from '@/renderer/lib/copy'
@@ -18,14 +18,12 @@ import { MIN_TERM_CHARS } from '@/types/search'
 import {
   BACK_LABEL,
   emptyCopy,
-  errorCopy,
   footnotes,
   groupHeader,
   IDLE_NOTICE,
   kindChip,
   QUERY_PLACEHOLDER,
   SEARCH_HINT,
-  SEARCH_UNREACHABLE,
   SEARCH_TITLE,
   SEARCHING_COPY,
   SEARCHING_LABEL,
@@ -42,7 +40,8 @@ export function SearchScreen() {
   const [submitted, setSubmitted] = useState<{ readonly query: string; readonly scope: SearchScope } | null>(null)
 
   const result = useIpcQuery('search.query', submitted !== null ? { query: submitted.query, scope: submitted.scope } : undefined, { enabled: submitted !== null })
-  const state: PageStateKind = submitted === null ? 'empty' : pageState(result, (data) => data.ok && data.groups.length === 0)
+  const { readiness, retry, restart } = useReadiness(submitted === null ? [] : [searchDependency(result)], [() => result.refetch()])
+  const state = searchStateOf(submitted !== null, readiness, result.data?.ok === true && result.data.groups.length === 0)
   const trimmedLength = query.trim().length
 
   function submit(): void {
@@ -52,6 +51,7 @@ export function SearchScreen() {
       return
     }
     setSubmitted({ query: trimmed, scope })
+    restart()
   }
 
   return (
@@ -101,8 +101,8 @@ export function SearchScreen() {
           <p className="text-meta text-muted-foreground">{SEARCHING_COPY}</p>
         </>
       }
-      errorMessage={SEARCH_UNREACHABLE}
-      onRetry={() => void result.refetch()}
+      errorMessage={readiness.kind === 'error' || readiness.kind === 'timeout' ? readiness.reason : ''}
+      onRetry={retry}
       empty={
         submitted === null ? (
           trimmedLength > 0 && trimmedLength < MIN_TERM_CHARS ? (
@@ -115,11 +115,7 @@ export function SearchScreen() {
         ) : null
       }
     >
-      {result.data === undefined ? null : result.data.ok ? (
-        <SearchResults data={result.data} />
-      ) : (
-        <p className="text-small text-danger-pill-foreground">{errorCopy(result.data.kind, result.data.kind === 'sessions-unavailable' ? result.data.message : null)}</p>
-      )}
+      {result.data?.ok === true ? <SearchResults data={result.data} /> : null}
     </Page>
   )
 }

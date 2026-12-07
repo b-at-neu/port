@@ -5,7 +5,10 @@ import { PhaseDot } from '@/renderer/components/phase-dot'
 import { SessionRow } from '@/renderer/components/session-row'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { StatusPillMenu } from '@/renderer/components/status-pill-menu'
+import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
+import { needsYouCountErrorCopy } from '@/renderer/pages/needs-you/copy'
+import type { NeedsYouCountView } from '@/renderer/pages/needs-you/readiness'
 import { phaseLineOf } from '@/renderer/app/pipelines-model'
 import { REPO_SCREENS } from '@/renderer/app/repo-nav-model'
 import { runStateMenu } from '@/renderer/app/repo-pill'
@@ -50,13 +53,28 @@ function RunStateMenu({ row, onRetry }: { readonly row: Extract<PipelineRow, { r
   )
 }
 
-function CountPill({ count }: { readonly count: number }) {
+function CountPill({ view }: { readonly view: NeedsYouCountView }) {
+  if (view.kind === 'loading') return <Skeleton aria-hidden className="h-4 w-5 rounded-full" />
+  if (view.kind === 'error') {
+    const copy = needsYouCountErrorCopy(view.reason)
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span aria-label={copy} className="rounded-full bg-idle-pill px-1.5 py-0.5 text-meta font-medium text-idle-pill-foreground">
+            ?
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{copy}</TooltipContent>
+      </Tooltip>
+    )
+  }
+  if (view.count === 0) return null
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="rounded-full bg-phase-needs-you-pill px-1.5 py-0.5 text-meta font-medium tabular-nums text-phase-needs-you-pill-foreground">{count}</span>
+        <span className="rounded-full bg-phase-needs-you-pill px-1.5 py-0.5 text-meta font-medium tabular-nums text-phase-needs-you-pill-foreground">{view.count}</span>
       </TooltipTrigger>
-      <TooltipContent>{count} waiting on you</TooltipContent>
+      <TooltipContent>{view.count} waiting on you</TooltipContent>
     </Tooltip>
   )
 }
@@ -97,6 +115,7 @@ function StageLinks({ sessions, selectedKey }: { readonly sessions: readonly Pip
 
 interface RepoGroupProps {
   readonly row: PipelineRow
+  readonly count: NeedsYouCountView
   readonly collapsed: boolean
   readonly selectedKey: string | null
   readonly selection: SidebarSelection
@@ -120,7 +139,7 @@ function SessionsList({ row, selectedKey, selection, marks }: Pick<RepoGroupProp
   )
 }
 
-export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen, marks, onToggle, onRetry }: RepoGroupProps) {
+export function RepoGroup({ row, count, collapsed, selectedKey, selection, activeScreen, marks, onToggle, onRetry }: RepoGroupProps) {
   if (!row.ready) {
     return (
       <div>
@@ -154,7 +173,7 @@ export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen
           </Link>
         ) : (
           <>
-            {row.needsYouCount > 0 ? <CountPill count={row.needsYouCount} /> : null}
+            <CountPill view={count} />
             <RunStateMenu row={row} onRetry={onRetry} />
           </>
         )}
@@ -168,7 +187,7 @@ export function RepoGroup({ row, collapsed, selectedKey, selection, activeScreen
                 <Link key={key} to={to} search={{ repo: row.repoId }} data-slot="repo-screen" data-active={active} aria-current={active ? 'page' : undefined} className={cn(SCREEN_ROW_CLASS, active && 'bg-accent text-primary-text')}>
                   <Icon className="size-4 shrink-0" />
                   <span className="flex-1 truncate">{label}</span>
-                  {key === 'needsYou' && row.needsYouCount > 0 ? <CountPill count={row.needsYouCount} /> : null}
+                  {key === 'needsYou' ? <CountPill view={count} /> : null}
                 </Link>
               )
             })}

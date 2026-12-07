@@ -4,6 +4,7 @@ import type { NeedsYouGroupKey, NeedsYouItem } from '@/types/board'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
 import { formatAgo, formatShortClock } from '@/renderer/lib/time'
 import type { DecisionRefusal } from '@/types/actions'
+import type { PipelineFailureKind } from '@/types/github'
 import type { InterruptedStage } from '@/types/stage'
 import type { HandoffRefusal } from '@/types/tick'
 import { escalationOf } from '@/utils/actions/decide'
@@ -252,7 +253,27 @@ export const DISMISS_ALL_LABEL = 'Dismiss all'
 
 export const NOTHING_NEEDS_YOU = 'Nothing needs you right now.'
 
-export const NEEDS_YOU_READ_ERROR = "Can't read the pipeline state. Check that gh is signed in."
+export function needsYouGithubFailedCopy(repo: string, kind: PipelineFailureKind, message: string): string {
+  switch (kind) {
+    case 'unauthenticated':
+      return 'gh is signed out. Run `gh auth login`, then try again.'
+    case 'network':
+    case 'timeout':
+      return "Couldn't reach GitHub. Check your connection, then try again."
+    case 'rate-limited':
+      return "GitHub's rate limit is used up. Try again once it resets."
+    default:
+      return `Couldn't read ${repo} from GitHub: ${message}.`
+  }
+}
+
+export function needsYouPartialCopy(reason: string): string {
+  return `${reason} Items from GitHub may be missing.`
+}
+
+export function needsYouCountErrorCopy(reason: string): string {
+  return `Can't count what's waiting on you. ${reason} Open Needs you to try again.`
+}
 
 export const SHARED_FILES_LABEL = 'Shared files:'
 

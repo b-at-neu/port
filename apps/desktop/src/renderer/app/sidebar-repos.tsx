@@ -14,7 +14,10 @@ import { ipcQueryOptions, useIpcQuery } from '@/renderer/data/query'
 import { pipelinesModel } from '@/renderer/app/pipelines-model'
 import { activeRepoScreen } from '@/renderer/app/repo-nav-model'
 import { OtherSessions } from '@/renderer/app/sidebar-sessions'
-import { useNeedsYouItems } from '@/renderer/pages/needs-you/use-items'
+import { PENDING_READ, needsYouCountOf } from '@/renderer/pages/needs-you/readiness'
+import type { NeedsYouCountView } from '@/renderer/pages/needs-you/readiness'
+import { useNeedsYouItems, useNeedsYouReadiness } from '@/renderer/pages/needs-you/use-items'
+import type { PipelineRow } from '@/types/shell'
 import { useSessionMarks } from '@/renderer/session/marks'
 import { selectedPipelineRowKey, useSidebarSelection } from '@/renderer/app/sidebar-selection'
 import { shellPrefs, setRepoCollapsed } from '@/renderer/app/prefs'
@@ -38,6 +41,8 @@ export function SidebarRepos() {
     onResult: (fresh) => queryClient.setQueryData(ipcQueryOptions('board.snapshot').queryKey, fresh),
   })
   const { readiness, retry } = useReadiness(repoPillDependencies(snapshot), [() => refresh.request({})])
+  const readyRepoIds = repos.data?.ok === true ? repos.data.repositories.filter((repo) => 'config' in repo).map((repo) => repo.id) : []
+  const counts = useNeedsYouReadiness(readyRepoIds, { withRepos: false })
 
   const searchRepo = (location.search as { readonly repo?: RepoId | null }).repo
   const activeScreen = activeRepoScreen(location.pathname, searchRepo)
@@ -63,11 +68,13 @@ export function SidebarRepos() {
 
   const model = pipelinesModel(repos.data.repositories, snapshot.data, readiness, needsYou, sessions.data ?? [], marks.data)
   const selectedKey = selectedPipelineRowKey(model.repos, selection)
+  const countViewOf = (row: PipelineRow): NeedsYouCountView =>
+    needsYouCountOf({ readiness: counts.readiness, github: counts.githubOf(row.repoId) ?? PENDING_READ, count: row.ready ? row.needsYouCount : 0, held: row.ready && row.held !== null })
 
   return (
     <div className="flex flex-col gap-1">
       {model.repos.map((row) => (
-        <RepoGroup key={row.repoId} row={row} collapsed={row.ready && collapsedRepos.has(row.repoId)} selectedKey={selectedKey} selection={selection} activeScreen={activeScreen} marks={marks.data} onToggle={() => toggle(row.repoId)} onRetry={retry} />
+        <RepoGroup key={row.repoId} row={row} count={countViewOf(row)} collapsed={row.ready && collapsedRepos.has(row.repoId)} selectedKey={selectedKey} selection={selection} activeScreen={activeScreen} marks={marks.data} onToggle={() => toggle(row.repoId)} onRetry={retry} />
       ))}
       <OtherSessions sessions={model.otherSessions} marks={marks.data} selection={selection} />
     </div>

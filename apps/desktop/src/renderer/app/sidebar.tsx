@@ -5,7 +5,11 @@ import { History, PanelLeftClose, PanelLeftOpen, Plus, Settings } from 'lucide-r
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { ScrollArea } from '@/renderer/components/ui/scroll-area'
 import { Separator } from '@/renderer/components/ui/separator'
-import { useBadgeNeedsYouItems } from '@/renderer/pages/needs-you/use-items'
+import { Skeleton } from '@/renderer/components/ui/skeleton'
+import { needsYouCountErrorCopy } from '@/renderer/pages/needs-you/copy'
+import { PENDING_READ, needsYouCountOf } from '@/renderer/pages/needs-you/readiness'
+import type { NeedsYouCountView } from '@/renderer/pages/needs-you/readiness'
+import { useBadgeNeedsYouItems, useNeedsYouReadiness } from '@/renderer/pages/needs-you/use-items'
 import { repoNeedsYou } from '@/renderer/pipeline/needs-you'
 import { IconButton } from '@/renderer/components/icon-button'
 import { PhaseDot } from '@/renderer/components/phase-dot'
@@ -22,6 +26,12 @@ import type { RepoId } from '@/utils/repos'
 
 const RAIL_LINK_CLASS = 'relative flex size-8 items-center justify-center rounded-md hover:bg-accent outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
+function RailDot({ view }: { readonly view: NeedsYouCountView }) {
+  if (view.kind === 'loading') return <Skeleton aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full" />
+  if (view.kind === 'count' && view.count > 0) return <PhaseDot tone={NEEDS_YOU_TONE} className="absolute top-1 right-1" />
+  return null
+}
+
 function Rail({ onExpand }: { readonly onExpand: () => void }) {
   const railRepo = useCurrentRepo()
   const location = useLocation()
@@ -29,6 +39,8 @@ function Rail({ onExpand }: { readonly onExpand: () => void }) {
   const searchRepo = (location.search as { readonly repo?: RepoId | null }).repo
   const active = activeRepoScreen(location.pathname, searchRepo)
   const needsYouCount = railRepo === null ? 0 : repoNeedsYou(needsYou, railRepo.repoId)
+  const { readiness, githubOf } = useNeedsYouReadiness(railRepo === null ? [] : [railRepo.repoId], { withRepos: false })
+  const countView = needsYouCountOf({ readiness, github: (railRepo === null ? null : githubOf(railRepo.repoId)) ?? PENDING_READ, count: needsYouCount, held: false })
 
   return (
     <div className="flex h-full w-12 flex-col items-center gap-1 border-r border-border bg-sidebar py-2">
@@ -47,11 +59,12 @@ function Rail({ onExpand }: { readonly onExpand: () => void }) {
               <TooltipTrigger asChild>
                 <Link to={to} search={{ repo: railRepo.repoId }} className={RAIL_LINK_CLASS} aria-label={label} aria-current={active?.repoId === railRepo.repoId && active.screen === key ? 'page' : undefined}>
                   <Icon className="size-4" />
-                  {key === 'needsYou' && needsYouCount > 0 ? <PhaseDot tone={NEEDS_YOU_TONE} className="absolute top-1 right-1" /> : null}
+                  {key === 'needsYou' ? <RailDot view={countView} /> : null}
                 </Link>
               </TooltipTrigger>
               <TooltipContent>
                 {label} · {railRepo.name}
+                {key === 'needsYou' && countView.kind === 'error' ? <div>{needsYouCountErrorCopy(countView.reason)}</div> : null}
               </TooltipContent>
             </Tooltip>
           ))}
