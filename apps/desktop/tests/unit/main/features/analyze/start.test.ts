@@ -23,14 +23,14 @@ beforeEach(() => {
 describe('startAnalyze', () => {
   it('refuses an unknown repository without fetching', async () => {
     const git = vi.fn()
-    const ctx = contextWith(git as unknown as Platform['git'])
+    const ctx = contextWith(git)
     expect(await startAnalyze(ctx, { repoId: 'other' as RepoId })).toMatchObject({ ok: false, kind: 'repo-unavailable' })
     expect(git).not.toHaveBeenCalled()
   })
 
   it('refuses an unsafe configured document path before any git call', async () => {
     const git = vi.fn()
-    const ctx = contextWith(git as unknown as Platform['git'], { docs: { engineering: '../x.md', design: null } })
+    const ctx = contextWith(git, { docs: { engineering: '../x.md', design: null } })
     expect(await startAnalyze(ctx, { repoId: ID })).toMatchObject({ ok: false, kind: 'unsafe-path' })
     expect(git).not.toHaveBeenCalled()
     expect(startFlow).not.toHaveBeenCalled()
