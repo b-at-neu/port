@@ -6,7 +6,7 @@ import type { RateLimitInfo } from '@/types/github'
 import type { RepoId } from '@/utils/repos'
 import type { RepositoryEntry } from '@/utils/repos'
 import { DEFAULT_POLL_POLICY, SOURCE_KINDS, initialHealth, isDeferred } from '@/types/board'
-import type { BoardSnapshot, RepositoryHealth, SourceHealth, SourceKind } from '@/types/board'
+import type { BoardSnapshot, RepositoryHealth, SnapshotRead, SourceHealth, SourceKind } from '@/types/board'
 import { planTick } from '@/main/pipeline/tick/plan'
 import { autoPlanStatusOf } from '@/main/pipeline/tick/auto-plan'
 
@@ -66,7 +66,9 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
   let stopped = false
   let timer: TimerHandle | null = null
   const runStatesOf = (repoIds: readonly RepoId[]) => ctx.stores.runStates.snapshot(repoIds)
+  let read: SnapshotRead = { kind: 'unread' }
   let latest: BoardSnapshot = {
+    read,
     state: {
       repositories: [],
       sessions: { ok: true, sessions: [], agents: [], unattributed: 0, unresolved: [], unreadable: [], scannedProjects: 0, scanMs: 0, scannedAt: now().toISOString() },
@@ -189,6 +191,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     const nextWakeupAt = stopped ? null : earliestDueAt().toISOString()
     const dispatch = ctx.live.dispatcher.status()
     latest = {
+      read,
       state,
       health: healthList,
       policy: DEFAULT_POLL_POLICY,
@@ -298,6 +301,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     if (!hasListedRepositories || githubWillRun || explicit) {
       const listed = await ctx.repos.list({ fresh: explicit })
       repositories = listed.ok ? listed.repositories : []
+      read = listed.ok ? { kind: 'read' } : { kind: 'registry-failed', failure: listed.kind, message: listed.message }
       hasListedRepositories = true
     }
 

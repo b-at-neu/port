@@ -113,6 +113,7 @@ export function boardSnapshot(
     emittedAt: at,
     dispatch: [],
     autoPlan: [],
+    read: { kind: 'read' },
     ...overrides,
   }
 }
