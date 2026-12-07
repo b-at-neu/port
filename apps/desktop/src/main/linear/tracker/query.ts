@@ -291,7 +291,7 @@ export const teamIdSchema = z.object({ teams: z.object({ nodes: z.array(z.object
 export const issueCreateSchema = z.object({ issueCreate: z.object({ success: z.boolean(), issue: z.object({ number: z.number(), identifier: z.string(), url: z.string() }).nullable() }) })
 export const relationCreateSchema = z.object({ issueRelationCreate: z.object({ success: z.boolean() }) })
 
-export type LinearIssueNode =z.infer<typeof nodeSchema>
+export type LinearIssueNode = z.infer<typeof nodeSchema>
 export type LinearBoardNode = z.infer<typeof boardNodeSchema>
 export type LinearBacklogNode = z.infer<typeof backlogNodeSchema>
 export type LinearChildNode = z.infer<typeof childNodeSchema>

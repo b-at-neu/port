@@ -15,7 +15,7 @@ describe('createTicket', () => {
   })
 
   it('says may-exist when the reply was lost', async () => {
-    const { ctx } = linearContext({ TeamId: team, IssueCreate: () => ({ ok: false, kind: 'network', message: 'reset' }) })
+    const { ctx } = linearContext({ TeamId: team, IssueCreate: () => ({ ok: false, kind: 'network', message: 'reset', resetAt: null }) })
     expect(await createLinearTracker(ctx).createTicket(linearSubject, { target, title: 't', body: 'b' })).toMatchObject({ result: { ok: false, kind: 'may-exist' } })
   })
 

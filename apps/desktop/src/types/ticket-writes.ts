@@ -67,7 +67,7 @@ export interface TicketAuditEntry {
   readonly number: number | null
   /** The second ticket of a link or block: the parent, or the blocker. */
   readonly related: number | null
-  /** The rendered key (`#12` or `ENG-12`), so the renderer never needs the prefix. */
+  /** The rendered key (a number key or `ENG-12`), so the renderer never needs the prefix. */
   readonly key: string | null
   readonly relatedKey: string | null
   readonly bodyBytes: number | null
