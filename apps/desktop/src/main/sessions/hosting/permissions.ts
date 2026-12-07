@@ -10,7 +10,6 @@ import { narrowSessionGrant } from '@/main/sessions/hosting/grant'
 import { answersMatch, narrowInteraction, planApproveResult, planKeepResult, proposalDenyResult, questionResult } from '@/main/sessions/hosting/interactions'
 import type { CanUseTool, PermissionResult, PermissionUpdate } from '@/main/platform/sdk'
 
-
 export const DEFAULT_DENY_MESSAGE = 'The operator denied this tool call.'
 
 interface CreatePermissionBrokerParams {

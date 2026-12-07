@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { parseScopeSummary, ticketProposal } from '@/utils/scope/proposal'
+import { epicProposal, oneTicket, ticket } from '../../../fixtures/scope/proposal'
+
+describe('ticketProposal', () => {
+  it.each([
+    ['one ticket', oneTicket()],
+    ['an epic with ordered children', epicProposal()],
+    ['an update of an existing ticket', oneTicket({ existing: [{ key: '#12', action: 'update', why: 'Same request.', title: 'New title' }] })],
+    ['an existing blocker', oneTicket({ existing: [{ key: 'ENG-4', action: 'block', why: 'Needed first.', blocks: ['T1'] }] })],
+  ])('accepts %s', (_name, proposal) => {
+    expect(ticketProposal.safeParse(proposal).success).toBe(true)
+  })
+
+  it.each([
+    ['two epics', epicProposal({ tickets: [ticket({ ref: 'T1', epic: true }), ticket({ ref: 'T2', epic: true })], order: [] })],
+    ['a child without the epic as parent', epicProposal({ tickets: [ticket({ ref: 'T1', epic: true }), ticket({ ref: 'T2' })], order: ['T2'] })],
+    ['a duplicate ref', oneTicket({ tickets: [ticket({ ref: 'T1' }), ticket({ ref: 'T1' })] })],
+    ['an order that puts a blocker after its dependent', epicProposal({ order: ['T3', 'T2'] })],
+    ['a blockedBy that is not transitive', epicProposal({ tickets: [ticket({ ref: 'T1', epic: true }), ticket({ ref: 'T2', parent: 'T1' }), ticket({ ref: 'T3', parent: 'T1', blockedBy: ['T2'] }), ticket({ ref: 'T4', parent: 'T1', blockedBy: ['T3'] })], order: ['T2', 'T3', 'T4'] })],
+    ['a body without a Size section', oneTicket({ tickets: [ticket({ ref: 'T1', body: 'No size here.' })] })],
+    ['an update with neither title nor body', oneTicket({ existing: [{ key: '#12', action: 'update', why: 'Same request.' }] })],
+    ['a block entry without blocks', oneTicket({ existing: [{ key: '#12', action: 'block', why: 'Needed first.' }] })],
+    ['a one-ticket proposal with two tickets', oneTicket({ tickets: [ticket({ ref: 'T1' }), ticket({ ref: 'T2' })], order: ['T1', 'T2'] })],
+  ])('rejects %s', (_name, proposal) => {
+    expect(ticketProposal.safeParse(proposal).success).toBe(false)
+  })
+})
+
+describe('parseScopeSummary', () => {
+  const summary = { repoId: 'r1', created: [{ key: '#5', title: 'A', epic: false }], updated: [], linked: 0, stopped: null }
+
+  it('reads a summary back', () => {
+    expect(parseScopeSummary(JSON.stringify(summary))).toEqual(summary)
+  })
+
+  it.each([['text that is not JSON', 'nope'], ['JSON of another shape', '{"created":1}']])('returns null for %s', (_name, text) => {
+    expect(parseScopeSummary(text)).toBeNull()
+  })
+})
