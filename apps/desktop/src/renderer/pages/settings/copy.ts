@@ -13,6 +13,7 @@ export const SECTION_LABEL: Readonly<Record<SettingsSection, string>> = {
   usage: 'Usage & storage',
   audit: 'Audit log',
   incidents: 'Incidents',
+  denials: 'Denials',
   about: 'About',
 }
 

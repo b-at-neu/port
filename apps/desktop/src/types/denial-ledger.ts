@@ -7,6 +7,15 @@ export interface DenialLedgerRead {
   readonly repositories: readonly { readonly repoId: RepoId; readonly entries: readonly DenialLedgerEntry[] }[]
 }
 
+export type DenialSort = 'lastSeen' | 'count'
+
+export interface DenialRowView {
+  readonly key: string
+  readonly repoId: RepoId
+  readonly repoName: string
+  readonly entry: DenialLedgerEntry
+}
+
 export interface DenialLedgerStore {
   /** Settles once the file is loaded and seeded. */
   readonly ready: Promise<void>

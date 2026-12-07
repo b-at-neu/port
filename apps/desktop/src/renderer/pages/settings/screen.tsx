@@ -15,6 +15,7 @@ import { PipelineTab } from '@/renderer/pages/settings/pipeline-tab'
 import { UsageTab } from '@/renderer/pages/settings/usage-tab'
 import { AuditTab } from '@/renderer/pages/settings/audit/tab'
 import { IncidentsTab } from '@/renderer/pages/settings/incidents/tab'
+import { DenialsTab } from '@/renderer/pages/settings/denials/tab'
 import { AboutTab } from '@/renderer/pages/settings/about-tab'
 
 interface SettingsScreenProps {
@@ -38,6 +39,8 @@ function TabBody({ section, repositoriesTab }: { readonly section: SettingsSecti
       return <AuditTab />
     case 'incidents':
       return <IncidentsTab />
+    case 'denials':
+      return <DenialsTab />
     case 'about':
       return <AboutTab />
   }
