@@ -4,8 +4,6 @@ import type { SessionControls, SessionModels } from '@/utils/hosting/controls'
 import type { HostedSessionSnapshot, SessionAttachResult, SessionEnd, SessionHistory, SessionKey } from '@/types/hosting'
 import type { FixtureScenario } from '@/types/fixtures'
 import type { SessionWorkspace } from '@/types/workspace'
-import type { SearchResult } from '@/types/search'
-import type { AgentRecord, SessionRecord, SessionScan } from '@/types/sessions'
 import { WIDGETS_ID } from './repos'
 import { fixtureAttachEntries, fixtureHistoryEntries, fixtureStageEntries } from './entries'
 
@@ -89,7 +87,8 @@ export function fixturePermissionSnapshots(now: Date): readonly HostedSessionSna
       usage: null,
       backgroundTasks: [],
       stage: null,
-      lastResult: null, recordedHandback: null,
+      lastResult: null,
+      recordedHandback: null,
       operatorJoinedAt: null,
       queuedSends: [],
     },
@@ -145,7 +144,8 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
     usage: { ...FIXTURE_USAGE, costUsd: 0.42, observedAt: t(0) },
     backgroundTasks: [],
     stage: { agent: 'impl', number: 38, kind: 'issue' },
-    lastResult: null, recordedHandback: null,
+    lastResult: null,
+    recordedHandback: null,
     operatorJoinedAt: t(1),
     queuedSends: [],
   }
@@ -174,7 +174,8 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
         { taskId: 'fixture-task-2', type: 'agent', description: 'Checking the release checklist', toolUseId: null },
       ],
       stage: null,
-      lastResult: null, recordedHandback: null,
+      lastResult: null,
+      recordedHandback: null,
       operatorJoinedAt: null,
       queuedSends: [
         { id: 'fixture-queued-1', text: 'Also add a skeleton for the empty state', attachmentNames: [], queuedAt: t(1) },
@@ -201,7 +202,8 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       usage: { costUsd: 1.18, inputTokens: 420_000, outputTokens: 28_000, cacheReadTokens: 35_000, cacheWriteTokens: 8_000, contextTokens: 190_000, contextWindow: 200_000, observedAt: t(29) },
       backgroundTasks: [],
       stage: null,
-      lastResult: null, recordedHandback: null,
+      lastResult: null,
+      recordedHandback: null,
       operatorJoinedAt: null,
       queuedSends: [],
     },
@@ -225,7 +227,8 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       usage: null,
       backgroundTasks: [],
       stage: null,
-      lastResult: null, recordedHandback: null,
+      lastResult: null,
+      recordedHandback: null,
       operatorJoinedAt: null,
       queuedSends: [],
     },
@@ -278,7 +281,8 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       usage: null,
       backgroundTasks: [],
       stage: null,
-      lastResult: null, recordedHandback: null,
+      lastResult: null,
+      recordedHandback: null,
       operatorJoinedAt: null,
       queuedSends: [],
     },
@@ -321,7 +325,8 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       usage: null,
       backgroundTasks: [],
       stage: null,
-      lastResult: null, recordedHandback: null,
+      lastResult: null,
+      recordedHandback: null,
       operatorJoinedAt: null,
       queuedSends: [],
     },
@@ -377,7 +382,8 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       usage: null,
       backgroundTasks: [],
       stage: null,
-      lastResult: null, recordedHandback: null,
+      lastResult: null,
+      recordedHandback: null,
       operatorJoinedAt: null,
       queuedSends: [],
     },
@@ -390,107 +396,4 @@ export function fixtureSessionAttach(sessionKey: SessionKey, now: Date, scenario
   const entries = sessionKey === STREAMING_KEY ? fixtureAttachEntries(now) : sessionKey === STAGE_IMPL_38_KEY ? fixtureStageEntries(now) : []
   const history: SessionHistory = sessionKey === RESUMED_KEY ? { kind: 'loaded', entries: fixtureHistoryEntries(now), omittedBefore: 0, sourceSessionId: 'fixture-history-1' } : { kind: 'none' }
   return { ok: true, snapshot, replay: [], droppedBefore: 0, entries, firstIndex: 0, partial: null, pendingSends: [], revision: entries.length, history }
-}
-
-export function fixtureSessionsScan(now: Date): Extract<SessionScan, { readonly ok: true }> {
-  const t = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * MINUTE).toISOString()
-  const sessions: readonly SessionRecord[] = [
-    {
-      sessionId: 'fixture-history-1',
-      repoId: WIDGETS_ID,
-      cwd: '/home/you/src/widgets',
-      worktreePath: null,
-      role: 'implement',
-      roleEvidence: 'first-prompt',
-      itemNumber: 305,
-      customTitle: null,
-      summary: 'Added the Worktrees tab to the Repositories screen.',
-      firstPrompt: 'Build the Worktrees tab.',
-      gitBranch: '305-worktrees-tab',
-      lastActivityAt: t(90),
-      idleMs: 90 * MINUTE,
-      activity: 'dormant',
-      agentIds: ['fixture-agent-1'],
-    },
-    {
-      sessionId: 'fixture-history-2',
-      repoId: WIDGETS_ID,
-      cwd: '/home/you/src/widgets',
-      worktreePath: null,
-      role: 'other',
-      roleEvidence: null,
-      itemNumber: null,
-      customTitle: null,
-      summary: 'Investigated a flaky screenshot capture.',
-      firstPrompt: 'Why is the history screenshot flaky?',
-      gitBranch: null,
-      lastActivityAt: t(120),
-      idleMs: 120 * MINUTE,
-      activity: 'dormant',
-      agentIds: [],
-    },
-    {
-      sessionId: 'fixture-history-3',
-      repoId: WIDGETS_ID,
-      cwd: '/home/you/src/widgets',
-      worktreePath: null,
-      role: 'other',
-      roleEvidence: null,
-      itemNumber: null,
-      customTitle: null,
-      summary: 'Renamed a leftover fixture constant.',
-      firstPrompt: 'Rename FIXTURE_OLD to FIXTURE_NEW.',
-      gitBranch: null,
-      lastActivityAt: t(150),
-      idleMs: 150 * MINUTE,
-      activity: 'dormant',
-      agentIds: [],
-    },
-  ]
-  const agents: readonly AgentRecord[] = [
-    {
-      sessionId: 'fixture-history-1',
-      repoId: WIDGETS_ID,
-      agentId: 'fixture-agent-1',
-      agentType: 'port:impl-agent',
-      stage: 'impl-agent',
-      model: 'sonnet',
-      description: 'implements #305',
-      itemNumber: 305,
-      worktreePath: '/home/you/src/widgets/.claude/worktrees/impl-305',
-      worktreeBranch: '305-worktrees-tab',
-      spawnDepth: 1,
-      lastActivityAt: t(90),
-      idleMs: 90 * MINUTE,
-      activity: 'dormant',
-    },
-  ]
-  return { ok: true, sessions, agents, unattributed: 0, unresolved: [], unreadable: [], scannedProjects: 1, scanMs: 4, scannedAt: now.toISOString() }
-}
-
-export function fixtureSearchResult(now: Date): Extract<SearchResult, { readonly ok: true }> {
-  void now
-  return {
-    ok: true,
-    groups: [
-      {
-        sessionId: 'fixture-history-1',
-        agentId: 'fixture-agent-1',
-        repoId: WIDGETS_ID,
-        label: 'implements #305',
-        itemNumber: 305,
-        idleMs: 90 * MINUTE,
-        hitCount: 1,
-        hits: [{ entryIndex: 0, kind: 'tool-call', toolName: 'Edit', field: 'headline', timestamp: new Date(now.getTime() - 90 * MINUTE).toISOString(), snippet: { text: 'Added the Worktrees tab component', matchStart: 10, matchLength: 9 } }],
-      },
-    ],
-    inScope: 4,
-    skippedByIndex: 2,
-    read: 2,
-    unreached: 0,
-    complete: true,
-    hitsTruncated: false,
-    indexPersisted: true,
-    tookMs: 12,
-  }
 }
