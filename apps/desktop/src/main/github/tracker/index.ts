@@ -11,6 +11,8 @@ import { fetchClaimPreflight, fetchItemsByNumber } from '@/main/github/tracker/i
 import { readItemStates } from '@/main/github/tracker/item-states'
 import { readLedger } from '@/main/github/tracker/ledger'
 import { precheckIssues } from '@/main/github/tracker/precheck'
+import { searchTickets } from '@/main/github/tracker/search'
+import { fetchTicketContext } from '@/main/github/tracker/ticket-context'
 
 /** Binds the GitHub context slices once and owns the ETag cache the issues-list pre-check compares against. */
 export function createGithubTracker(ctx: GitHubTrackerContext): Tracker {
@@ -23,6 +25,8 @@ export function createGithubTracker(ctx: GitHubTrackerContext): Tracker {
     readGatePreflight: (params) => fetchGatePreflight(ctx, params),
     listBacklog: (params) => fetchBacklog(ctx, params),
     readTicket: (params) => fetchBacklogDetail(ctx, params),
+    searchTickets: (params) => searchTickets(ctx, params),
+    readTicketContext: (params) => fetchTicketContext(ctx, params),
     readLedger: (params) => readLedger(ctx, params),
     writeLedger: (params) => writeLedger(ctx, { repo: `${params.owner}/${params.name}`, issue: params.issue, ref: params.ref, body: params.body, scratchDir: params.scratchDir }),
     precheck: (params) => precheckIssues(ctx, { cache, ...params }),

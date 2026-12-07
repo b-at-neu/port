@@ -6,6 +6,9 @@ import { postComment, postPlanBody } from '@/main/linear/tracker/comments'
 import { readLedger, writeLedger } from '@/main/linear/tracker/ledger'
 import { applyMirror } from '@/main/linear/tracker/mirror'
 import { createPrecheck } from '@/main/linear/tracker/precheck'
+import { searchTickets } from '@/main/linear/tracker/search'
+import { readTicketContext } from '@/main/linear/tracker/ticket-context'
+import type { TicketContextResponse, TicketSearchParams, TicketSearchResponse } from '@/types/ticket-read'
 import { readClaimPreflight, readGatePreflight, readItemsByNumber, readItemStates, type LinearReadContext } from '@/main/linear/tracker/reads'
 import type { BacklogDetailResponse, BacklogResponse } from '@/types/backlog'
 import type { ClaimPreflightFetch, GatePreflightFetch, ItemsByNumberFetch, ItemStatesRead } from '@/types/github'
@@ -24,6 +27,8 @@ export interface LinearTracker {
   readonly readGatePreflight: (subject: LinearSetupSubject, params: ItemNumberParams) => Promise<GatePreflightFetch>
   readonly listBacklog: (subject: LinearSetupSubject, params: BacklogListParams) => Promise<BacklogResponse>
   readonly readTicket: (subject: LinearSetupSubject, params: ItemNumberParams) => Promise<BacklogDetailResponse>
+  readonly searchTickets: (subject: LinearSetupSubject, params: TicketSearchParams) => Promise<TicketSearchResponse>
+  readonly readTicketContext: (subject: LinearSetupSubject, params: ItemNumberParams) => Promise<TicketContextResponse>
   readonly readLedger: (subject: LinearSetupSubject, params: LedgerParams) => Promise<LedgerRead>
   readonly writeLedger: (subject: LinearSetupSubject, params: LedgerWriteParams) => Promise<LedgerWrite>
   readonly precheck: (subject: LinearSetupSubject, params: TrackerPrecheckParams) => Promise<GithubPrecheckOutcome>
@@ -44,6 +49,8 @@ export function createLinearTracker(ctx: LinearReadContext): LinearTracker {
     readGatePreflight: (subject, params) => readGatePreflight(ctx, subject, params),
     listBacklog: (subject, params) => listBacklog(ctx, subject, params),
     readTicket: (subject, params) => readTicket(ctx, subject, params),
+    searchTickets: (subject, params) => searchTickets(ctx, subject, params),
+    readTicketContext: (subject, params) => readTicketContext(ctx, subject, params),
     readLedger: (subject, params) => readLedger(ctx, subject, params),
     writeLedger: (subject, params) => writeLedger(ctx, subject, params),
     precheck: changes.precheck,

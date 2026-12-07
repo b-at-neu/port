@@ -2,6 +2,7 @@ import type { BacklogDetailResponse, BacklogResponse } from '@/types/backlog'
 import type { BoardHalf, BoardHalfFailure, ClaimPreflightFetch, GatePreflightFetch, GitHubRepoRef, ItemsByNumberFetch, ItemStatesRead, PipelineFailureKind, PipelineItemKind } from '@/types/github'
 import type { TrackedRef } from '@/types/pipeline-state'
 import type { GithubPrecheckOutcome } from '@/types/state'
+import type { TicketContextResponse, TicketSearchParams, TicketSearchResponse } from '@/types/ticket-read'
 import type { ApplyLabelsParams, PostCommentParams, WriteOutcome } from '@/types/writes'
 import type { DisplayVocabulary } from '@/utils/labels/display'
 import type { RepoLabels } from '@/utils/labels/vocabulary'
@@ -90,6 +91,8 @@ export interface Tracker {
   readonly readGatePreflight: (params: ItemNumberParams) => Promise<GatePreflightFetch>
   readonly listBacklog: (params: BacklogListParams) => Promise<BacklogResponse>
   readonly readTicket: (params: ItemNumberParams) => Promise<BacklogDetailResponse>
+  readonly searchTickets: (params: TicketSearchParams) => Promise<TicketSearchResponse>
+  readonly readTicketContext: (params: ItemNumberParams) => Promise<TicketContextResponse>
   readonly readLedger: (params: LedgerParams) => Promise<LedgerRead>
   readonly writeLedger: (params: LedgerWriteParams) => Promise<LedgerWrite>
   readonly precheck: (params: TrackerPrecheckParams) => Promise<GithubPrecheckOutcome>

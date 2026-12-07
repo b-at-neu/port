@@ -24,6 +24,8 @@ export default async function ({ expect, fail, ok }: Reporter) {
       [`${mainDir}/github/map.ts`]: "the sweep's candidate index and the seed source; for a seeded repository pipeline.ts replaces its keys with the store's",
       [`${mainDir}/github/tracker/items.ts`]: "the fresh read; it feeds the mirror diff's observed set and the assignee precondition",
       [`${mainDir}/github/tracker/backlog.ts`]: 'Backlog chips (display)',
+      [`${mainDir}/github/tracker/search.ts`]: 'search hits shown to a flow session as a fact; no pipeline decision reads them',
+      [`${mainDir}/github/tracker/ticket-context.ts`]: 'a ticket shown to a flow session as a fact; no pipeline decision reads it',
       [`${mainDir}/github/release-prs.ts`]: 'release-note chips; no pipeline label is involved',
       [`${mainDir}/github/release-issues.ts`]: 'release-note chips and dependency grouping; no pipeline label is involved',
     };
