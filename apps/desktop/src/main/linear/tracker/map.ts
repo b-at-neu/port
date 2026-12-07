@@ -27,7 +27,7 @@ export function truncation(node: LinearIssueNode): string | null {
 }
 
 /** The Linear labels, plus the workflow state's name when it is one of the configured stage states. */
-export function labelsOf(node: LinearIssueNode, stateNames: readonly string[]): readonly string[] {
+export function labelsOf(node: { readonly labels: { readonly nodes: readonly { readonly name: string }[] }; readonly state: { readonly name: string } }, stateNames: readonly string[]): readonly string[] {
   const names = node.labels.nodes.map((label) => label.name)
   return stateNames.includes(node.state.name.toLowerCase()) ? [...names, node.state.name] : names
 }
@@ -65,7 +65,7 @@ interface Relations<K extends string> {
   readonly pageInfo: { readonly hasNextPage: boolean }
 }
 
-function claimBlockerOf(issue: LinkedIssue): ClaimBlocker {
+export function claimBlockerOf(issue: LinkedIssue): ClaimBlocker {
   return { number: issue.number, title: issue.title, url: issue.url, state: isFinished(issue.state.type) ? 'CLOSED' : 'OPEN' }
 }
 

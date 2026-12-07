@@ -84,6 +84,16 @@ export function createRoutedTracker(ctx: RouterContext, deps: { readonly github:
       return repo === null ? github.readTicket(params) : linear.readTicket(repo.config, params)
     },
 
+    async searchTickets(params) {
+      const repo = await linearRepoOf(`${params.repo.owner}/${params.repo.name}`)
+      return repo === null ? github.searchTickets(params) : linear.searchTickets(repo.config, params)
+    },
+
+    async readTicketContext(params) {
+      const repo = await linearRepoOf(`${params.repo.owner}/${params.repo.name}`)
+      return repo === null ? github.readTicketContext(params) : linear.readTicketContext(repo.config, params)
+    },
+
     async readLedger(params) {
       const repo = await linearRepoOf(`${params.owner}/${params.name}`)
       return repo === null ? github.readLedger(params) : linear.readLedger(repo.config, params)
