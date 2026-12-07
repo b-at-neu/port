@@ -80,5 +80,6 @@ export function fixtureFailingBoard(now: Date): BoardSnapshot {
     emittedAt: now.toISOString(),
     dispatch: [],
     autoPlan: [],
+    read: { kind: 'read' },
   }
 }

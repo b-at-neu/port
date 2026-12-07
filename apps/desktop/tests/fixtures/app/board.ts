@@ -441,6 +441,7 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
         : []),
     ],
     autoPlan: [],
+    read: { kind: 'read' },
   }
 }
 

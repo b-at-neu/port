@@ -18,5 +18,6 @@ export function fixtureUnregisteredBoard(now: Date): BoardSnapshot {
     emittedAt: now.toISOString(),
     dispatch: [],
     autoPlan: [],
+    read: { kind: 'read' },
   }
 }

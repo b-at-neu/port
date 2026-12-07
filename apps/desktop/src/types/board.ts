@@ -1,5 +1,6 @@
 // Pure types and constants for the board projection. No import here may reach a Node builtin or `src/main/`, so this file compiles under `typecheck:web`.
 import type { RepoId } from '@/utils/repos'
+import type { RegistryFailureKind } from '@/types/ipc'
 import type { ItemStatus, PipelineState, ReconciledItem, RepositoryState } from '@/types/state'
 import type { ActionAvailability, DecisionAvailability, ItemActionResult, OperatorAction, OperatorDecision, OverrideAvailability } from '@/types/actions'
 import type { StageAgent, TickClaim, TickHeld, TickLabelRepair, TickReport } from '@/types/tick'
@@ -102,8 +103,15 @@ export interface AutoPlanStatus {
   readonly approving: readonly number[]
 }
 
+/** What the watcher knows about its registry read; `unread` means no snapshot has been built from a registry list yet. */
+export type SnapshotRead =
+  | { readonly kind: 'unread' }
+  | { readonly kind: 'read' }
+  | { readonly kind: 'registry-failed'; readonly failure: RegistryFailureKind; readonly message: string }
+
 /** The one payload the watcher pushes and the renderer ever reads; `health` and `policy` are carried alongside `state` rather than folded into it. */
 export interface BoardSnapshot {
+  readonly read: SnapshotRead
   readonly state: PipelineState
   readonly health: readonly RepositoryHealth[]
   readonly policy: PollPolicy
