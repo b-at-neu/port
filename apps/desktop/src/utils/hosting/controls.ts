@@ -1,5 +1,6 @@
 // A hosted session's live controls (mode, model, effort), plus the two
 // canUseTool calls narrowed away from the generic permission dialog.
+import type { ProposedDocument } from '@/types/analyze'
 import type { SessionPermissionMode } from '@/types/hosting'
 
 export const SESSION_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
@@ -36,7 +37,10 @@ export interface AskQuestion {
 }
 
 // `null` on `PendingPermission.interaction` keeps an ordinary tool call routed through the generic dialog.
-export type PendingInteraction = { readonly kind: 'question'; readonly questions: readonly AskQuestion[] } | { readonly kind: 'plan'; readonly plan: string | null }
+export type PendingInteraction =
+  | { readonly kind: 'question'; readonly questions: readonly AskQuestion[] }
+  | { readonly kind: 'plan'; readonly plan: string | null }
+  | { readonly kind: 'documents'; readonly documents: readonly ProposedDocument[]; readonly report: string }
 
 export type SetControlsResult =
   | { readonly ok: true; readonly controls: SessionControls }

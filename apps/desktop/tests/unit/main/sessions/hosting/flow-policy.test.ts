@@ -5,14 +5,16 @@ import { pathOps } from '@/main/platform/paths'
 
 const root = resolve('work', 'wt')
 const outside = resolve('elsewhere')
-const policy = flowPolicy({ cwd: root, writePaths: ['docs/**', 'notes/*.md'], toolNames: ['save'], pathOps })
-const readOnly = flowPolicy({ cwd: root, writePaths: [], toolNames: [], pathOps })
+const policy = flowPolicy({ cwd: root, writePaths: ['docs/**', 'notes/*.md'], toolNames: ['save', 'propose'], pauseToolNames: ['propose'], pathOps })
+const readOnly = flowPolicy({ cwd: root, writePaths: [], toolNames: [], pauseToolNames: [], pathOps })
+const hinted = flowPolicy({ cwd: root, writePaths: [], fenceHint: 'Write through review.', toolNames: [], pauseToolNames: [], pathOps })
 
 describe('flowPolicy', () => {
   it.each([
     ['a read', 'Read', {}, { kind: 'allow' }],
     ['a search', 'Grep', {}, { kind: 'allow' }],
     ['a declared flow tool', 'mcp__port_flow__save', {}, { kind: 'allow' }],
+    ['a paused flow tool', 'mcp__port_flow__propose', {}, { kind: 'ask', protectedPath: null }],
     ['a question', 'AskUserQuestion', {}, { kind: 'ask', protectedPath: null }],
     ['a plan approval', 'ExitPlanMode', {}, { kind: 'ask', protectedPath: null }],
     ['an edit under a write glob', 'Write', { file_path: join(root, 'docs', 'a', 'b.md') }, { kind: 'allow' }],
@@ -42,6 +44,10 @@ describe('flowPolicy', () => {
   })
 
   it('denies every edit when the flow declares no write paths', () => {
-    expect(readOnly('Write', { file_path: 'docs/a.md' })).toEqual({ kind: 'deny', message: 'This flow can only edit nothing.' })
+    expect(readOnly('Write', { file_path: 'docs/a.md' })).toMatchObject({ kind: 'deny' })
+  })
+
+  it('appends the fence hint to a no-edit denial', () => {
+    expect(hinted('Edit', { file_path: 'README.md' })).toEqual({ kind: 'deny', message: "This flow can't edit files. Write through review." })
   })
 })

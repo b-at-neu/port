@@ -26,7 +26,7 @@ interface BuildSessionOptionsParams {
   /** Non-null only for a stage session: the inline agent, its model, and the bundle root it may read; `permissionMode` is always `'default'` — `defaults` is never read. */
   readonly stage: { readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly portServer: McpSdkServerConfigWithInstance; readonly model: string; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[] } | null
   /** Non-null only for a flow session: the inline agent and its tools, with the model from `defaults`; `permissionMode` is always `'default'`. `policy` backs the all-tools deny hook. */
-  readonly flow: { readonly agent: string; readonly definition: StageAgentDefinition; readonly mcpServer: McpSdkServerConfigWithInstance | null; readonly toolNames: readonly string[]; readonly policy: FlowDecide } | null
+  readonly flow: { readonly agent: string; readonly definition: StageAgentDefinition; readonly mcpServer: McpSdkServerConfigWithInstance | null; readonly toolNames: readonly string[]; readonly pauseToolNames: readonly string[]; readonly policy: FlowDecide } | null
   /** The SDK replaces `process.env` with this rather than merging, so a non-null value must already carry the inherited variables. */
   readonly env: Readonly<Record<string, string | undefined>> | null
 }
@@ -49,11 +49,13 @@ const labelGuardHook = (cwd: string): HookCallback => async (input) => {
 }
 
 /** The repository's own `settings.json` allow rules auto-approve a tool before `canUseTool` runs, and only a hook deny overrides them. */
-const flowPolicyHook = (policy: FlowDecide): HookCallback => async (input) => {
+const flowPolicyHook = (policy: FlowDecide, pauseToolNames: readonly string[]): HookCallback => async (input) => {
   if (input.hook_event_name !== 'PreToolUse') return {}
   const toolInput = typeof input.tool_input === 'object' && input.tool_input !== null ? (input.tool_input as Record<string, unknown>) : {}
   const decision = policy(input.tool_name, toolInput)
-  return decision.kind === 'deny' ? denyTool(decision.message) : {}
+  if (decision.kind === 'deny') return denyTool(decision.message)
+  if (decision.kind === 'ask' && pauseToolNames.map(flowToolName).includes(input.tool_name)) return { hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'ask' as const } }
+  return {}
 }
 
 function flowOptions(flow: NonNullable<BuildSessionOptionsParams['flow']>, defaults: SessionDefaults): Options {
@@ -62,8 +64,8 @@ function flowOptions(flow: NonNullable<BuildSessionOptionsParams['flow']>, defau
     agent: flow.agent,
     ...(defaults.model !== null ? { model: defaults.model } : {}),
     ...(flow.mcpServer !== null ? { mcpServers: { [FLOW_MCP_SERVER]: flow.mcpServer } } : {}),
-    allowedTools: flow.toolNames.map(flowToolName),
-    hooks: { PreToolUse: [{ matcher: '*', hooks: [flowPolicyHook(flow.policy)] }] },
+    allowedTools: flow.toolNames.filter((name) => !flow.pauseToolNames.includes(name)).map(flowToolName),
+    hooks: { PreToolUse: [{ matcher: '*', hooks: [flowPolicyHook(flow.policy, flow.pauseToolNames)] }] },
   }
 }
 

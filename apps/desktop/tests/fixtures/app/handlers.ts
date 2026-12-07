@@ -7,6 +7,7 @@ import { DEFAULT_SESSION_DEFAULTS } from '@/types/hosting'
 import { DEFAULT_NOTIFICATION_PREFS } from '@/types/settings'
 import { fixtureDenialLedger, fixtureStorageReport, fixtureUsageSummary } from './settings'
 import { fixtureBoardSnapshot } from './board'
+import { fixtureAnalyzeStatusFor } from './analyze'
 import { fixtureAuditRead } from './audit'
 import { FIXTURE_LINEAR_CONNECT, FIXTURE_LINEAR_TEAMS, fixtureLinearCreate, fixtureLinearSetupFor } from './linear'
 import { fixtureIncidentExport, fixtureIncidentGroups, fixtureIncidentList } from './incidents'
@@ -128,6 +129,8 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
 
     'session.start': () => ({ ok: false, kind: 'runtime', diagnosis: 'unverified', detail: 'Fixture mode: sessions are not started.' }),
     'flow.start': () => ({ ok: false, kind: 'start-failed', reason: 'Fixture mode: sessions are not started.' }),
+    'analyze.start': () => ({ ok: false, kind: 'start-failed', reason: 'Fixture mode: sessions are not started.' }),
+    'analyze.status': (request) => fixtureAnalyzeStatusFor(request.repoId, now),
     'session.editResend': () => ({ ok: false, kind: 'runtime', diagnosis: 'unverified', detail: 'Fixture mode: sessions are not started.' }),
     'session.send': () => ({ ok: false, kind: 'unknown-session' }),
     'session.interrupt': () => ({ ok: false, kind: 'unknown-session' }),
