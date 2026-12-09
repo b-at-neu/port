@@ -1,6 +1,14 @@
-// The registry of flows the app can start. A flow is a user-visible hosted session with a bundled prompt, a write policy and its own tools; it ships empty until a flow lands.
+// The registry of flows the app can start. A flow is a user-visible hosted session with a bundled prompt, a write policy and its own tools.
 import type { AppContext } from '@/main/app/context'
+import { analyzeDefinition } from '@/main/features/analyze/definition'
+import type { ReadyEntry } from '@/types/actions'
 import type { FlowTool } from '@/types/flow'
+
+/** What a flow's tools are built against: the repository the session works for and the folder it runs in. */
+export interface FlowRun {
+  readonly entry: ReadyEntry
+  readonly cwd: string
+}
 
 export interface FlowDefinition {
   readonly name: string
@@ -9,10 +17,12 @@ export interface FlowDefinition {
   /** `main` works in the repository's own folder and may not edit; `worktree` gets its own branch and may edit `writePaths`. */
   readonly target: 'main' | 'worktree'
   readonly writePaths: readonly string[]
-  readonly tools: (ctx: AppContext) => readonly FlowTool[]
+  /** Appended to the edit-deny message of a flow with no write paths, saying where its writes go instead. */
+  readonly fenceHint?: string
+  readonly tools: (ctx: AppContext, run: FlowRun) => readonly FlowTool[]
 }
 
-export const FLOW_DEFINITIONS: Readonly<Record<string, FlowDefinition>> = {}
+export const FLOW_DEFINITIONS: Readonly<Record<string, FlowDefinition>> = { analyze: analyzeDefinition }
 
 /** A definition that can never run is a programming error, so it throws instead of returning a value. */
 export function validateDefinition(definition: FlowDefinition): void {

@@ -126,7 +126,7 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
       return { ok: true }
     }
 
-    if (entry.pending.interaction !== null) return { ok: false, kind: 'interaction-prompt' }
+    if (entry.pending.interaction !== null && !(decision === 'allow-once' && entry.pending.interaction.kind === 'documents')) return { ok: false, kind: 'interaction-prompt' }
 
     if (decision === 'allow-session') {
       if (entry.grantUpdates === null) return { ok: false, kind: 'no-session-grant' }

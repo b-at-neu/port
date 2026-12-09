@@ -2,6 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ROUTE_IDS } from '@/renderer/app/routes'
+import { StandardsCard } from '@/renderer/pages/repositories/standards-card'
 import { UpgradeCard } from '@/renderer/pages/repositories/upgrade-card'
 import { UPDATE_PORT_ACTION, updatePortBanner } from '@/renderer/pages/repositories/version-copy'
 import { Button } from '@/renderer/components/ui/button'
@@ -144,6 +145,8 @@ export function OverviewTab({ entry, repoId }: { readonly entry: RepositoryEntry
           <dd className="text-foreground">{moduleFlagCopy(health.modules)}</dd>
         </dl>
       </section>
+
+      <StandardsCard repoId={repoId} />
 
       {config.overrides.length > 0 ? (
         <div className="flex flex-col gap-1">

@@ -25,7 +25,8 @@
 | `docs/` | Contributor-facing reference (`TESTING.md`, `USAGE.md`, `COORDINATION.md`), and `DESIGN.md`, the desktop app's design standards, with the canonical logo sources under `docs/design/` | Contributors, and stage agents doing interface work (via `docs.design`) | no |
 | `.github/workflows/` | CI workflow definitions | GitHub Actions | no |
 | `apps/desktop/` | The Electron + TypeScript desktop app | Contributors building the UI track | no |
-| `apps/desktop/stage-prompts/` | The desktop app's own copy of the four stage agent prompts and their three docs, packaged into the app's resources; they validate artifacts through the app's `check_artifact` tool | The desktop app's stage sessions | no |
+| `apps/desktop/stage-prompts/` | The desktop app's own copy of the four stage agent prompts and their three docs, packaged into the app's resources; they validate artifacts through the app's `check_artifact` tool; `flows/` holds the prompts of the app's own flows (analyze) and the engineering and design templates they fill, pinned equal to `plugins/port/templates/` | The desktop app's stage and flow sessions | no |
+| `apps/desktop/src/main/features/analyze/` | The analyze flow: its definition and tools, the start and status actions, and the approved-documents write that commits to a worktree branch and opens the pull request | The desktop app's Overview "Engineering standards" card | no |
 | `.claude/` | This repository's own settings and port config, self-hosting the pipeline it ships | The cockpit and dispatched agents, in this checkout only | no |
 
 ## Placements that cannot move

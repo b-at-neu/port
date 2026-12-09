@@ -57,8 +57,6 @@ export async function startFlow(ctx: AppContext, input: FlowStartInput, definiti
   if (running !== undefined) return { ok: true, snapshot: running, reused: true }
 
   const tag: FlowTag = { name: definition.name, label: definition.label, subject: input.subject }
-  const built = await buildFlowLaunch(ctx, definition, tag)
-  if (!built.ok) return { ok: false, kind: 'start-failed', reason: built.message }
 
   let workspace: SessionWorkspace
   let created: { readonly root: string; readonly path: string; readonly branch: string } | null = null
@@ -71,10 +69,20 @@ export async function startFlow(ctx: AppContext, input: FlowStartInput, definiti
     workspace = (await resolveWorkspace(ctx, worktree.path, list.repositories)).workspace
   }
 
+  const discard = async () => {
+    if (created !== null) await discardWorktree(ctx, created.root, created.path, created.branch)
+  }
+
   const raced = findRunning()
   if (raced !== undefined) {
-    if (created !== null) await discardWorktree(ctx, created.root, created.path, created.branch)
+    await discard()
     return { ok: true, snapshot: raced, reused: true }
+  }
+
+  const built = await buildFlowLaunch(ctx, definition, tag, { entry: repository, cwd: workspace.folder })
+  if (!built.ok) {
+    await discard()
+    return { ok: false, kind: 'start-failed', reason: built.message }
   }
 
   const started = await hostedStore.start({ repoId: input.repoId, mode: { kind: 'fresh' }, workspace, initialTitle: titleFor(definition.label, input.subject), flow: built.launch })

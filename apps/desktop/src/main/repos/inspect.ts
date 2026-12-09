@@ -64,6 +64,7 @@ interface LooseConfig {
   readonly concurrency?: { readonly sharedFiles?: unknown; readonly overlapThreshold?: unknown; readonly stacking?: unknown }
   readonly sessionRequiredPaths?: unknown
   readonly commands?: { readonly checks?: unknown }
+  readonly docs?: { readonly engineering?: unknown; readonly design?: unknown }
 }
 
 function asLooseConfig(value: unknown): LooseConfig {
@@ -74,6 +75,12 @@ function asLooseConfig(value: unknown): LooseConfig {
 function resolveField<T>(raw: unknown, path: string, violatedPaths: ReadonlySet<string>, fallback: T): T {
   if (violatedPaths.has(path)) return fallback
   return raw === undefined ? fallback : (raw as T)
+}
+
+/** A document path that is absent, violated or not a non-empty string reads as unset. */
+function docPathOf(raw: unknown, path: string, violatedPaths: ReadonlySet<string>): string | null {
+  const value = resolveField<unknown>(raw, path, violatedPaths, null)
+  return typeof value === 'string' && value !== '' ? value : null
 }
 
 /** A malformed entry is skipped, never read as a passing check. */
@@ -186,6 +193,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     tracker,
     appOnly,
     checks,
+    docs: { engineering: docPathOf(cfg.docs?.engineering, '/docs/engineering', violatedPaths), design: docPathOf(cfg.docs?.design, '/docs/design', violatedPaths) },
     displayVocabulary,
     budgetGate,
     concurrency: { ...effective.concurrency, stacking },

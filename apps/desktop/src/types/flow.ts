@@ -18,6 +18,8 @@ export interface FlowTool {
   readonly name: string
   readonly description: string
   readonly shape: ZodRawShape
+  /** True when a call waits for the operator: the broker turns it into a pending interaction and the handler runs only once it is allowed. */
+  readonly pause?: boolean
   readonly handler: (args: Record<string, unknown>) => Promise<FlowToolResult>
 }
 
@@ -27,5 +29,7 @@ export interface FlowLaunch {
   readonly agent: string
   readonly definition: StageAgentDefinition
   readonly writePaths: readonly string[]
+  /** Appended to the edit-deny message when the flow may not edit at all. */
+  readonly fenceHint?: string
   readonly tools: readonly FlowTool[]
 }

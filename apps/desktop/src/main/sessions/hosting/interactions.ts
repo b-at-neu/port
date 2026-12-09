@@ -1,6 +1,8 @@
 // Narrows `AskUserQuestion`/`ExitPlanMode` canUseTool calls away from the
 // generic dialog, and builds the PermissionResults their answers send back.
 import { isRecord } from '@/utils/guards'
+import { flowToolName } from '@/main/sessions/hosting/flow-policy'
+import type { ProposedDocument } from '@/types/analyze'
 import type { AskQuestion, AskQuestionOption, PendingInteraction } from '@/utils/hosting/controls'
 import type { PermissionResult, PermissionUpdate } from '@/main/platform/sdk'
 
@@ -41,10 +43,25 @@ function narrowExitPlanMode(input: Readonly<Record<string, unknown>>): PendingIn
   return { kind: 'plan', plan: typeof plan === 'string' ? plan : null }
 }
 
-// `toolName` is read verbatim from the SDK's own canUseTool call, never namespace-qualified.
+function narrowProposeDocuments(input: Readonly<Record<string, unknown>>): PendingInteraction | null {
+  const raw = input['documents']
+  const report = input['report']
+  if (!Array.isArray(raw) || raw.length === 0 || typeof report !== 'string' || report === '') return null
+  const documents: ProposedDocument[] = []
+  for (const item of raw) {
+    if (!isRecord(item)) return null
+    const { kind, path, content } = item
+    if ((kind !== 'engineering' && kind !== 'design') || typeof path !== 'string' || typeof content !== 'string') return null
+    documents.push({ kind, path, content })
+  }
+  return { kind: 'documents', documents, report }
+}
+
+// `toolName` is read verbatim from the SDK's own canUseTool call, never namespace-qualified, so a flow's own tool arrives as its `mcp__port_flow__` name.
 export function narrowInteraction(toolName: string, input: Readonly<Record<string, unknown>>): PendingInteraction | null {
   if (toolName === 'AskUserQuestion') return narrowAskUserQuestion(input)
   if (toolName === 'ExitPlanMode') return narrowExitPlanMode(input)
+  if (toolName === flowToolName('propose_documents')) return narrowProposeDocuments(input)
   return null
 }
 

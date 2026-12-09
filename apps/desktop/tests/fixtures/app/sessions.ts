@@ -21,6 +21,7 @@ export const ENDED_KEY = 'fixture-session-ended' as SessionKey
 export const STARTING_KEY = 'fixture-session-starting' as SessionKey
 export const QUESTION_KEY = 'fixture-session-question' as SessionKey
 export const PLAN_KEY = 'fixture-session-plan' as SessionKey
+export const DOCUMENTS_KEY = 'fixture-session-documents' as SessionKey
 export const RESUMED_KEY = 'fixture-session-resumed' as SessionKey
 
 const NON_WORKTREE_WORKSPACE: SessionWorkspace = { folder: '/home/you/src/widgets', root: '/home/you/src/widgets', worktree: null, base: null }
@@ -313,6 +314,58 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       title: 'Add a loading state to the repositories table',
       rateLimit: null,
       controls: { permissionMode: 'plan', model: 'sonnet', effort: null },
+      models: FIXTURE_MODELS,
+      usage: null,
+      backgroundTasks: [],
+      stage: null,
+      flow: null,
+      lastResult: null,
+      recordedHandback: null,
+      operatorJoinedAt: null,
+      queuedSends: [],
+    },
+    {
+      sessionKey: DOCUMENTS_KEY,
+      claudeSessionId: 'fixture-claude-documents',
+      repoId: WIDGETS_ID,
+      workspace: WORKTREE_WORKSPACE,
+      phase: 'streaming',
+      origin: { kind: 'fresh' },
+      startedAt: t(3),
+      queuedAfterInterrupt: null,
+      end: null,
+      titled: null,
+      pendingPermissions: [
+        {
+          permissionId: 'fixture-permission-documents',
+          toolName: 'mcp__port_flow__propose_documents',
+          input: {},
+          title: null,
+          displayName: null,
+          description: null,
+          decisionReason: null,
+          blockedPath: null,
+          protectedPath: null,
+          agentId: null,
+          requestedAt: t(0),
+          sessionGrant: null,
+          interaction: {
+            kind: 'documents',
+            documents: [
+              {
+                kind: 'engineering',
+                path: 'docs/ENGINEERING.md',
+                content: '# Engineering standards\n\n## Layering\n\n- Renderer code never imports from `main/`. {observed}\n- Pure rules live in `utils/` and are unit tested. {decided}\n- Every action declares its input with zod. {observed}\n- Copy lives in a `copy.ts` beside its screen. {proposed}\n',
+              },
+            ],
+            report: '## Analysis\n\nSampled 24 files across `main/`, `renderer/` and `utils/`. No user-interface classification applies to a design document here, so none is proposed.\n\n- 2 observed, 1 decided, 1 proposed.\n\nReview will cite this document from the next cycle on.\n',
+          },
+        },
+      ],
+      capabilities,
+      title: 'Analyze Widgets',
+      rateLimit: null,
+      controls: FIXTURE_CONTROLS,
       models: FIXTURE_MODELS,
       usage: null,
       backgroundTasks: [],

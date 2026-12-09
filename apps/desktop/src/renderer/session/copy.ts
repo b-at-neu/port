@@ -187,9 +187,29 @@ export function modeToast(label: string): string {
   return `Mode: ${label}`
 }
 
-export function sidebarDotLabel(interactionKind: 'question' | 'plan'): string {
-  return interactionKind === 'question' ? 'Claude is asking a question' : 'Plan ready for review'
+const SIDEBAR_DOT_LABELS = { question: 'Claude is asking a question', plan: 'Plan ready for review', documents: 'Documents to review' } as const
+
+export function sidebarDotLabel(interactionKind: keyof typeof SIDEBAR_DOT_LABELS): string {
+  return SIDEBAR_DOT_LABELS[interactionKind]
 }
+
+export const DOCUMENTS_HEADING = "Review the documents before they're written"
+export const DOCUMENTS_FEEDBACK_PLACEHOLDER = 'What should Claude change?'
+export const DOCUMENTS_KEEP_EDITING = 'Keep editing'
+export const DOCUMENTS_WRITE = 'Write documents'
+export const DOCUMENTS_SENDING = 'Sending…'
+export const DOCUMENTS_PR_TAB = 'Pull request'
+export const DOCUMENTS_TAB_LABELS = { engineering: 'Engineering', design: 'Design' } as const
+
+export function documentsAnswerFailed(kind: string): string {
+  return `Couldn't send your decision: ${kind}`
+}
+
+export function documentsTierSummary(counts: { readonly observed: number; readonly decided: number; readonly proposed: number }): string {
+  return `${String(counts.observed)} observed · ${String(counts.decided)} decided · ${String(counts.proposed)} proposed`
+}
+
+export const COMPOSER_DOCUMENTS_PLACEHOLDER = 'Review the documents above, then write them or keep editing.'
 
 function joinWithAnd(items: readonly string[]): string {
   if (items.length <= 2) return items.join(' and ')

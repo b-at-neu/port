@@ -29,6 +29,8 @@ import { runtimeProbe } from '@/main/features/runtime/actions/probe'
 import { gatePreflight } from '@/main/features/gate/actions/preflight'
 import { gateAnswer } from '@/main/features/gate/actions/answer'
 import { sessionStart } from '@/main/features/session/actions/start'
+import { analyzeStartAction } from '@/main/features/analyze/actions/start'
+import { analyzeStatusAction } from '@/main/features/analyze/actions/status'
 import { flowStart } from '@/main/features/flow/actions/start'
 import { sessionSend } from '@/main/features/session/actions/send'
 import { sessionInterrupt } from '@/main/features/session/actions/interrupt'
@@ -126,6 +128,8 @@ export const actions = [
   gateAnswer,
   sessionStart,
   flowStart,
+  analyzeStartAction,
+  analyzeStatusAction,
   sessionSend,
   sessionInterrupt,
   sessionClose,
