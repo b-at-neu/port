@@ -50,6 +50,7 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
         failure: null,
         interruption: null,
         networkRetries: 0,
+        asking: null,
       })
       return { ok: true, sessionKey }
     },

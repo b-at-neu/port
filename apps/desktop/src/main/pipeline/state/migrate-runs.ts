@@ -67,6 +67,7 @@ function registryRun(raw: unknown): { readonly repoId: string; readonly run: Run
     failure: null,
     interruption: interrupted && reason !== undefined ? { reason, detail: text(raw.detail), at: interruptedAt, resetsAt: text(raw.resetsAt) } : null,
     networkRetries: typeof raw.networkRetries === 'number' ? raw.networkRetries : 0,
+    asking: null,
   })
   if (!parsed.success) {
     console.error(`[pipeline-state] dropped run ${String(raw.id)}: ${parsed.error.message}`)

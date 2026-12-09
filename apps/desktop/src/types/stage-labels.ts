@@ -3,7 +3,7 @@ import type { OperatorMove } from '@/types/actions'
 import type { SessionKey } from '@/types/hosting'
 import type { StageHandback, StageOutcome, StageOutcomeKind } from '@/types/stage-session'
 import type { HandoffRefusal, StageAgent } from '@/types/tick'
-import type { InterruptedReason, Run, Stage, Ticket } from '@/utils/pipeline/ticket'
+import type { InterruptedReason, Run, RunAsking, Stage, Ticket } from '@/utils/pipeline/ticket'
 
 /** `revise` split by its trigger: a refresh runs the same agent against a different set of labels and tokens. */
 export type StageMode = StageAgent | 'refresh'
@@ -39,6 +39,7 @@ export type RunChange =
   | { readonly kind: 'ended'; readonly outcome: StageOutcome | null }
   | { readonly kind: 'interrupted'; readonly reason: InterruptedReason; readonly detail: string | null; readonly resetsAt: string | null; readonly costUsd: number | null; readonly outcome: StageOutcome | null }
   | { readonly kind: 'resumed'; readonly sessionKey: SessionKey }
+  | { readonly kind: 'asking'; readonly asking: RunAsking | null }
   | { readonly kind: 'cleared' }
   | { readonly kind: 'quit' }
 

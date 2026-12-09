@@ -1,7 +1,7 @@
 import type { StageLauncher, StageLaunchResult, StageRecord } from '@/types/dispatch'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { StageOutcome } from '@/types/stage-session'
-import type { InterruptedReason, Run, Stage } from '@/utils/pipeline/ticket'
+import type { InterruptedReason, Run, RunAsking, Stage } from '@/utils/pipeline/ticket'
 import type { GitHubRepoRef } from '@/types/github'
 import type { BranchHead } from '@/types/release'
 
@@ -143,6 +143,8 @@ export interface RunStore {
   interrupt(repoId: RepoId, runId: string, interruption: { readonly reason: InterruptedReason; readonly detail: string | null; readonly resetsAt: string | null; readonly costUsd: number | null; readonly outcome: StageOutcome | null }): Promise<void>
   /** The row leaves Needs you; the run stays as history. */
   cleared(repoId: RepoId, runId: string): Promise<void>
+  /** The `ask_human` questions the session waits on, or `null` once none are pending. */
+  asking(repoId: RepoId, runId: string, asking: RunAsking | null): Promise<void>
   /** Marks every open run `quit` — awaited at the quit path with a timeout the caller applies, since a hung write must never block quitting. */
   quitAll(): Promise<void>
   /** Interrupted runs, every repository unless one is named. */
