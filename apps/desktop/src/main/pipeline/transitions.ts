@@ -12,7 +12,7 @@ import type { RepoId } from '@/utils/repos'
 import { HANDBACK_TOKENS, handbackArgProblem, pullRequestNumberOf } from '@/utils/stage/handback-tokens'
 
 // A review hand-back that is a verdict on the head ends one review cycle; the other tokens re-queue the same head.
-const NON_VERDICT_TOKENS: readonly string[] = ['rebase-required', 'head-moved']
+const NON_VERDICT_TOKENS: readonly string[] = ['rebase-required', 'head-moved', 'checks-pending']
 
 export function itemKindFor(mode: StageMode): PipelineItemKind {
   return mode === 'plan' || mode === 'impl' ? 'issue' : 'pull-request'

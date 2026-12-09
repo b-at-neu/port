@@ -5,7 +5,7 @@ import { stateMoved } from '@/types/writes'
 import type { StateWriteContext } from '@/main/pipeline/context'
 import { writeMove } from '@/main/pipeline/operator/apply'
 
-import { observationWrite } from '@/main/pipeline/observation'
+import { observationWrite, snapshotTrails } from '@/main/pipeline/observation'
 import { observationIntent } from '@/main/pipeline/incidents/raise'
 import { planPresentIn } from '@/main/pipeline/board/link'
 import { commentRepeats } from '@/utils/pipeline/gates'
@@ -32,6 +32,7 @@ export async function applyObservation(ctx: StateWriteContext, params: ApplyObse
   if (ticket === null) return { labels: { kind: 'item-unavailable' }, comment: null }
 
   const plan = observationWrite(observation, item, entry.config.branches.integration)
+  if (plan.move.kind === 'escalate' && snapshotTrails(ticket, params.snapshotAt)) return { labels: { kind: 'no-op' }, comment: null }
   const incident = observationIntent(observation, item, plan, params.snapshotAt ?? null)
   const labels = await writeMove(ctx, {
     ...(incident === null ? {} : { incident }),

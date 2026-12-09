@@ -214,7 +214,7 @@ describe('what a commit records', () => {
   it.each([
     ['approved', 1],
     ['needs-revision', 1],
-    ['checks-pending', 1],
+    ['checks-pending', 0],
     ['rebase-required', 0],
     ['head-moved', 0],
   ])('review %s counts %i review cycles', (token, cycles) => {

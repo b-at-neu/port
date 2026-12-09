@@ -19,7 +19,7 @@ function plan(repository: Extract<RepositoryState, { ok: true }>, extra: { reado
 }
 
 const reviewsOf = (count: number, sha = 'sha1') => Array.from({ length: count }, (_, i) => ({ body: `## Code Review — Cycle ${String(i + 1)}`, submittedAt: '2026-01-01T00:00:00Z', commitOid: sha }))
-const GRANT = { body: '## Gate cleared\n\n### Cycle grant\nOne extra review cycle for this PR only; reviewCycleCap is unchanged.', createdAt: '2026-01-01T00:00:00Z' }
+const GRANT = { body: '## Gate cleared\n\n### Cycle grant\nOne extra review cycle for this PR only; reviewCycleCap is unchanged.', createdAt: '2026-01-01T00:30:00Z' }
 
 const prTicket = (number: number, stage: 'review' | 'revise' | 'refresh' | 'merge', status: Ticket['status'], approvedAt: string | null = null): Ticket => ticketAt(stage, status, { ticket: number, pr: { number, approvedAt } })
 
@@ -59,10 +59,17 @@ describe('planTick — cycle-cap and zero-diff gates (#108)', () => {
     expect(report.held).toEqual([])
   })
 
-  it('a revise candidate at cap+1 with one grant is held, cycle-cap, with cap: 6', () => {
+  it('a revise candidate above the cap with a grant newer than the last cycle dispatches, cap lifted to count + 1', () => {
     const report = plan(readyRepo([reviseItem({ reviews: reviewsOf(6), comments: [GRANT], reviewCycleCount: 6 })]))
+    expect(report.actionable).toEqual([{ ...REVISE, mode: 'revise', agent: 'revise', unchecked: false, stackedOn: null, cycle: { count: 6, cap: 7 } }])
+    expect(report.held).toEqual([])
+  })
+
+  it('a revise candidate at the cap with a grant older than the last cycle is held at the configured cap', () => {
+    const spent = { ...GRANT, createdAt: '2025-12-31T00:00:00Z' }
+    const report = plan(readyRepo([reviseItem({ reviews: reviewsOf(5), comments: [spent], reviewCycleCount: 5 })]))
     expect(report.actionable).toEqual([])
-    expect(report.held).toEqual([held(REVISE, 'cycle-cap', { kind: 'cycle-cap', count: 6, cap: 6 })])
+    expect(report.held).toEqual([held(REVISE, 'cycle-cap', { kind: 'cycle-cap', count: 5, cap: 5 })])
   })
 
   it('a lone refreshBranch PR at the cap is actionable, never held on the cycle cap', () => {
