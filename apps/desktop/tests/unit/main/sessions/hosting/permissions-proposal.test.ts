@@ -49,7 +49,7 @@ describe('answerProposal', () => {
 })
 
 describe('flowPolicy propose_tickets', () => {
-  const policy = flowPolicy({ cwd: '/work', writePaths: [], toolNames: ['propose_tickets'], pathOps })
+  const policy = flowPolicy({ cwd: '/work', writePaths: [], toolNames: ['propose_tickets'], pauseToolNames: ['propose_tickets'], pathOps })
 
   it('asks when the proposal is valid', () => {
     expect(policy(PROPOSE, oneTicket())).toEqual({ kind: 'ask', protectedPath: null })
@@ -60,7 +60,7 @@ describe('flowPolicy propose_tickets', () => {
   })
 
   it('denies when the flow does not declare the tool', () => {
-    const bare = flowPolicy({ cwd: '/work', writePaths: [], toolNames: [], pathOps })
+    const bare = flowPolicy({ cwd: '/work', writePaths: [], toolNames: [], pauseToolNames: [], pathOps })
     expect(bare(PROPOSE, oneTicket())).toMatchObject({ kind: 'deny' })
   })
 })
