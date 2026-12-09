@@ -201,6 +201,11 @@ export function liveStageName(agent: StageAgent, ticketStage: Stage | null): str
   return STAGE_TABLE[liveStageOf(agent, ticketStage)].running.name
 }
 
+/** A dispatched row's name always comes from the ticket's own stage, the table its colour and column read; the live agent only says whether that stage is already running. */
+export function dispatchedStageName(view: TicketView, agent: StageAgent): string {
+  return stageRunsAgent(view.stage, agent) ? STAGE_TABLE[view.stage].running.name : stageNameOf(view)
+}
+
 export function agentStageName(agent: StageAgent): string {
   return STAGE_TABLE[agentStage(agent)].running.name
 }
