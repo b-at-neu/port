@@ -9,7 +9,7 @@ import type { StageAgent } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import type { AskQuestion } from '@/utils/hosting/controls'
 import type { StageResumeRequest } from '@/types/stage'
-import type { Run } from '@/utils/pipeline/ticket'
+import type { InterruptedReason, Run } from '@/utils/pipeline/ticket'
 import type { StageLaunchContext } from '@/main/dispatch/context'
 import { resumePromptOf } from '@/main/dispatch/stage/recover'
 import { loadStageLaunch } from '@/main/dispatch/stage/instructions'
@@ -17,7 +17,7 @@ import { pathOps } from '@/main/platform/paths'
 import { readStagePrompt, stagePromptsDir } from '@/main/sessions/hosting/stage-prompt-store'
 import { createStageWorktree, releaseStageBranch, sweepSessionBranches } from '@/main/repos/worktree/stage-worktree'
 import { headSha, removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
-import { isTransientNetworkFailure, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
+import { HANDBACK_NUDGE_PROMPT, isTransientNetworkFailure, missingHandbackStep, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
 import { proposedRule } from '@/main/dispatch/stage/rule'
 import { LEGACY_STAGE_SYSTEM_PROMPT, loadStageAgentDefinition } from '@/main/dispatch/stage/bundle'
 import { classifyHandback } from '@/main/pipeline/handback'
@@ -68,7 +68,7 @@ function cleanupFailureDetail(result: Exclude<SessionDismissResult, { readonly o
 /** `bundleRoot` is the app's own `stage-prompts` folder, which a stage session may read; `artifactsScript` is the bundled `artifacts.mjs` its `check_artifact` tool runs. */
 export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string, artifactsScript: string): StageLauncherHandle {
   const runs = ctx.stores.runs
-  const tracked = new Map<SessionKey, { readonly repoId: RepoId; readonly runId: string; readonly agent: StageAgent; readonly number: number; readonly path: string; readonly root: string; readonly branch: string | null; readonly baseSha: string; lastSeenResultAt: string | null; sawSessionId: boolean; lastOutcome: StageOutcomeKind | null; blockedIdle: boolean; superseded: boolean }>()
+  const tracked = new Map<SessionKey, { readonly repoId: RepoId; readonly runId: string; readonly agent: StageAgent; readonly number: number; readonly path: string; readonly root: string; readonly branch: string | null; readonly baseSha: string; lastSeenResultAt: string | null; sawSessionId: boolean; lastOutcome: StageOutcomeKind | null; blockedIdle: boolean; superseded: boolean; nudged: boolean }>()
   const swept = new Set<string>()
 
   async function removeAndRelease(root: string, path: string, branch: string | null, baseSha: string): Promise<RemoveSessionWorktreeOutcome> {
@@ -146,7 +146,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       return { ok: false, kind: 'failed', message: `could not send the resume prompt: ${sendResult.kind}`, cause: 'resume' }
     }
 
-    tracked.set(sessionKey, { repoId: entry.repoId, runId: entry.id, agent: entry.agent, number: entry.number, path: entry.worktree.path, root: root.path, branch: entry.worktree.branch, baseSha: entry.worktree.baseSha, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false, superseded: false })
+    tracked.set(sessionKey, { repoId: entry.repoId, runId: entry.id, agent: entry.agent, number: entry.number, path: entry.worktree.path, root: root.path, branch: entry.worktree.branch, baseSha: entry.worktree.baseSha, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false, superseded: false, nudged: false })
     await runs.resumed(entry.repoId, entry.id, sessionKey)
     return { ok: true, sessionKey }
   }
@@ -227,7 +227,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       return { ok: false, kind: 'failed', message: `could not send the stage prompt: ${sendResult.kind}`, cause: 'prompt' }
     }
 
-    tracked.set(sessionKey, { repoId: request.entry.id, runId, agent: request.agent, number: request.number, path: wt.path, root, branch: wt.branch, baseSha: wt.baseSha, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false, superseded: false })
+    tracked.set(sessionKey, { repoId: request.entry.id, runId, agent: request.agent, number: request.number, path: wt.path, root, branch: wt.branch, baseSha: wt.baseSha, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false, superseded: false, nudged: false })
     const run: Run = {
       id: runId,
       stage: request.stage,
@@ -287,14 +287,28 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       recorded: snapshot.recordedHandback?.runId === entry.runId ? snapshot.recordedHandback : null,
     })
     if (outcome === null) return
-    // An operator close ends the run whatever the last turn handed back.
-    if (atEnd && snapshot.end?.reason === 'closed' && (outcome.kind === 'questions' || outcome.kind === 'blocked')) {
-      outcome = { ...outcome, kind: 'interrupted', detail: snapshot.end.reason }
+    // An operator close ends the run whatever the last turn handed back, bare completion included.
+    const bareCompletion = outcome.kind === 'completed' && outcome.handback === null
+    if (atEnd && snapshot.end?.reason === 'closed' && (outcome.kind === 'blocked' || bareCompletion)) {
+      outcome = { ...outcome, kind: 'interrupted', worktree: 'kept', detail: snapshot.end.reason }
+    }
+
+    let reason: InterruptedReason | undefined
+    const step = missingHandbackStep({ outcome, phase: snapshot.phase, nudged: entry.nudged })
+    if (step === 'wait') return
+    if (step === 'nudge') {
+      entry.nudged = true
+      if (ctx.live.hostedStore.send(snapshot.sessionKey, HANDBACK_NUDGE_PROMPT).ok) return
+    }
+    if (step === 'nudge' || step === 'give-up') {
+      outcome = { ...outcome, kind: 'interrupted', worktree: 'kept', handback: null, detail: 'no hand-back after one nudge' }
+      reason = 'no-handback'
     }
     entry.lastOutcome = outcome.kind
     entry.blockedIdle = outcome.kind === 'blocked' && snapshot.phase !== 'streaming'
 
-    serialize(() => settle(snapshot.sessionKey, entry.repoId, entry.runId, outcome))
+    const settled = outcome
+    serialize(() => settle(snapshot.sessionKey, entry.repoId, entry.runId, settled, reason))
   }
 
   /** Read before the worktree is removed; only a completed `plan-written` hand-back carries a plan. */
@@ -330,7 +344,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
   }
 
   /** Each write lands before `onOutcome`, so a hand-back is on disk before its label write starts. */
-  async function settle(sessionKey: SessionKey, repoId: RepoId, runId: string, outcome: StageOutcome): Promise<void> {
+  async function settle(sessionKey: SessionKey, repoId: RepoId, runId: string, outcome: StageOutcome, interruption?: InterruptedReason): Promise<void> {
     if (tracked.get(sessionKey)?.superseded === true) {
       await ctx.live.hostedStore.close(sessionKey)
       await dismissAndRelease(sessionKey)
@@ -364,7 +378,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       if (outcome.kind === 'error' || outcome.kind === 'usage-limit' || outcome.kind === 'interrupted') await ctx.live.hostedStore.close(sessionKey)
       tracked.delete(sessionKey)
       // `crash`/`quit` are reserved for a boot-time find and the quit path's own `quitAll`.
-      const reason = outcome.kind === 'usage-limit' ? 'usage-limit' : outcome.kind === 'interrupted' && isTransientNetworkFailure(outcome.detail) ? 'network' : 'error'
+      const reason = interruption ?? (outcome.kind === 'usage-limit' ? 'usage-limit' : outcome.kind === 'interrupted' && isTransientNetworkFailure(outcome.detail) ? 'network' : 'error')
       await runs.interrupt(repoId, runId, { reason, detail: outcome.detail, resetsAt: outcome.resetsAt, costUsd: outcome.costUsd, outcome })
       ctx.live.dispatcher.recordOutcome(repoId, sessionKey, outcome, null)
     } catch (error) {

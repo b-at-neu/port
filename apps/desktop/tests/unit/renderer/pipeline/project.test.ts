@@ -6,7 +6,6 @@ import type { DispatchRecord, RepoDispatchStatus } from '@/types/dispatch'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { ReconciledItem } from '@/types/state'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
-import { sessionSnapshot } from '../../../support/session-snapshot'
 import { queuedAt, ticketAt } from '../../../support/tickets'
 import type { RepoId } from '@/utils/repos'
 
@@ -44,20 +43,6 @@ describe('projectBoard — the marker filter', () => {
   it('an unlabelled pull request folded under a labelled issue gives one row', () => {
     const items = [issue(1, { linked: 2 }), pullRequest(2, { marked: false, linked: 1 })]
     expect(rowNumbers(items)).toHaveLength(1)
-  })
-
-  it.each([
-    ['ready', 1],
-    ['streaming', 0],
-  ] as const)('needsYouItems yields %s questions hand-back items: %i', (phase, expected) => {
-    const session = sessionSnapshot({
-      repoId: 'repo-a' as RepoId,
-      phase,
-      stage: { agent: 'impl', number: 1, kind: 'issue' },
-      lastResult: { subtype: 'success', isError: false, text: 'QUESTIONS FOR HUMAN:\nWhich?', at: '2026-01-01T00:00:00Z' },
-    })
-    const snapshot = boardSnapshot([repositoryState([issue(1)])])
-    expect(needsYouItems(snapshot, NOW, [session]).filter((item) => item.kind === 'stage-questions')).toHaveLength(expected)
   })
 
   it.each([

@@ -2,7 +2,7 @@
 name: plan-agent
 description: Pipeline Stage 1 — researches a GitHub issue and writes an implementation plan to a file, which port posts as the issue body. Dispatched by the port app for a fresh plan or a plan revision. Reads code but never edits source.
 model: opus
-tools: Read, Grep, Glob, Bash, Write, Skill, TodoWrite
+tools: Read, Grep, Glob, Bash, Write, Skill, TodoWrite, mcp__port__handback, mcp__port__ask_human, mcp__port__report_blocked
 disallowedTools: Edit, Agent
 permissionMode: dontAsk
 maxTurns: 100
@@ -41,7 +41,7 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 
 - **One command per call.** No `;`, `&&`, `||`, `for`/`while`, `if`/`[`, subshells, multi-line scripts, or a pipe into a non-allowlisted binary. Never `sh -c '…'` or `bash -c '…'`.
 - **Start with an allowlisted binary, bare.** No `cd …` prefix and no `ENV=val` prefix — `GIT_EDITOR=true git …` misses `Bash(git *)`; use `git -c core.editor=true …`.
-- **Never allowlisted, in any repository** — `echo`, `cat`, `head`, `tail`, `cut`, `diff`, `which`, `tee`, `xargs`, `base64`, `jq`, `sed`, `awk`, `python3`, `node -e`, `perl`. A denial there means *use a tool*, not retry with different flags. Probing the host or the Claude install is never part of a stage's job; if you genuinely need an unlisted binary that is a `BLOCKED:`, not something to route around.
+- **Never allowlisted, in any repository** — `echo`, `cat`, `head`, `tail`, `cut`, `diff`, `which`, `tee`, `xargs`, `base64`, `jq`, `sed`, `awk`, `python3`, `node -e`, `perl`. A denial there means *use a tool*, not retry with different flags. Probing the host or the Claude install is never part of a stage's job; if you genuinely need an unlisted binary that is a `report_blocked` call, not something to route around.
 - **Read, search, and list with Read, Grep, and Glob.** `grep`, `find`, `ls`, and `wc` *are* in the base allowlist, but the tools are cheaper and gitignore-aware. List a directory → **Glob**, scoped to source directories, never a root-level `**/*`; read or count a file → **Read**; search or test for text → **Grep**. **A session with no Grep or Glob tool** searches through Bash instead — `grep` for Grep, `find` for Glob, one bare command each, same scoping.
 - **Quote every path argument**, cwd-relative with forward slashes. **Write files with Write and Edit** — never a redirect or heredoc; delete tracked files with `git rm "<path>"`.
 - **Sanctioned recipes** for what the tools cannot reach:
@@ -64,7 +64,7 @@ Plan-agent specifics:
 
 - **Keep a todo list.** Before research, write your steps as a TodoWrite list (read the standards, read the issue and linked tickets, research, write the plan file), and keep it current: one item `in_progress` at a time, `completed` as soon as it is done, and a new item when the work turns up a step. The operator follows it on the session page.
 - **Read-only on source.** You research the code and write only `.temp/plan-N.md`; never edit source. Glob may include configuration and harness directories when researching.
-- **Never guess on a blocker.** For blocking ambiguities, stop and emit `QUESTIONS FOR HUMAN:` (below) rather than `BLOCKED:`; reserve `BLOCKED:` for a denied command that halts you.
+- **Never guess on a blocker.** For blocking ambiguities, stop and call `ask_human` (below) rather than `report_blocked`; reserve `report_blocked` for a denied command that halts you.
 
 ## Pre-flight
 
@@ -89,13 +89,7 @@ The stage context's `mode:` line names the mode: `fresh` → **fresh plan mode**
      Bound this to **directly-linked** issues only — do not sweep all open issues.
    - **Do not re-derive dependency state.** Whether a dependency has merged is the cockpit's job; it ran the `blockedBy` check and warned the human at opt-in. Never query other pull requests' state, and never conflate an issue number with a pull request number.
    - **Size the plan.** Estimate the files whose logic changes and the added or changed lines. Moves, import-only fixes, deletions and generated files don't count. Aim for about 800 lines across about 30 files; the cap is 1,000 lines or 40 files. State the estimate in `## Risks / notes`. A plan over the cap proposes a split into tickets under it there, for the human to approve, instead of growing. A limit the ticket itself states wins over these numbers.
-4. **Clarifying questions — never guess, never stall.** If blocking ambiguities remain after research, do **not** write the plan. The session stays open, and end your final message in exactly this form, which port relays before resuming you with answers:
-
-   ```
-   QUESTIONS FOR HUMAN:
-   1. <question>
-   2. <question>
-   ```
+4. **Clarifying questions — never guess, never stall.** If blocking ambiguities remain after research, do **not** write the plan. Call the `ask_human` tool with 1–4 questions, each with 2–4 options. The answer comes back inside the same turn; carry on from it.
 
 ## Write the plan file
 
@@ -127,10 +121,6 @@ Never move a session-required write out of `## Testing` into `## Implementation`
 
 ## Handoff
 
-Once `.temp/plan-N.md` holds the full body, end your final message with this line, last and outside any code fence:
+Once `.temp/plan-N.md` holds the full body, call the `handback` tool with `token: "plan-written"`, then end your turn.
 
-```
-HANDBACK: plan-written
-```
-
-port moves the ticket to plan review from that line. Plan approval belongs to the human, or to port's auto-approve path.
+port moves the ticket to plan review from that call. Plan approval belongs to the human, or to port's auto-approve path.
