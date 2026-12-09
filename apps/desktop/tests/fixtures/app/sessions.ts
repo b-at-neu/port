@@ -5,6 +5,7 @@ import type { HostedSessionSnapshot, SessionAttachResult, SessionEnd, SessionHis
 import type { FixtureScenario } from '@/types/fixtures'
 import type { SessionWorkspace } from '@/types/workspace'
 import { WIDGETS_ID } from './repos'
+import { analyzeCardSnapshots } from './analyze-sessions'
 import { fixtureAttachEntries, fixtureHistoryEntries, fixtureStageEntries } from './entries'
 
 /** Matches the board fixture's `fixture-stage-impl-38` dispatch record, so that item's current-phase line shows live elapsed time and cost. */
@@ -139,7 +140,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
     queuedSends: [],
   }
 
-  return [
+  const snapshots: HostedSessionSnapshot[] = [
     {
       sessionKey: STREAMING_KEY,
       claudeSessionId: 'fixture-claude-1',
@@ -437,6 +438,8 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       queuedSends: [],
     },
   ]
+  const documents = snapshots.find((snapshot) => snapshot.sessionKey === DOCUMENTS_KEY)
+  return documents === undefined ? snapshots : [...snapshots, ...analyzeCardSnapshots(documents)]
 }
 
 export function fixtureSessionAttach(sessionKey: SessionKey, now: Date, scenario: FixtureScenario = 'populated'): SessionAttachResult {

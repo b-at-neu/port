@@ -4,7 +4,7 @@ import { PR_FOOTER } from '@/utils/analyze/pr'
 
 const BEGIN = '<!-- port-analyze:extras '
 const END = '<!-- port-analyze:extras:end -->'
-const BLOCK = /<!-- port-analyze:extras (\{.*?\}) -->[\s\S]*?<!-- port-analyze:extras:end -->\n?/
+const BLOCK = /<!-- port-analyze:extras (\[.*?\]) -->[\s\S]*?<!-- port-analyze:extras:end -->\n?/
 
 const SETTINGS_PATH = '.claude/settings.json'
 const SKILL_PATH = /^\.claude\/skills\/[a-z0-9]+(-[a-z0-9]+)*\/SKILL\.md$/
