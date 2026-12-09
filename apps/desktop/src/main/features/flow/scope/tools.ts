@@ -39,7 +39,8 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
   const target: TicketWriteTarget = { repo, repoId: entry.id, repoRoot: entry.path, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp }
 
   const seen: { result: TicketWriteResult | null } = { result: null }
-  const remember = (result: TicketWriteResult): TicketWriteResult => {
+  const lastWrite = (): TicketWriteResult | null => seen.result
+  const remember =(result: TicketWriteResult): TicketWriteResult => {
     seen.result = result
     return result
   }
@@ -67,7 +68,7 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     if (!checked.ok) return text(checked.message, true)
     seen.result = null
     const reply = await run(checked.granted)
-    const result = seen.result
+    const result = lastWrite()
     const outcome: GateOutcome = result === null ? { ok: false, reason: 'the write was not sent' } : result.ok ? { ok: true, number: result.number } : { ok: false, reason: reasonOf(result) }
     gate.record(op, outcome)
     return reply

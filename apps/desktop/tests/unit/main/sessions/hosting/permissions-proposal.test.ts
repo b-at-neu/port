@@ -10,7 +10,7 @@ const PROPOSE = flowToolName('propose_tickets')
 function setup() {
   const onProposalApproved = vi.fn()
   const broker = createPermissionBroker({ now: () => 0, onChange: () => undefined, onProposalApproved })
-  const ask = (input: Record<string, unknown>): Promise<PermissionResult> => broker.canUseTool(PROPOSE, input, { signal: new AbortController().signal, toolUseID: 't1' })
+  const ask = (input: Record<string, unknown>): Promise<PermissionResult | null> => broker.canUseTool(PROPOSE, input, { signal: new AbortController().signal, toolUseID: 't1', requestId: 'r1' })
   return { broker, ask, onProposalApproved }
 }
 
@@ -42,7 +42,7 @@ describe('answerProposal', () => {
   it('reports an unknown id and a prompt that is not a proposal', () => {
     const { broker } = setup()
     expect(broker.answerProposal('missing', { kind: 'create' })).toEqual({ ok: false, kind: 'unknown-permission' })
-    void broker.canUseTool('AskUserQuestion', { questions: [] }, { signal: new AbortController().signal, toolUseID: 't2' })
+    void broker.canUseTool('AskUserQuestion', { questions: [] }, { signal: new AbortController().signal, toolUseID: 't2', requestId: 'r2' })
     const [pending] = broker.pending()
     expect(broker.answerProposal(pending?.permissionId ?? '', { kind: 'create' })).toEqual({ ok: false, kind: 'not-a-proposal' })
   })
