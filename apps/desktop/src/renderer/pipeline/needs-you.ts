@@ -42,11 +42,6 @@ function compareItems(a: NeedsYouItem, b: NeedsYouItem, displayNameOf: ReadonlyM
   return compareByRepoThenNumber(a, b, displayNameOf)
 }
 
-function stageHandbackText(result: HostedSessionSnapshot['lastResult']): string | null {
-  if (result?.text === null || result?.text === undefined) return null
-  return capHandbackText(result.text)
-}
-
 function latest(instants: readonly string[]): string | null {
   const parsed = instants.filter((at) => !Number.isNaN(Date.parse(at))).sort((a, b) => Date.parse(b) - Date.parse(a))
   return parsed[0] ?? null
