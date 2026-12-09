@@ -57,6 +57,8 @@ export async function startFlow(ctx: AppContext, input: FlowStartInput, definiti
   if (running !== undefined) return { ok: true, snapshot: running, reused: true }
 
   const tag: FlowTag = { name: definition.name, label: definition.label, subject: input.subject }
+  const availability = (await definition.available?.(ctx, repository)) ?? { kind: 'ready' as const }
+  if (availability.kind !== 'ready') return { ok: false, kind: 'repo-unavailable', reason: availability.kind === 'hidden' ? `${definition.label} is turned off for this repository.` : availability.reason === 'linear-key' ? 'Add a Linear API key on Repositories to create tickets.' : 'Finish setting up this repository first.' }
 
   let workspace: SessionWorkspace
   let created: { readonly root: string; readonly path: string; readonly branch: string } | null = null

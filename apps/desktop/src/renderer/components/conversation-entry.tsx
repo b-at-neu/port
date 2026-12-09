@@ -8,6 +8,7 @@ import { EDIT_PROMPT_LABEL, EDIT_PROMPT_TOOLTIP } from '@/renderer/components/co
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/renderer/components/ui/collapsible'
 import { Markdown } from '@/renderer/components/markdown'
 import { StageCard } from '@/renderer/components/stage-card'
+import { FlowSummaryCard } from '@/renderer/components/flow-summary-card'
 import { ToolCallRow } from '@/renderer/components/tool-call-row'
 import { ToolGroupRow } from '@/renderer/components/tool-group-row'
 import { buildRow, PROMPT_CLAMP_LINES } from '@/renderer/components/conversation-model'
@@ -101,6 +102,8 @@ function EntryBody({ node, marks, editing }: EntryProps) {
           <ConversationItems items={groupToolCalls(node.children)} marks={marks} />
         </ToolCallRow>
       )
+    case 'flow-summary':
+      return <FlowSummaryCard summary={row.summary} />
     case 'meta':
       return <div className="text-meta text-muted-foreground">System · {row.label}</div>
   }

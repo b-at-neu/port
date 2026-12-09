@@ -93,11 +93,15 @@ Review still runs normally afterwards — a session-required ticket is not outsi
 
 ## Starting from a feature rather than a ticket
 
+In the app, open **Backlog** and choose **New ticket**, then describe the feature or paste a bug report. A Scope session opens in the same shape as below, and its tickets appear in the Backlog when it finishes. For a Linear repository the button needs the Linear API key, set on Repositories.
+
+In a terminal, run:
+
 ```
 /port:scope <description>
 ```
 
-A conversation, not a form. It asks questions until it understands the feature, proposes a breakdown into pull-request-sized sub-tickets in dependency order, and creates them only once you approve.
+Either way it is a conversation, not a form. It asks questions until it understands the feature, proposes a breakdown into pull-request-sized sub-tickets in dependency order, and creates them only once you approve.
 
 It deliberately leaves them **unassigned** — `work on #N` is what claims a ticket. Until then they sit in the backlog, and the cockpit's unowned sweep keeps them visible.
 

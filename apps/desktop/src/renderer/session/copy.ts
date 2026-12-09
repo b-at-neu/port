@@ -176,8 +176,35 @@ export function planAnswerFailed(kind: string): string {
   return `Couldn't send your decision: ${kind}.`
 }
 
+export const PROPOSAL_HEADING = 'Tickets to create'
+export const PROPOSAL_NEW_TICKETS = 'New tickets'
+export const PROPOSAL_EXISTING_TICKETS = 'Existing tickets'
+export const PROPOSAL_EPIC_TAG = 'Epic'
+export const PROPOSAL_SHOW_BODY = 'Show body'
+export const PROPOSAL_HIDE_BODY = 'Hide body'
+export const PROPOSAL_FEEDBACK_PLACEHOLDER = 'What should change?'
+export const PROPOSAL_MAKE_EPIC = 'Make it an epic'
+export const PROPOSAL_MAKE_ONE_TICKET = 'Make it one ticket'
+export const PROPOSAL_KEEP_EDITING = 'Keep editing'
+export const PROPOSAL_CREATE = 'Create tickets'
+export const PROPOSAL_SENDING = 'Sending…'
+
+export function proposalBlockedBy(refs: readonly string[]): string {
+  return `Blocked by: ${refs.join(', ')}`
+}
+
+export function proposalExistingLine(action: 'update' | 'adopt' | 'block', key: string): string {
+  const verb = action === 'update' ? 'Update' : action === 'adopt' ? 'Adopt' : 'Blocks new work'
+  return `${verb} ${key}`
+}
+
+export function proposalAnswerFailed(kind: string): string {
+  return kind === 'unknown-permission' || kind === 'not-a-proposal' ? 'This proposal is no longer waiting.' : `Couldn't send your decision: ${kind}.`
+}
+
 export const COMPOSER_QUESTION_PLACEHOLDER = "Answer Claude's question above."
 export const COMPOSER_PLAN_PLACEHOLDER = 'Review the plan above.'
+export const COMPOSER_PROPOSAL_PLACEHOLDER = 'Answer the proposal above to continue'
 
 export function modelLoadFailed(message: string): string {
   return `Couldn't read the model list: ${message}`
@@ -187,7 +214,7 @@ export function modeToast(label: string): string {
   return `Mode: ${label}`
 }
 
-const SIDEBAR_DOT_LABELS = { question: 'Claude is asking a question', plan: 'Plan ready for review', documents: 'Documents to review' } as const
+const SIDEBAR_DOT_LABELS = { question: 'Claude is asking a question', plan: 'Plan ready for review', documents: 'Documents to review', proposal: 'Tickets to approve' } as const
 
 export function sidebarDotLabel(interactionKind: keyof typeof SIDEBAR_DOT_LABELS): string {
   return SIDEBAR_DOT_LABELS[interactionKind]

@@ -3,12 +3,12 @@ import type { StagePolicyDecision } from '@/types/hosting'
 // The per-session permission broker: every call becomes a pending request, settled by
 // an operator answer or by the SDK's own AbortSignal, never by a timer of its own.
 import { isRecord } from '@/utils/guards'
-import type { AskQuestion, QuestionAnswerResult, PlanAnswerResult, PlanDecision } from '@/utils/hosting/controls'
+import type { AskQuestion, QuestionAnswerResult, PlanAnswerResult, PlanDecision, ProposalAnswerResult, ProposalDecision } from '@/utils/hosting/controls'
+import type { TicketProposal } from '@/utils/scope/proposal'
 import type { PendingPermission, PermissionDecision, SessionPermissionAnswerResult } from '@/types/hosting'
 import { narrowSessionGrant } from '@/main/sessions/hosting/grant'
-import { answersMatch, narrowInteraction, planApproveResult, planKeepResult, questionResult } from '@/main/sessions/hosting/interactions'
+import { answersMatch, narrowInteraction, planApproveResult, planKeepResult, proposalDenyResult, questionResult } from '@/main/sessions/hosting/interactions'
 import type { CanUseTool, PermissionResult, PermissionUpdate } from '@/main/platform/sdk'
-
 
 export const DEFAULT_DENY_MESSAGE = 'The operator denied this tool call.'
 
@@ -17,6 +17,8 @@ interface CreatePermissionBrokerParams {
   readonly onChange: () => void
   // Fired after a plan is approved into a mode, so the controls snapshot reflects it without a second SDK call.
   readonly onPlanApproved?: (mode: 'default' | 'acceptEdits') => void
+  /** Fired once when the operator approves a ticket proposal, after the call is allowed. The only place a flow's write gate is opened. */
+  readonly onProposalApproved?: (proposal: TicketProposal) => void
   /** Set only for a stage session. Evaluated before the SDK's own suggestions: `deny` and `allow` resolve immediately and create no pending entry; `ask` creates the normal entry with `protectedPath` set, forcing `sessionGrant: null` so "allow for this session" is never offered on a protected edit. */
   readonly policy?: (toolName: string, input: Readonly<Record<string, unknown>>) => StagePolicyDecision
   /** Fired once per `policy`-denied call, never for a protected-path or interaction `ask` — `main/dispatch/stage/launcher.ts`'s own seam into the denial ledger. */
@@ -32,6 +34,7 @@ interface PermissionBroker {
   answer(permissionId: string, decision: PermissionDecision, message: string | null): SessionPermissionAnswerResult
   answerQuestion(permissionId: string, answers: Readonly<Record<string, string>>): QuestionAnswerResult
   answerPlan(permissionId: string, decision: PlanDecision): PlanAnswerResult
+  answerProposal(permissionId: string, decision: ProposalDecision): ProposalAnswerResult
   /** Opens a question entry for an in-process tool; never resolves `null` and never times out. */
   ask(params: { readonly toolName: string; readonly questions: readonly AskQuestion[]; readonly signal: AbortSignal | null }): Promise<AskOutcome>
   cancelAsks(): void
@@ -210,11 +213,25 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
     }
   }
 
+  function answerProposal(permissionId: string, decision: ProposalDecision): ProposalAnswerResult {
+    const entry = entries.get(permissionId)
+    if (!entry) return { ok: false, kind: 'unknown-permission' }
+    const interaction = entry.pending.interaction
+    if (interaction === null || interaction.kind !== 'proposal') return { ok: false, kind: 'not-a-proposal' }
+    if (decision.kind === 'create') {
+      settle(permissionId, { behavior: 'allow', updatedInput: entry.input, toolUseID: entry.toolUseID })
+      params.onProposalApproved?.(interaction.proposal)
+    } else {
+      settle(permissionId, proposalDenyResult(decision, entry.toolUseID))
+    }
+    return { ok: true }
+  }
+
   function cancelAll(): void {
     for (const [permissionId, entry] of [...entries]) {
       settle(permissionId, { behavior: 'deny', message: DEFAULT_DENY_MESSAGE, toolUseID: entry.toolUseID })
     }
   }
 
-  return { canUseTool, pending, answer, answerQuestion, answerPlan, ask, cancelAsks, cancelAll }
+  return { canUseTool, pending, answer, answerQuestion, answerPlan, answerProposal, ask, cancelAsks, cancelAll }
 }

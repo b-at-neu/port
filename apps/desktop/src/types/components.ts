@@ -4,6 +4,7 @@ import type { PipelineItemKind } from '@/types/github'
 import type { StageAgent } from '@/types/tick'
 import type { Palette } from '@/types/board'
 import type { FileDiff, ToolDetail, TranscriptEntry } from '@/utils/sessions/transcript'
+import type { ScopeSummary } from '@/utils/scope/proposal'
 
 export interface ComposerAttachmentChip {
   readonly key: string
@@ -34,6 +35,7 @@ export type RowView =
       readonly diff: FileDiff | null
       readonly detail: ToolDetail | null
     }
+  | { readonly kind: 'flow-summary'; readonly uuid: string; readonly summary: ScopeSummary }
   | { readonly kind: 'meta'; readonly uuid: string; readonly label: string }
 
 /** One grouped row — a tool call's own children, nested recursively, by `parentToolUseId` matching an earlier row's `toolUseId`. */

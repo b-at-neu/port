@@ -13,6 +13,19 @@ export const EDIT_SEND = 'Send as new session'
 export const EDIT_SENDING = 'Starting…'
 export const EDIT_EMPTY_TOOLTIP = 'Type a prompt to send'
 
+export const FLOW_SUMMARY_HEADING = 'Tickets created'
+export const FLOW_SUMMARY_STOPPED_HEADING = 'Stopped after a failed write'
+export const FLOW_SUMMARY_EPIC_TAG = 'Epic'
+export const FLOW_SUMMARY_OPEN_BACKLOG = 'Open Backlog'
+
+export function flowSummaryStopped(reason: string): string {
+  return `${reason}. Nothing after this was written.`
+}
+
+export function flowSummaryUpdated(keys: readonly string[]): string {
+  return `Updated: ${keys.join(', ')}`
+}
+
 export function groupTitle(kind: ToolGroupKind, count: number): string {
   switch (kind) {
     case 'read':

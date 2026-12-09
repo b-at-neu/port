@@ -3,6 +3,7 @@
 import type { DiffHunk, FileDiff, Payload, TranscriptEntry } from '@/utils/sessions/transcript'
 import type { GroupedNode, PayloadView, PromptEditInfo, RowMarks, RowView, ToolResultView } from '@/types/components'
 import { STAGE_PROMPT_NAMES, parseStagePrompt } from '@/utils/stage/prompt'
+import { REPORT_TICKETS_TOOL, parseScopeSummary } from '@/utils/scope/proposal'
 import { RUNNING } from '@/renderer/components/conversation-copy'
 
 export const PROMPT_CLAMP_LINES = 12
@@ -38,8 +39,11 @@ export function buildRow(entry: TranscriptEntry): RowView {
       return { kind: 'assistant-text', uuid: entry.uuid, text: payloadView(entry.text) }
     case 'thinking':
       return { kind: 'thinking', uuid: entry.uuid, wordCount: wordCount(entry.text.text), text: payloadView(entry.text) }
-    case 'tool-call':
+    case 'tool-call': {
+      const summary = entry.name === REPORT_TICKETS_TOOL && entry.result !== null && !entry.result.isError ? parseScopeSummary(entry.result.payload.text) : null
+      if (summary !== null) return { kind: 'flow-summary', uuid: entry.uuid, summary }
       return { kind: 'tool-call', uuid: entry.uuid, name: entry.name, headline: entry.headline, input: payloadView(entry.input), result: toolResultView(entry), diff: entry.diff, detail: entry.detail ?? null }
+    }
     case 'meta':
       return { kind: 'meta', uuid: entry.uuid, label: entry.label }
   }

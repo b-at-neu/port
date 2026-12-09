@@ -2,6 +2,7 @@
 // canUseTool calls narrowed away from the generic permission dialog.
 import type { ProposedDocument } from '@/types/analyze'
 import type { SessionPermissionMode } from '@/types/hosting'
+import type { TicketProposal } from '@/utils/scope/proposal'
 
 export const SESSION_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
@@ -41,6 +42,7 @@ export type PendingInteraction =
   | { readonly kind: 'question'; readonly questions: readonly AskQuestion[] }
   | { readonly kind: 'plan'; readonly plan: string | null }
   | { readonly kind: 'documents'; readonly documents: readonly ProposedDocument[]; readonly report: string }
+  | { readonly kind: 'proposal'; readonly proposal: TicketProposal }
 
 export type SetControlsResult =
   | { readonly ok: true; readonly controls: SessionControls }
@@ -53,3 +55,10 @@ export type QuestionAnswerResult = { readonly ok: true } | { readonly ok: false;
 export type PlanDecision = { readonly kind: 'approve'; readonly mode: 'default' | 'acceptEdits' } | { readonly kind: 'keep-planning'; readonly feedback: string }
 
 export type PlanAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-plan' }
+
+export type ProposalDecision =
+  | { readonly kind: 'create' }
+  | { readonly kind: 'recut'; readonly shape: 'one-ticket' | 'epic' }
+  | { readonly kind: 'keep-editing'; readonly feedback: string }
+
+export type ProposalAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-proposal' }

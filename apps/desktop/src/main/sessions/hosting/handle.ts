@@ -124,6 +124,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     now: params.now,
     onChange: () => emitStatus(),
     onPlanApproved: (mode) => controls.adoptApprovedMode(mode),
+    onProposalApproved: (proposal) => params.flow?.onApproved?.(proposal),
     ...(params.stage !== null ? { policy: stagePolicy({ cwd: params.cwd, sessionRequiredPaths: params.stage.sessionRequiredPaths, editAllow: params.stage.editAllow, pathOps }), onDeny: params.stage.onDeny } : flowDecide !== null ? { policy: flowDecide } : {}),
   })
   // Cleared when a new user turn enters the SDK input, so a block recorded last turn never classifies the next one.
@@ -459,6 +460,9 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     },
     answerPlan(permissionId, decision) {
       return broker.answerPlan(permissionId, decision)
+    },
+    answerProposal(permissionId, decision) {
+      return broker.answerProposal(permissionId, decision)
     },
     history() {
       return params.history

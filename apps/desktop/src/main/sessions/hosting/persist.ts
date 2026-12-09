@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { createJsonStore } from '@/main/platform/json-store'
 import type { StoreFs } from '@/main/platform/json-store'
 import { pathOps } from '@/main/platform/paths'
-import type { HostingPersistedState, HostingPersistence, PersistedOpenEntry } from '@/types/hosting'
+import type { HostingPersistedState, HostingPersistence, PersistedOpenEntry } from '@/types/hosting-persistence'
 
 const HOSTING_FILE = 'hosting.json'
 const CURRENT_VERSION = 1

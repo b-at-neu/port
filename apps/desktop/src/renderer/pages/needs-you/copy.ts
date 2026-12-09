@@ -215,6 +215,7 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
       return `${agentStageName(item.agent)} ${label} wants to edit ${item.path}`
     case 'flow-waiting':
       if (item.waitingOn === 'documents') return `${item.flowLabel} has documents for you to review`
+      if (item.waitingOn === 'proposal') return `${item.flowLabel} has tickets for you to approve`
       return item.question === null ? `${item.flowLabel} has a plan for you to approve` : `${item.flowLabel} is asking: ${item.question}`
     case 'stage-interrupted':
       return interruptedCopy(item, label)

@@ -9,8 +9,17 @@ type LaunchResult = { readonly ok: true; readonly launch: FlowLaunch } | { reado
 export async function buildFlowLaunch(ctx: AppContext, definition: FlowDefinition, tag: FlowTag, run: FlowRun): Promise<LaunchResult> {
   const loaded = await loadFlowDefinition(ctx, { root: ctx.stagePrompts, flow: definition.name })
   if (!loaded.ok) return { ok: false, message: loaded.message }
+  const toolset = definition.tools(ctx, run)
   return {
     ok: true,
-    launch: { tag, agent: loaded.name, definition: loaded.definition, writePaths: definition.writePaths, ...(definition.fenceHint !== undefined ? { fenceHint: definition.fenceHint } : {}), tools: definition.tools(ctx, run) },
+    launch: {
+      tag,
+      agent: loaded.name,
+      definition: loaded.definition,
+      writePaths: definition.writePaths,
+      ...(definition.fenceHint !== undefined ? { fenceHint: definition.fenceHint } : {}),
+      tools: toolset.tools,
+      ...(toolset.onApproved !== undefined ? { onApproved: toolset.onApproved } : {}),
+    },
   }
 }

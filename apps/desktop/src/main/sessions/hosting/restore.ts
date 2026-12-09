@@ -1,4 +1,4 @@
-import type { PersistedOpenEntry } from '@/types/hosting'
+import type { PersistedOpenEntry } from '@/types/hosting-persistence'
 
 // Pure restore-set bookkeeping. No I/O here; persist.ts owns the file, store.ts composes both.
 import type { HostedSessionSnapshot } from '@/types/hosting'
