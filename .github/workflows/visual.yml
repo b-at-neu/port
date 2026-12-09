@@ -1,5 +1,5 @@
 # Runs on every pull request. `changes` decides whether apps/desktop paths
-# changed; `run-visual-check` runs `pnpm screenshots` only then (#317),
+# changed; `run-visual-check` runs `pnpm screenshots` only then,
 # uploading the PNGs so an agent or reviewer can Read what a UI ticket built —
 # see docs/DESIGN.md §7 and CONTRIBUTING.md → "Working on the desktop app".
 # `visual-required` always concludes and is the check branch protection requires.
