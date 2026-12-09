@@ -352,6 +352,7 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
     failure: null,
     interruption: null,
     networkRetries: 0,
+    asking: null,
   }
   const runsOf = (_repoId: RepoId, kind: string, number: number) => (attention && kind === 'issue' && number === 54 ? [stalled] : [])
 

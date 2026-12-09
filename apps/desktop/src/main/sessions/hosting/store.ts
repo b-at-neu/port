@@ -35,6 +35,7 @@ import type {
 import type { SessionEditResendResult, SessionRenameResult } from '@/types/session-results'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
 import { createPortServer } from '@/main/sessions/hosting/port-server'
+import type { AskHuman } from '@/main/sessions/hosting/ask-human-tool'
 import type { RecordHandback } from '@/main/sessions/hosting/handback-tools'
 import { modeOfStage } from '@/types/stage-labels'
 import { createFlowServer } from '@/main/sessions/hosting/flow-server'
@@ -137,7 +138,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
             editAllow,
             disabledPlugins,
             skills,
-            portServer: (record: RecordHandback) => createPortServer(sdk, { artifact: { run: ctx.run, cwd, script: stageParams.artifactsScript, pathOps }, mode: stageParams.tag.stage === undefined ? stageParams.tag.agent : modeOfStage(stageParams.tag.agent, stageParams.tag.stage), record }),
+            portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman }) => createPortServer(sdk, { artifact: { run: ctx.run, cwd, script: stageParams.artifactsScript, pathOps }, mode: stageParams.tag.stage === undefined ? stageParams.tag.agent : modeOfStage(stageParams.tag.agent, stageParams.tag.stage), record: hooks.record, ask: hooks.ask }),
           }
     const flow = flowParams === null ? null : { ...flowParams, mcpServer: createFlowServer(sdk, flowParams.tools) }
 

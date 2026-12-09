@@ -22,7 +22,9 @@ import type {
 import type { RepoId } from '@/utils/repos'
 import type { SessionWorkspace } from '@/types/workspace'
 import type { RecordedHandback, SessionResult, StageTag } from '@/types/stage-session'
+import { ASK_HUMAN_TOOL, type AskHuman } from '@/main/sessions/hosting/ask-human-tool'
 import type { RecordHandback } from '@/main/sessions/hosting/handback-tools'
+import type { AskQuestion } from '@/utils/hosting/controls'
 import { createHostedInput } from '@/main/sessions/hosting/input'
 import { buildSessionOptions } from '@/main/sessions/hosting/options'
 import { classifyEnd } from '@/main/sessions/hosting/classify'
@@ -80,7 +82,7 @@ interface CreateHostedHandleParams {
   /** Read before spawn and kept frozen on the handle for its whole life. */
   readonly history: SessionHistory
   /** Non-null only for a stage session: carried on the snapshot, drives `buildSessionOptions`'s stage branch, and builds the `stagePolicy` the permission broker consults first. */
-  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly runId: string; readonly portServer: (record: RecordHandback) => McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
+  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly runId: string; readonly portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman }) => McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void; readonly onAsk?: (questions: readonly AskQuestion[] | null) => void } | null
   /** Non-null only for a flow session: carried on the snapshot, and builds the `flowPolicy` the broker and the PreToolUse hook both enforce. `mcpServer` is `null` when the flow declares no tools. */
   readonly flow: (FlowLaunch & { readonly mcpServer: McpSdkServerConfigWithInstance | null }) | null
 }
@@ -125,12 +127,28 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
   // Cleared when a new user turn enters the SDK input, so a block recorded last turn never classifies the next one.
   let recordedHandback: RecordedHandback | null = null
   const stageRunId = params.stage?.runId
+  let reportedAskId: string | null = null
+  // Reports the oldest pending ask_human call, and only when it is a different one than last time.
+  function reportAsking(): void {
+    const oldest = broker.pending().find((entry) => entry.toolName === ASK_HUMAN_TOOL)
+    const askId = oldest?.permissionId ?? null
+    if (askId === reportedAskId) return
+    reportedAskId = askId
+    params.stage?.onAsk?.(oldest?.interaction?.kind === 'question' ? oldest.interaction.questions : null)
+  }
   const portServer =
     params.stage === null || stageRunId === undefined
       ? null
-      : params.stage.portServer((record) => {
-          recordedHandback = { ...record, runId: stageRunId, at: params.now() }
-          emitStatus()
+      : params.stage.portServer({
+          record: (record) => {
+            recordedHandback = { ...record, runId: stageRunId, at: params.now() }
+            emitStatus()
+          },
+          ask: (questions, signal) => {
+            const outcome = broker.ask({ toolName: ASK_HUMAN_TOOL, questions, signal })
+            reportAsking()
+            return outcome.finally(reportAsking)
+          },
         })
   const options = buildSessionOptions({
     mode: params.mode,
@@ -382,6 +400,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     async interrupt() {
       if (phase === 'ended') return queuedAfterInterrupt
       phase = 'interrupting'
+      broker.cancelAsks()
       emitStatus()
       const receipt = await stream.interrupt()
       queuedAfterInterrupt = receipt === undefined ? null : receipt.still_queued.length + sendQueue.size()
