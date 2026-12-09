@@ -1,18 +1,13 @@
-# Runs `pnpm screenshots` on every pull request that touches apps/desktop
-# (#317), uploading the PNGs so an agent or reviewer can Read what a UI
-# ticket built — see docs/DESIGN.md §7 and CONTRIBUTING.md → "Working on the
-# desktop app".
+# Runs on every pull request. `changes` decides whether apps/desktop paths
+# changed; `run-visual-check` runs `pnpm screenshots` only then (#317),
+# uploading the PNGs so an agent or reviewer can Read what a UI ticket built —
+# see docs/DESIGN.md §7 and CONTRIBUTING.md → "Working on the desktop app".
+# `visual-required` always concludes and is the check branch protection requires.
 
 name: Visual
 
 on:
   pull_request:
-    paths:
-      - 'apps/desktop/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/visual.yml'
 
 permissions:
   contents: read
@@ -22,7 +17,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      desktop: ${{ steps.filter.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Filter paths
+        id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -qE '^(apps/desktop/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/visual\.yml$)'; then
+            echo "desktop=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "desktop=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  visual-required:
+    needs: [changes, run-visual-check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when the visual check failed or the path filter broke
+        if: needs.changes.result != 'success' || needs.run-visual-check.result == 'failure' || needs.run-visual-check.result == 'cancelled'
+        run: exit 1
+
   run-visual-check:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
