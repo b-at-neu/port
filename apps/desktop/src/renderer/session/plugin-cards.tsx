@@ -12,6 +12,7 @@ import {
   PLUGIN_INSTALL_DECLINE,
   PLUGIN_INSTALL_HEADING,
   pluginInstallEffect,
+  pluginSourceLabel,
   pluginSurface,
   pluginTokens,
 } from '@/renderer/session/analyze-copy'
@@ -72,6 +73,7 @@ export function PluginsCard({ input, sending, error, onApprove, onDecline }: Dec
 }
 
 export function PluginInstallCard({ pick, sending, error, onApprove, onDecline }: DecisionProps & { readonly pick: PluginPick }) {
+  const pickSource = pick.tier === 'web' ? pluginSourceLabel(pick.source) : null
   return (
     <CardFrame
       slot="plugin-install-card"
@@ -89,6 +91,7 @@ export function PluginInstallCard({ pick, sending, error, onApprove, onDecline }
       }
     >
       <PickSummary pick={pick} />
+      {pickSource !== null ? <p className="font-mono text-meta">{pickSource}</p> : null}
       <p className="text-meta text-muted-foreground">{pluginInstallEffect(pick)}</p>
     </CardFrame>
   )

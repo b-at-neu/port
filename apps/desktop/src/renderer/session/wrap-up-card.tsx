@@ -5,7 +5,7 @@ import { Button } from '@/renderer/components/ui/button'
 import { Checkbox } from '@/renderer/components/ui/checkbox'
 import { Markdown } from '@/renderer/components/markdown'
 import { CardFrame } from '@/renderer/session/card-frame'
-import { ANALYZE_CARD_SENDING, WRAP_UP_FINISH, WRAP_UP_HEADING, WRAP_UP_NO_FINDINGS, WRAP_UP_OPEN_PR, wrapUpFile } from '@/renderer/session/analyze-copy'
+import { ANALYZE_CARD_SENDING, WRAP_UP_FINISH, WRAP_UP_HEADING, WRAP_UP_NO_FINDINGS, WRAP_UP_OPEN_PR, WRAP_UP_SHOW_BODY, wrapUpFile } from '@/renderer/session/analyze-copy'
 import type { WrapUpInput } from '@/types/analyze'
 
 interface WrapUpCardProps {
@@ -48,15 +48,23 @@ export function WrapUpCard({ input, sending, error, onAnswer }: WrapUpCardProps)
       ) : null}
       {input.findings.length === 0 ? <p className="text-small text-muted-foreground">{WRAP_UP_NO_FINDINGS}</p> : null}
       {input.findings.map((item) => (
-        <label key={item.id} className="flex items-start gap-2">
-          <Checkbox checked={picked.includes(item.id)} disabled={sending} onCheckedChange={(state) => toggle(item.id, state === true)} className="mt-0.5" />
-          <span className="flex flex-col gap-0.5">
-            <span className="text-small font-medium">{item.title}</span>
-            <span className="text-meta text-muted-foreground">
-              {item.rule} · {item.paths.join(', ')}
+        <div key={item.id} className="flex flex-col gap-1">
+          <label className="flex items-start gap-2">
+            <Checkbox checked={picked.includes(item.id)} disabled={sending} onCheckedChange={(state) => toggle(item.id, state === true)} className="mt-0.5" />
+            <span className="flex flex-col gap-0.5">
+              <span className="text-small font-medium">{item.title}</span>
+              <span className="text-meta text-muted-foreground">
+                {item.rule} · {item.paths.join(', ')}
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+          <details className="ml-6 text-meta">
+            <summary className="cursor-pointer text-muted-foreground">{WRAP_UP_SHOW_BODY}</summary>
+            <div className="mt-1 max-h-[20vh] overflow-y-auto rounded-md bg-muted p-3">
+              <Markdown source={item.body} />
+            </div>
+          </details>
+        </div>
       ))}
     </CardFrame>
   )

@@ -34,7 +34,7 @@ export function withPlugin(settingsText: string | null, pick: PluginPick): Setti
   const enabled = objectOf(settings['enabledPlugins'])
   const marketplaces = objectOf(settings['extraKnownMarketplaces'])
   const marketplace = pick.id.slice(pick.id.indexOf('@') + 1)
-  const needsMarketplace = pick.tier === 'web' && pick.source !== null && marketplaces[marketplace] === undefined
+  const needsMarketplace = pick.tier === 'web' && pick.source !== null && !Object.hasOwn(marketplaces, marketplace)
   if (enabled[pick.id] === true && !needsMarketplace) return { ok: true, text: settingsText ?? '', changed: false }
   const next = { ...settings, enabledPlugins: { ...enabled, [pick.id]: true }, ...(needsMarketplace ? { extraKnownMarketplaces: { ...marketplaces, [marketplace]: { source: pick.source } } } : {}) }
   return { ok: true, text: `${JSON.stringify(next, null, 2)}\n`, changed: true }

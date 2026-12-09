@@ -26,6 +26,7 @@ export const SKILL_COVERAGE_LABEL = 'What nothing else covers'
 export const WRAP_UP_HEADING = 'Analyze is done'
 export const WRAP_UP_FINISH = 'Finish'
 export const WRAP_UP_NO_FINDINGS = 'No findings to file.'
+export const WRAP_UP_SHOW_BODY = 'Show ticket text'
 export const WRAP_UP_OPEN_PR = 'Open the pull request'
 
 export function pluginTokens(pick: Pick<PluginPick, 'alwaysOnTokens'>): string {
@@ -36,8 +37,15 @@ export function pluginSurface(pick: Pick<PluginPick, 'surface' | 'tier'>): strin
   return `${pick.surface} · ${pick.tier === 'web' ? 'found on the web' : 'in a marketplace'}`
 }
 
-export function pluginInstallEffect(pick: Pick<PluginPick, 'id' | 'tier'>): string {
-  return pick.tier === 'web' ? `Declares ${pick.id} and its marketplace in .claude/settings.json on the analyze branch.` : `Declares ${pick.id} in .claude/settings.json on the analyze branch.`
+export function pluginSourceLabel(source: PluginPick['source']): string | null {
+  if (source === null) return null
+  return source.source === 'github' ? source.repo : source.url
+}
+
+export function pluginInstallEffect(pick: Pick<PluginPick, 'id' | 'tier' | 'source'>): string {
+  const label = pluginSourceLabel(pick.source)
+  if (pick.tier === 'web' && label !== null) return `Declares ${pick.id} and adds the marketplace ${label} in .claude/settings.json on the analyze branch.`
+  return `Declares ${pick.id} in .claude/settings.json on the analyze branch.`
 }
 
 export function wrapUpFile(count: number): string {
