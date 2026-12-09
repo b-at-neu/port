@@ -139,7 +139,7 @@ export function outcomeOf(entry: AuditEntry): Outcome {
   if (isLabelAuditEntry(entry)) return labelOutcome(entry.result)
   if (isTicketAuditEntry(entry)) return ticketOutcome(entry.result)
   if (isPurgeAuditEntry(entry)) return purgeOutcome(entry.result)
-  if (isAnalyzeAuditEntry(entry)) return releaseOutcome(entry.result === 'opened' ? 'applied' : 'failed')
+  if (isAnalyzeAuditEntry(entry)) return releaseOutcome(entry.result === 'failed' ? 'failed' : 'applied')
   if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isAdoptAuditEntry(entry) || isUpgradeAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
   return isReleaseAuditEntry(entry) ? releaseOutcome(entry.result) : reclaimOutcome(entry.result)
 }
@@ -194,7 +194,10 @@ export function detailOf(entry: AuditEntry): string | null {
     const upgraded = `Upgrade port config to ${entry.to}`
     return entry.failure === null ? `${upgraded}: opened #${String(entry.number)}.` : `${upgraded}. ${entry.failure}`
   }
-  if (isAnalyzeAuditEntry(entry)) return entry.failure === null ? `Analyze standards: opened #${String(entry.number)}.` : `Analyze standards: failed. ${entry.failure}`
+  if (isAnalyzeAuditEntry(entry)) {
+    const what = entry.action === 'analyze-commit' ? 'committed to' : 'opened'
+    return entry.failure === null ? `Analyze: ${what} #${String(entry.number)}.` : `Analyze: failed. ${entry.failure}`
+  }
   if (isRerunAuditEntry(entry)) return entry.failure === null ? `Re-ran ${entry.check} on PR #${String(entry.number)}.` : `Re-ran ${entry.check} on PR #${String(entry.number)}. ${entry.failure}`
   if (isRetargetAuditEntry(entry)) {
     const moved = `Moved PR #${String(entry.number)} onto ${entry.base} after #${String(entry.closed)} closed.`

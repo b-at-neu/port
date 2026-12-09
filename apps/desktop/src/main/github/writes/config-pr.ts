@@ -6,7 +6,7 @@ import { pathOps } from '@/main/platform/paths'
 import { removeFile, writeTextFile } from '@/main/platform/files'
 import type { AllowWriteContext, ConfigPrResult } from '@/types/writes'
 
-type Step = { readonly ok: true; readonly stdout: string } | { readonly ok: false; readonly stderr: string }
+export type Step = { readonly ok: true; readonly stdout: string } | { readonly ok: false; readonly stderr: string }
 
 export interface ConfigPrRequest {
   readonly head: { readonly oid: string; readonly tree: string }
@@ -18,7 +18,7 @@ export interface ConfigPrRequest {
   readonly integration: string
 }
 
-async function withScratch(request: AllowWriteContext, name: string, text: string, use: (path: string) => Promise<Step>): Promise<Step> {
+export async function withScratch(request: AllowWriteContext, name: string, text: string, use: (path: string) => Promise<Step>): Promise<Step> {
   const path = pathOps.join(request.scratchDir, `config-${name}-${randomUUID()}.txt`)
   const written = await writeTextFile(path, text)
   if (!written.ok) return { ok: false, stderr: written.message }
@@ -29,7 +29,7 @@ async function withScratch(request: AllowWriteContext, name: string, text: strin
   }
 }
 
-async function run(ctx: GitHubWriteContext, argv: readonly string[]): Promise<Step> {
+export async function run(ctx: GitHubWriteContext, argv: readonly string[]): Promise<Step> {
   const result = await ctx.ghWrite(argv)
   return result.ok ? { ok: true, stdout: result.stdout } : { ok: false, stderr: describe(result) }
 }

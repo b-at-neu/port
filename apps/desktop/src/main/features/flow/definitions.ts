@@ -20,6 +20,8 @@ export interface FlowDefinition {
   readonly writePaths: readonly string[]
   /** Appended to the edit-deny message of a flow with no write paths, saying where its writes go instead. */
   readonly fenceHint?: string
+  /** Built-in SDK tools the flow may call beyond the read tools. */
+  readonly builtInTools?: readonly string[]
   readonly tools: (ctx: AppContext, run: FlowRun) => FlowToolset
   /** Absent means always ready. */
   readonly available?: (ctx: AppContext, entry: ReadyEntry) => Promise<FlowAvailability>

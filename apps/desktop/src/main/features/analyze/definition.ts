@@ -1,15 +1,18 @@
-// The analyze flow: it reads the repository and writes nothing itself. Its only way to a file is `propose_documents`, which the operator approves before the app writes, commits and opens the pull request.
+// The analyze flow: it reads the repository and writes nothing itself. Its only ways to a file are `propose_documents`, `install_plugin` and `propose_skill`, each approved by the operator before the app commits, and `wrap_up` files the findings the operator picks as tickets.
 import { z } from 'zod'
 import type { AppContext } from '@/main/app/context'
+import { fileFindings } from '@/main/features/analyze/findings'
+import { pluginTools } from '@/main/features/analyze/plugins'
+import { text } from '@/main/features/analyze/result'
+import { skillTools } from '@/main/features/analyze/skills'
 import { writeDocuments } from '@/main/features/analyze/write'
 import type { FlowDefinition, FlowRun } from '@/main/features/flow/definitions'
-import type { FlowTool, FlowToolResult } from '@/types/flow'
+import type { FlowTool } from '@/types/flow'
+import { wrapUpInput } from '@/utils/analyze/schemas'
 
 const HISTORY_DEFAULT = 100
 const HISTORY_MAX = 300
 const CHURN_TOP = 20
-
-const text = (value: string, isError = false): FlowToolResult => ({ content: [{ type: 'text', text: value }], ...(isError ? { isError } : {}) })
 
 /** Most-churned paths first; a path touched equally often keeps its first-seen order. */
 function churnOf(nameOnlyLog: string): string[] {
@@ -62,11 +65,29 @@ function proposeDocuments(ctx: AppContext, run: FlowRun): FlowTool {
   }
 }
 
+const wrapUpShape = { ...wrapUpInput.shape, picked: z.array(z.string()).optional() }
+
+function wrapUp(ctx: AppContext, run: FlowRun): FlowTool {
+  return {
+    name: 'wrap_up',
+    description: 'End the run: pass your summary, the analyze pull request if one was opened, and any findings worth a ticket. The operator picks which findings to file; the app files them and the result comes back here.',
+    shape: wrapUpShape,
+    pause: true,
+    handler: async (args) => {
+      const parsed = wrapUpInput.safeParse(args)
+      if (!parsed.success) return text('The wrap-up was not in the expected shape.', true)
+      const picked = Array.isArray(args['picked']) ? args['picked'].filter((id): id is string => typeof id === 'string') : []
+      return text(await fileFindings(ctx, run, parsed.data, picked))
+    },
+  }
+}
+
 export const analyzeDefinition: FlowDefinition = {
   name: 'analyze',
   label: 'Analyze',
   target: 'worktree',
   writePaths: [],
-  fenceHint: 'Analyze writes its documents through the review step.',
-  tools: (ctx, run) => ({ tools: [gitHistory(ctx, run), proposeDocuments(ctx, run)] }),
+  fenceHint: 'Analyze writes its documents, plugins and skills through the review steps.',
+  builtInTools: ['WebSearch', 'WebFetch'],
+  tools: (ctx, run) => ({ tools: [gitHistory(ctx, run), ...pluginTools(ctx, run), ...skillTools(ctx, run), proposeDocuments(ctx, run), wrapUp(ctx, run)] }),
 }

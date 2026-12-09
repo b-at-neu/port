@@ -31,6 +31,9 @@ export async function factsMessage(ctx: AppContext, entry: ReadyEntry): Promise<
     `- Mode: ${engineering === 'present' ? 're-run' : 'first run'}`,
     `- Engineering template: ${pathOps.join(templates, 'ENGINEERING.template.md')}`,
     `- Design template: ${pathOps.join(templates, 'DESIGN.template.md')}`,
+    `- Scaffolder skill template: ${pathOps.join(templates, 'SCAFFOLDER.template.md')}`,
+    `- Auditor skill template: ${pathOps.join(templates, 'AUDITOR.template.md')}`,
+    `- Skill recipe: ${pathOps.join(ctx.stagePrompts, 'flows', 'analyze-skills.md')}`,
     `- Checks: ${checks.length === 0 ? 'none' : checks.join('; ')}`,
   ].join('\n')
 }

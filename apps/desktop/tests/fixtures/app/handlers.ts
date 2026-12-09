@@ -163,6 +163,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.questionAnswer': () => ({ ok: false, kind: 'unknown-session' }),
     'session.planAnswer': () => ({ ok: false, kind: 'unknown-session' }),
     'session.proposalAnswer': () => ({ ok: false, kind: 'unknown-session' }),
+    'session.picksAnswer': () => ({ ok: false, kind: 'unknown-session' }),
     'flow.availability': () => ({ kind: 'ready' }),
     'session.files': () => ({ ok: false, kind: 'unknown-session' }),
 

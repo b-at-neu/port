@@ -262,12 +262,12 @@ export interface AnalyzeAuditEntry {
   readonly at: string
   readonly repo: string
   readonly repoId: RepoId
-  readonly action: 'analyze-pr'
+  readonly action: 'analyze-pr' | 'analyze-commit'
   readonly branch: string
   readonly number: number | null
   readonly paths: readonly string[]
   readonly call: readonly string[] | null
-  readonly result: 'opened' | 'failed'
+  readonly result: 'opened' | 'committed' | 'failed'
   readonly failure: string | null
 }
 
@@ -301,6 +301,7 @@ export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
     entry.action !== 'repo-adopt' &&
     entry.action !== 'repo-upgrade' &&
     entry.action !== 'analyze-pr' &&
+    entry.action !== 'analyze-commit' &&
     entry.action !== 'label-migrate' &&
     entry.action !== 'observe-rerun-checks' &&
     entry.action !== 'observe-stack-retarget' &&
@@ -331,7 +332,7 @@ export function isUpgradeAuditEntry(entry: AuditEntry): entry is UpgradeAuditEnt
 }
 
 export function isAnalyzeAuditEntry(entry: AuditEntry): entry is AnalyzeAuditEntry {
-  return entry.action === 'analyze-pr'
+  return entry.action === 'analyze-pr' || entry.action === 'analyze-commit'
 }
 
 export function isRetargetAuditEntry(entry: AuditEntry): entry is RetargetAuditEntry {

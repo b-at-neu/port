@@ -41,6 +41,8 @@ export interface FlowLaunch {
   readonly writePaths: readonly string[]
   /** Appended to the edit-deny message when the flow may not edit at all. */
   readonly fenceHint?: string
+  /** Built-in SDK tools the flow may call beyond the read tools, e.g. `WebSearch`. */
+  readonly builtInTools?: readonly string[]
   readonly tools: readonly FlowTool[]
   readonly onApproved?: (proposal: TicketProposal) => void
 }

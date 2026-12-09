@@ -54,6 +54,7 @@ import { sessionEditResend } from '@/main/features/session/actions/edit-resend'
 import { sessionControlsSet } from '@/main/features/session/actions/controls-set'
 import { sessionQuestionAnswer } from '@/main/features/session/actions/question-answer'
 import { sessionPlanAnswer } from '@/main/features/session/actions/plan-answer'
+import { sessionPicksAnswer } from '@/main/features/session/actions/picks-answer'
 import { sessionFiles } from '@/main/features/session/actions/files'
 import { sessionChanges } from '@/main/features/session/actions/changes'
 import { sessionMarks } from '@/main/features/session/actions/marks'
@@ -154,6 +155,7 @@ export const actions = [
   sessionQuestionAnswer,
   sessionPlanAnswer,
   sessionProposalAnswer,
+  sessionPicksAnswer,
   sessionFiles,
   sessionChanges,
   sessionMarks,
