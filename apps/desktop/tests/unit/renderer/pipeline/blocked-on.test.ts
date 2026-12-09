@@ -12,23 +12,24 @@ const REPO = 'repo-a' as RepoId
 const NUMBER = 7
 const ticket = { issue: reconciledItem({ number: NUMBER, kind: 'issue' }), pullRequest: null } as unknown as Ticket
 
-function session(phase: SessionPhase, text: string, isError = false): HostedSessionSnapshot {
+function session(phase: SessionPhase, reason: string | null, isError = false): HostedSessionSnapshot {
   return stageSession({
     repoId: REPO,
     phase,
     stage: { agent: 'impl', number: NUMBER, kind: 'issue' },
-    lastResult: { subtype: isError ? 'error' : 'success', isError, text, at: '2026-01-01T00:00:00Z' },
+    lastResult: { subtype: isError ? 'error' : 'success', isError, text: 'stopped', at: '2026-01-01T00:00:00Z' },
+    recordedHandback: reason === null ? null : { kind: 'blocked', reason, command: null, runId: 'r', at: 1 },
   })
 }
 
-describe('blockedOnOf — open hand-backs', () => {
+describe('blockedOnOf — a blocked report', () => {
   it.each([
-    ['ready with questions', session('ready', 'Intro.\n\nQUESTIONS FOR HUMAN:\nWhich db?'), { kind: 'questions', text: 'Which db?' }],
-    ['ready with questions and no line', session('ready', 'QUESTIONS FOR HUMAN:'), { kind: 'questions', text: null }],
-    ['ready with blocked', session('ready', 'BLOCKED: no access'), { kind: 'blocked', text: 'no access' }],
-    ['streaming after questions', session('streaming', 'QUESTIONS FOR HUMAN:\nWhich db?'), null],
-    ['interrupting after blocked', session('interrupting', 'BLOCKED: no access'), null],
-    ['ready with an error result', session('ready', 'QUESTIONS FOR HUMAN:\nWhich db?', true), null],
+    ['ready with blocked', session('ready', 'no access'), { kind: 'blocked', text: 'no access' }],
+    ['a long reason is capped', session('ready', 'x'.repeat(130)), { kind: 'blocked', text: `${'x'.repeat(120)}…` }],
+    ['ready with no report', session('ready', null), null],
+    ['streaming after blocked', session('streaming', 'no access'), null],
+    ['interrupting after blocked', session('interrupting', 'no access'), null],
+    ['ready with an error result', session('ready', 'no access', true), null],
   ] as const)('%s', (_name, hostedSession, expected) => {
     const blockedOn = blockedOnOf({ ticket, blocked: false, sessions: [hostedSession], repoId: REPO })
     expect(blockedOn?.session?.kind ?? null).toEqual(expected?.kind ?? null)
@@ -55,8 +56,8 @@ describe('blockedOnOf — a pending ask_human call', () => {
     expect(blockedOn?.session?.text ?? null).toEqual(expected)
   })
 
-  it('a live BLOCKED: session wins over the asking run', () => {
-    const blockedOn = blockedOnOf({ ticket: askingTicket({}), blocked: false, sessions: [session('ready', 'BLOCKED: no access')], repoId: REPO })
+  it('a live blocked session wins over the asking run', () => {
+    const blockedOn = blockedOnOf({ ticket: askingTicket({}), blocked: false, sessions: [session('ready', 'no access')], repoId: REPO })
     expect(blockedOn?.session).toMatchObject({ kind: 'blocked', text: 'no access' })
   })
 })

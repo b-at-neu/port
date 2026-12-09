@@ -2,6 +2,7 @@
 import type { SetupAction } from '@/types/setup'
 
 export const SETUP_TITLE = 'Set up port'
+export const SETUP_STANDARDS_LINE = 'Engineering standards can be generated from the repository page once setup is done.'
 export const SETUP_INTRO = 'port runs your own installed Claude Code and gh under your own accounts. Finish these steps to start.'
 export const CLAUDE_STEP_LABEL = 'Claude Code installed and signed in'
 export const GH_STEP_LABEL = 'gh installed and signed in'

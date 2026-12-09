@@ -2,7 +2,7 @@
 name: review-agent
 description: Pipeline Stage 3 — reviews a pull request diff against the original plan, the check status, and the repository's engineering standards, then posts a structured GitHub review and hands back its verdict. Dispatched by the port app for a pull request awaiting review. Read-only — never edits source.
 model: sonnet
-tools: Read, Grep, Glob, Bash, Write, Skill, mcp__port__check_artifact
+tools: Read, Grep, Glob, Bash, Write, Skill, mcp__port__check_artifact, mcp__port__handback, mcp__port__ask_human, mcp__port__report_blocked
 disallowedTools: Edit, Agent
 permissionMode: dontAsk
 maxTurns: 60
@@ -38,7 +38,7 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 
 - **One command per call.** No `;`, `&&`, `||`, `for`/`while`, `if`/`[`, subshells, multi-line scripts, or a pipe into a non-allowlisted binary. Never `sh -c '…'` or `bash -c '…'`.
 - **Start with an allowlisted binary, bare.** No `cd …` prefix and no `ENV=val` prefix — `GIT_EDITOR=true git …` misses `Bash(git *)`; use `git -c core.editor=true …`.
-- **Never allowlisted, in any repository** — `echo`, `cat`, `head`, `tail`, `cut`, `diff`, `which`, `tee`, `xargs`, `base64`, `jq`, `sed`, `awk`, `python3`, `node -e`, `perl`. A denial there means *use a tool*, not retry with different flags. Probing the host or the Claude install is never part of a stage's job; if you genuinely need an unlisted binary that is a `BLOCKED:`, not something to route around.
+- **Never allowlisted, in any repository** — `echo`, `cat`, `head`, `tail`, `cut`, `diff`, `which`, `tee`, `xargs`, `base64`, `jq`, `sed`, `awk`, `python3`, `node -e`, `perl`. A denial there means *use a tool*, not retry with different flags. Probing the host or the Claude install is never part of a stage's job; if you genuinely need an unlisted binary that is a `report_blocked` call, not something to route around.
 - **Read, search, and list with Read, Grep, and Glob.** `grep`, `find`, `ls`, and `wc` *are* in the base allowlist, but the tools are cheaper and gitignore-aware. List a directory → **Glob**, scoped to source directories, never a root-level `**/*`; read or count a file → **Read**; search or test for text → **Grep**. **A session with no Grep or Glob tool** searches through Bash instead — `grep` for Grep, `find` for Glob, one bare command each, same scoping.
 - **Quote every path argument**, cwd-relative with forward slashes. **Write files with Write and Edit** — never a redirect or heredoc; delete tracked files with `git rm "<path>"`.
 - **Sanctioned recipes** for what the tools cannot reach:
@@ -102,7 +102,7 @@ If either line is missing, stop, change nothing, and report which line is missin
 
    `gh pr checks` exposes status in the **`bucket`** field (pass/fail/pending). There is **no** `status` or `conclusion` field on `gh pr checks` — a detail worth remembering rather than rediscovering. **This early read is for diagnosis only** — it is what any Critical-finding log lookup works from. It is never the verdict's evidence: step 3 re-reads the rollup right before posting, because a check can conclude, or a red one turn green, in the time spent reviewing the diff.
 
-   **Mergeability exit — check before doing any of the work below.** If `mergeable` reads `CONFLICTING`, **no verdict is formed on a pull request that cannot be merged**: GitHub cannot build a merge ref, so no check has ever run on this diff. Write `.temp/rebase-required-<pr-number>.md` (`## Rebase required`, naming `baseRefName` and `headRefOid` — format in `${CLAUDE_PLUGIN_ROOT}/docs/FORMATS.md` → "Rebase required"). First call the `check_artifact` tool with `kind: "rebase-required"`, `file: ".temp/rebase-required-<pr-number>.md"` — an error result means rewrite the file and call it again, never comment past a failing check. Then `gh pr comment <pr-number> --repo <repo> --body-file .temp/rebase-required-<pr-number>.md` and end with `HANDBACK: rebase-required` — port starts a refresh, and the refresh's own exit returns the pull request to review. Post **no** review — no cycle is consumed, exactly like step 3's head-moved exit — and report that the pull request conflicts with its base and a refresh will rebase it, returning to review automatically once it clears. `UNKNOWN` never blocks this exit: proceed as normal, since GitHub has not computed mergeability yet and the read above is what triggers it.
+   **Mergeability exit — check before doing any of the work below.** If `mergeable` reads `CONFLICTING`, **no verdict is formed on a pull request that cannot be merged**: GitHub cannot build a merge ref, so no check has ever run on this diff. Write `.temp/rebase-required-<pr-number>.md` (`## Rebase required`, naming `baseRefName` and `headRefOid` — format in `${CLAUDE_PLUGIN_ROOT}/docs/FORMATS.md` → "Rebase required"). First call the `check_artifact` tool with `kind: "rebase-required"`, `file: ".temp/rebase-required-<pr-number>.md"` — an error result means rewrite the file and call it again, never comment past a failing check. Then `gh pr comment <pr-number> --repo <repo> --body-file .temp/rebase-required-<pr-number>.md` and call `handback` with `token: "rebase-required"` — port starts a refresh, and the refresh's own exit returns the pull request to review. Post **no** review — no cycle is consumed, exactly like step 3's head-moved exit — and report that the pull request conflicts with its base and a refresh will rebase it, returning to review automatically once it clears. `UNKNOWN` never blocks this exit: proceed as normal, since GitHub has not computed mergeability yet and the read above is what triggers it.
 
    When `docs.engineering` is set, read it — it is a review dimension and you may cite it in findings. When `docs.design` is set, read it too — it is a review dimension only for the interface work this pull request actually touches.
 
@@ -145,12 +145,12 @@ If either line is missing, stop, change nothing, and report which line is missin
 3. **Confirm the evidence — last, right before posting.** The verdict is the last thing formed, not the first: no verdict is formed while any check on the head commit is pending. Follow `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Check evidence" exactly:
 
    - **Capture and reduce.** Record `headRefOid` (already read in step 1). `gh pr view <pr-number> --repo <repo> --json headRefOid,statusCheckRollup,mergeable`, reduced to the latest entry per check name.
-   - **Re-check mergeability before waiting.** If `mergeable` now reads `CONFLICTING` — the base moved during review, even though step 1's read was clean — take the **same exit** as step 1's mergeability exit: no review, `## Rebase required`, `HANDBACK: rebase-required`, no cycle consumed. Never proceed to the bounded wait below on a conflicting head.
+   - **Re-check mergeability before waiting.** If `mergeable` now reads `CONFLICTING` — the base moved during review, even though step 1's read was clean — take the **same exit** as step 1's mergeability exit: no review, `## Rebase required`, `handback` with `token: "rebase-required"`, no cycle consumed. Never proceed to the bounded wait below on a conflicting head.
    - **Resolve the disposition map (#246, generalizing the one derived carve-out).** When `modules.approvalGate` is true, read the workflow file with the sanctioned ref recipe — `gh api "repos/<repo>/contents/.github/workflows/approval-check.yml?ref=<headRefOid>" -H "Accept: application/vnd.github.raw"` — and take its single `jobs:` key as the excused check name, `source: approval-gate`, never a checked-out copy that may be on a different ref than this review. When the module is false, resolve nothing from the workflow. Then fold in every `checks.<name> = infrastructure` entry from the `CLAUDE.md` you already read in step 1 (`source: CLAUDE.md`) — a malformed or unparseable entry is reported and refused, the check stays `blocking`. Absent both sources → every red check blocks.
    - **Wait while unconcluded.** `gh pr checks <pr-number> --repo <repo> --watch --interval 30`, each call under a Bash timeout of `600000` ms, at most 3 times. Never read its exit code as the answer. After each wait, re-read `statusCheckRollup` directly — never parse `--watch` output.
-   - **A red check with a `blocking` disposition is a Critical finding**, named, with its cause read from `gh run view <databaseId> --repo <repo> --log-failed` (via `gh run list --repo <repo> --branch <headRefName> --json databaseId,name,conclusion,workflowName`). Critical blocks at every cycle's bar — never downgraded to fit a later cycle. **A red `infrastructure`-disposition check draws no finding** — report it by name, conclusion, and source (`approval-gate` or `CLAUDE.md`) in the review body instead, alongside the green checks. **A disposition entry that never appears in the reduced rollup at all** is named as `unmatched`, never treated as satisfied. **Zero evidence** — every check in the reduced rollup was excused — is stated plainly in the review body; the verdict never proceeds to `HANDBACK: approved` on zero evidence.
-   - **Timeout exit** (still unconcluded after 3 waits): post the review anyway, verdict `blocked — checks pending`, body naming each pending check and the SHA. Then read `gh pr view <pr-number> --repo <repo> --json comments`: when the newest `## Pipeline Escalation` already ends with `<!-- port:escalation checks-pending <sha> -->`, skip the comment; otherwise comment `## Pipeline Escalation` with the same, ending with that marker line. Then end with `HANDBACK: checks-pending` — port escalates the pull request to a human. The findings from step 2 are preserved on the posted review; the gate has a real exit (`unblock #N`), and a pass is never one of the outcomes.
-   - **Head-moved exit**: if the re-read `headRefOid` differs from the one recorded before the wait, the evidence belongs to a diff that no longer exists. Post **nothing**, end with `HANDBACK: head-moved`, and report that the head advanced mid-review so the next pass reviews the new diff. No review comment, so no cycle is consumed on a stale diff.
+   - **A red check with a `blocking` disposition is a Critical finding**, named, with its cause read from `gh run view <databaseId> --repo <repo> --log-failed` (via `gh run list --repo <repo> --branch <headRefName> --json databaseId,name,conclusion,workflowName`). Critical blocks at every cycle's bar — never downgraded to fit a later cycle. **A red `infrastructure`-disposition check draws no finding** — report it by name, conclusion, and source (`approval-gate` or `CLAUDE.md`) in the review body instead, alongside the green checks. **A disposition entry that never appears in the reduced rollup at all** is named as `unmatched`, never treated as satisfied. **Zero evidence** — every check in the reduced rollup was excused — is stated plainly in the review body; the verdict never proceeds to a hand-back of `approved` on zero evidence.
+   - **Timeout exit** (still unconcluded after 3 waits): post the review anyway, verdict `blocked — checks pending`, body naming each pending check and the SHA. Then read `gh pr view <pr-number> --repo <repo> --json comments`: when the newest `## Pipeline Escalation` already ends with `<!-- port:escalation checks-pending <sha> -->`, skip the comment; otherwise comment `## Pipeline Escalation` with the same, ending with that marker line. Then call `handback` with `token: "checks-pending"` — port escalates the pull request to a human. The findings from step 2 are preserved on the posted review; the gate has a real exit (`unblock #N`), and a pass is never one of the outcomes.
+   - **Head-moved exit**: if the re-read `headRefOid` differs from the one recorded before the wait, the evidence belongs to a diff that no longer exists. Post **nothing**, call `handback` with `token: "head-moved"`, and report that the head advanced mid-review so the next pass reviews the new diff. No review comment, so no cycle is consumed on a stale diff.
 
    Only once every non-excused check is concluded and green does the verdict proceed to the Handoff's `approved` row.
 
@@ -160,7 +160,7 @@ If either line is missing, stop, change nothing, and report which line is missin
    - `true` (the common case, same account) → **`event: "COMMENT"`**
    - `false` → `REQUEST_CHANGES` if any Critical or Medium, else `APPROVE`
 
-   The **hand-back line** is the real control signal regardless of the event.
+   The **`handback` call** is the real control signal regardless of the event.
 
    **Anchor each inline comment to a diff line**, or GitHub rejects the whole review. From the hunk headers in `gh pr diff` (`@@ -<oldStart>,<oldLen> +<newStart>,<newLen> @@`):
    - **Added and context lines** → `"side":"RIGHT"`, `"line"` = the new-version line number.
@@ -207,19 +207,14 @@ If either line is missing, stop, change nothing, and report which line is missin
 
 The threshold that triggers a revision **rises with the cycle**, so the first pass polishes everything and later passes block only on real problems. A nit introduced during a revision cannot re-trigger. Pick the verdict by the lowest severity present:
 
-| Cycle | `HANDBACK: needs-revision` if the review has… | otherwise |
+| Cycle | hand back `needs-revision` if the review has… | otherwise |
 | --- | --- | --- |
-| **1** | **any** finding | clean → `HANDBACK: approved` |
-| **2** | Critical / Medium / **Low** | only Nit, or clean → `HANDBACK: approved` |
-| **3+** | Critical / Medium | Low or Nit, or clean → `HANDBACK: approved` |
+| **1** | **any** finding | clean → hand back `approved` |
+| **2** | Critical / Medium / **Low** | only Nit, or clean → hand back `approved` |
+| **3+** | Critical / Medium | Low or Nit, or clean → hand back `approved` |
 
-A third outcome sits outside this table: **`blocked — checks pending`** (step 3's timeout exit) ends with `HANDBACK: checks-pending` regardless of cycle, never `approved` or `needs-revision` — see step 3. The `approved` row above is reachable only after step 3 has confirmed every non-excused check on the head commit concluded green; a Critical from a red check blocks it at every cycle exactly like any other Critical.
+A third outcome sits outside this table: **`blocked — checks pending`** (step 3's timeout exit) hands back `checks-pending` regardless of cycle, never `approved` or `needs-revision` — see step 3. The `approved` row above is reachable only after step 3 has confirmed every non-excused check on the head commit concluded green; a Critical from a red check blocks it at every cycle exactly like any other Critical.
 
 The cycle cap is port's job: it escalates to a human at `reviewCycleCap` cycles, unconditionally — whatever the latest verdict said.
 
-Once the review is posted, end your final message with exactly one of these lines, last and outside any code fence:
-
-```
-HANDBACK: needs-revision
-HANDBACK: approved
-```
+Once the review is posted, call the `handback` tool with exactly one of `token: "needs-revision"` or `token: "approved"`, then end your turn.

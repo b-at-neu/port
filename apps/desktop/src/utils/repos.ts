@@ -68,6 +68,8 @@ export interface ResolvedRepoConfig {
   readonly tracker?: TrackerVendor
   /** The `run` of each `commands.checks` entry, in order, read from `.claude/port.config.json` alone. Absent reads as `[]`; `inspectRepository` always sets it. */
   readonly checks?: readonly string[]
+  /** `docs.engineering` and `docs.design` from `.claude/port.config.json`; never overridable from `CLAUDE.md`. Absent reads as both null; `inspectRepository` always sets it. */
+  readonly docs?: { readonly engineering: string | null; readonly design: string | null }
   /** The seven labels the app shows and reads, resolved from `labels`/`states` and the `CLAUDE.md` overrides. */
   readonly displayVocabulary: DisplayVocabulary
   /** True when `budget.wallClockMinutes` is set, even to an invalid value; false means nothing measures or bounds ticket cost. */

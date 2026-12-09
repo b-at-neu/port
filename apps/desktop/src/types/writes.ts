@@ -257,6 +257,20 @@ export interface UpgradeAuditEntry {
   readonly failure: string | null
 }
 
+/** One analyze write that reached the commit step; `call` is the last argv that ran. */
+export interface AnalyzeAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'analyze-pr'
+  readonly branch: string
+  readonly number: number | null
+  readonly paths: readonly string[]
+  readonly call: readonly string[] | null
+  readonly result: 'opened' | 'failed'
+  readonly failure: string | null
+}
+
 export interface RerunContext {
   readonly repo: string
   readonly repoId: RepoId
@@ -272,7 +286,7 @@ export interface AllowWriteContext {
 
 export type ConfigPrResult = { readonly ok: true; readonly number: number; readonly url: string } | { readonly ok: false; readonly step: 'commit' | 'pr'; readonly message: string }
 
-export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | AdoptAuditEntry | LabelMigrationAuditEntry | UpgradeAuditEntry | TicketAuditEntry
+export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | AdoptAuditEntry | LabelMigrationAuditEntry | UpgradeAuditEntry | TicketAuditEntry | AnalyzeAuditEntry
 
 const RELEASE_ACTIONS: readonly string[] = ['release-bump', 'release-pr', 'release-publish', 'release-hook']
 const TICKET_ACTIONS: readonly string[] = ['ticket-create', 'ticket-update', 'ticket-link-parent', 'ticket-block']
@@ -286,6 +300,7 @@ export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
     entry.action !== 'linear-connect' &&
     entry.action !== 'repo-adopt' &&
     entry.action !== 'repo-upgrade' &&
+    entry.action !== 'analyze-pr' &&
     entry.action !== 'label-migrate' &&
     entry.action !== 'observe-rerun-checks' &&
     entry.action !== 'observe-stack-retarget' &&
@@ -313,6 +328,10 @@ export function isAdoptAuditEntry(entry: AuditEntry): entry is AdoptAuditEntry {
 
 export function isUpgradeAuditEntry(entry: AuditEntry): entry is UpgradeAuditEntry {
   return entry.action === 'repo-upgrade'
+}
+
+export function isAnalyzeAuditEntry(entry: AuditEntry): entry is AnalyzeAuditEntry {
+  return entry.action === 'analyze-pr'
 }
 
 export function isRetargetAuditEntry(entry: AuditEntry): entry is RetargetAuditEntry {

@@ -24,7 +24,7 @@ function handbackOf(event: StageEvent): StageHandback | null | undefined {
   return event.kind === 'outcome' && event.outcome === 'completed' ? event.handback : undefined
 }
 
-/** Why a finished stage's `HANDBACK:` line cannot be acted on — checked before any read, since it never changes. An adopted hand-back's plan is already in the issue body, so it needs no plan file. */
+/** Why a finished stage's `handback` call cannot be acted on — checked before any read, since it never changes. An adopted hand-back's plan is already in the issue body, so it needs no plan file. */
 export function handbackRefusal(event: StageEvent, mode: StageMode): HandoffRefusal | null {
   const handback = handbackOf(event)
   if (handback === undefined) return null

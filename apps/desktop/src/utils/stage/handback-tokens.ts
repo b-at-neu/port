@@ -1,4 +1,4 @@
-// The closed `HANDBACK:` vocabulary and its argument rules, shared by the pipeline's refusal check and the app's own hand-back tool.
+// The closed hand-back vocabulary and its argument rules, shared by the pipeline's refusal check and the app's own hand-back tool; `bundle.test.ts` pins the agent prompts against it.
 import type { StageMode } from '@/types/stage-labels'
 
 type Tokens = readonly [string, ...string[]]

@@ -25,12 +25,17 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
     },
   } as unknown as HostedStore
 
+  let held: Promise<void> | null = null
+
   const launcher: StageLauncher & Pick<StageLauncherHandle, 'supersede'> = {
     launch: async (request) => {
       launches.push(request)
       const sessionKey = `hosted-${String(launches.length)}` as SessionKey
       const worktree = `/wt/${String(launches.length)}`
       sessions.set(sessionKey, sessionSnapshot({ sessionKey, repoId, phase: 'streaming', workspace: { folder: worktree, root: '/repo', worktree: { path: worktree, branch: null }, base: null } }))
+      const gate = held
+      held = null
+      if (gate !== null) await gate
       await runs.start(repoId, {
         id: `run-${String(launches.length)}`,
         stage: request.stage,
@@ -63,6 +68,14 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
     launches,
     /** The keys closed through the hosted store, in order. */
     closed,
+    /** The next launch waits, after its session exists, before recording its run; the returned function lets it go on. */
+    holdNextLaunch: (): (() => void) => {
+      let release: () => void = () => undefined
+      held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return release
+    },
     /** The session ends: its worktree stays, and nothing was handed back. */
     end: (key: SessionKey) => {
       const held = sessions.get(key)

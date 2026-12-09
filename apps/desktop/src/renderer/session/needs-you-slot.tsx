@@ -5,6 +5,7 @@ import type { PlanDecision } from '@/utils/hosting/controls'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import { QuestionCard } from '@/renderer/session/question-card'
 import { PlanCard } from '@/renderer/session/plan-card'
+import { DocumentsCard } from '@/renderer/session/documents-card'
 import { PermissionCard } from '@/renderer/session/permission/card'
 import { permissionsFor } from '@/renderer/session/permission/queue'
 import { needsYouOf } from '@/renderer/session/model'
@@ -17,6 +18,7 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
   const permissionAnswer = useActionMutation('session.permissionAnswer')
   const [questionError, setQuestionError] = useState<string | null>(null)
   const [planError, setPlanError] = useState<string | null>(null)
+  const [documentsError, setDocumentsError] = useState<string | null>(null)
   const needsYou = needsYouOf(snapshot)
 
   if (needsYou === null) return null
@@ -45,8 +47,27 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
     if (result !== 'unreachable' && !result.ok) setPlanError(result.kind)
   }
 
+  async function answerDocuments(decision: 'allow-once' | 'deny', message: string | null): Promise<void> {
+    setDocumentsError(null)
+    const result = await permissionAnswer.perform({ sessionKey: key, permissionId: permission.permissionId, decision, message })
+    if (result !== 'unreachable' && !result.ok) setDocumentsError(result.kind)
+  }
+
   if (interaction.kind === 'question') {
     return <QuestionCard key={permission.permissionId} questions={interaction.questions} sending={questionAnswer.pending} error={questionError} onSend={(answers) => void handleQuestionSend(answers)} onSkip={() => void handleQuestionSkip()} />
+  }
+  if (interaction.kind === 'documents') {
+    return (
+      <DocumentsCard
+        key={permission.permissionId}
+        documents={interaction.documents}
+        report={interaction.report}
+        sending={permissionAnswer.pending}
+        error={documentsError}
+        onWrite={() => void answerDocuments('allow-once', null)}
+        onKeepEditing={(feedback) => void answerDocuments('deny', feedback)}
+      />
+    )
   }
   return (
     <PlanCard

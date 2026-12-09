@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createStageLauncher } from '@/main/dispatch/stage/launcher'
+import { HANDBACK_NUDGE_PROMPT } from '@/main/pipeline/handback'
 import type { StageLaunchContext } from '@/main/dispatch/context'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { InterruptedStage } from '@/types/stage'
@@ -41,6 +42,7 @@ async function resumedLauncher() {
   const recordOutcome = vi.fn()
   const dismiss = vi.fn(() => Promise.resolve({ ok: true as const }))
   const record = vi.fn(() => Promise.resolve())
+  const send = vi.fn<(key: SessionKey, text: string) => { ok: true } | { ok: false; kind: string }>(() => ({ ok: true }))
   const start = vi.fn<(request: StartRequest) => Promise<{ ok: true; snapshot: HostedSessionSnapshot }>>(() => Promise.resolve({ ok: true, snapshot: sessionSnapshot({ sessionKey: KEY }) }))
   const ctx = {
     fs: { readText: (file: string) => Promise.resolve(file.endsWith('impl-agent.md') ? { ok: true as const, value: AGENT_FILE } : { ok: false as const, kind: 'not-found' as const, message: 'missing' }) },
@@ -50,7 +52,7 @@ async function resumedLauncher() {
     live: {
       hostedStore: {
         start,
-        send: () => ({ ok: true as const }),
+        send,
         close,
         list: () => [],
         dismiss,
@@ -61,26 +63,68 @@ async function resumedLauncher() {
   const launcher = createStageLauncher(ctx, '/bundle', '/bundle/artifacts.mjs')
   const started = await launcher.resume({ entry: ENTRY, root: { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#' }, prompt: 'continue' })
   expect(started.ok).toBe(true)
-  return { launcher, interrupt, close, recordOutcome, dismiss, record, start }
+  return { launcher, interrupt, close, recordOutcome, dismiss, record, start, send }
 }
 
 function closedAfter(lastResult: HostedSessionSnapshot['lastResult']): HostedSessionSnapshot {
   return sessionSnapshot({ sessionKey: KEY, phase: 'ended', end: { reason: 'closed', exitCode: null, signal: null, message: null, diagnosis: null }, lastResult })
 }
 
+const RESULT = { subtype: 'success', isError: false, text: 'done', at: '2026-01-01T00:03:00Z' }
+
+function readyAfter(at: string): HostedSessionSnapshot {
+  return sessionSnapshot({ sessionKey: KEY, phase: 'ready', lastResult: { ...RESULT, at } })
+}
+
 describe('stage launcher — an operator close', () => {
   it.each([
-    { name: 'questions', text: 'QUESTIONS FOR HUMAN:\n- which branch?' },
-    { name: 'blocked', text: 'BLOCKED: denied command xyz' },
-  ])('classifies a session closed after a $name result as interrupted', async ({ text }) => {
+    { name: 'blocked', recordedHandback: { kind: 'blocked', reason: 'denied command xyz', command: null, runId: 'run-1', at: 1 } as const },
+    { name: 'bare completion', recordedHandback: null },
+  ])('classifies a session closed after a $name result as interrupted', async ({ recordedHandback }) => {
     const { launcher, interrupt, recordOutcome } = await resumedLauncher()
 
-    launcher.observe(closedAfter({ subtype: 'success', isError: false, text, at: '2026-01-01T00:03:00Z' }))
+    launcher.observe({ ...closedAfter(RESULT), recordedHandback })
 
     await vi.waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1))
     const outcome = recordOutcome.mock.calls[0]?.[2] as StageOutcome
     expect(outcome).toMatchObject({ kind: 'interrupted', detail: 'closed', worktree: 'kept' })
     expect(interrupt).toHaveBeenCalledWith(REPO, 'run-1', expect.objectContaining({ reason: 'error', detail: 'closed' }))
+  })
+})
+
+describe('stage launcher — a missing hand-back', () => {
+  it('nudges a ready bare result once and records no outcome', async () => {
+    const { launcher, send, interrupt, recordOutcome } = await resumedLauncher()
+
+    launcher.observe(readyAfter('2026-01-01T00:03:00Z'))
+    await Promise.resolve()
+
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(send).toHaveBeenLastCalledWith(KEY, HANDBACK_NUDGE_PROMPT)
+    expect(interrupt).not.toHaveBeenCalled()
+    expect(recordOutcome).not.toHaveBeenCalled()
+  })
+
+  it('interrupts with no-handback after a second bare result, keeping the worktree and closing the session', async () => {
+    const { launcher, send, interrupt, close, recordOutcome } = await resumedLauncher()
+
+    launcher.observe(readyAfter('2026-01-01T00:03:00Z'))
+    launcher.observe(readyAfter('2026-01-01T00:04:00Z'))
+
+    await vi.waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1))
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(interrupt).toHaveBeenCalledWith(REPO, 'run-1', expect.objectContaining({ reason: 'no-handback' }))
+    expect(recordOutcome.mock.calls[0]?.[2]).toMatchObject({ kind: 'interrupted', worktree: 'kept', handback: null })
+    expect(close).toHaveBeenCalledWith(KEY)
+  })
+
+  it('interrupts at once when the nudge cannot be sent', async () => {
+    const { launcher, send, interrupt } = await resumedLauncher()
+    send.mockReturnValue({ ok: false, kind: 'unknown-session' })
+
+    launcher.observe(readyAfter('2026-01-01T00:03:00Z'))
+
+    await vi.waitFor(() => expect(interrupt).toHaveBeenCalledWith(REPO, 'run-1', expect.objectContaining({ reason: 'no-handback' })))
   })
 })
 

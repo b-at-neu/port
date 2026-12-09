@@ -11,13 +11,17 @@ export const flowToolName = (name: string): string => `mcp__${FLOW_MCP_SERVER}__
 
 export const flowToolDenyMessage = (tool: string): string => `This flow can't use ${tool}.`
 
-export const flowEditDenyMessage = (writePaths: readonly string[]): string => `This flow can only edit ${writePaths.length > 0 ? writePaths.join(', ') : 'nothing'}.`
+export const flowEditDenyMessage = (writePaths: readonly string[], fenceHint?: string): string =>
+  writePaths.length > 0 ? `This flow can only edit ${writePaths.join(', ')}.` : `This flow can't edit files.${fenceHint === undefined ? '' : ` ${fenceHint}`}`
 
 export interface FlowPolicyParams {
   readonly cwd: string
   readonly writePaths: readonly string[]
+  readonly fenceHint?: string
   /** The bare names of the in-process tools the flow declares. */
   readonly toolNames: readonly string[]
+  /** The subset of `toolNames` whose calls wait for the operator instead of running. */
+  readonly pauseToolNames: readonly string[]
   readonly pathOps: Pick<PathOps, 'contains' | 'resolveFrom' | 'toPosix'>
 }
 
@@ -25,13 +29,15 @@ export type FlowDecide = (toolName: string, input: Readonly<Record<string, unkno
 
 export function flowPolicy(params: FlowPolicyParams): FlowDecide {
   const declared = new Set(params.toolNames.map(flowToolName))
+  const paused = new Set(params.pauseToolNames.map(flowToolName))
   const patterns = params.writePaths.map(globToRegExp)
   return (toolName, input) => {
+    if (paused.has(toolName)) return { kind: 'ask', protectedPath: null }
     if (FLOW_READ_TOOLS.has(toolName) || declared.has(toolName)) return { kind: 'allow' }
     if (INTERACTION_TOOLS.has(toolName)) return { kind: 'ask', protectedPath: null }
     if (!EDIT_TOOLS.has(toolName)) return { kind: 'deny', message: flowToolDenyMessage(toolName) }
 
-    const denied: StagePolicyDecision = { kind: 'deny', message: flowEditDenyMessage(params.writePaths) }
+    const denied: StagePolicyDecision = { kind: 'deny', message: flowEditDenyMessage(params.writePaths, params.fenceHint) }
     const rawPath = editPathOf(toolName, input)
     if (rawPath === null) return denied
     const resolved = params.pathOps.resolveFrom(params.cwd, rawPath)

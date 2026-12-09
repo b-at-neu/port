@@ -1,14 +1,36 @@
+import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { bundledArtifactsScript, loadFlowDefinition, loadStageAgentDefinition } from '@/main/dispatch/stage/bundle'
 import { CHECK_ARTIFACT_TOOL } from '@/main/sessions/hosting/artifact-tool'
+import { ASK_HUMAN_TOOL } from '@/main/sessions/hosting/ask-human-tool'
+import { HANDBACK_TOOL, REPORT_BLOCKED_TOOL } from '@/main/sessions/hosting/handback-tools'
 import { readTextFile } from '@/main/platform/files'
+import { HANDBACK_TOKENS } from '@/utils/stage/handback-tokens'
 
 describe('loadStageAgentDefinition', () => {
   it("lists the check_artifact tool in the real review agent's tools", async () => {
     const root = join(import.meta.dirname, '../../../../../stage-prompts')
     const loaded = await loadStageAgentDefinition({ fs: { readText: readTextFile } } as never, { root, agent: 'review', prompt: 'p' })
     expect(loaded.ok && loaded.definition.tools).toContain(CHECK_ARTIFACT_TOOL)
+  })
+})
+
+describe('the bundled stage prompts', () => {
+  const root = join(import.meta.dirname, '../../../../../stage-prompts')
+  const AGENT_MODES = { plan: ['plan'], impl: ['impl'], review: ['review'], revise: ['revise', 'refresh'] } as const
+
+  it.each(Object.entries(AGENT_MODES))('%s-agent writes exactly its own hand-back tokens as tool calls and no text protocol', async (agent, modes) => {
+    const text = await readFile(join(root, 'agents', `${agent}-agent.md`), 'utf8')
+    const written = new Set([...text.matchAll(/token: "([a-z-]+)"/g)].map((match) => match[1]))
+    const expected = new Set(modes.flatMap((mode) => HANDBACK_TOKENS[mode]))
+    expect(written).toEqual(expected)
+    expect(text).not.toMatch(/HANDBACK:|QUESTIONS FOR HUMAN:|^BLOCKED:/m)
+  })
+
+  it.each(['plan', 'review'] as const)('lists the three hand-back tools in the %s agent', async (agent) => {
+    const loaded = await loadStageAgentDefinition({ fs: { readText: readTextFile } } as never, { root, agent, prompt: 'p' })
+    expect(loaded.ok && loaded.definition.tools).toEqual(expect.arrayContaining([HANDBACK_TOOL, REPORT_BLOCKED_TOOL, ASK_HUMAN_TOOL]))
   })
 })
 

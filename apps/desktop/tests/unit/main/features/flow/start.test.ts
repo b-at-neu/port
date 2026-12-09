@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { startFlow, type FlowStartInput } from '@/main/features/flow/start'
 import type { FlowDefinition } from '@/main/features/flow/definitions'
+import type { Platform } from '@/main/platform'
 import type { HostedSessionSnapshot, HostedStore } from '@/types/hosting'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { createTestContext } from '../../../../support/context'
@@ -17,7 +18,8 @@ const INPUT: FlowStartInput = { repoId: REPO, flow: 'test', target: { kind: 'mai
 function context(running: readonly HostedSessionSnapshot[] = [], repositories: readonly RepositoryEntry[] = [READY]) {
   const start = vi.fn()
   const hostedStore = { list: () => running, start } as unknown as HostedStore
-  const ctx = createTestContext({ repos: { list: () => Promise.resolve({ ok: true, repositories }) }, live: { hostedStore } })
+  const notGit: Platform['git'] = () => Promise.resolve({ ok: false, kind: 'nonzero', code: 128, stdout: '', stderr: 'not a git repository' })
+  const ctx = createTestContext({ platform: { git: notGit }, repos: { list: () => Promise.resolve({ ok: true, repositories }) }, live: { hostedStore } })
   return { ctx, start }
 }
 

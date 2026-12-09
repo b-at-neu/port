@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { classifyHandback, isTransientNetworkFailure } from '@/main/pipeline/handback'
+import { classifyHandback, isTransientNetworkFailure, missingHandbackStep } from '@/main/pipeline/handback'
 import type { ClassifyHandbackParams } from '@/main/pipeline/handback'
+import type { SessionPhase } from '@/types/hosting'
+import type { StageOutcome } from '@/types/stage-session'
 
 const BASE: ClassifyHandbackParams = { lastResult: null, end: null, rateLimit: null, usage: null, phase: 'streaming', operatorJoinedAt: null, recorded: null }
 
@@ -9,8 +11,7 @@ describe('classifyHandback recorded', () => {
   const done = { kind: 'handback', token: 'pr-opened', arg: '#8', runId: 'r', at: 1 } as const
 
   it.each([
-    ['a handback over text without a HANDBACK: line', { lastResult: ok, recorded: done }, { kind: 'completed', handback: { token: 'pr-opened', arg: '#8' } }],
-    ['a handback over a QUESTIONS FOR HUMAN: text', { lastResult: { ...ok, text: 'QUESTIONS FOR HUMAN:\n- which?' }, recorded: done }, { kind: 'completed', handback: { token: 'pr-opened', arg: '#8' } }],
+    ['a handback', { lastResult: ok, recorded: done }, { kind: 'completed', handback: { token: 'pr-opened', arg: '#8' } }],
     ['a blocked without a command', { lastResult: ok, recorded: { kind: 'blocked', reason: 'no access', command: null, runId: 'r', at: 1 } }, { kind: 'blocked', detail: 'BLOCKED: no access' }],
     ['a blocked with a command', { lastResult: ok, recorded: { kind: 'blocked', reason: 'denied', command: 'gh x', runId: 'r', at: 1 } }, { kind: 'blocked', detail: 'BLOCKED: denied — `gh x`' }],
     ['an error result', { lastResult: { ...ok, subtype: 'error_max_turns', isError: true }, recorded: done }, { kind: 'error' }],
@@ -25,41 +26,14 @@ describe('classifyHandback', () => {
     expect(classifyHandback(BASE)).toBeNull()
   })
 
-  it('classifies completed on a success result with no QUESTIONS/BLOCKED marker', () => {
+  it('classifies completed with no hand-back on a success result with no recorded call', () => {
     const result = classifyHandback({ ...BASE, lastResult: { subtype: 'success', isError: false, text: 'All done, pull request opened.', at: 'now' } })
     expect(result).toEqual({ kind: 'completed', detail: null, costUsd: null, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: null })
   })
 
-  it('carries a HANDBACK: line on completed, token and argument split', () => {
+  it('never reads the result text: a legacy hand-back line is a bare completion', () => {
     const result = classifyHandback({ ...BASE, lastResult: { subtype: 'success', isError: false, text: 'Opened it.\n\nHANDBACK: pr-opened #8', at: 'now' } })
-    expect(result).toMatchObject({ kind: 'completed', handback: { token: 'pr-opened', arg: '#8' } })
-  })
-
-  it('treats a review that ends HANDBACK: checks-pending as finished, never blocked', () => {
-    const result = classifyHandback({ ...BASE, lastResult: { subtype: 'success', isError: false, text: 'BLOCKED: checks never concluded\n\nHANDBACK: checks-pending', at: 'now' } })
-    expect(result).toMatchObject({ kind: 'completed', handback: { token: 'checks-pending', arg: null } })
-  })
-
-  it('lets questions win over a HANDBACK: line in an earlier paragraph', () => {
-    const result = classifyHandback({ ...BASE, lastResult: { subtype: 'success', isError: false, text: 'HANDBACK: plan-written\n\nQUESTIONS FOR HUMAN:\n- which branch?', at: 'now' } })
-    expect(result?.kind).toBe('questions')
-    expect(result?.handback).toBeNull()
-  })
-
-  it('classifies questions when the last paragraph starts with QUESTIONS FOR HUMAN:', () => {
-    const result = classifyHandback({ ...BASE, lastResult: { subtype: 'success', isError: false, text: 'Some context.\n\nQUESTIONS FOR HUMAN:\n- which branch?', at: 'now' } })
-    expect(result?.kind).toBe('questions')
-    expect(result?.worktree).toBe('kept')
-  })
-
-  it('classifies blocked when a BLOCKED: line sits at line start outside a fence', () => {
-    const result = classifyHandback({ ...BASE, lastResult: { subtype: 'success', isError: false, text: 'Tried the thing.\nBLOCKED: denied command xyz', at: 'now' } })
-    expect(result).toEqual({ kind: 'blocked', detail: 'BLOCKED: denied command xyz', costUsd: null, resetsAt: null, worktree: 'kept', operatorJoined: false, handback: null })
-  })
-
-  it('does not count a BLOCKED: line inside a fenced code block', () => {
-    const result = classifyHandback({ ...BASE, lastResult: { subtype: 'success', isError: false, text: 'Example output:\n```\nBLOCKED: not a real one\n```\nAll clear.', at: 'now' } })
-    expect(result?.kind).toBe('completed')
+    expect(result).toMatchObject({ kind: 'completed', handback: null, worktree: 'removed' })
   })
 
   it('classifies usage-limit on an error result with a rejected rate limit', () => {
@@ -116,5 +90,24 @@ describe('classifyHandback', () => {
       usage: { costUsd: 1.84, inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, contextTokens: null, contextWindow: null, observedAt: 'now' },
     })
     expect(result?.costUsd).toBe(1.84)
+  })
+})
+
+describe('missingHandbackStep', () => {
+  const outcome = (kind: StageOutcome['kind'], token: string | null): StageOutcome => ({ kind, detail: null, costUsd: null, resetsAt: null, worktree: 'kept', operatorJoined: false, handback: token === null ? null : { token, arg: null } })
+  const bare = outcome('completed', null)
+
+  it.each([
+    ['completed with a token', outcome('completed', 'plan-written'), 'ready', false, 'settle'],
+    ['blocked', outcome('blocked', null), 'ready', false, 'settle'],
+    ['interrupted', outcome('interrupted', null), 'ready', false, 'settle'],
+    ['bare completion, ready, not nudged', bare, 'ready', false, 'nudge'],
+    ['bare completion, ready, nudged', bare, 'ready', true, 'give-up'],
+    ['bare completion, ended, not nudged', bare, 'ended', false, 'give-up'],
+    ['bare completion, closing, not nudged', bare, 'closing', false, 'give-up'],
+    ['bare completion, streaming', bare, 'streaming', false, 'wait'],
+    ['bare completion, interrupting', bare, 'interrupting', false, 'wait'],
+  ] as const satisfies readonly (readonly [string, StageOutcome, SessionPhase, boolean, string])[])('%s', (_name, outcomeIn, phase, nudged, expected) => {
+    expect(missingHandbackStep({ outcome: outcomeIn, phase, nudged })).toBe(expected)
   })
 })

@@ -11,7 +11,7 @@ import { reviewDispatchFacts } from '@/utils/pipeline/gates'
 import { refKey } from '@/utils/pipeline/item-ref'
 import type { ReviewDispatchFacts } from '@/utils/pipeline/gates'
 import { KIND_PROMPT_NAMES, STAGE_PROMPT_NAMES } from '@/utils/stage/prompt'
-import { itemKey } from '@/utils/tickets/key'
+import { descriptionOf, itemKey } from '@/utils/tickets/key'
 import { ticketIndex, ticketLabelFor } from '@/utils/tickets/ticket'
 import { budgetRoute, escalateOverBudget } from '@/main/dispatch/budget'
 import { budgetCheck } from '@/main/dispatch/budget-gate'
@@ -166,38 +166,44 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
     }
     const refreshed = candidate.stage === 'refresh' ? ctx.stores.pipelineState.ticket(entry.id, { kind: 'pull-request', number: candidate.number }) : null
     const stackUpstream = refreshed?.stackDropOid ?? refreshed?.stackBaseOid ?? null
-    const claimed = await claim(ctx, entry, candidate, resolvedByRef.get(refKey(candidate)))
-    if (!claimed) continue
+    const description = descriptionOf(ticketPrefix, candidate.agent, candidate.number)
+    pass.state.launching.set(description, candidate.number)
     try {
-      const result = await stageLauncher.launch({
-        entry,
-        agent: candidate.agent,
-        stage: candidate.stage,
-        number: candidate.number,
-        kind: candidate.kind,
-        mode: candidate.mode,
-        model: entry.config.models[candidate.agent],
-        prompt: promptFor(candidate, ticketPrefix),
-        title: ticketLabelFor(index, ticketPrefix, candidate.number, candidate.kind),
-        target: targetOf(candidate.kind, resolvedByRef.get(refKey(candidate))),
-        review,
-        stackBase,
-        stackUpstream,
-      })
-      if (result.ok) {
-        if (isStopped()) {
-          void hostedStore.close(result.sessionKey)
-          continue
+      const claimed = await claim(ctx, entry, candidate, resolvedByRef.get(refKey(candidate)))
+      if (!claimed) continue
+      try {
+        const result = await stageLauncher.launch({
+          entry,
+          agent: candidate.agent,
+          stage: candidate.stage,
+          number: candidate.number,
+          kind: candidate.kind,
+          mode: candidate.mode,
+          model: entry.config.models[candidate.agent],
+          prompt: promptFor(candidate, ticketPrefix),
+          title: ticketLabelFor(index, ticketPrefix, candidate.number, candidate.kind),
+          target: targetOf(candidate.kind, resolvedByRef.get(refKey(candidate))),
+          review,
+          stackBase,
+          stackUpstream,
+        })
+        if (result.ok) {
+          if (isStopped()) {
+            void hostedStore.close(result.sessionKey)
+            continue
+          }
+          ctx.live.memos.forceDispatch.clear(entry.id, candidate.number)
+        } else if (result.kind === 'at-capacity') {
+          await rollback(ctx, entry, candidate)
+          waiting += 1
+        } else {
+          await launchFailed(ctx, entry, candidate, result.cause, result.message, true)
         }
-        ctx.live.memos.forceDispatch.clear(entry.id, candidate.number)
-      } else if (result.kind === 'at-capacity') {
-        await rollback(ctx, entry, candidate)
-        waiting += 1
-      } else {
-        await launchFailed(ctx, entry, candidate, result.cause, result.message, true)
+      } catch (error) {
+        await launchFailed(ctx, entry, candidate, 'threw', error instanceof Error ? error.message : String(error), true)
       }
-    } catch (error) {
-      await launchFailed(ctx, entry, candidate, 'threw', error instanceof Error ? error.message : String(error), true)
+    } finally {
+      pass.state.launching.delete(description)
     }
   }
   return waiting

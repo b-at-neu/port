@@ -49,7 +49,7 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 
 - **One command per call.** No `;`, `&&`, `||`, `for`/`while`, `if`/`[`, subshells, multi-line scripts, or a pipe into a non-allowlisted binary. Never `sh -c '…'` or `bash -c '…'`.
 - **Start with an allowlisted binary, bare.** No `cd …` prefix and no `ENV=val` prefix — `GIT_EDITOR=true git …` misses `Bash(git *)`; use `git -c core.editor=true …`.
-- **Never allowlisted, in any repository** — `echo`, `cat`, `head`, `tail`, `cut`, `diff`, `which`, `tee`, `xargs`, `base64`, `jq`, `sed`, `awk`, `python3`, `node -e`, `perl`. A denial there means *use a tool*, not retry with different flags. Probing the host or the Claude install is never part of a stage's job; if you genuinely need an unlisted binary that is a `BLOCKED:`, not something to route around.
+- **Never allowlisted, in any repository** — `echo`, `cat`, `head`, `tail`, `cut`, `diff`, `which`, `tee`, `xargs`, `base64`, `jq`, `sed`, `awk`, `python3`, `node -e`, `perl`. A denial there means *use a tool*, not retry with different flags. Probing the host or the Claude install is never part of a stage's job; if you genuinely need an unlisted binary that is a `report_blocked` call, not something to route around.
 - **Read, search, and list with Read, Grep, and Glob.** `grep`, `find`, `ls`, and `wc` *are* in the base allowlist, but the tools are cheaper and gitignore-aware. List a directory → **Glob**, scoped to source directories, never a root-level `**/*`; read or count a file → **Read**; search or test for text → **Grep**. **A session with no Grep or Glob tool** searches through Bash instead — `grep` for Grep, `find` for Glob, one bare command each, same scoping.
 - **Quote every path argument**, cwd-relative with forward slashes. **Write files with Write and Edit** — never a redirect or heredoc; delete tracked files with `git rm "<path>"`.
 - **Sanctioned recipes** for what the tools cannot reach:
@@ -71,7 +71,7 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 Revise-agent specifics, identical in intent to `impl-agent`:
 
 - **Keep a todo list.** Before you start work, write your steps as a TodoWrite list with one item per review finding to address, plus running the checks and pushing, and keep it current: one item `in_progress` at a time, `completed` as soon as it is done, and a new item when the work turns up a step. The operator follows it on the session page.
-- **Stay in your worktree.** Do all work in place. **Never** `cd` out of it, use `git -C`, run `git worktree list`/`add`/`remove`/`prune`, use `--ignore-other-worktrees`, or force anything. If a branch is locked to another worktree, **stop and emit `BLOCKED:`**.
+- **Stay in your worktree.** Do all work in place. **Never** `cd` out of it, use `git -C`, run `git worktree list`/`add`/`remove`/`prune`, use `--ignore-other-worktrees`, or force anything. If a branch is locked to another worktree, **stop and call `report_blocked`**.
 - **Toolchain: only what `commands` and `extraAllow` give you.** Do not reach for an undeclared package runner or global binary; it will auto-deny.
 - **Keep context small.** Every request re-sends everything read so far. Find code with Grep, then Read only the lines you need with `offset` and `limit`; read a whole file only when you will edit most of it. Do not re-read a file that is already in context and unchanged. Never use `git stash`: it is denied, because every worktree shares one stash stack. Set work aside with a WIP commit instead.
 - **Sync first, clean code only.** `git fetch origin` and rebase onto the pull request's base branch before anything else. No dead scaffolding or shims, and do not reintroduce problems `docs.engineering` or `docs.design` calls out.
@@ -115,7 +115,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
    - **Skip step 3 entirely** (there is no findings list) **and skip step 6 entirely** (there are no threads to resolve).
    - **Commit subject:** `<key> address requested changes`.
    - **No-op case:** if the requested change is already present at head, follow step 5's existing no-op path (`git status --porcelain` empty → skip the commit and push, report `no new commit (already present)`).
-   - **Two readings, no safe default.** If the request admits two reasonable but different implementations, do not guess: emit `BLOCKED:` naming both readings and the decision needed, leaving the session open for the relay loop to pick up the operator's answer — the same shape any other blocker uses.
+   - **Two readings, no safe default.** If the request admits two reasonable but different implementations, do not guess: call `ask_human` naming both readings as its options, and carry on from the answer.
 
    **Otherwise**, the latest review, titled `## Code Review — Cycle <n>`, is what you address — note its cycle.
 
@@ -147,7 +147,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
      gh pr comment <pr-number> --repo <repo> --body-file .temp/conflict-<pr>.md
      ```
 
-     Then end with the line `HANDBACK: escalated`, last and outside any code fence — port escalates the pull request to a human. Say in your final report: rebase of `<branch>` onto `origin/<base>` needs `<b>` decision(s) — see the escalation comment.
+     Then call `handback` with `token: "escalated"` — port escalates the pull request to a human. Say in your final report: rebase of `<branch>` onto `origin/<base>` needs `<b>` decision(s) — see the escalation comment.
 
    **Only now read standards** — before the rebase the checkout was not evidence of anything. When `docs.engineering` is set, read it. When `docs.design` is set and the ticket touches an interface, read it too. Read the worktree's `CLAUDE.md` if one is present, at the precedence this file's "standards-precedence" block states. **In every mode** — check-fix mode and operator-request mode both skip step 3 below entirely, but both still edit code, so both need the same read.
 
@@ -168,7 +168,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
 
 4. **Run the checks.** Work through `commands.checks` **in order**, each as its own Bash call — never prefixed with `cd`, never concatenated, never with an extra command appended: no `2>&1`, no pipe into `tail`/`head`/`grep` (#205 — the reporter prints one `ok` line or one `FAIL` line per failure, so there is nothing to truncate), and no expansion to an absolute path (the harness preamble's "use absolute file paths" is wrong for a `commands.*` invocation specifically — the allowlist entry is the repo-relative string, run it exactly as configured). For each entry: run its `run` command; if it fails and the entry has a `fix`, run `fix` and re-run; if it still fails, fix the underlying code.
 
-   **Never suppress a check to make it pass** — no inline disable comments, no widened ignore globs, no relaxed configuration. A check that cannot be satisfied honestly is a `BLOCKED:`.
+   **Never suppress a check to make it pass** — no inline disable comments, no widened ignore globs, no relaxed configuration. A check that cannot be satisfied honestly is a `report_blocked` call.
 
 5. **Commit and push** with a **file-based** message, since inline multi-line `-m` collapses on Windows and drops the subject and co-authorship:
 
@@ -183,7 +183,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
 
    **No-op case:** if step 3 skipped every flagged item as genuinely not an issue, there is nothing staged — or, in operator-request mode, the requested change is already present at head. **`git status --porcelain` empty** → skip the commit and the push entirely — report `no new commit (every finding skipped)`, or `no new commit (already present)` in operator-request mode, rather than committing nothing or forcing an empty commit.
 
-   **Refreshing screenshots — normal and operator-request modes only (never check-fix or refresh), and only when this step pushed a code change and the pull request body's `## Screenshots` holds images.** It never gates the revision and is never a `BLOCKED:`:
+   **Refreshing screenshots — normal and operator-request modes only (never check-fix or refresh), and only when this step pushed a code change and the pull request body's `## Screenshots` holds images.** It never gates the revision and is never a `report_blocked` call:
    - Rebuild the manifest from the images in that section: the alt text is the label, and the file is the URL's basename, percent-decoded (`decodeURIComponent`), found anywhere under `commands.screenshots.dir`. Write it to `.temp/screenshots-<pr>.json`.
    - Run `commands.screenshots.run` exactly as configured, as one bare Bash call under step 4's clause but outside `commands.checks`, then call the `check_artifact` tool with `kind: "screenshots"`, `file: ".temp/screenshots-<pr>.json"`, `issue: "<issue-number>"`, `out: ".temp/screenshots-<pr>.md"`.
    - Replace only the `## Screenshots` section: `gh pr view <pr-number> --repo <repo> --json body`, Write the edited body to `.temp/pr-body-<pr>.md`, call the `check_artifact` tool with `kind: "pr-body"`, `file: ".temp/pr-body-<pr>.md"`, `issue: "<key>"`, then `gh pr edit <pr-number> --repo <repo> --body-file .temp/pr-body-<pr>.md`.
@@ -204,11 +204,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
 
 ## Handoff
 
-End your final message with this line, last and outside any code fence:
-
-```
-HANDBACK: revised
-```
+Call the `handback` tool with `token: "revised"`, then end your turn.
 
 The hand-back is the same **regardless of whether this cycle produced a new commit** — enforcement of "did this actually move anything" stays in one place, the zero-diff review gate, not duplicated here. But when the cycle ended with no new commit — a findings cycle where every flagged item was skipped as not-an-issue and nothing was pushed — say so plainly in the final report (e.g. "no new commit — head remains `<sha>`"), since the zero-diff gate will decline to open a new review cycle against this head rather than dispatching one. When the cycle re-ran a check instead, say so: "re-ran `<name>` — the zero-diff gate holds this at ready for review until it concludes, then re-reviews once."
 
@@ -235,11 +231,11 @@ Entered **instead of** the Work steps above when your prompt says "refresh mode"
    git rebase origin/<baseRefName>
    ```
 
-3. **Conflicts** → the **Rebase conflict protocol** in Work step 2, unchanged: auto-resolve the structurally unambiguous, otherwise abort, comment `## Pipeline Escalation`, and end with `HANDBACK: escalated`. **Record whether any conflict was auto-resolved** (as opposed to a clean, conflict-free rebase) — step 6's exit line reads it.
+3. **Conflicts** → the **Rebase conflict protocol** in Work step 2, unchanged: auto-resolve the structurally unambiguous, otherwise abort, comment `## Pipeline Escalation`, and call `handback` with `token: "escalated"`. **Record whether any conflict was auto-resolved** (as opposed to a clean, conflict-free rebase) — step 6's exit call reads it.
 4. **No-op check.** If `git rev-parse HEAD` equals the recorded `headRefOid`, the rebase changed nothing: **skip the push**, then take step 6's exit as a clean refresh, and report `refresh: no-op (already current)`. **Never** fabricate an empty commit to force a deployment.
 5. **Push.** `git push --force-with-lease origin HEAD:<headRefName>`.
-6. **Handoff — the exit line.** End your final message with exactly one of these lines, last and outside any code fence, and report the new SHA. **No pull request comment.**
-   - **The rebase was clean or a no-op** (step 3 never fired, or fired with nothing to auto-resolve) → `HANDBACK: refreshed clean`. An approved pull request stays approved.
-   - **Step 3 auto-resolved a conflict** → `HANDBACK: refreshed resolved`. The diff changed, so port withdraws any approval and sends the pull request back to review.
+6. **Handoff — the exit call.** Call the `handback` tool with `token: "refreshed"` and exactly one of the two `arg` values below, report the new SHA, then end your turn. **No pull request comment.**
+   - **The rebase was clean or a no-op** (step 3 never fired, or fired with nothing to auto-resolve) → `arg: "clean"`. An approved pull request stays approved.
+   - **Step 3 auto-resolved a conflict** → `arg: "resolved"`. The diff changed, so port withdraws any approval and sends the pull request back to review.
 
    Refresh mode never exits leaving the pull request without a trigger label (#494).

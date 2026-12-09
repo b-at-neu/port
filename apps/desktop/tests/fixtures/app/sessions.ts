@@ -10,7 +10,7 @@ import { fixtureAttachEntries, fixtureHistoryEntries, fixtureStageEntries } from
 /** Matches the board fixture's `fixture-stage-impl-38` dispatch record, so that item's current-phase line shows live elapsed time and cost. */
 export const STAGE_IMPL_38_KEY = 'fixture-stage-impl-38' as SessionKey
 
-/** A live implementation session for the board fixture's blocked item, carrying its `BLOCKED:` hand-back. */
+/** A live implementation session for the board fixture's blocked item, carrying its blocked report. */
 export const STAGE_IMPL_51_KEY = 'fixture-stage-impl-51' as SessionKey
 /** A live plan session for the board fixture's queued item, dispatched before its agent swaps a label. */
 export const STAGE_PLAN_44_KEY = 'fixture-stage-plan-44' as SessionKey
@@ -21,6 +21,7 @@ export const ENDED_KEY = 'fixture-session-ended' as SessionKey
 export const STARTING_KEY = 'fixture-session-starting' as SessionKey
 export const QUESTION_KEY = 'fixture-session-question' as SessionKey
 export const PLAN_KEY = 'fixture-session-plan' as SessionKey
+export const DOCUMENTS_KEY = 'fixture-session-documents' as SessionKey
 export const RESUMED_KEY = 'fixture-session-resumed' as SessionKey
 
 const NON_WORKTREE_WORKSPACE: SessionWorkspace = { folder: '/home/you/src/widgets', root: '/home/you/src/widgets', worktree: null, base: null }
@@ -93,7 +94,7 @@ const FIXTURE_USAGE = {
   observedAt: new Date(0).toISOString(),
 } as const
 
-/** Under `attention` the ended session crashed and a blocked stage session carries a `BLOCKED:` hand-back; every other scenario ends cleanly with neither. */
+/** Under `attention` the ended session crashed and a blocked stage session carries a blocked report; every other scenario ends cleanly with neither. */
 export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = 'populated'): readonly HostedSessionSnapshot[] {
   const attention = scenario === 'attention'
   const endedWith: SessionEnd = attention
@@ -323,6 +324,58 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
       operatorJoinedAt: null,
       queuedSends: [],
     },
+    {
+      sessionKey: DOCUMENTS_KEY,
+      claudeSessionId: 'fixture-claude-documents',
+      repoId: WIDGETS_ID,
+      workspace: WORKTREE_WORKSPACE,
+      phase: 'streaming',
+      origin: { kind: 'fresh' },
+      startedAt: t(3),
+      queuedAfterInterrupt: null,
+      end: null,
+      titled: null,
+      pendingPermissions: [
+        {
+          permissionId: 'fixture-permission-documents',
+          toolName: 'mcp__port_flow__propose_documents',
+          input: {},
+          title: null,
+          displayName: null,
+          description: null,
+          decisionReason: null,
+          blockedPath: null,
+          protectedPath: null,
+          agentId: null,
+          requestedAt: t(0),
+          sessionGrant: null,
+          interaction: {
+            kind: 'documents',
+            documents: [
+              {
+                kind: 'engineering',
+                path: 'docs/ENGINEERING.md',
+                content: '# Engineering standards\n\n## Layering\n\n- Renderer code never imports from `main/`. {observed}\n- Pure rules live in `utils/` and are unit tested. {decided}\n- Every action declares its input with zod. {observed}\n- Copy lives in a `copy.ts` beside its screen. {proposed}\n',
+              },
+            ],
+            report: '## Analysis\n\nSampled 24 files across `main/`, `renderer/` and `utils/`. No user-interface classification applies to a design document here, so none is proposed.\n\n- 2 observed, 1 decided, 1 proposed.\n\nReview will cite this document from the next cycle on.\n',
+          },
+        },
+      ],
+      capabilities,
+      title: 'Analyze Widgets',
+      rateLimit: null,
+      controls: FIXTURE_CONTROLS,
+      models: FIXTURE_MODELS,
+      usage: null,
+      backgroundTasks: [],
+      stage: null,
+      flow: null,
+      lastResult: null,
+      recordedHandback: null,
+      operatorJoinedAt: null,
+      queuedSends: [],
+    },
     stageImpl38,
     ...(attention
       ? [
@@ -334,11 +387,13 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
             title: '#51 backfill order totals for Q3',
             usage: null,
             stage: { agent: 'impl', number: 51, kind: 'issue' },
-            lastResult: {
-              subtype: 'success',
-              isError: false,
-              text: "BLOCKED: The Q3 ledger export has no currency column. Should totals use the account's default currency or skip mixed-currency orders?",
-              at: t(1),
+            lastResult: { subtype: 'success', isError: false, text: 'Stopped: the Q3 ledger export has no currency column.', at: t(1) },
+            recordedHandback: {
+              kind: 'blocked',
+              reason: "The Q3 ledger export has no currency column. Should totals use the account's default currency or skip mixed-currency orders?",
+              command: null,
+              runId: 'fixture-run-impl-51',
+              at: 1,
             },
             operatorJoinedAt: null,
           } satisfies HostedSessionSnapshot,

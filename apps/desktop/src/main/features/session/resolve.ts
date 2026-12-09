@@ -134,16 +134,18 @@ export async function restoreSession(ctx: AppContext, input: { readonly restoreI
   const entry = entries.find((candidate) => candidate.restoreId === input.restoreId)
   if (entry === undefined) return { ok: false, kind: 'unknown-restore' }
 
+  const list = await ctx.repos.list()
+  const repositories = list.ok ? list.repositories : []
+
   let flow: FlowLaunch | undefined
   if (entry.flow !== undefined) {
     const definition = FLOW_DEFINITIONS[entry.flow.name]
-    const built = definition === undefined ? null : await buildFlowLaunch(ctx, definition, entry.flow)
+    const repository = repositories.find((candidate) => candidate.id === entry.repoId)
+    const folder = entry.cwd ?? repository?.path
+    const built = definition === undefined || repository === undefined || !isReadyEntry(repository) || folder === undefined ? null : await buildFlowLaunch(ctx, definition, entry.flow, { entry: repository, cwd: folder })
     if (built === null || !built.ok) return { ok: false, kind: 'repo-unavailable', reason: 'This flow is no longer available.' }
     flow = built.launch
   }
-
-  const list = await ctx.repos.list()
-  const repositories = list.ok ? list.repositories : []
 
   if (entry.cwd !== undefined) {
     if (!(await ctx.fs.exists(entry.cwd))) return { ok: false, kind: 'folder-missing', path: entry.cwd }

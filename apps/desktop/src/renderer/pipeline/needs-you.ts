@@ -5,7 +5,7 @@ import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { InterruptedStage } from '@/types/stage'
 import type { RepoId } from '@/utils/repos'
 import type { TickHeld } from '@/types/tick'
-import { isRunningSession, openHandbackOf } from '@/utils/stage/live'
+import { isRunningSession } from '@/utils/stage/live'
 import { failingDispatches } from '@/renderer/pipeline/dispatch-failures'
 import { projectBoard } from '@/renderer/pipeline/project'
 import { readyRepositories } from '@/renderer/pipeline/repos'
@@ -13,7 +13,6 @@ import { rowKey } from '@/renderer/pipeline/row-key'
 import { stageRunsAgent, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { needsYouKindOf, waitsOnYou as stagesWaitsOnYou } from '@/utils/pipeline/stages'
 import type { BoardItemRow, BoardSnapshot, NeedsYouItem } from '@/types/board'
-import { capHandbackText } from '@/utils/stage/handback-text'
 
 /** A row is the operator's only when its stage is a gate and no auto-approval is about to clear it. */
 export function waitsOnYou(row: BoardItemRow): boolean {
@@ -41,11 +40,6 @@ function compareItems(a: NeedsYouItem, b: NeedsYouItem, displayNameOf: ReadonlyM
   if (atB !== null) return 1
 
   return compareByRepoThenNumber(a, b, displayNameOf)
-}
-
-function stageHandbackText(result: HostedSessionSnapshot['lastResult']): string | null {
-  if (result?.text === null || result?.text === undefined) return null
-  return capHandbackText(result.text)
 }
 
 function latest(instants: readonly string[]): string | null {
@@ -79,20 +73,16 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
   const rowByKey = new Map<string, BoardItemRow>(
     rows.flatMap((row) => [row.ticket.issue, row.ticket.pullRequest].filter((member) => member !== null).map((member): [string, BoardItemRow] => [rowKey(row.item.repoId, member.number), row])),
   )
-  const ticketNumberOf = (repoId: RepoId, number: number): number => rowByKey.get(rowKey(repoId, number))?.ticket.ref.number ?? number
   const viewerByRepo = new Map<RepoId, string | null>(readyRepositories(snapshot).map((repo) => [repo.repoId, repo.viewer]))
   const displayNameOf = new Map<RepoId, string>(readyRepositories(snapshot).map((repo) => [repo.repoId, repo.displayName]))
   const ownerByRepo = new Map(snapshot.dispatch.map((d) => [d.repoId, d.owner] as const))
 
   const items: NeedsYouItem[] = []
 
-  // A live stage session with a pending AskUserQuestion never also produces a `stage-questions` item.
-  const stageQuestionNumbers = new Set<string>()
   for (const session of sessions) {
     if (session.stage === null || session.repoId === null) continue
     const oldest = [...session.pendingPermissions].sort((a, b) => a.requestedAt.localeCompare(b.requestedAt))[0]
     if (oldest === undefined || oldest.interaction?.kind !== 'question') continue
-    stageQuestionNumbers.add(rowKey(session.repoId, ticketNumberOf(session.repoId, session.stage.number)))
     const matched = rowByKey.get(rowKey(session.repoId, session.stage.number)) ?? null
     items.push({
       kind: 'stage-question',
@@ -135,25 +125,6 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
   }
 
   for (const session of sessions) {
-    if (session.stage === null || session.repoId === null || openHandbackOf(session)?.kind !== 'questions') continue
-    if (stageQuestionNumbers.has(rowKey(session.repoId, ticketNumberOf(session.repoId, session.stage.number)))) continue
-    const matched = rowByKey.get(rowKey(session.repoId, session.stage.number)) ?? null
-    items.push({
-      kind: 'stage-questions',
-      repoId: session.repoId,
-      repo: matched?.item.repo ?? null,
-      number: session.stage.number,
-      title: matched?.item.title ?? null,
-      url: matched?.item.url ?? null,
-      ticket: matched?.ticket.ref ?? null,
-      at: session.lastResult?.at ?? null,
-      matchedRow: matched,
-      sessionKey: session.sessionKey,
-      text: stageHandbackText(session.lastResult),
-    })
-  }
-
-  for (const session of sessions) {
     if (session.flow === null || session.repoId === null) continue
     const oldest = [...session.pendingPermissions].filter((permission) => permission.interaction !== null).sort((a, b) => a.requestedAt.localeCompare(b.requestedAt))[0]
     if (oldest?.interaction === null || oldest?.interaction === undefined) continue
@@ -170,6 +141,7 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
       sessionKey: session.sessionKey,
       permissionId: oldest.permissionId,
       flowLabel: session.flow.label,
+      waitingOn: oldest.interaction.kind,
       question: oldest.interaction.kind === 'question' ? (oldest.interaction.questions[0]?.question ?? null) : null,
     })
   }

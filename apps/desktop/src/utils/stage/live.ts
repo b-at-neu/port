@@ -1,15 +1,29 @@
 import type { HostedSessionSnapshot, SessionPhase } from '@/types/hosting'
-import { classifyHandbackText, type HandbackText } from '@/utils/stage/handback-text'
 
 /** A session still running: neither closing nor ended. */
 export function isRunningSession(phase: SessionPhase): boolean {
   return phase !== 'closing' && phase !== 'ended'
 }
 
-/** The hand-back an idle session is still waiting on; any turn started after it moves the phase off `ready`, which means it was answered. */
-export function openHandbackOf(session: Pick<HostedSessionSnapshot, 'phase' | 'lastResult'>): HandbackText {
+const HANDBACK_TEXT_CAP = 120
+
+/** Truncates hand-back text for a one-line display. */
+export function capHandbackText(text: string): string {
+  return text.length > HANDBACK_TEXT_CAP ? `${text.slice(0, HANDBACK_TEXT_CAP)}…` : text
+}
+
+export interface OpenBlockedHandback {
+  readonly kind: 'blocked'
+  readonly reason: string
+  readonly command: string | null
+}
+
+/** The blocked report an idle session is still waiting on; any turn started after it moves the phase off `ready`, which means it was answered. */
+export function openHandbackOf(session: Pick<HostedSessionSnapshot, 'phase' | 'lastResult' | 'recordedHandback'>): OpenBlockedHandback | null {
   if (session.phase !== 'ready' || session.lastResult === null || session.lastResult.isError) return null
-  return classifyHandbackText(session.lastResult.text ?? '')
+  const recorded = session.recordedHandback
+  if (recorded?.kind !== 'blocked') return null
+  return { kind: 'blocked', reason: recorded.reason, command: recorded.command }
 }
 
 /** The agent is busy right now, a narrower question than whether the session is still running. */

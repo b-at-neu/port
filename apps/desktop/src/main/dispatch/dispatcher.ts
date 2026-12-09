@@ -179,11 +179,13 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
         return
       }
 
+      const liveNumbers: ReadonlySet<number> = new Set([...records.filter((r) => r.state === 'started').map((r) => r.number), ...state.launching.values()])
+
       // The observation pass is independent of whatever dispatches below.
       const observable = observableFrom(tick, runState)
       if (observable.length > 0) {
         const repoState = snapshotRepoState(entry.id)
-        if (repoState !== undefined) await runObservationPass(ctx, entry, observable, repoState, state)
+        if (repoState !== undefined) await runObservationPass(ctx, entry, observable, repoState, state, liveNumbers)
       }
 
       const setup = await ctx.linearSetup.verdict(entry.config)
@@ -197,7 +199,6 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
       }
 
       const dispatchable = dispatchableFrom(tick, runState)
-      const liveNumbers = new Set(records.filter((r) => r.state === 'started').map((r) => r.number))
       const notAlreadyLive = dispatchable.filter((c) => !liveNumbers.has(c.number))
       const candidates = selectDispatches({ dispatchable: notAlreadyLive, recent: records, pendingNumbers: handoff.pendingNumbers(entry.id), now: ctx.clock.now() })
       if (candidates.length === 0) {
@@ -260,7 +261,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     return statusOf(repoStates, (repoId) => runs.list(repoId))
   }
   function liveStages(repoId: RepoId): readonly string[] {
-    return liveStagesOf(runs.records(repoId), prefixOf(repoId))
+    return liveStagesOf(runs.records(repoId), prefixOf(repoId), stateFor(repoId).launching.keys())
   }
   function prefixOf(repoId: RepoId): string {
     return repoPrefixes.get(repoId) ?? '#'

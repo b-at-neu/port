@@ -117,7 +117,9 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
   const input = createHostedInput()
   const controls = createControlsTracker({ defaults: params.defaults, onChange: () => emitStatus() })
   // Created before buildSessionOptions so an un-preapproved tool call routes through canUseTool, not a silent auto-deny.
-  const flowDecide = params.flow === null ? null : flowPolicy({ cwd: params.cwd, writePaths: params.flow.writePaths, toolNames: params.flow.tools.map((tool) => tool.name), pathOps })
+  const pauseToolNames = params.flow === null ? [] : params.flow.tools.filter((tool) => tool.pause === true).map((tool) => tool.name)
+  const flowDecide =
+    params.flow === null ? null : flowPolicy({ cwd: params.cwd, writePaths: params.flow.writePaths, ...(params.flow.fenceHint !== undefined ? { fenceHint: params.flow.fenceHint } : {}), toolNames: params.flow.tools.map((tool) => tool.name), pauseToolNames, pathOps })
   const broker = createPermissionBroker({
     now: params.now,
     onChange: () => emitStatus(),
@@ -157,7 +159,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     canUseTool: broker.canUseTool,
     defaults: params.defaults,
     stage: params.stage === null || portServer === null ? null : { ...params.stage, portServer },
-    flow: params.flow === null || flowDecide === null ? null : { agent: params.flow.agent, definition: params.flow.definition, mcpServer: params.flow.mcpServer, toolNames: params.flow.tools.map((tool) => tool.name), policy: flowDecide },
+    flow: params.flow === null || flowDecide === null ? null : { agent: params.flow.agent, definition: params.flow.definition, mcpServer: params.flow.mcpServer, toolNames: params.flow.tools.map((tool) => tool.name), pauseToolNames, policy: flowDecide },
     env: params.env,
   })
   const startedAt = new Date(params.now()).toISOString()

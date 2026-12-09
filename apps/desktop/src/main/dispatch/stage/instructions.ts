@@ -10,7 +10,7 @@ import { KIND_PROMPT_NAMES, composeStageSystemPrompt } from '@/utils/stage/promp
 import { itemKey } from '@/utils/tickets/key'
 
 /** Every agent file is told to follow these `PIPELINE.md` sections, so they travel with its body. */
-export const STAGE_PIPELINE_SECTIONS = ['CLAUDE.md overrides', 'Operating rules (all stage agents)', 'Hand-back line'] as const
+export const STAGE_PIPELINE_SECTIONS = ['CLAUDE.md overrides', 'Operating rules (all stage agents)', 'Hand-back tools'] as const
 
 const PLUGIN_ROOT_VARIABLE = '${CLAUDE_PLUGIN_ROOT}'
 

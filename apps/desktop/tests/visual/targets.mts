@@ -171,6 +171,8 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
     container: '#app',
     ready: '[role="tablist"]',
     variants: [
+      { name: 'standards-none', hash: '#/settings/repositories/fixture-acme-widgets', ready: '[data-slot="standards-card"]' },
+      { name: 'standards-present', hash: '#/settings/repositories/fixture-acme-gadgets', ready: '[data-slot="standards-card"]' },
       { name: 'worktrees', hash: '#/settings/repositories/fixture-acme-widgets?tab=worktrees', ready: '[data-slot="worktree-row"]' },
       { name: 'worktrees-reclaim', hash: '#/settings/repositories/fixture-acme-widgets?tab=worktrees', click: 'text=Reclaim 1', ready: '[data-slot="alert-dialog-content"]' },
       { name: 'denials', hash: '#/settings/repositories/fixture-acme-widgets?tab=denials', ready: '[data-slot="denial-shape-row"]' },
@@ -212,6 +214,7 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'starting', hash: '#/session?key=fixture-session-starting', ready: 'text=Starting' },
       { name: 'question', hash: '#/session?key=fixture-session-question', ready: '[data-slot="question-card"]' },
       { name: 'plan', hash: '#/session?key=fixture-session-plan', ready: '[data-slot="plan-card"]' },
+      { name: 'documents', hash: '#/session?key=fixture-session-documents', ready: '[data-slot="documents-card"]' },
       { name: 'new-session', click: '[data-slot="session-empty"] button', ready: '[data-slot="new-session-dialog"]' },
       { name: 'activity', hash: '#/session?key=fixture-stage-impl-38&pane=activity', ready: '[data-slot="activity-todos"]' },
       { name: 'activity-no-todos', hash: '#/session?key=fixture-stage-plan-44&pane=activity', ready: '[data-slot="activity-running"]' },
@@ -280,6 +283,6 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'request-changes', click: 'button:has-text("Request changes")', ready: '[data-slot="dialog-content"]' },
     ],
   },
-  setup: { hash: '#/setup', container: '#app', ready: '#app [data-step]' },
+  setup: { hash: '#/setup', container: '#app', ready: '#app [data-step]', variants: [{ name: 'standards-line', ready: '[data-slot="standards-line"]' }] },
   about: { hash: '#/about', container: '#app', ready: '#app [data-about-notice]' },
 }
