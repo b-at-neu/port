@@ -40,7 +40,7 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
 
   const seen: { result: TicketWriteResult | null } = { result: null }
   const lastWrite = (): TicketWriteResult | null => seen.result
-  const remember =(result: TicketWriteResult): TicketWriteResult => {
+  const remember = (result: TicketWriteResult): TicketWriteResult => {
     seen.result = result
     return result
   }
@@ -85,7 +85,7 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     tool('search_tickets', "Searches this repository's tickets, open and closed. Each result says whether port has already taken the ticket up.", searchShape, (args) => reads.search(args as SearchInput)),
     tool('read_ticket', 'Reads one ticket in any state, with its comments, parent, children and blockers.', readShape, (args) => reads.read(args as ReadInput)),
     {
-      ...tool(PROPOSE_TOOL, 'Asks the operator to approve the tickets you plan to write. Call it before any write. It returns only if the operator approved; otherwise you get their feedback.', proposalShape, async () => text('Approved. Create the tickets now.')),
+      ...tool(PROPOSE_TOOL, 'Asks the operator to approve the tickets you plan to write. Call it before any write. It returns only if the operator approved; otherwise you get their feedback.', proposalShape, () => Promise.resolve(text('Approved. Create the tickets now.'))),
       pause: true,
     },
     tool('create_ticket', 'Creates one approved ticket by its ref (T1, T2, …) and returns its key. Create the epic first.', { ref: z.string().min(1) }, (args) =>
@@ -100,7 +100,7 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     tool('update_ticket', 'Applies the approved update to an existing ticket. Refused for a ticket port has taken up.', { key: z.string().min(1) }, (args) =>
       gated({ kind: 'update', key: args.key }, (granted) => writers.update({ key: ticketKey(prefix, granted.number), title: granted.title ?? undefined, body: granted.body ?? undefined })),
     ),
-    tool('report_tickets', 'Ends the session: returns the summary of what was created, updated and linked. Always call it last, also after a stop.', {}, async () => text(JSON.stringify(gate.summary(entry.id)))),
+    tool('report_tickets', 'Ends the session: returns the summary of what was created, updated and linked. Always call it last, also after a stop.', {}, () => Promise.resolve(text(JSON.stringify(gate.summary(entry.id))))),
   ]
 
   return { tools, onApproved: (proposal) => gate.approve(proposal) }

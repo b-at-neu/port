@@ -56,7 +56,7 @@ describe('flowPolicy propose_tickets', () => {
   })
 
   it('denies an invalid proposal with what is wrong', () => {
-    expect(policy(PROPOSE, epicProposal({ order: ['T3', 'T2'] }))).toMatchObject({ kind: 'deny', message: expect.stringContaining('order') })
+    expect(policy(PROPOSE, epicProposal({ order: ['T3', 'T2'] }))).toMatchObject({ kind: 'deny', message: expect.stringContaining('order') as string })
   })
 
   it('denies when the flow does not declare the tool', () => {
