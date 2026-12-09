@@ -94,7 +94,7 @@ Every plan, review, comment and cockpit line is user-facing.
 - **Rails are checkable preconditions,** never bare "never do X" prose.
 - **Component frontmatter is exact:** `name` equals the agent's basename or the skill's directory name; `description` is non-empty.
 - **Evals:** one behaviour per case · apply pressure · grade the artifact, not the narration · name the failure at the top of the grader.
-- **Commit subjects are `#<issue> <imperative lowercase summary>`,** under 80 characters, no trailing period, `#0` with no issue. Commit with `git commit -F <file>`, never `-m`.
+- **Commit subjects are `#<issue> <imperative lowercase summary>`,** under 80 characters, no trailing period, `#0` with no issue. Commit with `git commit -F <file>`, never `-m`. Dependabot's own commits are exempt and keep its default style (`docs/TESTING.md` → Layer 2).
 
 ## 8. Pre-pull-request self-check
 

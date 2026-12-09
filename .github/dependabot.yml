@@ -1,13 +1,67 @@
+# Dependabot PRs carry no `port` label and so sit outside the pipeline.
 version: 2
 updates:
-  # Only the pinned Claude Code CLI that CI validates the plugin with. Other
-  # dependencies are bumped by hand.
+  # The Claude Code CLI is left out of every group so `claude plugin validate`'s
+  # rule changes land in their own PR.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
-    allow:
-      - dependency-name: '@anthropic-ai/claude-code'
-    open-pull-requests-limit: 1
-    commit-message:
-      prefix: '#0'
+      day: monday
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+    groups:
+      electron:
+        patterns: ['electron', 'electron-*', '@electron/*']
+        update-types: [minor, patch]
+        exclude-patterns: ['@anthropic-ai/claude-code']
+      lint-and-types:
+        patterns:
+          - 'eslint'
+          - 'eslint-*'
+          - '@eslint/*'
+          - 'typescript'
+          - 'typescript-eslint'
+          - 'prettier'
+          - '@types/*'
+        update-types: [minor, patch]
+        exclude-patterns: ['@anthropic-ai/claude-code']
+      build-and-test:
+        patterns:
+          - 'vite'
+          - '@vitejs/*'
+          - 'vitest'
+          - '@vitest/*'
+          - '@playwright/test'
+          - 'playwright-core'
+        update-types: [minor, patch]
+        exclude-patterns: ['@anthropic-ai/claude-code']
+      ui:
+        patterns:
+          - 'react'
+          - 'react-dom'
+          - '@radix-ui/*'
+          - '@tanstack/*'
+          - 'tailwindcss'
+          - '@tailwindcss/*'
+          - 'tailwind-merge'
+          - 'tw-animate-css'
+          - 'lucide-react'
+          - '@fontsource-variable/*'
+        update-types: [minor, patch]
+        exclude-patterns: ['@anthropic-ai/claude-code']
+      npm-other:
+        patterns: ['*']
+        update-types: [minor, patch]
+        exclude-patterns: ['@anthropic-ai/claude-code']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns: ['*']
