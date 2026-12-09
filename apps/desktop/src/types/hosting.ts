@@ -1,5 +1,5 @@
 import type { ImageMediaType, ComposerAttachment } from '@/utils/hosting/attachments'
-import type { QuestionAnswerResult, PlanDecision, PlanAnswerResult, ProposalAnswerResult, ProposalDecision, SetControlsResult } from '@/utils/hosting/controls'
+import type { HandlePicks, StorePicks, QuestionAnswerResult, PlanDecision, PlanAnswerResult, ProposalAnswerResult, ProposalDecision, SetControlsResult } from '@/utils/hosting/controls'
 
 // Renderer-safe contract for a hosted session. No import here may reach a Node builtin — only `main/sessions/hosting/` spawns a `claude` child or holds a `Query`. `message: unknown` on the event envelope is deliberate: narrowing it is the renderer's own job, never a second guess at the SDK's union here.
 import type { RepoId } from '@/utils/repos'
@@ -358,7 +358,7 @@ export type ContentBlock =
   | { readonly type: 'document'; readonly source: { readonly type: 'text'; readonly media_type: 'text/plain'; readonly data: string }; readonly title: string }
   | { readonly type: 'text'; readonly text: string }
 
-export interface HostedHandle extends HandleQueue {
+export interface HostedHandle extends HandleQueue, HandlePicks {
   readonly sessionKey: SessionKey
   /** `mode.sessionId` for `resume`/`resume-at`, `null` otherwise. */
   readonly resumeTarget: string | null
@@ -420,7 +420,7 @@ export interface MintedRestorable {
 
 export type StagePolicyDecision = { readonly kind: 'ask'; readonly protectedPath: string | null } | { readonly kind: 'deny'; readonly message: string } | { readonly kind: 'allow' }
 
-export interface HostedStore extends StoreQueue {
+export interface HostedStore extends StoreQueue, StorePicks {
   start(params: StartSessionParams): Promise<SessionStartResult>
   /** `options.source` defaults to `'app'` so an unmarked caller never fakes an operator join — `main/features/session/actions/send.ts` is the only `'operator'` caller. */
   send(sessionKey: SessionKey, text: string, attachments?: readonly ComposerAttachment[], options?: { readonly source: 'operator' | 'app' }): SessionSendResult

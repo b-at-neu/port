@@ -119,7 +119,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
   // Created before buildSessionOptions so an un-preapproved tool call routes through canUseTool, not a silent auto-deny.
   const pauseToolNames = params.flow === null ? [] : params.flow.tools.filter((tool) => tool.pause === true).map((tool) => tool.name)
   const flowDecide =
-    params.flow === null ? null : flowPolicy({ cwd: params.cwd, writePaths: params.flow.writePaths, ...(params.flow.fenceHint !== undefined ? { fenceHint: params.flow.fenceHint } : {}), toolNames: params.flow.tools.map((tool) => tool.name), pauseToolNames, pathOps })
+    params.flow === null ? null : flowPolicy({ cwd: params.cwd, writePaths: params.flow.writePaths, ...(params.flow.fenceHint !== undefined ? { fenceHint: params.flow.fenceHint } : {}), toolNames: params.flow.tools.map((tool) => tool.name), ...(params.flow.builtInTools !== undefined ? { builtInTools: params.flow.builtInTools } : {}), pauseToolNames, pathOps })
   const broker = createPermissionBroker({
     now: params.now,
     onChange: () => emitStatus(),
@@ -463,6 +463,9 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     },
     answerProposal(permissionId, decision) {
       return broker.answerProposal(permissionId, decision)
+    },
+    answerPicks(permissionId, picked) {
+      return broker.answerPicks(permissionId, picked)
     },
     history() {
       return params.history

@@ -3,11 +3,11 @@ import type { StagePolicyDecision } from '@/types/hosting'
 // The per-session permission broker: every call becomes a pending request, settled by
 // an operator answer or by the SDK's own AbortSignal, never by a timer of its own.
 import { isRecord } from '@/utils/guards'
-import type { AskQuestion, QuestionAnswerResult, PlanAnswerResult, PlanDecision, ProposalAnswerResult, ProposalDecision } from '@/utils/hosting/controls'
+import type { AskQuestion, PicksAnswerResult, QuestionAnswerResult, PlanAnswerResult, PlanDecision, ProposalAnswerResult, ProposalDecision } from '@/utils/hosting/controls'
 import type { TicketProposal } from '@/utils/scope/proposal'
 import type { PendingPermission, PermissionDecision, SessionPermissionAnswerResult } from '@/types/hosting'
 import { narrowSessionGrant } from '@/main/sessions/hosting/grant'
-import { answersMatch, narrowInteraction, planApproveResult, planKeepResult, proposalDenyResult, questionResult } from '@/main/sessions/hosting/interactions'
+import { answersMatch, isApprovalInteraction, narrowInteraction, picksResult, planApproveResult, planKeepResult, proposalDenyResult, questionResult } from '@/main/sessions/hosting/interactions'
 import type { CanUseTool, PermissionResult, PermissionUpdate } from '@/main/platform/sdk'
 
 export const DEFAULT_DENY_MESSAGE = 'The operator denied this tool call.'
@@ -34,6 +34,7 @@ interface PermissionBroker {
   answer(permissionId: string, decision: PermissionDecision, message: string | null): SessionPermissionAnswerResult
   answerQuestion(permissionId: string, answers: Readonly<Record<string, string>>): QuestionAnswerResult
   answerPlan(permissionId: string, decision: PlanDecision): PlanAnswerResult
+  answerPicks(permissionId: string, picked: readonly string[]): PicksAnswerResult
   answerProposal(permissionId: string, decision: ProposalDecision): ProposalAnswerResult
   /** Opens a question entry for an in-process tool; never resolves `null` and never times out. */
   ask(params: { readonly toolName: string; readonly questions: readonly AskQuestion[]; readonly signal: AbortSignal | null }): Promise<AskOutcome>
@@ -129,7 +130,7 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
       return { ok: true }
     }
 
-    if (entry.pending.interaction !== null && !(decision === 'allow-once' && entry.pending.interaction.kind === 'documents')) return { ok: false, kind: 'interaction-prompt' }
+    if (entry.pending.interaction !== null && !(decision === 'allow-once' && isApprovalInteraction(entry.pending.interaction))) return { ok: false, kind: 'interaction-prompt' }
 
     if (decision === 'allow-session') {
       if (entry.grantUpdates === null) return { ok: false, kind: 'no-session-grant' }
@@ -163,6 +164,17 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
     } else {
       settle(permissionId, planKeepResult(decision.feedback, entry.toolUseID))
     }
+    return { ok: true }
+  }
+
+  function answerPicks(permissionId: string, picked: readonly string[]): PicksAnswerResult {
+    const entry = entries.get(permissionId)
+    if (!entry) return { ok: false, kind: 'unknown-permission' }
+    const interaction = entry.pending.interaction
+    if (interaction === null || interaction.kind !== 'wrap-up') return { ok: false, kind: 'not-a-wrap-up' }
+    const ids = new Set(interaction.input.findings.map((item) => item.id))
+    if (new Set(picked).size !== picked.length || !picked.every((id) => ids.has(id))) return { ok: false, kind: 'picks-mismatch' }
+    settle(permissionId, picksResult(entry.input, picked, entry.toolUseID))
     return { ok: true }
   }
 
@@ -233,5 +245,5 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
     }
   }
 
-  return { canUseTool, pending, answer, answerQuestion, answerPlan, answerProposal, ask, cancelAsks, cancelAll }
+  return { canUseTool, pending, answer, answerQuestion, answerPlan, answerPicks, answerProposal, ask, cancelAsks, cancelAll }
 }

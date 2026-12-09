@@ -6,7 +6,7 @@ import type { ActionAvailability, DecisionAvailability, ItemActionResult, Operat
 import type { StageAgent, TickClaim, TickHeld, TickLabelRepair, TickReport } from '@/types/tick'
 import type { BudgetNote, DispatchOwner, DispatchRecord, RepoDispatchStatus, RunStatesSnapshot } from '@/types/dispatch'
 import type { SessionKey } from '@/types/hosting'
-import type { AskQuestion } from '@/utils/hosting/controls'
+import type { AskQuestion, PendingInteraction } from '@/utils/hosting/controls'
 import type { InterruptedStage } from '@/types/stage'
 import type { Ticket, TicketRef } from '@/types/ticket'
 import type { PhaseTone } from '@/types/components'
@@ -267,7 +267,7 @@ export type NeedsYouItem =
   | (NeedsYouItemBase & { readonly kind: 'stage-question'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly questions: readonly AskQuestion[] })
   | (NeedsYouItemBase & { readonly kind: 'stage-approval'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly agent: StageAgent; readonly toolName: string; readonly path: string })
   /** `question` is the first question's text, `null` for a plan approval. */
-  | (NeedsYouItemBase & { readonly kind: 'flow-waiting'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly flowLabel: string; readonly waitingOn: 'question' | 'plan' | 'documents' | 'proposal'; readonly question: string | null })
+  | (NeedsYouItemBase & { readonly kind: 'flow-waiting'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly flowLabel: string; readonly waitingOn: PendingInteraction['kind']; readonly question: string | null })
   /** `live` is true while the denial's own session is still open and idle after it; otherwise the session has ended and Allow applies to future runs. */
   | (NeedsYouItemBase & { readonly kind: 'stage-interrupted'; readonly interrupted: InterruptedStage })
   /** Every usage-limit interruption across all repositories, collapsed into one row — `resetsAt` is the latest known reset, `null` when none is. */

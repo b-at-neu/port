@@ -214,7 +214,16 @@ export function modeToast(label: string): string {
   return `Mode: ${label}`
 }
 
-const SIDEBAR_DOT_LABELS = { question: 'Claude is asking a question', plan: 'Plan ready for review', documents: 'Documents to review', proposal: 'Tickets to approve' } as const
+const SIDEBAR_DOT_LABELS = {
+  question: 'Claude is asking a question',
+  plan: 'Plan ready for review',
+  documents: 'Documents to review',
+  proposal: 'Tickets to approve',
+  plugins: 'Plugins to review',
+  'plugin-install': 'Plugin to install',
+  skill: 'Skill to review',
+  'wrap-up': 'Analyze is done',
+} as const
 
 export function sidebarDotLabel(interactionKind: keyof typeof SIDEBAR_DOT_LABELS): string {
   return SIDEBAR_DOT_LABELS[interactionKind]
@@ -237,6 +246,7 @@ export function documentsTierSummary(counts: { readonly observed: number; readon
 }
 
 export const COMPOSER_DOCUMENTS_PLACEHOLDER = 'Review the documents above, then write them or keep editing.'
+export const COMPOSER_CARD_PLACEHOLDER = 'Answer the card above to continue.'
 
 function joinWithAnd(items: readonly string[]): string {
   if (items.length <= 2) return items.join(' and ')

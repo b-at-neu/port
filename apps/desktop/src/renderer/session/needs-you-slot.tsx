@@ -7,6 +7,10 @@ import { QuestionCard } from '@/renderer/session/question-card'
 import { PlanCard } from '@/renderer/session/plan-card'
 import { DocumentsCard } from '@/renderer/session/documents-card'
 import { ProposalCard } from '@/renderer/session/proposal-card'
+import { PluginInstallCard, PluginsCard } from '@/renderer/session/plugin-cards'
+import { SkillCard } from '@/renderer/session/skill-card'
+import { WrapUpCard } from '@/renderer/session/wrap-up-card'
+import { PLUGINS_DECLINED_MESSAGE, PLUGIN_INSTALL_DECLINED_MESSAGE } from '@/renderer/session/analyze-copy'
 import { PermissionCard } from '@/renderer/session/permission/card'
 import { permissionsFor } from '@/renderer/session/permission/queue'
 import { needsYouOf } from '@/renderer/session/model'
@@ -18,6 +22,7 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
   const planAnswer = useActionMutation('session.planAnswer')
   const proposalAnswer = useActionMutation('session.proposalAnswer')
   const permissionAnswer = useActionMutation('session.permissionAnswer')
+  const picksAnswer = useActionMutation('session.picksAnswer')
   const [questionError, setQuestionError] = useState<string | null>(null)
   const [planError, setPlanError] = useState<string | null>(null)
   const [documentsError, setDocumentsError] = useState<string | null>(null)
@@ -62,6 +67,15 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
     if (result !== 'unreachable' && !result.ok) setProposalError(result.kind)
   }
 
+  async function answerPicks(picked: readonly string[]): Promise<void> {
+    setDocumentsError(null)
+    const result = await picksAnswer.perform({ sessionKey: key, permissionId: permission.permissionId, picked: [...picked] })
+    if (result !== 'unreachable' && !result.ok) setDocumentsError(result.kind)
+  }
+
+  const approve = (): void => void answerDocuments('allow-once', null)
+  const decline = (message: string | null): void => void answerDocuments('deny', message)
+
   if (interaction.kind === 'question') {
     return <QuestionCard key={permission.permissionId} questions={interaction.questions} sending={questionAnswer.pending} error={questionError} onSend={(answers) => void handleQuestionSend(answers)} onSkip={() => void handleQuestionSkip()} />
   }
@@ -80,6 +94,18 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
   }
   if (interaction.kind === 'proposal') {
     return <ProposalCard key={permission.permissionId} proposal={interaction.proposal} sending={proposalAnswer.pending} error={proposalError} onDecide={(decision) => void answerProposal(decision)} />
+  }
+  if (interaction.kind === 'plugins') {
+    return <PluginsCard key={permission.permissionId} input={interaction.input} sending={permissionAnswer.pending} error={documentsError} onApprove={approve} onDecline={() => decline(PLUGINS_DECLINED_MESSAGE)} />
+  }
+  if (interaction.kind === 'plugin-install') {
+    return <PluginInstallCard key={permission.permissionId} pick={interaction.pick} sending={permissionAnswer.pending} error={documentsError} onApprove={approve} onDecline={() => decline(PLUGIN_INSTALL_DECLINED_MESSAGE)} />
+  }
+  if (interaction.kind === 'skill') {
+    return <SkillCard key={permission.permissionId} proposal={interaction.proposal} sending={permissionAnswer.pending} error={documentsError} onAdd={approve} onKeepEditing={(feedback) => decline(feedback)} />
+  }
+  if (interaction.kind === 'wrap-up') {
+    return <WrapUpCard key={permission.permissionId} input={interaction.input} sending={picksAnswer.pending} error={documentsError} onAnswer={(picked) => void answerPicks(picked)} />
   }
   return (
     <PlanCard

@@ -24,6 +24,8 @@ export interface FlowPolicyParams {
   readonly fenceHint?: string
   /** The bare names of the in-process tools the flow declares. */
   readonly toolNames: readonly string[]
+  /** Built-in tools allowed alongside the read tools. */
+  readonly builtInTools?: readonly string[]
   /** The subset of `toolNames` whose calls wait for the operator instead of running. */
   readonly pauseToolNames: readonly string[]
   readonly pathOps: Pick<PathOps, 'contains' | 'resolveFrom' | 'toPosix'>
@@ -34,6 +36,7 @@ export type FlowDecide = (toolName: string, input: Readonly<Record<string, unkno
 export function flowPolicy(params: FlowPolicyParams): FlowDecide {
   const declared = new Set(params.toolNames.map(flowToolName))
   const paused = new Set(params.pauseToolNames.map(flowToolName))
+  const builtIn = new Set(params.builtInTools ?? [])
   const patterns = params.writePaths.map(globToRegExp)
   return (toolName, input) => {
     if (paused.has(toolName)) {
@@ -41,7 +44,7 @@ export function flowPolicy(params: FlowPolicyParams): FlowDecide {
       const parsed = ticketProposal.safeParse(input)
       return parsed.success ? { kind: 'ask', protectedPath: null } : { kind: 'deny', message: `The proposal is invalid: ${proposalProblems(parsed.error)}. Fix it and call propose_tickets again.` }
     }
-    if (FLOW_READ_TOOLS.has(toolName) || declared.has(toolName)) return { kind: 'allow' }
+    if (FLOW_READ_TOOLS.has(toolName) || builtIn.has(toolName) || declared.has(toolName)) return { kind: 'allow' }
     if (INTERACTION_TOOLS.has(toolName)) return { kind: 'ask', protectedPath: null }
     if (!EDIT_TOOLS.has(toolName)) return { kind: 'deny', message: flowToolDenyMessage(toolName) }
 

@@ -23,7 +23,7 @@ async function textInHead(ctx: AnalyzeWriteContext, cwd: string, path: string): 
   return shown.ok ? shown.stdout : null
 }
 
-async function currentBranch(ctx: AnalyzeWriteContext, cwd: string): Promise<string | null> {
+export async function currentBranch(ctx: Pick<AppContext, 'git'>, cwd: string): Promise<string | null> {
   const result = await ctx.git(['branch', '--show-current'], cwd)
   const name = result.ok ? result.stdout.trim() : ''
   return name === '' ? null : name

@@ -164,8 +164,8 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
 
   expect(designTemplate.includes('ENGINEERING.md'), 'standards', 'DESIGN.template.md no longer cross-references ENGINEERING.md');
 
-  // pin: `plugins/port/templates/{ENGINEERING,DESIGN}.template.md` ↔ the copies the app's analyze flow reads from `apps/desktop/stage-prompts/flows/templates/`
-  for (const name of ['ENGINEERING.template.md', 'DESIGN.template.md']) {
+  // pin: `plugins/port/templates/{ENGINEERING,DESIGN,SCAFFOLDER,AUDITOR}.template.md` ↔ the copies the app's analyze flow reads from `apps/desktop/stage-prompts/flows/templates/`
+  for (const name of ['ENGINEERING.template.md', 'DESIGN.template.md', 'SCAFFOLDER.template.md', 'AUDITOR.template.md']) {
     const bundled = join(root, 'apps/desktop/stage-prompts/flows/templates', name);
     if (!existsSync(bundled)) fail('standards', `apps/desktop/stage-prompts/flows/templates/${name} is missing`);
     else expect(readFileSync(bundled, 'utf8') === readFileSync(join(root, 'plugins/port/templates', name), 'utf8'), 'standards', `${name} differs between plugins/port/templates and apps/desktop/stage-prompts/flows/templates`);

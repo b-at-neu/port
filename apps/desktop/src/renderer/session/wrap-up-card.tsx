@@ -1,0 +1,63 @@
+// The wrap_up card: the run's summary, a link to the analyze pull request and the findings to file as tickets.
+import { useState } from 'react'
+import { ExternalLink } from 'lucide-react'
+import { Button } from '@/renderer/components/ui/button'
+import { Checkbox } from '@/renderer/components/ui/checkbox'
+import { Markdown } from '@/renderer/components/markdown'
+import { CardFrame } from '@/renderer/session/card-frame'
+import { ANALYZE_CARD_SENDING, WRAP_UP_FINISH, WRAP_UP_HEADING, WRAP_UP_NO_FINDINGS, WRAP_UP_OPEN_PR, wrapUpFile } from '@/renderer/session/analyze-copy'
+import type { WrapUpInput } from '@/types/analyze'
+
+interface WrapUpCardProps {
+  readonly input: WrapUpInput
+  readonly sending: boolean
+  readonly error: string | null
+  readonly onAnswer: (picked: readonly string[]) => void
+}
+
+export function WrapUpCard({ input, sending, error, onAnswer }: WrapUpCardProps) {
+  const [picked, setPicked] = useState<readonly string[]>([])
+  const toggle = (id: string, on: boolean): void => setPicked((current) => (on ? [...current, id] : current.filter((candidate) => candidate !== id)))
+  const pr = input.pr
+  return (
+    <CardFrame
+      slot="wrap-up-card"
+      heading={WRAP_UP_HEADING}
+      error={error}
+      actions={
+        <>
+          {picked.length > 0 ? (
+            <Button variant="outline" size="small" disabled={sending} onClick={() => onAnswer([])}>
+              {WRAP_UP_FINISH}
+            </Button>
+          ) : null}
+          <Button size="small" disabled={sending} onClick={() => onAnswer(picked)}>
+            {sending ? ANALYZE_CARD_SENDING : picked.length > 0 ? wrapUpFile(picked.length) : WRAP_UP_FINISH}
+          </Button>
+        </>
+      }
+    >
+      <div className="max-h-[30vh] overflow-y-auto rounded-md bg-muted p-3">
+        <Markdown source={input.summary} />
+      </div>
+      {pr !== null ? (
+        <Button variant="ghost" size="small" className="self-start" onClick={() => window.open(pr.url, '_blank', 'noreferrer')}>
+          <ExternalLink aria-hidden="true" className="size-3.5" />
+          {WRAP_UP_OPEN_PR}
+        </Button>
+      ) : null}
+      {input.findings.length === 0 ? <p className="text-small text-muted-foreground">{WRAP_UP_NO_FINDINGS}</p> : null}
+      {input.findings.map((item) => (
+        <label key={item.id} className="flex items-start gap-2">
+          <Checkbox checked={picked.includes(item.id)} disabled={sending} onCheckedChange={(state) => toggle(item.id, state === true)} className="mt-0.5" />
+          <span className="flex flex-col gap-0.5">
+            <span className="text-small font-medium">{item.title}</span>
+            <span className="text-meta text-muted-foreground">
+              {item.rule} · {item.paths.join(', ')}
+            </span>
+          </span>
+        </label>
+      ))}
+    </CardFrame>
+  )
+}

@@ -104,6 +104,26 @@ function blockedReason(item: Extract<NeedsYouItem, { readonly kind: 'blocked' }>
   return blockedOn?.session?.text ?? blockedOn?.comment?.text ?? null
 }
 
+function flowWaitingCopy(item: Extract<NeedsYouItem, { readonly kind: 'flow-waiting' }>): string {
+  switch (item.waitingOn) {
+    case 'documents':
+      return `${item.flowLabel} has documents for you to review`
+    case 'proposal':
+      return `${item.flowLabel} has tickets for you to approve`
+    case 'plugins':
+      return `${item.flowLabel} has plugins for you to review`
+    case 'plugin-install':
+      return `${item.flowLabel} is asking to install a plugin`
+    case 'skill':
+      return `${item.flowLabel} is asking to write a skill`
+    case 'wrap-up':
+      return `${item.flowLabel} is done — file its findings or finish`
+    case 'plan':
+    case 'question':
+      return item.question === null ? `${item.flowLabel} has a plan for you to approve` : `${item.flowLabel} is asking: ${item.question}`
+  }
+}
+
 function interruptedCopy(item: Extract<NeedsYouItem, { readonly kind: 'stage-interrupted' }>, label: string): string {
   const i = item.interrupted
   const phase = agentStageName(i.agent)
@@ -214,9 +234,7 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
     case 'stage-approval':
       return `${agentStageName(item.agent)} ${label} wants to edit ${item.path}`
     case 'flow-waiting':
-      if (item.waitingOn === 'documents') return `${item.flowLabel} has documents for you to review`
-      if (item.waitingOn === 'proposal') return `${item.flowLabel} has tickets for you to approve`
-      return item.question === null ? `${item.flowLabel} has a plan for you to approve` : `${item.flowLabel} is asking: ${item.question}`
+      return flowWaitingCopy(item)
     case 'stage-interrupted':
       return interruptedCopy(item, label)
     case 'usage-limit':

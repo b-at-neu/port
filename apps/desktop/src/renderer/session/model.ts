@@ -8,6 +8,7 @@ import { folderLabel } from '@/utils/workspace/label'
 import { NEEDS_YOU_TONE } from '@/renderer/pipeline/phase-model'
 import { CONTROLS_CLOSING_REASON, CONTROLS_ENDED_REASON, CONTROLS_STAGE_REASON, CONTROLS_STARTING_REASON } from '@/renderer/session/controls-copy'
 import {
+  COMPOSER_CARD_PLACEHOLDER,
   COMPOSER_DOCUMENTS_PLACEHOLDER,
   COMPOSER_PLAN_PLACEHOLDER,
   COMPOSER_PROPOSAL_PLACEHOLDER,
@@ -106,7 +107,7 @@ interface ComposerState {
   readonly placeholder: string
 }
 
-const COMPOSER_PLACEHOLDERS = { question: COMPOSER_QUESTION_PLACEHOLDER, plan: COMPOSER_PLAN_PLACEHOLDER, documents: COMPOSER_DOCUMENTS_PLACEHOLDER, proposal: COMPOSER_PROPOSAL_PLACEHOLDER } as const
+const COMPOSER_PLACEHOLDERS = { question: COMPOSER_QUESTION_PLACEHOLDER, plan: COMPOSER_PLAN_PLACEHOLDER, documents: COMPOSER_DOCUMENTS_PLACEHOLDER, proposal: COMPOSER_PROPOSAL_PLACEHOLDER, plugins: COMPOSER_CARD_PLACEHOLDER, 'plugin-install': COMPOSER_CARD_PLACEHOLDER, skill: COMPOSER_CARD_PLACEHOLDER, 'wrap-up': COMPOSER_CARD_PLACEHOLDER } as const
 
 /** `sessionGone` disables the composer whatever the phase says, since nothing tells the phase machine the session died. */
 export function composerState(phase: SessionPhase, sessionGone: boolean, interaction: PendingInteraction | null): ComposerState {

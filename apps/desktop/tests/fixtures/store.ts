@@ -21,6 +21,7 @@ export function storeStub(overrides: Partial<HostedStore> = {}): HostedStore {
     answerQuestion: unexpected('answerQuestion'),
     answerPlan: unexpected('answerPlan'),
     answerProposal: unexpected('answerProposal'),
+    answerPicks: unexpected('answerPicks'),
     dismiss: unexpected('dismiss'),
     snapshotOf: unexpected('snapshotOf'),
     cwdOf: unexpected('cwdOf'),
@@ -59,4 +60,5 @@ export const DISPATCH_STORE_DEFAULTS: Partial<HostedStore> = {
   answerQuestion: () => ({ ok: false, kind: 'unknown-session' }),
   answerPlan: () => ({ ok: false, kind: 'unknown-session' }),
   answerProposal: () => ({ ok: false, kind: 'unknown-session' }),
+  answerPicks: () => ({ ok: false, kind: 'unknown-session' }),
 }
