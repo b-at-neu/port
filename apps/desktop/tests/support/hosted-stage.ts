@@ -80,7 +80,7 @@ export async function resumedImplSession(options: ImplSessionOptions = {}) {
   // Each result must carry its own timestamp, as real turns do, or the launcher reads the second as the first again.
   let tick: () => void = () => undefined
   const sdk: Partial<SdkModule> = {
-    renameSession: (() => Promise.resolve()) as unknown as SdkModule['renameSession'],
+    renameSession: () => Promise.resolve(),
     query: ((params: { prompt: AsyncIterable<unknown> }) => (options.bareTurns === true ? bareTurnQuery(params.prompt, sent, () => tick()) : endingQuery(params.prompt))) as unknown as SdkModule['query'],
     tool: ((name: string, _description: string, _shape: unknown, handler: Handler) => {
       handlers.set(name, handler)

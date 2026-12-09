@@ -6,7 +6,6 @@ import type { DispatchRecord, RepoDispatchStatus } from '@/types/dispatch'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { ReconciledItem } from '@/types/state'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
-import { sessionSnapshot } from '../../../support/session-snapshot'
 import { queuedAt, ticketAt } from '../../../support/tickets'
 import type { RepoId } from '@/utils/repos'
 
