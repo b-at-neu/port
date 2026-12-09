@@ -85,6 +85,7 @@ export async function runObservationPass(
   observable: readonly TickObservation[],
   repository: Extract<RepositoryState, { readonly ok: true }>,
   state: ObservationPassState,
+  liveNumbers: ReadonlySet<number>,
 ): Promise<void> {
   const fetchedAt = 'at' in repository.freshness.github ? repository.freshness.github.at : null
   const itemsByNumber = new Map(repository.items.map((item) => [item.number, item] as const))
@@ -95,6 +96,7 @@ export async function runObservationPass(
 
     const item = itemsByNumber.get(observation.number)
     if (item === undefined) continue
+    if (observation.kind === 'adopt' && liveNumbers.has(observation.number)) continue
 
     const at = ctx.clock.now().toISOString()
     try {
