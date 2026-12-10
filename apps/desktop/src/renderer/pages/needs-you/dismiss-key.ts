@@ -24,6 +24,7 @@ function eventOf(item: NeedsYouItem): string {
     case 'stage-question':
     case 'flow-waiting':
     case 'stage-approval':
+    case 'session-permission':
       return item.permissionId
     case 'held':
       return `${item.held.reason}|${item.matchedRow?.item.headRefOid ?? ''}|${String(item.held.contention?.blocker ?? '')}`

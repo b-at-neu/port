@@ -4,7 +4,7 @@
 // entries wholesale (an `ended` snapshot, or one with no pending requests,
 // clears them), so a request withdrawn by an interrupt, a session end, or
 // an SDK-side cancel disappears on the very next `session:status` push.
-import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
+import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { PermissionQueue, QueuedPermission } from '@/types/permission'
 
 export const EMPTY_QUEUE: PermissionQueue = new Map()
@@ -20,6 +20,7 @@ export function applySnapshot(queue: PermissionQueue, snapshot: HostedSessionSna
     next.set(snapshot.sessionKey, {
       repoId: snapshot.repoId,
       folder: snapshot.workspace.folder,
+      root: snapshot.workspace.worktree?.path ?? snapshot.workspace.folder,
       title: snapshot.title,
       origin: snapshot.origin,
       startedAt: snapshot.startedAt,
@@ -44,7 +45,7 @@ export function ordered(queue: PermissionQueue): readonly QueuedPermission[] {
   for (const [sessionKey, entry] of queue) {
     for (const permission of entry.permissions) {
       if (permission.interaction !== null) continue
-      items.push({ sessionKey, repoId: entry.repoId, folder: entry.folder, title: entry.title, origin: entry.origin, startedAt: entry.startedAt, permission })
+      items.push({ sessionKey, repoId: entry.repoId, folder: entry.folder, root: entry.root, title: entry.title, origin: entry.origin, startedAt: entry.startedAt, permission })
     }
   }
   items.sort((a, b) => {
@@ -63,11 +64,6 @@ export function interactionCount(queue: PermissionQueue): number {
     }
   }
   return count
-}
-
-/** Everything except the given session's prompts — that session's page answers its own on screen. */
-export function excludingSession(items: readonly QueuedPermission[], sessionKey: SessionKey | null): readonly QueuedPermission[] {
-  return sessionKey === null ? items : items.filter((item) => item.sessionKey !== sessionKey)
 }
 
 /** A session's pending prompts that are plain permissions, oldest first. */

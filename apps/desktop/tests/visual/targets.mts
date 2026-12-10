@@ -74,10 +74,6 @@ export const SCENARIO_LANDING: Readonly<Record<NonDefaultScenario, string | null
   'first-run': null,
 }
 
-// The permission dialog is app-wide — its one fixture session is served only
-// under the `empty` scenario (see `main/fixtures/sessions.ts`'s own note on
-// `fixturePermissionSnapshots`), so capturing it here never blocks any other
-// target's own click or ready selector.
 export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'needs-you-empty', scenario: 'empty', target: { hash: '#/needs-you', container: '#app', ready: '[data-slot="needs-you-empty"]' } },
   { name: 'releases-empty', scenario: 'empty', target: { hash: '#/releases', container: '#app', ready: '[data-slot="releases-empty"]' } },
@@ -86,8 +82,6 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'incidents-error', scenario: 'failing', target: { hash: '#/settings?section=incidents', container: '#app', ready: "text=Couldn't read the incident log" } },
   { name: 'denials-empty', scenario: 'empty', target: { hash: '#/settings?section=denials', container: '#app', ready: '[data-slot="denials-empty"]' } },
   { name: 'denials-error', scenario: 'failing', target: { hash: '#/settings?section=denials', container: '#app', ready: "text=Couldn't read the denial ledger" } },
-  { name: 'session-permission', scenario: 'empty', target: { hash: '#/session?key=fixture-session-permission', container: '#app', ready: '[data-slot="permission-card"]' } },
-  { name: 'permission-dialog', scenario: 'empty', target: { hash: '#/board', container: '#app', ready: '[role="alertdialog"]' } },
   { name: 'board-unregistered', scenario: 'unregistered', target: { hash: '#/board', container: '#app', ready: 'text=Add a repository to see its pipeline.' } },
   { name: 'backlog-unregistered', scenario: 'unregistered', target: { hash: '#/backlog', container: '#app', ready: 'text=Register a repository to see its open tickets.' } },
   { name: 'repos-unregistered', scenario: 'unregistered', target: { hash: '#/settings?section=repositories', container: '#app', ready: 'text=Add a port-managed repository to see its pipeline.' } },
@@ -106,6 +100,9 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'about-update-error', scenario: 'failing', target: { hash: '#/settings?section=about', container: '#app', ready: '[data-slot="update-status"][data-state="error"]' } },
   { name: 'about-update-checking', scenario: 'registry-error', target: { hash: '#/settings?section=about', container: '#app', ready: '[data-slot="update-status"][data-state="checking"]' } },
   { name: 'needs-you-held', scenario: 'attention', target: { hash: '#/needs-you', container: '#app', ready: 'text=its branch conflicts with the base branch' } },
+  { name: 'session-permission', scenario: 'attention', target: { hash: '#/session?key=fixture-session-permission', container: '#app', ready: '[data-slot="permission-card"]' } },
+  { name: 'session-permission-edit', scenario: 'attention', target: { hash: '#/session?key=fixture-session-edit-permission', container: '#app', ready: '[data-slot="permission-card"] [data-slot="permission-diff"]' } },
+  { name: 'needs-you-permission', scenario: 'attention', target: { hash: '#/needs-you?repo=fixture-acme-widgets', container: '#app', ready: 'section[aria-label="Permission requests"]' } },
   { name: 'needs-you-stalled', scenario: 'attention', target: { hash: '#/needs-you', container: '#app', ready: 'text=its agent stopped responding' } },
   { name: 'board-attention', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: 'text=Normalize currency rounding' } },
   { name: 'board-linear-setup', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: "text=isn't set up for port" } },

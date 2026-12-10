@@ -11,6 +11,7 @@ const GROUP_OF: Readonly<Record<NeedsYouItem['kind'], NeedsYouGroupKey>> = {
   'stage-question': 'questions',
   'flow-waiting': 'questions',
   'stage-approval': 'approvals',
+  'session-permission': 'permissions',
   'stage-interrupted': 'interrupted',
   'usage-limit': 'usage-limit',
   held: 'held',

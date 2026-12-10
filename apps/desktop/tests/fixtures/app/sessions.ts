@@ -19,6 +19,7 @@ export const STAGE_PLAN_44_KEY = 'fixture-stage-plan-44' as SessionKey
 
 export const STREAMING_KEY = 'fixture-session-streaming' as SessionKey
 export const PERMISSION_KEY = 'fixture-session-permission' as SessionKey
+export const EDIT_PERMISSION_KEY = 'fixture-session-edit-permission' as SessionKey
 export const ENDED_KEY = 'fixture-session-ended' as SessionKey
 export const STARTING_KEY = 'fixture-session-starting' as SessionKey
 export const QUESTION_KEY = 'fixture-session-question' as SessionKey
@@ -47,14 +48,12 @@ const FIXTURE_MODELS: SessionModels = {
 
 const MINUTE = 60_000
 
-/** Kept out of `fixtureSessionSnapshots` — the permission dialog is app-wide,
- *  so this would pop up over every other screenshot target otherwise. */
+/** Kept out of `fixtureSessionSnapshots` — these add Needs you rows, so only the `attention` scenario lists them. */
 export function fixturePermissionSnapshots(now: Date): readonly HostedSessionSnapshot[] {
   const t = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * MINUTE).toISOString()
   const capabilities = { kind: 'ready', commands: [], agents: [], slashCommands: [] } as const
 
-  return [
-    {
+  const first: HostedSessionSnapshot = {
       sessionKey: PERMISSION_KEY,
       claudeSessionId: 'fixture-claude-2',
       repoId: WIDGETS_ID,
@@ -81,8 +80,24 @@ export function fixturePermissionSnapshots(now: Date): readonly HostedSessionSna
       recordedHandback: null,
       operatorJoinedAt: null,
       queuedSends: [],
-    },
-  ]
+  }
+
+  const editInput = {
+    file_path: `${WORKTREE_WORKSPACE.folder}/src/lib/rounding.ts`,
+    old_string: 'export function round(value: number, digits = 0): number {\n  return Math.round(value)\n}',
+    new_string: 'export function round(value: number, digits = 0): number {\n  const factor = 10 ** digits\n  return Math.round(value * factor) / factor\n}',
+  }
+  const edit: HostedSessionSnapshot = {
+    ...first,
+    sessionKey: EDIT_PERMISSION_KEY,
+    claudeSessionId: 'fixture-claude-3',
+    workspace: WORKTREE_WORKSPACE,
+    title: 'Round to a given precision',
+    pendingPermissions: [
+      { permissionId: 'fixture-permission-edit', toolName: 'Edit', input: editInput, title: null, displayName: null, description: null, decisionReason: null, blockedPath: null, protectedPath: null, agentId: null, requestedAt: t(0), sessionGrant: null, interaction: null },
+    ],
+  }
+  return [first, edit]
 }
 
 const FIXTURE_USAGE = {

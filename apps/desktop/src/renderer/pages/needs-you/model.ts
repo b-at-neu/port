@@ -10,6 +10,7 @@ import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
 import type { openDecision } from '@/renderer/actions/decision/controller'
 import { DECISION_BUTTON_LABELS, actionResultCopy, moveResultOf } from '@/renderer/pipeline/copy'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
+import { primaryLine } from '@/renderer/session/permission/copy'
 import {
   ACTION_LABELS,
   APPROVAL_GONE_TOAST,
@@ -131,6 +132,7 @@ export function actionFor(item: NeedsYouItem, now: Date = new Date()): NeedsYouA
     case 'stage-question':
       return { label: ACTION_LABELS.answer, kind: 'answer', disabledReason: null }
     case 'flow-waiting':
+    case 'session-permission':
       return { label: OPEN_SESSION_LABEL, kind: 'open', disabledReason: null }
     case 'stage-approval':
       return { label: ACTION_LABELS.approve, kind: 'approve', disabledReason: null, secondaryLabel: ACTION_LABELS.deny }
@@ -198,7 +200,7 @@ export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIn
     case 'grant':
       return decisionIntent(item, action.kind)
     case 'open':
-      if (item.kind === 'flow-waiting') return { kind: 'session', sessionKey: item.sessionKey }
+      if (item.kind === 'flow-waiting' || item.kind === 'session-permission') return { kind: 'session', sessionKey: item.sessionKey }
       return item.url === null ? null : { kind: 'url', url: item.url }
     case 'answer':
       return { kind: 'expand' }
@@ -249,6 +251,8 @@ export function hasDetail(item: NeedsYouItem): boolean {
       return true
     case 'stage-interrupted':
       return item.interrupted.reason === 'cleanup-failed'
+    case 'session-permission':
+      return primaryLine(item.permission.toolName, item.permission.input, item.root) !== null
     default:
       return false
   }
