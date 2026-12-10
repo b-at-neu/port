@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { TRACKER_ALLOW, TRACKER_COMMAND, TRACKER_SCRIPT_PATH, trackerScript } from '@/main/repos/adopt/assets'
 import type { Migration } from '@/main/repos/config/migrations'
 import { CONFIG_PATH } from '@/main/repos/config/paths'
 import { validateConfig } from '@/main/repos/config/schema'
@@ -53,7 +52,7 @@ describe('planUpgrade files', () => {
     const texts = legacyTexts({ 'scripts/port-worktrees.mjs': 'a', 'scripts/port-budget.mjs': 'b', 'scripts/port-artifacts.mjs': 'c' })
     const files = filesOf(texts)
     expect(files.filter((file) => file.change === 'delete').map((file) => file.path).sort()).toEqual(['scripts/port-artifacts.mjs', 'scripts/port-budget.mjs', 'scripts/port-worktrees.mjs'])
-    const elsewhere = { ...legacy, commands: { ...legacy.commands, budget: 'node plugins/port/tools/budget.mjs' } }
+    const elsewhere = { ...legacy, commands: { ...legacy.commands, budget: 'node tools/budget.mjs' } }
     const kept = filesOf({ [CONFIG_PATH]: JSON.stringify(elsewhere) })
     expect(kept.some((file) => file.change === 'delete')).toBe(false)
     expect(Object.keys(configOf(kept).commands as object)).not.toContain('budget')
@@ -67,27 +66,16 @@ describe('planUpgrade files', () => {
     expect(allow).not.toContain('Bash(node scripts/port-budget.mjs *)')
 
     const withAllow = { ...legacy, extraAllow: ['Bash(make *)', 'Bash(node scripts/port-budget.mjs *)'] }
-    expect(configOf(filesOf({ [CONFIG_PATH]: JSON.stringify(withAllow) })).extraAllow).toEqual(['Bash(make *)', TRACKER_ALLOW])
+    expect(configOf(filesOf({ [CONFIG_PATH]: JSON.stringify(withAllow) })).extraAllow).toEqual(['Bash(make *)'])
   })
 
-  it.each<[string, Texts, 'create' | 'edit' | null]>([
-    ['an absent tracker script is created', {}, 'create'],
-    ['a current tracker script is left alone', { [TRACKER_SCRIPT_PATH]: trackerScript }, null],
-  ])('tracker: %s', (_name, extra, change) => {
-    const config = { ...legacy, commands: { ...legacy.commands, tracker: TRACKER_COMMAND } }
-    const files = filesOf({ [CONFIG_PATH]: JSON.stringify(config), ...extra })
-    expect(rowFor(files, TRACKER_SCRIPT_PATH)?.change ?? null).toBe(change)
-  })
+  it('keeps an existing tracker command and adds none', () => {
+    expect(configOf(filesOf(legacyTexts())).commands).not.toHaveProperty('tracker')
 
-  it('adds the tracker command, its allow rule and script, and leaves a custom tracker command', () => {
-    const files = filesOf(legacyTexts())
-    expect(configOf(files)).toMatchObject({ commands: { tracker: TRACKER_COMMAND }, extraAllow: [TRACKER_ALLOW] })
-    expect(rowFor(files, TRACKER_SCRIPT_PATH)?.change).toBe('create')
-
-    const custom = { ...legacy, commands: { ...legacy.commands, tracker: 'node plugins/port/tools/tracker.mjs' } }
-    const customFiles = filesOf({ [CONFIG_PATH]: JSON.stringify(custom) })
-    expect(configOf(customFiles).commands).toMatchObject({ tracker: 'node plugins/port/tools/tracker.mjs' })
-    expect(rowFor(customFiles, TRACKER_SCRIPT_PATH)).toBeUndefined()
+    const tracked = { ...legacy, commands: { ...legacy.commands, tracker: 'node scripts/port-tracker.mjs' } }
+    const files = filesOf({ [CONFIG_PATH]: JSON.stringify(tracked) })
+    expect(configOf(files).commands).toMatchObject({ tracker: 'node scripts/port-tracker.mjs' })
+    expect(rowFor(files, 'scripts/port-tracker.mjs')).toBeUndefined()
   })
 
   it.each<[string, Texts, boolean, 'edit' | undefined]>([

@@ -4,7 +4,6 @@ import { labelMigrationPlan, runLabelMigration } from '@/main/features/repos/lab
 import { readAdoptBase, UPGRADE_BRANCH, type AdoptBaseRead } from '@/main/github/adopt-base'
 import { appendAudit } from '@/main/github/writes/audit'
 import { proposeUpgrade } from '@/main/github/writes/upgrade'
-import { TRACKER_SCRIPT_PATH } from '@/main/repos/adopt/assets'
 import { SETTINGS_PATH } from '@/main/repos/adopt/settings'
 import { APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH } from '@/main/repos/adopt/workflows'
 import { CONFIG_PATH } from '@/main/repos/config/paths'
@@ -20,7 +19,7 @@ import type { PortVersion, RepoId } from '@/utils/repos'
 
 type UpgradeContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths'>
 
-const UPGRADE_PATHS = [CONFIG_PATH, SETTINGS_PATH, ARTIFACTS_WORKFLOW_PATH, APPROVAL_CHECK_PATH, TRACKER_SCRIPT_PATH, ...RETIRED_SCRIPTS, CLAUDE_MD_PATH]
+const UPGRADE_PATHS = [CONFIG_PATH, SETTINGS_PATH, ARTIFACTS_WORKFLOW_PATH, APPROVAL_CHECK_PATH, ...RETIRED_SCRIPTS, CLAUDE_MD_PATH]
 
 type Base = Extract<AdoptBaseRead, { ok: true }>
 type Planned = Extract<UpgradePlan, { ok: true }>

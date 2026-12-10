@@ -26,7 +26,6 @@ describe('buildSettings', () => {
     const parsed = JSON.parse(built.content) as { permissions: { allow: string[]; deny: string[] } }
     expect(built).toMatchObject({ change: 'create', kept: 0, added: parsed.permissions.allow.length + parsed.permissions.deny.length })
     expect(built.summary).toBe(`Create \`.claude/settings.json\` with ${built.added} port permission rules`)
-    expect(parsed.permissions.allow).toContain('Bash(node scripts/port-tracker.mjs *)')
     expect(parsed.permissions.deny).toContain('Bash(git push origin main)')
   })
 

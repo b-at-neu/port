@@ -1,4 +1,4 @@
-import { TRACKER_SCRIPT_PATH, approvalCheck, artifactsWorkflow, releaseRefOf, trackerScript } from '@/main/repos/adopt/assets'
+import { approvalCheck, artifactsWorkflow, releaseRefOf } from '@/main/repos/adopt/assets'
 import { changeOf, fill, unsafeLabel, unsafeLabelReason } from '@/main/repos/adopt/file'
 import type { FileBuild, FileChange } from '@/types/adoption'
 import type { DisplayKey, DisplayVocabulary } from '@/utils/labels/display'
@@ -64,16 +64,5 @@ export function buildArtifactsWorkflow({
     `Add the artifacts workflow, running ${checker}`,
     `Update the artifacts workflow, running ${checker}`,
     'The artifacts workflow is already current',
-  )
-}
-
-export function buildTrackerScript(existing: string | null): FileBuild {
-  return built(
-    TRACKER_SCRIPT_PATH,
-    existing,
-    trackerScript,
-    `Add \`${TRACKER_SCRIPT_PATH}\`, the ticket CLI \`/port:scope\` uses`,
-    `Update \`${TRACKER_SCRIPT_PATH}\`, the ticket CLI \`/port:scope\` uses`,
-    `\`${TRACKER_SCRIPT_PATH}\` is already current`,
   )
 }

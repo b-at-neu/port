@@ -1,8 +1,7 @@
-// The first migration: a repository set up by an old `/port:init` moves to the app's own tooling and the seven labels.
-import { TRACKER_ALLOW, TRACKER_COMMAND, TRACKER_SCRIPT_PATH } from '@/main/repos/adopt/assets'
+// The first migration: a repository set up by an old plugin setup moves to the app's own tooling and the seven labels.
 import { listPaths } from '@/main/repos/adopt/file'
 import { buildSettings, SETTINGS_PATH } from '@/main/repos/adopt/settings'
-import { APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH, buildApprovalCheck, buildArtifactsWorkflow, buildTrackerScript } from '@/main/repos/adopt/workflows'
+import { APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH, buildApprovalCheck, buildArtifactsWorkflow } from '@/main/repos/adopt/workflows'
 import { CONFIG_PATH } from '@/main/repos/config/paths'
 import type { Migration, UpgradeFacts, UpgradeState } from '@/main/repos/config/migrations'
 import { carriedDisplayInput } from '@/main/repos/upgrade/legacy-labels'
@@ -93,19 +92,6 @@ function carryLabels(work: Work, facts: UpgradeFacts): DisplayVocabulary {
   return resolveDisplayVocabulary({ labels: carried.labels, states: carried.states, overrides: carried.overrides, tracker: facts.tracker })
 }
 
-function addTracker(work: Work): void {
-  const commands = isRecord(work.config.commands) ? work.config.commands : {}
-  const current = commands.tracker
-  if (current !== undefined && current !== null && current !== TRACKER_COMMAND) return
-  if (current === undefined || current === null) {
-    work.config.commands = { ...commands, tracker: TRACKER_COMMAND }
-    const allow = work.config.extraAllow ?? []
-    if (isStringList(allow) && !allow.includes(TRACKER_ALLOW)) work.config.extraAllow = [...allow, TRACKER_ALLOW]
-    note(work, CONFIG_PATH, 'add `commands.tracker`')
-  }
-  take(work, buildTrackerScript(work.texts[TRACKER_SCRIPT_PATH] ?? null))
-}
-
 function apply(state: UpgradeState, facts: UpgradeFacts): ReturnType<Migration['apply']> {
   const work: Work = {
     config: { ...state.config },
@@ -122,7 +108,6 @@ function apply(state: UpgradeState, facts: UpgradeFacts): ReturnType<Migration['
   }
 
   const vocabulary = carryLabels(work, facts)
-  addTracker(work)
 
   const commands = isRecord(work.config.commands) ? work.config.commands : {}
   const settings = buildSettings({

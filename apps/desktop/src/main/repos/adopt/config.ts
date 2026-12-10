@@ -1,4 +1,3 @@
-import { TRACKER_ALLOW, TRACKER_COMMAND } from '@/main/repos/adopt/assets'
 import { SCHEMA_ID, validateConfig } from '@/main/repos/config/schema'
 import type { FileBuild } from '@/types/adoption'
 import type { AdoptForm } from '@/utils/adoption'
@@ -21,11 +20,9 @@ export function buildConfig(form: AdoptForm, portVersion: string): FileBuild {
     commands: {
       ...(form.bootstrap.length > 0 ? { bootstrap: form.bootstrap } : {}),
       ...(form.checks.length > 0 ? { checks: form.checks } : {}),
-      tracker: TRACKER_COMMAND,
     },
     modules: form.modules,
     appOnly: true,
-    extraAllow: [TRACKER_ALLOW],
   }
   const { violations } = validateConfig(config)
   if (violations.length > 0) {

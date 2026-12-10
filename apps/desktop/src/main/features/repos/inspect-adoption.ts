@@ -5,7 +5,6 @@ import { detectBranches, ciScripts, detectPackageManager, parsePackageJson, pref
 import { APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH } from '@/main/repos/adopt/workflows'
 import { GITIGNORE_PATH } from '@/main/repos/adopt/gitignore'
 import { SETTINGS_PATH } from '@/main/repos/adopt/settings'
-import { TRACKER_SCRIPT_PATH } from '@/main/repos/adopt/assets'
 import { defaultRefName, listAtDefaultRef, originUrl, readAtDefaultRef, remoteBranches } from '@/main/repos/config/harness'
 import { MIGRATIONS, pendingMigrations } from '@/main/repos/config/migrations'
 import { appPortVersion } from '@/main/repos/config/version'
@@ -82,7 +81,7 @@ export async function inspectAdoption(ctx: InspectContext, input: { readonly rep
     .filter((name) => /\.ya?ml$/.test(name))
     .slice(0, MAX_WORKFLOWS)
     .map((name) => `${WORKFLOW_DIR}${name}`)
-  const existingPaths = [SETTINGS_PATH, GITIGNORE_PATH, APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH, TRACKER_SCRIPT_PATH]
+  const existingPaths = [SETTINGS_PATH, GITIGNORE_PATH, APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH]
   const packagePaths = rootFiles.names.includes('package.json') ? ['package.json'] : []
   const read = await readTexts(ctx, root, defaultBranch, [...new Set([...packagePaths, ...workflowPaths, ...existingPaths])])
   if (!read.ok) return read
@@ -126,7 +125,6 @@ export async function inspectAdoption(ctx: InspectContext, input: { readonly rep
         gitignore: textOf(GITIGNORE_PATH),
         approvalCheck: textOf(APPROVAL_CHECK_PATH),
         artifactsWorkflow: textOf(ARTIFACTS_WORKFLOW_PATH),
-        trackerScript: textOf(TRACKER_SCRIPT_PATH),
       },
       githubProblem,
     },

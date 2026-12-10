@@ -37,7 +37,6 @@ export interface AdoptionExisting {
   readonly gitignore: string | null
   readonly approvalCheck: string | null
   readonly artifactsWorkflow: string | null
-  readonly trackerScript: string | null
 }
 
 export interface AdoptionInspection {

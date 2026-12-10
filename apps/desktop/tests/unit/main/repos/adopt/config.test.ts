@@ -30,10 +30,9 @@ describe('buildConfig', () => {
       tracker: 'github',
       repo: 'acme/widgets',
       branches: { integration: 'dev', production: 'main' },
-      commands: { bootstrap: ['pnpm install'], checks: [{ run: 'pnpm test', fix: null }], tracker: 'node scripts/port-tracker.mjs' },
+      commands: { bootstrap: ['pnpm install'], checks: [{ run: 'pnpm test', fix: null }] },
       modules: { approvalGate: true, release: true, scope: true },
       appOnly: true,
-      extraAllow: ['Bash(node scripts/port-tracker.mjs *)'],
     })
   })
 
