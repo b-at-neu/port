@@ -113,7 +113,8 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     const { repoId, tickets } = options.tickets
     void platform.fs.writeJsonAtomic(path(PIPELINE_STATE_FILE), { version: FILE_VERSION, dispatch: {}, repositories: { [repoId]: { seededAt: SEEDED_AT, tickets: Object.fromEntries(tickets.map((ticket) => [String(ticket.ticket), ticket])) } } })
   }
-  const state = createPipelineStateStore(platform)
+  const telemetry = options.telemetry ?? recordingTelemetry()
+  const state = createPipelineStateStore({ ...platform, telemetry })
   const stores = {
     runs: createRunStore({ store: state, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now }),
     runStates: createRunStateStore(state, path(PIPELINE_STATE_FILE)),

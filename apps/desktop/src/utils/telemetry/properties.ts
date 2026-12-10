@@ -54,7 +54,10 @@ export function installId() {
   return register(z.uuid(), 'id')
 }
 
-export function bucketOf(buckets: readonly [Bucket, ...Bucket[]], n: number): string {
+export function bucketOf<const B extends readonly [Bucket, ...Bucket[]]>(
+  buckets: B,
+  n: number,
+): B[number]['label'] {
   const [first, ...rest] = buckets
   const last = rest.at(-1) ?? first
   return (buckets.find((b) => b.max >= n) ?? last).label

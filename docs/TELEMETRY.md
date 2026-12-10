@@ -72,7 +72,7 @@ How it is derived:
 
 ### `stage_started`
 
-Fires when a stage agent session starts. Dashboard: pipeline.
+Fires each time a stage run opens: a fresh launch or a resume. Dashboard: pipeline.
 
 | Property | Type | Values |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ Fires when a stage agent session starts. Dashboard: pipeline.
 
 ### `stage_finished`
 
-Fires when a stage agent session ends on its own. Dashboard: pipeline.
+Fires on each hand-back: once when the run closes, and once per `questions` or `blocked` pause. Count `handed_back` for completions. Duration runs from the moment the run last opened, or from its recorded start after an app restart. Dashboard: pipeline.
 
 | Property | Type | Values |
 | --- | --- | --- |
@@ -92,12 +92,12 @@ Fires when a stage agent session ends on its own. Dashboard: pipeline.
 
 ### `stage_interrupted`
 
-Fires when a stage is stopped before it finishes. Dashboard: pipeline.
+Fires when an open run closes without finishing. `stall_report` and `denial_stop` are reserved: nothing emits them yet. `budget_gate` is emitted only for a usage limit; work held before launch is `budget_gate_hit`. Dashboard: pipeline.
 
 | Property | Type | Values |
 | --- | --- | --- |
 | `stage` | enum | `plan`, `impl`, `review`, `revise` |
-| `reason` | enum | `user_stopped`, `app_quit`, `crash_recovery`, `budget_gate`, `stall_report`, `denial_stop` |
+| `reason` | enum | `user_stopped`, `app_quit`, `crash_recovery`, `budget_gate`, `stall_report`, `denial_stop`, `network`, `superseded` |
 | `duration` | bucket | duration buckets |
 
 ### `session_started`

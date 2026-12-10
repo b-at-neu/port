@@ -12,7 +12,9 @@ import v2 from '../../../../fixtures/pipeline-state/v2/pipeline-state.json'
 import sessions from '../../../../fixtures/pipeline-state/v2/stage-sessions.json'
 import { reconciledItem, repositoryState } from '../../../../support/board-snapshot'
 import { AT, memoryStore, STATE_PATH, storeCtx, USER_DATA } from '../../../../support/state-store'
+import { recordingTelemetry } from '../../../../support/telemetry'
 import { runOf, ticketOf } from '../../../../support/tickets'
+import { CATALOG } from '@/utils/telemetry/catalog'
 
 const REPO = 'repo-a' as RepoId
 const READY = repositoryState([reconciledItem({ number: 7, ticket: ticketOf({ ticket: 7, stage: 'plan', status: { kind: 'queued', reason: 'new', since: AT } }) })])
@@ -188,6 +190,64 @@ describe('createPipelineStateStore — runs', () => {
     await store.ready
     expect(store.takeReplays(REPO).map((unsettled) => unsettled.run.id)).toEqual(['run-1'])
     expect(store.takeReplays(REPO)).toEqual([])
+  })
+
+  describe('telemetry', () => {
+    const handback = { token: 'pr-opened', arg: null }
+
+    it('reports one start and one handed-back finish per stage of a plan to review run', async () => {
+      const telemetry = recordingTelemetry()
+      const { store } = memoryStore(REPO, { tickets: [claimed()], telemetry })
+      await store.ready
+      for (const [id, agent] of [['p', 'plan'], ['i', 'impl'], ['r', 'review']] as const) {
+        await store.startRun(REPO, runOf({ id, agent, item: ISSUE }))
+        await store.applyRun(REPO, id, { kind: 'handback', outcome: { kind: 'completed', handback, worktree: 'removed', costUsd: null, resetsAt: null, detail: null, operatorJoined: false } })
+      }
+      const sent = (event: string) => telemetry.sent.filter((e) => e.event === event).map((e) => e.props['stage'])
+      expect(sent('stage_started')).toEqual(['plan', 'impl', 'review'])
+      expect(sent('stage_finished')).toEqual(['plan', 'impl', 'review'])
+      expect(telemetry.sent.filter((e) => e.event === 'stage_finished').map((e) => e.props['outcome'])).toEqual(['handed_back', 'handed_back', 'handed_back'])
+    })
+
+    it('reports a run an earlier process left open as one crash_recovery', async () => {
+      const telemetry = recordingTelemetry()
+      const open = runOf({ id: 'run-1', item: ISSUE })
+      const { store } = memoryStore(REPO, { tickets: [ticketOf({ ticket: 7, repo: REPO, stage: 'implement', status: { kind: 'running', runId: 'run-1' }, runs: [open] })], telemetry })
+      await store.ready
+      expect(telemetry.sent.map((e) => [e.event, e.props['reason']])).toEqual([['stage_interrupted', 'crash_recovery']])
+    })
+
+    it('reports app_quit once per open run, and nothing on a second quit', async () => {
+      const telemetry = recordingTelemetry()
+      const { store } = memoryStore(REPO, { tickets: [ticketOf({ ticket: 7, repo: REPO }), ticketOf({ ticket: 8, repo: REPO })], telemetry })
+      await store.ready
+      await store.startRun(REPO, runOf({ id: 'a', item: ISSUE }))
+      await store.startRun(REPO, runOf({ id: 'c', item: { kind: 'issue', number: 8 } }))
+      await store.quitRuns()
+      await store.quitRuns()
+      expect(telemetry.sent.filter((e) => e.event === 'stage_interrupted').map((e) => e.props['reason'])).toEqual(['app_quit', 'app_quit'])
+    })
+
+    it('reports nothing for a failed write', async () => {
+      const telemetry = recordingTelemetry()
+      const { store } = memoryStore(REPO, { tickets: [claimed()], persistFails: true, telemetry })
+      await store.startRun(REPO, runOf({ item: ISSUE }))
+      expect(telemetry.sent).toEqual([])
+    })
+
+    it('sends only catalog keys and none of the ticket, repository or worktree identifiers', async () => {
+      const telemetry = recordingTelemetry()
+      const { store } = memoryStore(REPO, { tickets: [ticketOf({ ticket: 7, repo: REPO })], telemetry })
+      await store.ready
+      await store.startRun(REPO, runOf({ id: 'a', item: ISSUE, title: 'Secret title' }))
+      await store.applyRun(REPO, 'a', { kind: 'interrupted', reason: 'stopped', detail: '/wt/run-1', resetsAt: null, costUsd: null, outcome: null })
+      for (const { event, props } of telemetry.sent) {
+        expect(Object.keys(props).sort()).toEqual(Object.keys(CATALOG[event].properties.shape).sort())
+        const text = JSON.stringify(props)
+        for (const secret of [REPO, '/wt/run-1', 'Secret title', 'branch-1', 'repo-a']) expect(text).not.toContain(secret)
+      }
+      expect(telemetry.sent.map((e) => e.event)).toEqual(['stage_started', 'stage_interrupted'])
+    })
   })
 
   it('keeps the run state in the dispatch section, and writes it whole', async () => {

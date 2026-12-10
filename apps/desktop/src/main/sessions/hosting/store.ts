@@ -34,6 +34,9 @@ import type {
   WorktreeChoice,
 } from '@/types/hosting'
 import type { SessionEditResendResult, SessionRenameResult } from '@/types/session-results'
+import type { Telemetry } from '@/types/telemetry'
+import { DURATION_BUCKETS, bucketOf } from '@/utils/telemetry/properties'
+import { sessionKindOf, sessionOutcomeOf } from '@/main/sessions/hosting/session-telemetry'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
 import { createPortServer } from '@/main/sessions/hosting/port-server'
 import type { AskHuman } from '@/main/sessions/hosting/ask-human-tool'
@@ -62,6 +65,7 @@ export interface HostedStoreOptions {
   readonly onEntries?: (delta: SessionEntriesDelta) => void
   /** The SDK `env` for a session started in `cwd`, or `null` to inherit the process environment. */
   readonly sessionEnv: (cwd: string) => Promise<Readonly<Record<string, string | undefined>> | null>
+  readonly telemetry: Pick<Telemetry, 'track'>
 }
 
 function toSessionKey(n: number): SessionKey {
@@ -76,8 +80,14 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
   const onStatus = options.onStatus ?? (() => undefined)
   const onEntries = options.onEntries ?? (() => undefined)
   let nextId = 1
+  const ended = new Set<SessionKey>()
 
   function onHandleStatus(snapshot: HostedSessionSnapshot): void {
+    if (snapshot.phase === 'ended' && !ended.has(snapshot.sessionKey)) {
+      ended.add(snapshot.sessionKey)
+      const seconds = Math.max(0, (now() - Date.parse(snapshot.startedAt)) / 1000)
+      options.telemetry.track('session_ended', { kind: sessionKindOf(snapshot), outcome: sessionOutcomeOf(snapshot.end), duration: bucketOf(DURATION_BUCKETS, seconds) })
+    }
     onStatus(snapshot)
     handles.noteStatus(snapshot)
     settings.save()
@@ -185,6 +195,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
       queryFn,
     )
     handles.set(sessionKey, handle)
+    options.telemetry.track('session_started', { kind: sessionKindOf(handle.snapshot()) })
     settings.save()
 
     if (initialTitle === null && mode.kind !== 'fresh') {
@@ -305,6 +316,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     }
 
     handles.forget(sessionKey)
+    ended.delete(sessionKey)
     settings.save()
     return { ok: true }
   }

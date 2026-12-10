@@ -113,6 +113,8 @@ export const CATALOG = {
       'budget_gate',
       'stall_report',
       'denial_stop',
+      'network',
+      'superseded',
     ]),
     duration,
   }),

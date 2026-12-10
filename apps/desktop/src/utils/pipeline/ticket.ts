@@ -66,7 +66,7 @@ export const RUN_CAP = 20
 /** Wait before the next automatic resume of a network failure, indexed by retries already made. */
 export const NETWORK_BACKOFF_MS: readonly number[] = [60_000, 300_000, 900_000]
 
-export const INTERRUPTED_REASONS = ['quit', 'crash', 'usage-limit', 'error', 'cleanup-failed', 'network', 'superseded-by-merge', 'no-handback'] as const
+export const INTERRUPTED_REASONS = ['quit', 'crash', 'usage-limit', 'error', 'cleanup-failed', 'network', 'superseded-by-merge', 'no-handback', 'stopped'] as const
 export type InterruptedReason = (typeof INTERRUPTED_REASONS)[number]
 
 export const STAGE_AGENTS = ['plan', 'impl', 'review', 'revise'] as const
