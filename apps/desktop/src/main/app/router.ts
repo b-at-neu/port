@@ -210,7 +210,7 @@ export const actions = [
   telemetryScreenViewed,
 ] as const
 
-export type AnyAction =(typeof actions)[number]
+export type AnyAction = (typeof actions)[number]
 
 /** Name → kind, request and response, all derived from the definitions above. */
 export type ActionMap = {
