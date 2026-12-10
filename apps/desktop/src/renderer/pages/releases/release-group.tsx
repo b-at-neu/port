@@ -11,7 +11,7 @@ import { StatusPill } from '@/renderer/components/status-pill'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { exactTime, formatAgoSince } from '@/renderer/lib/time'
 import type { useListSelection } from '@/renderer/app/list-selection'
-import type { HookOutcome, ReleaseGroupView, ReleaseInfo, ReleaseRunRequest, ReleaseRunResult, ReleaseStatus } from '@/types/release'
+import type { ReleaseGroupView, ReleaseInfo, ReleaseRunRequest, ReleaseRunResult, ReleaseStatus } from '@/types/release'
 import type { ActionToast } from '@/types/toast'
 import type { RepoId } from '@/utils/repos'
 import { CutDialog } from '@/renderer/pages/releases/cut-dialog'
@@ -34,7 +34,6 @@ import {
   abandonedCopy,
   bumpedCopy,
   conflictCopy,
-  hookFailureCopy,
   mutedLine,
   noMergedPrsCopy,
   publishedToast,
@@ -47,12 +46,6 @@ const LINK_CLASS = 'text-primary-text hover:underline'
 
 type RowProps = ReturnType<ReturnType<typeof useListSelection>['rowProps']>
 type RunStep = Omit<Extract<ReleaseRunRequest, { step: 'open' }>, 'repoId'> | Omit<Extract<ReleaseRunRequest, { step: 'publish' }>, 'repoId'>
-
-interface HookNotice {
-  readonly version: string
-  readonly command: string | null
-  readonly outcome: Exclude<HookOutcome, { kind: 'skipped' } | { kind: 'ok' }>
-}
 
 export function releaseKey(repoId: RepoId, tag: string): string {
   return `${repoId}:${tag}`
@@ -186,16 +179,6 @@ function ReleaseRow({ release, repoId, now, rowProps }: { readonly release: Rele
   )
 }
 
-function HookBanner({ notice }: { readonly notice: HookNotice | null }) {
-  if (notice === null) return null
-  return (
-    <div className="flex flex-col gap-2 px-4 py-2">
-      <ErrorBanner message={hookFailureCopy(notice.version, notice.outcome, notice.command)} />
-      {notice.outcome.kind === 'failed' && notice.outcome.stderr.trim() !== '' ? <pre className="rounded-md bg-muted p-2 font-mono text-meta break-words whitespace-pre-wrap text-foreground">{notice.outcome.stderr.trim()}</pre> : null}
-    </div>
-  )
-}
-
 interface ReleaseGroupProps {
   readonly group: ReleaseGroupView
   readonly now: Date
@@ -204,7 +187,6 @@ interface ReleaseGroupProps {
 
 export function ReleaseGroup({ group, now, rowProps }: ReleaseGroupProps) {
   const [cutting, setCutting] = useState(false)
-  const [notice, setNotice] = useState<HookNotice | null>(null)
   const run = useActionMutation('release.run', {
     toast: {
       id: (input) => `release:${input.repoId}`,
@@ -214,24 +196,16 @@ export function ReleaseGroup({ group, now, rowProps }: ReleaseGroupProps) {
     invalidates: ['release.status'],
   })
 
-  async function onRun(command: string | null, request: RunStep): Promise<void> {
-    const result = await run.perform({ repoId: group.repoId, ...request })
-    if (result !== 'unreachable' && result.kind === 'published' && (result.hook.kind === 'failed' || result.hook.kind === 'unrunnable')) {
-      setNotice({ version: request.version, command, outcome: result.hook })
-    }
-  }
-
   return (
     <div>
-      <HookBanner notice={notice} />
-      <Upcoming status={group.status} now={now} pending={run.pending} onCut={() => setCutting(true)} onRun={(request) => void onRun(group.status.postPublishHook, request)} />
+      <Upcoming status={group.status} now={now} pending={run.pending} onCut={() => setCutting(true)} onRun={(request) => void run.perform({ repoId: group.repoId, ...request })} />
       <p className="px-4 pt-3 text-meta font-medium text-muted-foreground">{PREVIOUS_RELEASES}</p>
       {group.status.releases.length === 0 ? (
         <EmptyState icon={Tag} message={NO_RELEASES} data-slot="releases-empty" className="px-4" />
       ) : (
         group.status.releases.map((release) => <ReleaseRow key={release.tagName} release={release} repoId={group.repoId} now={now} rowProps={rowProps(releaseKey(group.repoId, release.tagName))} />)
       )}
-      <CutDialog open={cutting} status={group.status} onCancel={() => setCutting(false)} onConfirm={(version) => void onRun(group.status.postPublishHook, { step: 'open', version })} />
+      <CutDialog open={cutting} status={group.status} onCancel={() => setCutting(false)} onConfirm={(version) => void run.perform({ repoId: group.repoId, step: 'open', version })} />
     </div>
   )
 }

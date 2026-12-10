@@ -76,7 +76,7 @@ function releasesOf(now: Date): readonly ReleaseInfo[] {
 
 export function fixtureReleaseStatus(now: Date, scenario: FixtureScenario, repoId: RepoId): ReleaseStatusResponse {
   const populated = scenario === 'populated' && repoId === WIDGETS_ID
-  const base = { versionSource: 'package' as const, production: 'main', integration: 'dev', postPublishHook: 'node scripts/dev-window.ts', readAt: now.toISOString(), productionHead: 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0' }
+  const base = { versionSource: 'package' as const, production: 'main', integration: 'dev', readAt: now.toISOString(), productionHead: 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0' }
   const status: ReleaseStatus = populated
     ? { ...base, phase: { kind: 'idle' }, currentVersion: '0.2.0', sinceTag: 'v0.2.0', entries: entriesOf(now), truncatedNote: null, releases: releasesOf(now) }
     : { ...base, phase: { kind: 'nothing-to-release' }, currentVersion: null, sinceTag: null, entries: [], truncatedNote: null, releases: [] }

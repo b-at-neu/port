@@ -41,10 +41,12 @@ Phase B creates a tag and a GitHub release. By itself, that **distributes nothin
 
 Where consumers resolve a git ref — the default for a plugin marketplace source, which never consults releases or tags automatically — **the merge of the release pull request into `<production>` is the delivery**, carrying the version bump with it. Every consumer tracking `<production>` with `autoUpdate` gets the change on their next session, whether or not Phase B ever runs.
 
+Where a marketplace entry pins its source to a release tag, consumers resolve that tag instead, so **publishing the tag in Phase B is what ships the plugin** and the merge alone delivers nothing to them.
+
 Two consequences follow, stated once so nothing downstream re-derives them:
 
-- The window between merge and publish is **not** a staging window.
-- `<production>` must be releasable at every moment, since the merge — not the tag — is what ships.
+- The window between merge and publish is **not** a staging window for consumers tracking `<production>`.
+- `<production>` must be releasable at every moment, since for those consumers the merge — not the tag — is what ships.
 
 A repository that instead publishes a distributed artifact from Phase B still reads correctly: the framing above is about what consumers resolve, not about this repository's particular arrangement.
 
@@ -71,10 +73,10 @@ Both branches must exist. Record the working tree's entry ref, **`<entry-ref>`**
 
    Parse `Release v<X.Y.Z>` from the title. If it was renamed and does not parse, fall back to the version carried on `origin/<integration>`.
 3. **A merged release, not yet published** — if the version on `origin/<production>` has no corresponding `gh release view v<version>`, that is the version → Phase B.
-4. **A bump already merged into the integration branch** *(`package` only)* — if `origin/<integration>`'s version differs from `origin/<production>`'s **and carries no prerelease suffix**, the integration branch carries a bump whose branch is gone and whose release pull request was never opened: a run that died between the two parts. Adopt that version → Phase A, skipping Part 1. **Without this case a fresh cycle would prompt for a version that can diverge from the one already committed.**
+4. **A bump already merged into the integration branch** *(`package` only)* — if `origin/<integration>`'s version differs from `origin/<production>`'s, the integration branch carries a bump whose branch is gone and whose release pull request was never opened: a run that died between the two parts. Adopt that version → Phase A, skipping Part 1. **Without this case a fresh cycle would prompt for a version that can diverge from the one already committed.**
 5. **None of the above** → a fresh cycle. Go to "Fresh cycle"; that is the only place a version is ever asked for.
 
-Reading the current version depends on `versionSource`: for `package`, `git show origin/<branch>:<first versionFiles entry>`; for `tags`, the latest release tag with its `v` stripped. **A prerelease suffix on `<integration>`'s version marks an open dev window, not a version in flight** — strip it before the value is used as "the current version" anywhere in this skill.
+Reading the current version depends on `versionSource`: for `package`, `git show origin/<branch>:<first versionFiles entry>`; for `tags`, the latest release tag with its `v` stripped.
 
 Wake-ups always land in cases 1–4, so they never re-prompt.
 
@@ -85,7 +87,7 @@ gh release view v<version> --repo <repo>
 gh pr list --repo <repo> --base <production> --head <integration> --state all --json number,state,title
 ```
 
-- Release `v<version>` **already exists** → **Done.** Run `release.postPublishHook` per the contract in Phase B's new step, then report the URL and stop.
+- Release `v<version>` **already exists** → **Done.** Report the URL and stop.
 - `<production>` is at `<version>`, or the release pull request is **MERGED**, and no release exists → **Phase B (publish).**
 - A release pull request is **OPEN** → **Wait.** Skip Phase A, go straight to "Watch for the merge".
 - The release pull request was **CLOSED unmerged** → **stop and report**; the release was abandoned.
@@ -128,7 +130,7 @@ The version recommendation and the changelog are built from this **one** list. R
 Only when 0.5 reached case 5.
 
 1. **Gather merged work** — this both feeds the recommendation and short-circuits on an empty release.
-2. **Current version** — the latest release tag with `v` stripped; with no releases, whatever `versionSource` says. **With no published release and a prerelease-suffixed integration version, the stripped value is itself the recommended candidate** — it is what the integration branch has been building toward.
+2. **Current version** — the latest release tag with `v` stripped; with no releases, whatever `versionSource` says.
 3. **Compute the three candidates** — at `1.4.3`: major `2.0.0`, minor `1.5.0`, patch `1.4.4`.
 4. **Pick a recommendation** from the labels already gathered:
 
@@ -154,7 +156,7 @@ Guard: only run Phase A if the working tree is clean (`git status --porcelain` e
 
 > **Only when `versionSource` is `package`.** With `tags` there is no version file, so skip straight to Part 2.
 
-**Skip entirely** if `origin/<integration>` is already at `<version>` — the bump has merged. **If `bump/v<version>` already exists on origin**, do not recreate or re-commit it: open its pull request if it lacks one, then continue to Part 2. A prerelease-suffixed version never equals `<version>`, so this skip cannot fire while a dev window is open — writing `<version>` in step 2 below is itself what closes it; there is no separate strip step.
+**Skip entirely** if `origin/<integration>` is already at `<version>` — the bump has merged. **If `bump/v<version>` already exists on origin**, do not recreate or re-commit it: open its pull request if it lacks one, then continue to Part 2.
 
 **Invariant: `/port:release` leaves the working tree on `<entry-ref>` — restore before anything else runs, and assert rather than assume.**
 
@@ -165,11 +167,11 @@ Guard: only run Phase A if the working tree is clean (`git status --porcelain` e
    ```
 
    **Detached, not `-b`:** no local `bump/v<version>` branch survives, so a retry after a failed push cannot collide with a stale local one — case 1 in "Resolve the version" (an open bump branch on origin) stays the single source of truth for in-flight state.
-2. **Write the version.** If `versionCommand` is set, run it with `{{version}}` substituted — it must not commit or tag. Otherwise edit each entry in `versionFiles` directly with the Edit tool, changing only the version field. **Never hand-edit unrelated lockfile entries.**
+2. **Write the version.** If `versionCommand` is set, run it with `{{version}}` substituted — it must not commit or tag. Otherwise edit each entry in `versionFiles` directly with the Edit tool, changing only the version field. **Never hand-edit unrelated lockfile entries.** If `.claude-plugin/marketplace.json` has a plugin entry whose `source` is a `git-subdir` object with a `ref` of the form `v<X.Y.Z>`, set that `ref` to `v<version>` too. No such file or entry → nothing to rewrite.
 3. **Commit and push the bump to a remote branch**, no local branch involved. Write `.temp/commit-msg.txt` with the Write tool, exact subject `bump version to v<version>`, including the co-authorship trailer, then:
 
    ```bash
-   git add <versionFiles>
+   git add <versionFiles> <marketplace.json, when rewritten>
    git commit -F .temp/commit-msg.txt
    git push origin HEAD:refs/heads/bump/v<version>
    ```
@@ -250,8 +252,7 @@ Runs once the production branch is at `<version>`. These notes are **shorter tha
    ```
 
    Read the SHA with `git rev-parse origin/<production>` as its own command and substitute the literal value — **never `$(...)` command substitution**, which is not allowlisted and would silently produce an empty argument.
-7. **Run `release.postPublishHook`**, when set. Invoke it **verbatim, once, with no appended arguments** — it resolves everything it needs from the repository itself. Null or absent → skip silently, say nothing. Success → print the release URL, then the hook's stdout verbatim beneath it. A non-zero exit → print the release URL, then `Post-publish hook failed (exit <n>). The release is published and unaffected — this needs a look:` followed by the hook's stderr verbatim. Never retry a failed hook — the release has already shipped.
-8. **Handoff:** report the release URL (already printed above when the hook ran).
+7. **Handoff:** report the release URL.
 
 ## Guardrails
 

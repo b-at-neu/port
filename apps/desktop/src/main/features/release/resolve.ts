@@ -1,15 +1,15 @@
 // `'release:status'`, `'release:issues'` and `'release:run'`'s composition. Every run reads the phase again here and trusts nothing the renderer says beyond the version and the notes.
 import type { AppContext } from '@/main/app/context'
-import type { ReleaseIssuesRequest, ReleaseRunRequest, HookOutcome, ReleaseConfig, ReleaseIssuesResponse, ReleaseRead, ReleaseRunResult, ReleaseStatus, ReleaseStatusResponse, ReleaseWriteContext, ReleaseWriteResult, VersionFileWrite } from '@/types/release'
+import type { ReleaseIssuesRequest, ReleaseRunRequest, ReleaseConfig, ReleaseIssuesResponse, ReleaseRead, ReleaseRunResult, ReleaseStatus, ReleaseStatusResponse, ReleaseWriteContext, ReleaseWriteResult, VersionFileWrite } from '@/types/release'
 import { fetchReleaseStatus, readFileAtRef } from '@/main/github/release'
 import { fetchReleaseIssues } from '@/main/github/release-issues'
 import { readAtDefaultRef } from '@/main/repos/config/harness'
 import { readyEntryOf } from '@/main/pipeline/context'
 import { readReleaseConfig } from '@/main/features/release/config'
-import { runPostPublishHook } from '@/main/features/release/hook'
-import { createBumpBranch, openBumpPr, openReleasePr, publishRelease, recordHook } from '@/main/github/writes/release'
+import { createBumpBranch, openBumpPr, openReleasePr, publishRelease } from '@/main/github/writes/release'
 import { renderReleaseBody } from '@/utils/release/changelog'
 import { releaseTag } from '@/utils/release/format'
+import { withMarketplaceRef } from '@/utils/release/marketplace'
 import { normalizeVersion } from '@/utils/release/version'
 import type { ReadyEntry } from '@/types/actions'
 import type { RepoId } from '@/utils/repos'
@@ -60,7 +60,9 @@ function lastLine(text: string): string {
   return text.trim().split(/\r?\n/).pop() ?? ''
 }
 
-// Re-serializes the way `scripts/dev-window.ts` does, so a bump diff touches only the version.
+const MARKETPLACE_PATH = '.claude-plugin/marketplace.json'
+
+// Re-serializes with two-space indent and a trailing newline, so a bump diff touches only the version.
 function withVersion(text: string, version: string): string | null {
   try {
     const manifest: unknown = JSON.parse(text)
@@ -71,15 +73,22 @@ function withVersion(text: string, version: string): string | null {
   }
 }
 
+// An absent marketplace or one with no tag-pinned entry adds no write (fails open); invalid JSON fails the bump (fails closed).
 async function bumpFiles(ctx: ReleaseContext, entry: ReadyEntry, config: ReleaseConfig, oid: string, version: string): Promise<readonly VersionFileWrite[] | string> {
+  const repo = { owner: entry.config.owner, name: entry.config.name }
   const files: VersionFileWrite[] = []
   for (const path of config.versionFiles) {
-    const read = await readFileAtRef(ctx, { repo: { owner: entry.config.owner, name: entry.config.name }, path, ref: oid })
+    const read = await readFileAtRef(ctx, { repo, path, ref: oid })
     if (!read.ok) return `Couldn't read ${path}: ${read.message}`
     const content = withVersion(read.text, version)
     if (content === null) return `${path} isn't a JSON file with a version field, so the app can't bump it. Cut this release with /port:release in a terminal.`
     files.push({ path, content })
   }
+  const marketplace = await readFileAtRef(ctx, { repo, path: MARKETPLACE_PATH, ref: oid })
+  if (!marketplace.ok) return marketplace.missing ? files : `Couldn't read ${MARKETPLACE_PATH}: ${marketplace.message}`
+  const content = withMarketplaceRef(marketplace.text, version)
+  if (content === null) return `${MARKETPLACE_PATH} isn't valid JSON, so the app can't bump it. Cut this release with /port:release in a terminal.`
+  if (content !== undefined) files.push({ path: MARKETPLACE_PATH, content })
   return files
 }
 
@@ -132,20 +141,14 @@ async function runOpen(ctx: RunContext, version: string): Promise<ReleaseRunResu
 }
 
 async function runPublish(ctx: RunContext, version: string, notes: string): Promise<ReleaseRunResult> {
-  const { status, config } = ctx
+  const { status } = ctx
   if (status.phase.kind !== 'ready-to-publish' || status.phase.version !== version) return stateChanged(status)
   if (status.releases.some((release) => release.tagName === releaseTag(version))) return refused('tag-exists', `v${version} is already released.`)
   if (status.productionHead === null) return refused('state-changed', `${status.production ?? 'The production branch'} has no head to tag.`)
 
   const published = await publishRelease(ctx.platform, ctx.write, { target: status.productionHead, notes })
   if (!published.ok) return { kind: 'failed', step: 'publish', stderr: published.stderr }
-
-  const hook: HookOutcome = await runPostPublishHook(ctx.platform, { command: config.postPublishHook, cwd: ctx.entry.path })
-  if (hook.kind !== 'skipped') {
-    const outcome: ReleaseWriteResult = hook.kind === 'ok' ? { ok: true, stdout: hook.stdout } : { ok: false, stderr: hook.kind === 'failed' ? hook.stderr : hook.message }
-    await recordHook(ctx.platform, ctx.write, config.postPublishHook === null ? null : config.postPublishHook.split(/\s+/), outcome)
-  }
-  return { kind: 'published', url: lastLine(published.stdout), hook }
+  return { kind: 'published', url: lastLine(published.stdout) }
 }
 
 export async function releaseRunOf(ctx: ReleaseContext, input: ReleaseRunRequest): Promise<ReleaseRunResult> {

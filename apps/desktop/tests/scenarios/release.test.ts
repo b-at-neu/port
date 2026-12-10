@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { GitHubHttpResult } from '@/types/platform'
 import { releasePrTitle } from '@/utils/release/format'
 import { callAction, createTestContext } from '../support/context'
@@ -12,7 +12,7 @@ import { createFakeGit } from '../support/fake-git'
 import { createFakeGitHub, type FakeRoute } from '../support/fake-github'
 import { readyEntry } from '../support/repo-config'
 
-const CONFIG = JSON.stringify({ release: { versionSource: 'tags', versionFiles: [], versionCommand: null, postPublishHook: 'node scripts/after.ts' } })
+const CONFIG = JSON.stringify({ release: { versionSource: 'tags', versionFiles: [], versionCommand: null } })
 const MERGED = { number: 12, title: 'Add dark mode', url: 'https://github.com/o/a/pull/12', mergedAt: '2026-08-02T00:00:00Z', updatedAt: '2026-08-02T00:00:00Z', author: { __typename: 'User' }, labels: { nodes: [] } }
 
 interface RepositoryState {
@@ -43,14 +43,13 @@ async function releaseRig(state: RepositoryState) {
   const github = createFakeGitHub({ items: [], routes: route })
   const fs = createFakeFs()
   const git = createFakeGit({ fs, root: '/repo', files: { '.claude/port.config.json': CONFIG } })
-  const hook = vi.fn(() => Promise.resolve({ ok: true as const, stdout: 'window opened', stderr: '' }))
-  const ctx = createTestContext({ platform: { ...github.platform, git: git.git, fs, run: hook, paths: { userData: dir, temp: dir, logs: dir } }, repositories: [readyEntry()] })
+  const ctx = createTestContext({ platform: { ...github.platform, git: git.git, fs, paths: { userData: dir, temp: dir, logs: dir } }, repositories: [readyEntry()] })
   await ctx.ready
   const audit = async (): Promise<{ action: string; result: string }[]> => {
     const text = await readFile(join(dir, 'writes.jsonl'), 'utf8')
     return text.trim().split('\n').map((line) => JSON.parse(line) as { action: string; result: string })
   }
-  return { ctx, github, hook, audit }
+  return { ctx, github, audit }
 }
 
 describe('cutting a release', () => {
@@ -74,24 +73,13 @@ describe('cutting a release', () => {
     expect(app.github.created).toHaveLength(0)
   })
 
-  it('publishes a merged release at the production head and runs the hook once, auditing both', async () => {
+  it('publishes a merged release at the production head, auditing it', async () => {
     const app = await releaseRig({ tags: ['v0.2.0'], closedPr: { number: 40, url: 'https://github.com/o/a/pull/40', title: releasePrTitle('0.3.0'), state: 'MERGED', merged: true } })
 
     const result = await callAction(app.ctx, 'release.run', { repoId: 'repo-a' as never, step: 'publish', version: '0.3.0', notes: '- Dark mode\n' })
-    expect(result).toMatchObject({ kind: 'published', hook: { kind: 'ok', stdout: 'window opened' } })
+    expect(result).toMatchObject({ kind: 'published' })
     expect(app.github.created).toEqual([{ kind: 'release', tag: 'v0.3.0', target: 'prod-oid', notes: '- Dark mode\n' }])
-    expect(app.hook).toHaveBeenCalledTimes(1)
-    expect((await app.audit()).map((entry) => entry.action).sort()).toEqual(['release-hook', 'release-publish'])
-  })
-
-  it('keeps the release when the hook fails, and says so', async () => {
-    const app = await releaseRig({ tags: ['v0.2.0'], closedPr: { number: 40, url: 'https://github.com/o/a/pull/40', title: releasePrTitle('0.3.0'), state: 'MERGED', merged: true } })
-    app.hook.mockResolvedValue({ ok: false as never, kind: 'nonzero', code: 1, stdout: '', stderr: 'dirty tree' } as never)
-
-    const result = await callAction(app.ctx, 'release.run', { repoId: 'repo-a' as never, step: 'publish', version: '0.3.0', notes: 'n' })
-    expect(result).toMatchObject({ kind: 'published', hook: { kind: 'failed', exitCode: 1 } })
-    expect(app.github.created).toHaveLength(1)
-    expect(await app.audit()).toEqual(expect.arrayContaining([expect.objectContaining({ action: 'release-hook', result: 'failed' })]))
+    expect((await app.audit()).map((entry) => entry.action)).toEqual(['release-publish'])
   })
 
   it('refuses to publish a version that is not the one ready to ship', async () => {

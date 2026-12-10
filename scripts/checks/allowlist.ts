@@ -41,7 +41,6 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
         cfg.commands?.artifacts,
         cfg.commands?.worktrees,
         cfg.commands?.screenshots?.run,
-        cfg.release?.postPublishHook,
       ].filter((c) => typeof c === 'string' && c.length > 0);
 
       const probe = '2>&1 | tail -100';

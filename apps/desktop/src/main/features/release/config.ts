@@ -8,7 +8,6 @@ interface LooseRelease {
   readonly versionSource?: unknown
   readonly versionFiles?: unknown
   readonly versionCommand?: unknown
-  readonly postPublishHook?: unknown
 }
 
 function releaseBlockOf(value: unknown): LooseRelease {
@@ -45,7 +44,6 @@ export async function readReleaseConfig(read: RefReader): Promise<ReleaseConfigR
       versionSource: source === 'package' ? 'package' : 'tags',
       versionFiles: pick(block.versionFiles, '/release/versionFiles', violated, defaults.versionFiles),
       versionCommand: pick(block.versionCommand, '/release/versionCommand', violated, defaults.versionCommand),
-      postPublishHook: pick(block.postPublishHook, '/release/postPublishHook', violated, defaults.postPublishHook),
     },
   }
 }

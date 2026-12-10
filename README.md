@@ -35,7 +35,7 @@ claude plugin marketplace add b-at-neu/port@main --scope project
 claude plugin install port@port --scope project
 ```
 
-The `@main` pin is the release branch, so this installs a released version regardless of which branch happens to be default. Step 3's `/port:init` then narrows the install to the exact published release, pinning it in place.
+The `@main` pin is the release branch, and the plugin entry in its marketplace is itself pinned to the latest release tag, so this installs a released version, never unreleased work. Without a GitHub SSH key, set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` so updates fetch over HTTPS. Step 3's `/port:init` then narrows the install to the exact published release, pinning it in place.
 
 Both write to that repository's `.claude/settings.json`, which is committed. So the pipeline **travels with the repository**: anyone who clones it gets the same plugin from the same source, with nothing to run beyond accepting the trust dialog — see [Joining a repository that already has port](#joining-a-repository-that-already-has-port) — and nothing leaks into your other projects.
 

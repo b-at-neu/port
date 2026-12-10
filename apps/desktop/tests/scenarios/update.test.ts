@@ -19,10 +19,10 @@ const releaseOf = (tag: string, assets: readonly { name: string; size: number }[
 })
 const published = (...releases: unknown[]): GitHubHttpResult => ({ ok: true, status: 200, headers: {}, body: JSON.stringify(releases) })
 
-function updateRig(options: { readonly version?: string; readonly feed: GitHubHttpResult; readonly download?: FileDownload }) {
+function updateRig(options: { readonly version?: string; readonly releaseBuild?: boolean; readonly feed: GitHubHttpResult; readonly download?: FileDownload }) {
   const clock = createFakeClock()
   const updates = fakeUpdates({ downloadsDir: () => '/downloads', download: options.download })
-  const platform = { info: () => ({ app: options.version ?? '1.4.0', electron: '0', node: '0', chromium: '0', commit: null }), updates, githubPublic: () => Promise.resolve(options.feed), clock }
+  const platform = { info: () => ({ app: options.version ?? '1.4.0', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: options.releaseBuild ?? true }), updates, githubPublic: () => Promise.resolve(options.feed), clock }
   const update = createUpdate(platform, { confirm: () => Promise.resolve(true), cancel: () => undefined })
   const ctx = createTestContext({ platform: { ...platform, updates }, live: { update } })
   return { ctx, updates }
@@ -79,8 +79,8 @@ describe('updating the app', () => {
     expect(await callAction(app.ctx, 'update.check')).toMatchObject({ kind: 'error', reason: 'offline' })
   })
 
-  it('never checks a development build', async () => {
-    const app = updateRig({ version: '1.4.0-dev', feed: published(releaseOf('v1.5.0')) })
+  it('never checks a build that was not made from a release tag', async () => {
+    const app = updateRig({ version: '1.6.3', releaseBuild: false, feed: published(releaseOf('v1.5.0')) })
 
     expect(await callAction(app.ctx, 'update.check')).toMatchObject({ kind: 'disabled', reason: 'dev-build' })
   })

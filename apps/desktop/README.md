@@ -25,7 +25,7 @@ Hosted sessions load only the plugins installed in Claude Code, never a reposito
 
 ## Updates
 
-**When it checks:** on every launch of an installed build, with no timer and no throttle. port compares its version with the latest stable GitHub release, skipping drafts and prereleases. `pnpm dev` and other unpackaged runs, and any `-dev` version, never check and never touch the network. An offline or rate-limited startup check fails silently, with no notice and no dialog; Settings → About shows the reason.
+**When it checks:** on every launch of an installed build, with no timer and no throttle. port compares its version with the latest stable GitHub release, skipping drafts and prereleases. `pnpm dev`, other unpackaged runs, and any build not made from a clean checkout of a release tag never check and never touch the network. An offline or rate-limited startup check fails silently, with no notice and no dialog; Settings → About shows the reason.
 
 **What you see:** an update notice in the sidebar (an icon when the sidebar is collapsed), only when a newer release exists. Settings → About shows the update status at any time.
 
@@ -58,7 +58,7 @@ This renders `build/icon.png` from `docs/design/port-app-icon.svg`, builds the a
 
 The plugin and the desktop app ship at one version: `.claude/port.config.json` → `release.versionFiles` lists both manifests, and `/port:release` and the dev window bump them together. The `version-files-agree` check fails if they ever disagree.
 
-A dev build also shows the git commit next to its version, e.g. `<X.Y.Z>-dev · <sha>` (`<sha>+dirty` for an uncommitted tree) — baked in at build time, so it only updates on the next `pnpm dev` restart. A clean release shows just the version.
+A build that isn't a clean release-tag checkout also shows the git commit next to its version, e.g. `<X.Y.Z> · <sha>` (`<sha>+dirty` for an uncommitted tree) — baked in at build time, so it only updates on the next `pnpm dev` restart. A clean release shows just the version.
 
 ## Data locations
 

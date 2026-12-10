@@ -27,7 +27,6 @@ Any draft 2020-12 validator works; the fixtures carry no tool-specific content. 
 | `invalid.check-missing-run.json` | A check without a command is an error |
 | `invalid.release-with-null-production.json` | A null `production` alongside `modules.release: true` is rejected |
 | `invalid.null-production-default-release.json` | A null `production` with `modules` omitted is rejected — `release` defaults to true |
-| `invalid.bad-post-publish-hook.json` | `release.postPublishHook` must be a string or null, not a number |
 | `valid.app-only.json` | `appOnly` with `labels` and `states` overrides validates |
 | `invalid.legacy-label-key.json` | A legacy label key under `labels` is rejected |
 | `invalid.unknown-state-key.json` | An unknown key under `states` is rejected |

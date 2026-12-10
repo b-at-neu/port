@@ -41,7 +41,7 @@ export function PublishCard({ status, version, pending, onPublish }: PublishCard
       <ConfirmDialog
         open={confirming}
         title={publishDialogTitle(version)}
-        description={publishDialogBody(version, production, shortOid(status.productionHead ?? ''), status.postPublishHook)}
+        description={publishDialogBody(version, production, shortOid(status.productionHead ?? ''))}
         confirmLabel={publishLabel(version)}
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
