@@ -19,6 +19,7 @@ This skill is a **thin wrapper**: it points you at the existing agent definition
 ## Read the configuration first
 
 Read `.claude/port.config.json` for `repo` (`<repo>`), `branches.integration` (`<integration>`), the label names (`<labels.X>`), `commands.bootstrap`, `commands.checks`, `docs.engineering`, and `modules.approvalGate`. If it is missing, stop — this repository is not port-managed.
+
 ## 1. Name this session (first output line)
 
 Derive `#<issue>: <2–5 lowercase words>` from the issue title and print it as your first line:
