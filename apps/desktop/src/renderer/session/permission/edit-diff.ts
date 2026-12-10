@@ -51,20 +51,16 @@ function diffOf(path: string, hunks: readonly DiffHunk[]): FileDiff {
   }
 }
 
-function strings(input: Input, ...keys: readonly string[]): string[] | null {
-  const values: string[] = []
-  for (const key of keys) {
-    const value = input[key]
-    if (typeof value !== 'string') return null
-    values.push(value)
-  }
-  return values
+function stringField(input: Input, key: string): string | null {
+  const value = input[key]
+  return typeof value === 'string' ? value : null
 }
 
 function editHunks(input: Input): DiffHunk[] | null {
-  const fields = strings(input, 'old_string', 'new_string')
-  if (fields === null) return null
-  const hunk = changeHunk(fields[0], fields[1])
+  const oldString = stringField(input, 'old_string')
+  const newString = stringField(input, 'new_string')
+  if (oldString === null || newString === null) return null
+  const hunk = changeHunk(oldString, newString)
   return hunk === null ? null : [hunk]
 }
 
@@ -74,29 +70,30 @@ function multiEditHunks(input: Input): DiffHunk[] | null {
   const hunks: DiffHunk[] = []
   for (const edit of edits as unknown[]) {
     if (typeof edit !== 'object' || edit === null) return null
-    const fields = strings(edit as Input, 'old_string', 'new_string')
-    if (fields === null) return null
-    const hunk = changeHunk(fields[0], fields[1])
+    const oldString = stringField(edit as Input, 'old_string')
+    const newString = stringField(edit as Input, 'new_string')
+    if (oldString === null || newString === null) return null
+    const hunk = changeHunk(oldString, newString)
     if (hunk !== null) hunks.push(hunk)
   }
   return hunks.length === 0 ? null : hunks
 }
 
 function writeHunks(input: Input): DiffHunk[] | null {
-  const fields = strings(input, 'content')
-  if (fields === null) return null
-  const added = linesOf(fields[0])
+  const content = stringField(input, 'content')
+  if (content === null) return null
+  const added = linesOf(content)
   return added.length === 0 ? [] : [hunkOf([], added)]
 }
 
 /** `null` for any other tool, a missing or non-string field, or an edit that changes nothing. */
 export function editDiffOf(toolName: string, input: Input, root: string): FileDiff | null {
-  const file = strings(input, 'file_path')
+  const file = stringField(input, 'file_path')
   if (file === null) return null
   let hunks: DiffHunk[] | null
   if (toolName === 'Edit') hunks = editHunks(input)
   else if (toolName === 'MultiEdit') hunks = multiEditHunks(input)
   else if (toolName === 'Write') hunks = writeHunks(input)
   else return null
-  return hunks === null ? null : diffOf(relativeToRoot(root, file[0]), hunks)
+  return hunks === null ? null : diffOf(relativeToRoot(root, file), hunks)
 }
