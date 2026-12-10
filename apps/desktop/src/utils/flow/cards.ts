@@ -3,8 +3,9 @@ import type { z } from 'zod'
 import { buildInput, readingInput, type BuildInput, type ReadingInput } from '@/utils/scope/steps'
 import { ticketProposal, type TicketProposal } from '@/utils/scope/proposal'
 import { showMockupsInput, type MockupSet } from '@/utils/scope/mockups'
+import { releaseNotesInput, type ReleaseNotesInput } from '@/utils/release/notes'
 
-export const CARD_KINDS = ['reading', 'build', 'proposal', 'mockups'] as const
+export const CARD_KINDS = ['reading', 'build', 'proposal', 'mockups', 'release-notes'] as const
 
 export type CardKind = (typeof CARD_KINDS)[number]
 
@@ -13,9 +14,11 @@ export type FlowCard =
   | { readonly kind: 'build'; readonly input: BuildInput }
   | { readonly kind: 'proposal'; readonly input: TicketProposal }
   | { readonly kind: 'mockups'; readonly input: MockupSet }
+  | { readonly kind: 'release-notes'; readonly input: ReleaseNotesInput }
 
 export type CardDecision =
   | { readonly kind: 'approve' }
+  | { readonly kind: 'publish'; readonly notes: string }
   | { readonly kind: 'keep-editing'; readonly feedback: string }
   | { readonly kind: 'recut'; readonly shape: 'one-ticket' | 'epic' }
   | { readonly kind: 'overrule' }
@@ -25,6 +28,7 @@ export const CARD_DECISIONS: Readonly<Record<CardKind, readonly CardDecision['ki
   build: ['approve', 'keep-editing', 'overrule'],
   proposal: ['approve', 'keep-editing', 'recut'],
   mockups: ['approve', 'keep-editing'],
+  'release-notes': ['publish', 'keep-editing'],
 }
 
 /** What the agent sends for each kind. For `mockups` it is the HTML to capture, not the card the operator sees. */
@@ -33,6 +37,7 @@ export const CARD_INPUTS: Readonly<Record<CardKind, z.ZodType>> = {
   build: buildInput,
   proposal: ticketProposal,
   mockups: showMockupsInput,
+  'release-notes': releaseNotesInput,
 }
 
 export type ParsedCard = { readonly ok: true; readonly card: FlowCard } | { readonly ok: false; readonly problems: string }
@@ -62,5 +67,7 @@ export function parseCard(kind: CardKind, input: unknown): ParsedCard {
       return { ok: true, card: { kind, input: validated.input as TicketProposal } }
     case 'mockups':
       return { ok: false, problems: 'mockups are captured before they are shown' }
+    case 'release-notes':
+      return { ok: true, card: { kind, input: validated.input as ReleaseNotesInput } }
   }
 }

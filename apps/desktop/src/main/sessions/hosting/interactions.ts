@@ -97,16 +97,18 @@ export function narrowInteraction(toolName: string, input: Readonly<Record<strin
 }
 
 /** The message a card's non-approving decision sends back to the agent. */
-export function cardDenyResult(card: FlowCard, decision: Exclude<CardDecision, { kind: 'approve' }>, toolUseID: string): PermissionResult {
+export function cardDenyResult(card: FlowCard, decision: Exclude<CardDecision, { kind: 'approve' | 'publish' }>, toolUseID: string): PermissionResult {
   return { behavior: 'deny', message: cardDenyMessage(card, decision), toolUseID }
 }
 
-function cardDenyMessage(card: FlowCard, decision: Exclude<CardDecision, { kind: 'approve' }>): string {
+const REVISE_TOOLS: Readonly<Record<FlowCard['kind'], string>> = { reading: 'confirm_reading', build: 'propose_build', proposal: 'propose_tickets', mockups: 'show_mockups', 'release-notes': 'propose_release_notes' }
+
+function cardDenyMessage(card: FlowCard, decision: Exclude<CardDecision, { kind: 'approve' | 'publish' }>): string {
   if (decision.kind === 'recut') return `The operator wants this as ${decision.shape === 'epic' ? 'an epic' : 'one ticket'}. Re-cut it and call propose_tickets again.`
   if (decision.kind === 'overrule') return 'The operator considers this major. Call propose_build again with major: true, and the components, data flow and trade-offs.'
   if (card.kind === 'reading') return `The operator corrected your reading: ${decision.feedback}\nRevise it, then call confirm_reading again.`
   if (card.kind === 'mockups') return `The operator wants changes to the mockups: ${decision.feedback}\nRevise them, then call show_mockups again.`
-  return `The operator wants changes: ${decision.feedback}\nKeep working, then call ${card.kind === 'build' ? 'propose_build' : 'propose_tickets'} again.`
+  return `The operator wants changes: ${decision.feedback}\nKeep working, then call ${REVISE_TOOLS[card.kind]} again.`
 }
 
 /** The wrap-up answer the tool handler reads back: the finding ids the operator picked. */

@@ -2,6 +2,7 @@
 import type { AppContext } from '@/main/app/context'
 import { analyzeDefinition } from '@/main/features/analyze/definition'
 import { scopeDefinition } from '@/main/features/flow/scope/definition'
+import { releaseNotesDefinition } from '@/main/features/release/notes/definition'
 import type { ReadyEntry } from '@/types/actions'
 import type { FlowAvailability, FlowToolset } from '@/types/flow'
 
@@ -27,7 +28,7 @@ export interface FlowDefinition {
   readonly available?: (ctx: AppContext, entry: ReadyEntry) => Promise<FlowAvailability>
 }
 
-export const FLOW_DEFINITIONS: Readonly<Record<string, FlowDefinition>> = { analyze: analyzeDefinition, scope: scopeDefinition }
+export const FLOW_DEFINITIONS: Readonly<Record<string, FlowDefinition>> = { analyze: analyzeDefinition, scope: scopeDefinition, 'release-notes': releaseNotesDefinition }
 
 /** A definition that can never run is a programming error, so it throws instead of returning a value. */
 export function validateDefinition(definition: FlowDefinition): void {

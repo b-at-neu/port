@@ -202,6 +202,30 @@ export function cardAnswerFailed(kind: string): string {
   return kind === 'unknown-permission' || kind === 'not-a-card' ? 'This card is no longer waiting.' : `Couldn't send your decision: ${kind}.`
 }
 
+export const RELEASE_NOTES_LABEL = 'Release notes'
+export const RELEASE_NOTES_CHECKS_HEADING = 'Before publishing'
+export const RELEASE_NOTES_FEEDBACK_PLACEHOLDER = 'What should change?'
+export const RELEASE_NOTES_ASK = 'Ask for changes'
+export const RELEASE_NOTES_SENDING = 'Sending…'
+export const RELEASE_NOTES_BLANK_TOOLTIP = 'Write some notes first.'
+export const RELEASE_NOTES_CHECKS_TOOLTIP = 'Tick every check first.'
+
+export function releaseNotesHeading(subject: string): string {
+  return `Release notes for ${subject}`
+}
+
+export function releaseNotesPublish(subject: string): string {
+  return `Publish ${subject}`
+}
+
+export function releaseNotesConfirmTitle(subject: string): string {
+  return `Publish ${subject}?`
+}
+
+export function releaseNotesConfirmBody(subject: string): string {
+  return `This tags the production branch as ${subject} unless that tag already exists, and publishes a GitHub release with these notes.`
+}
+
 export const PROPOSAL_SIZE_FLAG = 'Over the size cap'
 export const PROPOSAL_SIZE_FLAG_TIP = 'The cap is 1,000 lines or 40 files.'
 
@@ -276,6 +300,7 @@ const SIDEBAR_DOT_LABELS = {
   build: 'Build proposal to review',
   mockups: 'Mockups to check',
   proposal: 'Tickets to approve',
+  'release-notes': 'Release notes to approve',
   plugins: 'Plugins to review',
   'plugin-install': 'Plugin to install',
   skill: 'Skill to review',

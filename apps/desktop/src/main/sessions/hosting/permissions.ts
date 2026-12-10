@@ -268,6 +268,10 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
       params.onCardApproved?.({ card, overruled })
     }
     if (decision.kind === 'approve') allow(false)
+    else if (decision.kind === 'publish' && card.kind === 'release-notes') {
+      settle(permissionId, { behavior: 'allow', updatedInput: { ...entry.input, notes: decision.notes }, toolUseID: entry.toolUseID })
+      params.onCardApproved?.({ card: { kind: 'release-notes', input: { ...card.input, notes: decision.notes } }, overruled: false })
+    } else if (decision.kind === 'publish') return { ok: false, kind: 'decision-not-allowed' }
     else if (decision.kind === 'overrule' && card.kind === 'build' && card.input.major) allow(true)
     else settle(permissionId, cardDenyResult(card, decision, entry.toolUseID))
     return { ok: true }

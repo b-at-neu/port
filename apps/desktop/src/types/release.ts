@@ -61,6 +61,8 @@ export interface ReleaseConfig {
   readonly versionSource: ReleaseVersionSource
   readonly versionFiles: readonly string[]
   readonly versionCommand: string | null
+  /** `docs.release`: the repository's own release-notes guide, or null for none. */
+  readonly notesGuide: string | null
 }
 
 export type ReleaseConfigRead = { readonly ok: true; readonly config: ReleaseConfig } | { readonly ok: false; readonly message: string }
@@ -145,6 +147,7 @@ export interface ReleaseStatus {
   readonly truncatedNote: string | null
   readonly releases: readonly ReleaseInfo[]
   readonly productionHead: string | null
+  readonly notesGuide: string | null
   readonly readAt: string
 }
 

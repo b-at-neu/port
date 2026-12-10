@@ -83,6 +83,22 @@ export function readyToPublishCopy(version: string, production: string): string 
   return `v${version} is merged into ${production}. Review the notes, then publish.`
 }
 
+export const DRAFT_NOTES = 'Draft release notes'
+export const DRAFT_NOTES_STARTING = 'Starting…'
+export const WRITE_NOTES_HERE = 'Write notes here instead'
+
+export function notesGuideLine(path: string): string {
+  return `Notes follow ${path}.`
+}
+
+export function draftStartFailed(reason: string): string {
+  return `Couldn't start the release notes session: ${reason}`
+}
+
+export function draftReusedToast(version: string): string {
+  return `A release notes session for v${version} is already open.`
+}
+
 export function publishLabel(version: string): string {
   return `Publish v${version}`
 }
