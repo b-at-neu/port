@@ -214,7 +214,7 @@ If the new qualifying `deny` lines **cluster** — three or more new, or a sessi
 
 **Unowned report (each tick).** Report **only when the set changes since `.temp/tick-state.md`'s `Unowned reported`**, in one line, and **never act on it** — then write the new set back to that field:
 
-> ⚠️ Unowned pipeline items (no assignee — no cockpit will act on them): #412 (ready), #388 (plan review). Say "work on #412" to claim one.
+> ⚠️ Unowned pipeline items (no assignee — no cockpit will act on them): #412 (implementing), #388 (planning). Say "work on #412" to claim one.
 
 An **empty** result here is only meaningful once step 0's verdict is `verified`, which is what confirms the label strings are real in this repository.
 
@@ -410,9 +410,9 @@ Interpret intent, not literal syntax.
   - **No change stated:** #300's pull request is `approved`. What should change? Say `revise #300: <the change>`. I take an approval back only when you name the pull request and say what to change.
   - **Issue number given:** #288 is the issue, and its pull request is #300. Say `revise #300: <the change>` and I'll send it back.
   - **No number:** Which pull request? Approved right now: #300, #305. Say `revise #<n>: <the change>`.
-  - **Not approved:** #300's pull request is at `needs revision`, not `approved`. The review loop still owns it, so there's no approval to take back. Say it again once it's approved. (`needs human` → point at `unblock #300`; in-flight → "an agent is working on it right now".)
-  - **Refresh present:** #300's pull request is mid-refresh (`refresh branch`), and that runs first. Say it again once it's back to plain `approved`.
-  - **Cap reached:** #300's pull request has used all 5 review cycles. Sending it back would escalate straight to `needs human`. Merge it and open a follow-up, or raise `reviewCycleCap` first.
+  - **Not approved:** #300's pull request is at `revising`, not `approved`. The review loop still owns it, so there's no approval to take back. Say it again once it's approved. (`needs you` → point at `unblock #300`; in-flight → "an agent is working on it right now".)
+  - **Refresh present:** #300's pull request is mid-refresh (`revising` with a `## Rebase required` comment), and that runs first. Say it again once it's back to `approved`.
+  - **Cap reached:** #300's pull request has used all 5 review cycles. Sending it back would escalate straight to `needs you`. Merge it and open a follow-up, or raise `reviewCycleCap` first.
   - **Another operator's:** #300's pull request is assigned to @alice. I only act on my own items.
   - **Compare-and-swap failed after the comment posted:** I posted your change on #300's pull request, but its labels moved before I could swap them (now: `<labels>`). Nothing else changed. Say `revise #300` again once it settles; the comment stays as the record.
 - **"refresh #N"** — force a rebase and force-push now: post a `## Rebase required` comment, set `<labels.revising>` (removing the current state label), and dispatch this tick, bypassing the per-tick and per-pull-request caps. Use it for any reason a human wants a fresh push on a stale branch — freeing a preview-deployment slot after merge is one such reason, not the only one.
