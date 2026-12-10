@@ -68,7 +68,9 @@ describe('telemetry catalog', () => {
   it('parses a valid payload and rejects a broken one', () => {
     const schema = CATALOG.stage_finished.properties
     expect(schema.safeParse(stageFinished).success).toBe(true)
-    const { app_version: _omitted, ...without } = stageFinished
+    const without = Object.fromEntries(
+      Object.entries(stageFinished).filter(([key]) => key !== 'app_version'),
+    )
     expect(schema.safeParse(without).success).toBe(false)
     expect(schema.safeParse({ ...stageFinished, message: 'hi' }).success).toBe(false)
     expect(schema.safeParse({ ...stageFinished, install_id: 'alice' }).success).toBe(false)
