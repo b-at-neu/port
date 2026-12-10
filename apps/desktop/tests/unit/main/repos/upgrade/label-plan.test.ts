@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { planLabelMigration } from '@/main/repos/upgrade/label-plan'
 import { carriedDisplayInput, legacyNamesOf, LEGACY_LABELS } from '@/main/repos/upgrade/legacy-labels'
@@ -6,12 +5,7 @@ import type { LabelFact, LabelFacts, LegacyKey, MigrationItem, OldLabelFact } fr
 import { DISPLAY_DEFAULTS, DISPLAY_KEYS, resolveDisplayVocabulary, type DisplayKey } from '@/utils/labels/display'
 import { parseOverrides } from '@/utils/pipeline/overrides'
 
-interface LegacyFile {
-  readonly labels: readonly { readonly key: string; readonly name: string; readonly color: string }[]
-}
-
-const legacyFile = JSON.parse(readFileSync(new URL('../../../../../../../plugins/port/data/labels.legacy.json', import.meta.url), 'utf8')) as LegacyFile
-const legacyColor = (key: LegacyKey): string => legacyFile.labels.find((label) => label.key === key)?.color ?? ''
+const legacyColor = (key: LegacyKey): string => LEGACY_LABELS.find((label) => label.key === key)?.color ?? ''
 const defaultColor = (key: DisplayKey): string => DISPLAY_DEFAULTS.find((def) => def.key === key)?.color ?? ''
 const defaultName = (key: DisplayKey): string => DISPLAY_DEFAULTS.find((def) => def.key === key)?.name ?? ''
 const target = resolveDisplayVocabulary({})
@@ -122,9 +116,5 @@ describe('legacy label names', () => {
 
   it('keeps a value already set under the new key', () => {
     expect(carriedDisplayInput({ inProgress: 'wip' }, { implementing: 'building' }, []).states).toEqual({ implementing: 'building' })
-  })
-
-  it('matches the legacy label data the plugin ships', () => {
-    expect(LEGACY_LABELS.map((label) => ({ key: label.key, name: label.name }))).toEqual(legacyFile.labels.map((label) => ({ key: label.key, name: label.name })))
   })
 })

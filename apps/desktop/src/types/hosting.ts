@@ -247,14 +247,7 @@ export interface AgentSummary {
   readonly model: string | null
 }
 
-/** What actually loaded, read back from the SDK rather than assumed. `unconfirmed` is the state before any `init` has arrived. */
-export type PluginLoad =
-  | { readonly kind: 'unconfirmed' }
-  | { readonly kind: 'loaded'; readonly path: string; readonly version: string | null }
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'duplicate'; readonly paths: readonly string[] }
-
-/** The Pipeline strip's own state — `pending` before the capability read settles, `unavailable` on timeout or rejection, `ready` carrying the plugin load and filtered command/agent lists. */
+/** The Pipeline strip's own state — `pending` before the capability read settles, `unavailable` on timeout or rejection, `ready` carrying the filtered command/agent lists. */
 export type SessionCapabilities =
   | { readonly kind: 'pending' }
   | { readonly kind: 'unavailable'; readonly message: string }
@@ -262,7 +255,6 @@ export type SessionCapabilities =
       readonly kind: 'ready'
       readonly commands: readonly CommandSummary[]
       readonly agents: readonly AgentSummary[]
-      readonly plugin: PluginLoad
       /** The composer's own `/` autocomplete source, sorted, pipeline already dropped. */
       readonly slashCommands: readonly SlashCommandSummary[]
     }

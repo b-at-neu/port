@@ -6,30 +6,32 @@ import type { OverrideEntry } from '@/utils/pipeline/overrides'
 export interface LegacyLabel {
   readonly key: LegacyKey
   readonly name: string
+  /** The colour the label had when port created it, as GitHub stores it. */
+  readonly color: string
   readonly successors: readonly DisplayKey[]
   /** The successor this label is renamed into, keeping its open tickets. */
   readonly renameTo: DisplayKey | null
 }
 
 export const LEGACY_LABELS: readonly LegacyLabel[] = [
-  { key: 'marker', name: 'claude', successors: ['port'], renameTo: 'port' },
-  { key: 'autoPlan', name: 'auto plan', successors: [], renameTo: null },
-  { key: 'ready', name: 'ready', successors: ['planning'], renameTo: null },
-  { key: 'planChangesRequested', name: 'plan changes requested', successors: ['planning'], renameTo: null },
-  { key: 'planApproved', name: 'plan approved', successors: ['implementing'], renameTo: null },
-  { key: 'readyForReview', name: 'ready for review', successors: ['reviewing'], renameTo: null },
-  { key: 'needsRevision', name: 'needs revision', successors: ['revising'], renameTo: null },
-  { key: 'refreshBranch', name: 'refresh branch', successors: ['revising'], renameTo: null },
-  { key: 'planning', name: 'planning', successors: ['planning'], renameTo: null },
-  { key: 'inProgress', name: 'in progress', successors: ['implementing'], renameTo: 'implementing' },
-  { key: 'reviewing', name: 'reviewing', successors: ['reviewing'], renameTo: null },
-  { key: 'revising', name: 'revising', successors: ['revising'], renameTo: null },
-  { key: 'refreshing', name: 'refreshing', successors: ['revising'], renameTo: null },
-  { key: 'planReview', name: 'plan review', successors: ['planning', 'needsYou'], renameTo: null },
-  { key: 'blocked', name: 'blocked', successors: ['implementing', 'needsYou'], renameTo: null },
-  { key: 'needsHuman', name: 'needs human', successors: ['needsYou'], renameTo: 'needsYou' },
-  { key: 'prOpened', name: 'pr opened', successors: [], renameTo: null },
-  { key: 'approved', name: 'approved', successors: ['approved'], renameTo: null },
+  { key: 'marker', name: 'claude', color: 'D97757', successors: ['port'], renameTo: 'port' },
+  { key: 'autoPlan', name: 'auto plan', color: '57606A', successors: [], renameTo: null },
+  { key: 'ready', name: 'ready', color: 'D8B4FE', successors: ['planning'], renameTo: null },
+  { key: 'planChangesRequested', name: 'plan changes requested', color: 'C084FC', successors: ['planning'], renameTo: null },
+  { key: 'planApproved', name: 'plan approved', color: '93C5FD', successors: ['implementing'], renameTo: null },
+  { key: 'readyForReview', name: 'ready for review', color: 'FACC15', successors: ['reviewing'], renameTo: null },
+  { key: 'needsRevision', name: 'needs revision', color: 'F9A8D4', successors: ['revising'], renameTo: null },
+  { key: 'refreshBranch', name: 'refresh branch', color: 'D4D4D8', successors: ['revising'], renameTo: null },
+  { key: 'planning', name: 'planning', color: '9333EA', successors: ['planning'], renameTo: null },
+  { key: 'inProgress', name: 'in progress', color: '2563EB', successors: ['implementing'], renameTo: 'implementing' },
+  { key: 'reviewing', name: 'reviewing', color: 'A68500', successors: ['reviewing'], renameTo: null },
+  { key: 'revising', name: 'revising', color: 'D61F8A', successors: ['revising'], renameTo: null },
+  { key: 'refreshing', name: 'refreshing', color: '71717A', successors: ['revising'], renameTo: null },
+  { key: 'planReview', name: 'plan review', color: '6B21A8', successors: ['planning', 'needsYou'], renameTo: null },
+  { key: 'blocked', name: 'blocked', color: 'DC2626', successors: ['implementing', 'needsYou'], renameTo: null },
+  { key: 'needsHuman', name: 'needs human', color: '991B1B', successors: ['needsYou'], renameTo: 'needsYou' },
+  { key: 'prOpened', name: 'pr opened', color: '16A34A', successors: [], renameTo: null },
+  { key: 'approved', name: 'approved', color: '166534', successors: ['approved'], renameTo: null },
 ]
 
 /** Old keys whose override has exactly one successor, and the display map that successor lives in. */
