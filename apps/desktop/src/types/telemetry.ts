@@ -21,5 +21,23 @@ export interface Telemetry {
   readonly enabled: boolean
   /** `true` means accepted, not delivered; `false` means a parse failure, a send after shutdown, or an internal throw. Never throws. */
   track<E extends TelemetryEvent>(event: E, props: TrackProps<E>): boolean
+  /** Consent starts pending: events queue and nothing is sent until the first call. `false` drops the queue and every later event. */
+  setConsent(on: boolean): void
   shutdown(): Promise<void>
 }
+
+/** The `telemetry.state` reply. */
+export interface TelemetryState {
+  /** The build can send at all (it has a key). */
+  readonly sends: boolean
+  /** The effective consent. */
+  readonly enabled: boolean
+  /** `false` when the saved choice could not be read. */
+  readonly readable: boolean
+  readonly noticeDue: boolean
+  readonly installId: string | null
+  readonly privacyUrl: string
+  readonly termsUrl: string
+}
+
+export type ConsentSetResult = { readonly ok: true } | { readonly ok: false; readonly message: string }

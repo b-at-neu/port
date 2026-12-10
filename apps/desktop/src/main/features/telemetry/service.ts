@@ -32,6 +32,7 @@ export function createTelemetry(params: { sink: TelemetrySink | null; device: De
   let queue: Pending[] = []
   let send: ((pending: Pending) => void) | null = null
   let off = false
+  let consent: 'pending' | 'on' | 'off' = 'pending'
   let resolving: Promise<void> | null = null
   let closed: Promise<void> | null = null
 
@@ -44,7 +45,13 @@ export function createTelemetry(params: { sink: TelemetrySink | null; device: De
           queue = []
           return
         }
+        if (consent !== 'on') {
+          queue = []
+          resolving = null
+          return
+        }
         send = (pending) => {
+          if (consent !== 'on') return
           try {
             sink?.capture(installId, pending.event, { ...common.data, ...pending.props })
           } catch {
@@ -70,8 +77,12 @@ export function createTelemetry(params: { sink: TelemetrySink | null; device: De
         console.error(`[telemetry] dropped an invalid '${event}' event`)
         return false
       }
-      if (!enabled || off) return true
+      if (!enabled || off || consent === 'off') return true
       const pending = { event, props: parsed.data as Record<string, unknown> }
+      if (consent === 'pending') {
+        if (queue.length < TELEMETRY_QUEUE_CAP) queue.push(pending)
+        return true
+      }
       if (send !== null) send(pending)
       else if (queue.length < TELEMETRY_QUEUE_CAP) queue.push(pending)
       void resolveIdentity()
@@ -79,6 +90,16 @@ export function createTelemetry(params: { sink: TelemetrySink | null; device: De
     } catch {
       return false
     }
+  }
+
+  function setConsent(on: boolean): void {
+    if (!on) {
+      consent = 'off'
+      queue = []
+      return
+    }
+    consent = 'on'
+    if (enabled && !off && queue.length > 0) void resolveIdentity()
   }
 
   function shutdown(): Promise<void> {
@@ -89,5 +110,5 @@ export function createTelemetry(params: { sink: TelemetrySink | null; device: De
     return closed
   }
 
-  return { enabled, track, shutdown }
+  return { enabled, track, setConsent, shutdown }
 }

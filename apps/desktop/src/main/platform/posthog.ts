@@ -6,7 +6,7 @@ export const POSTHOG_HOST = 'https://us.i.posthog.com'
 
 export function createPosthogSink(key: string | null): TelemetrySink | null {
   if (key === null || key === '') return null
-  const client = new PostHog(key, { host: POSTHOG_HOST, disableGeoip: true })
+  const client = new PostHog(key, { host: POSTHOG_HOST, disableGeoip: true, flushAt: 1 })
   client.on('error', (error: unknown) => {
     console.error('[telemetry] delivery failed', error instanceof Error ? error.name : 'unknown')
   })
