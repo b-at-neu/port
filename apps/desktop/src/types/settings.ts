@@ -1,5 +1,6 @@
 // Renderer-safe contracts for the Settings screen's own reads and writes.
 import type { HostedSessionSnapshot } from '@/types/hosting'
+import type { StageAgent } from '@/types/tick'
 import type { UsageTotals } from '@/utils/hosting/usage'
 import type { RepoId } from '@/utils/repos'
 
@@ -63,6 +64,8 @@ export interface UsageRecord {
   readonly lastAt: string
   readonly costUsd: number | null
   readonly tokens: number | null
+  /** The stage agent that ran the session — `null` for an operator session or a flow. */
+  readonly agent: StageAgent | null
 }
 
 export interface UsageRow {
@@ -78,6 +81,8 @@ export interface UsageLedger {
   /** Upserts the handle's record when its cost or token sum changed; a snapshot with no usage reading is ignored. */
   observe(snapshot: HostedSessionSnapshot): void
   summary(): UsageSummary
+  /** Retained records last updated at or after `since`. */
+  recent(since: Date): readonly UsageRecord[]
 }
 
 export interface UsageSummary {

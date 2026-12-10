@@ -50,6 +50,7 @@ async function resumedLauncher() {
     fs: { readText: (file: string) => Promise.resolve(file.endsWith('impl-agent.md') ? { ok: true as const, value: AGENT_FILE } : { ok: false as const, kind: 'not-found' as const, message: 'missing' }) },
     paths: { userData: '/user' },
     clock: { now: () => new Date('2026-01-01T00:02:00Z') },
+    telemetry: { track: () => true },
     stores: { runs: { resumed: () => Promise.resolve(), session: () => Promise.resolve(), interrupt, denied: vi.fn(() => Promise.resolve()) }, denialLedger: { record } },
     live: {
       hostedStore: {

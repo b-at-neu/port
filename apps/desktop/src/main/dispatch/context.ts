@@ -10,6 +10,7 @@ import type { LinearSetupGate } from '@/types/linear'
 import type { RunStore, StageLauncherHandle } from '@/types/stage'
 import type { Telemetry } from '@/types/telemetry'
 import type { PipelineWatcher } from '@/types/state'
+import type { Telemetry } from '@/types/telemetry'
 import type { RepoId } from '@/utils/repos'
 
 export interface DispatchLive {
@@ -25,6 +26,7 @@ export type DispatchContext = StateWriteContext &
   Pick<Platform, 'paths' | 'git' | 'clock' | 'fs'> & {
     readonly repos: Pick<Repos, 'list'>
     readonly linearSetup: Pick<LinearSetupGate, 'verdict'>
+    readonly telemetry: Pick<Telemetry, 'track'>
     readonly stores: { readonly runs: RunStore; readonly runStates: RunStateStore }
     readonly live: Pick<DispatchLive, 'hostedStore' | 'stageLauncher' | 'watcher' | 'memos'>
   }

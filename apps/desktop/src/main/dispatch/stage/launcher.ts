@@ -381,6 +381,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       tracked.delete(sessionKey)
       // `crash`/`quit` are reserved for a boot-time find and the quit path's own `quitAll`.
       const reason = interruption ?? (outcome.kind === 'usage-limit' ? 'usage-limit' : outcome.kind === 'interrupted' && isTransientNetworkFailure(outcome.detail) ? 'network' : 'error')
+      if (outcome.kind === 'usage-limit') ctx.telemetry.track('budget_gate_hit', { gate: 'session_window' })
       await runs.interrupt(repoId, runId, { reason, detail: outcome.detail, resetsAt: outcome.resetsAt, costUsd: outcome.costUsd, outcome })
       ctx.live.dispatcher.recordOutcome(repoId, sessionKey, outcome, null)
     } catch (error) {
