@@ -13,6 +13,13 @@ The single source of truth for what Port may send. The machine-readable copy is 
 - **Buckets:** counts are `0`, `1`, `2-5`, `6-20`, `21-100`, `100+`. Durations (seconds) are `<10s`, `10s-1m`, `1-5m`, `5-15m`, `15-60m`, `1-4h`, `4h+`. Costs (USD) are `0`, `<0.10`, `0.10-1`, `1-5`, `5-20`, `20+`. Tokens are `0`, `<10k`, `10k-100k`, `100k-1M`, `1M-10M`, `10M+`.
 - **No-op builds send nothing.**
 
+## Delivery
+
+- **Host and key:** events go to PostHog's US host. The project key is compiled in only for a `production` build with `PORT_POSTHOG_KEY` set, which only the release workflow does. Every other build is a no-op and sends nothing.
+- **Identity:** `install-id.json` holds a random UUID and nothing else. Events carry `$process_person_profile: false` and GeoIP is off.
+- **Quit:** the queue is flushed on quit, capped at 2 s, so a dead network never holds the app open.
+- **Invalid events:** an event that fails validation is dropped, never sent.
+
 ## errors
 
 ### `app_error`

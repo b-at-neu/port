@@ -34,6 +34,8 @@ import type { ActionInput, ActionName, ActionOutput } from '@/types/ipc'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { createFakePlatform, type FakePlatform } from './fake-platform'
+import { recordingTelemetry } from './telemetry'
+import type { Telemetry } from '@/types/telemetry'
 
 const SEEDED_AT = '2026-11-23T12:00:00.000Z'
 
@@ -47,6 +49,8 @@ export interface TestContextOptions {
   readonly tracker?: Tracker
   /** Defaults to the real gate over `platform`'s fake Linear transport. */
   readonly linearSetup?: LinearSetupGate
+  /** Defaults to a recording fake over the real service. */
+  readonly telemetry?: Telemetry
   readonly stores?: Partial<AppContext['stores']>
   readonly live?: Partial<AppContext['live']>
 }
@@ -130,6 +134,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     repos,
     tracker: options.tracker ?? createGithubTracker(platform),
     linearSetup: options.linearSetup ?? createLinearSetupGate(platform),
+    telemetry: options.telemetry ?? recordingTelemetry(),
     stores: unscriptedGroup('stores', stores),
     live: unscriptedGroup('live', options.live ?? {}),
   }

@@ -33,6 +33,12 @@ function releaseBuild(): boolean {
   }
 }
 
+/** The PostHog key, compiled in only for a `production` build that has one; every other mode is a no-op build. */
+function telemetryKey(mode: string): string | null {
+  const key = process.env['PORT_POSTHOG_KEY']
+  return mode === 'production' && typeof key === 'string' && key.length > 0 ? key : null
+}
+
 /** The `owner/name` slug from the root `.claude/port.config.json`; throws a named error rather than guess. */
 function releaseRepo(): string {
   const configPath = fileURLToPath(new URL('../../.claude/port.config.json', import.meta.url))
@@ -67,7 +73,8 @@ export default defineConfig(({ mode }) => {
         __PORT_PACKAGED_FIXTURES__: JSON.stringify(fixtures.packaged),
         __PORT_BUILD_COMMIT__: JSON.stringify(buildCommit()),
         __PORT_RELEASE_BUILD__: JSON.stringify(releaseBuild()),
-        __PORT_RELEASE_REPO__: JSON.stringify(releaseRepo())
+        __PORT_RELEASE_REPO__: JSON.stringify(releaseRepo()),
+        __PORT_TELEMETRY_KEY__: JSON.stringify(telemetryKey(mode))
       },
       plugins: [externalizeDepsPlugin()],
       build: {
