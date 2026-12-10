@@ -2,6 +2,7 @@
 import type { AppContext } from '@/main/app/context'
 import type { PipelineMemos } from '@/main/pipeline/context'
 import { actions } from '@/main/app/router'
+import { runAction } from '@/main/app/run-action'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
 import { createDenialLedger } from '@/main/pipeline/denials/store'
@@ -262,6 +263,5 @@ export async function dispatchContext(options: DispatchContextOptions = {}): Pro
 export async function callAction<N extends ActionName>(ctx: AppContext, name: N, input?: ActionInput<N>): Promise<ActionOutput<N>> {
   const action = actions.find((candidate) => candidate.name === name)
   if (action === undefined) throw new Error(`no action named '${name}'`)
-  const run = action.run as (ctx: AppContext, input: unknown) => unknown
-  return (await run(ctx, action.input.parse(input))) as ActionOutput<N>
+  return (await runAction(ctx, action, input)) as ActionOutput<N>
 }

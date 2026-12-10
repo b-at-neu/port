@@ -197,6 +197,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     }),
     'telemetry.consentSet': () => ({ ok: true }),
     'telemetry.errorReport': () => undefined,
+    'telemetry.screenViewed': () => undefined,
     'storage.report': () => fixtureStorageReport(),
     'usage.summary': () => fixtureUsageSummary(now),
     'denials.list': () => fixtureDenialLedger(now, scenario),
