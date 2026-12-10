@@ -55,7 +55,8 @@ import type { IncidentLog } from '@/types/incidents'
 import type { RecentsStore } from '@/types/workspace'
 import type { UsageLedger } from '@/types/settings'
 import type { AppCommand } from '@/utils/shell/commands'
-import type { Telemetry } from '@/types/telemetry'
+import type { ErrorReporter, Telemetry } from '@/types/telemetry'
+import { createErrorReporter } from '@/main/features/telemetry/errors'
 import { createPosthogSink } from '@/main/platform/posthog'
 import { createTelemetryConsent } from '@/main/features/telemetry/consent'
 import { loadInstallId } from '@/main/features/telemetry/install-id'
@@ -73,6 +74,7 @@ export type AppContext = Platform & {
   readonly tracker: Tracker
   readonly linearSetup: LinearSetupGate
   readonly telemetry: Telemetry
+  readonly errorReports: ErrorReporter
   readonly stores: {
     readonly runStates: RunStateStore
     readonly sessionIndex: SessionIndex
@@ -163,6 +165,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     device: deviceProperties({ appVersion: app.getVersion(), platform: process.platform, systemVersion: process.getSystemVersion(), arch: process.arch, electronVersion: process.versions.electron, releaseBuild: __PORT_RELEASE_BUILD__ }),
     identity: () => loadInstallId(platform, () => globalThis.crypto.randomUUID()),
   })
+  const errorReports = createErrorReporter({ telemetry, clock: platform.clock })
   const telemetryConsent = createTelemetryConsent(platform, telemetry)
   const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent }
   const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
@@ -175,6 +178,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     tracker,
     linearSetup,
     telemetry,
+    errorReports,
     stores,
     get live() {
       if (live === null) throw new Error('ctx.live read during construction')

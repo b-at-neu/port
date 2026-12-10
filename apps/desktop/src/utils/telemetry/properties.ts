@@ -104,6 +104,19 @@ export const KNOWN_BINARIES = [
   'pwsh', 'cmd',
 ] as const
 
+export const ERROR_CLASSES = [
+  'Error',
+  'TypeError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'ZodError',
+  'AbortError',
+] as const
+
+export const FRAME =
+  /^[a-z0-9_-][a-z0-9_.-]*(\/[a-z0-9_-][a-z0-9_.-]*)*\.(ts|tsx|js|mjs):\d+$/
+
 export const DENIAL_RULES = [
   'not_allowlisted',
   'deny_list',

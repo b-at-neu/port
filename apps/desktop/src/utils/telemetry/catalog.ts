@@ -7,6 +7,8 @@ import {
   COUNT_BUCKETS,
   DENIAL_RULES,
   DURATION_BUCKETS,
+  ERROR_CLASSES,
+  FRAME,
   KNOWN_BINARIES,
   SCREENS,
   SEMVER,
@@ -36,9 +38,6 @@ export const DASHBOARDS = ['health', 'pipeline', 'adoption', 'usage', 'cost'] as
 
 type Group = (typeof TELEMETRY_GROUPS)[number]
 type Dashboard = (typeof DASHBOARDS)[number]
-
-const FRAME =
-  /^[a-z0-9_-][a-z0-9_.-]*(\/[a-z0-9_-][a-z0-9_.-]*)*\.(ts|tsx|js|mjs):\d+$/
 
 function event<S extends z.ZodRawShape>(
   group: Group,
@@ -88,15 +87,7 @@ export const CATALOG = {
   app_error: event('errors', ['health'], {
     area: oneOf(['main', 'renderer']),
     source: oneOf(['uncaught_exception', 'unhandled_rejection', 'window_error', 'error_boundary']),
-    error_class: oneOfOrOther([
-      'Error',
-      'TypeError',
-      'RangeError',
-      'ReferenceError',
-      'SyntaxError',
-      'ZodError',
-      'AbortError',
-    ]),
+    error_class: oneOfOrOther(ERROR_CLASSES),
     fingerprint: id(/^[0-9a-f]{16}$/),
     top_frame: id(FRAME).nullable(),
   }),

@@ -44,7 +44,9 @@ async function resumedLauncher() {
   const record = vi.fn(() => Promise.resolve())
   const send = vi.fn<(key: SessionKey, text: string) => { ok: true } | { ok: false; kind: string }>(() => ({ ok: true }))
   const start = vi.fn<(request: StartRequest) => Promise<{ ok: true; snapshot: HostedSessionSnapshot }>>(() => Promise.resolve({ ok: true, snapshot: sessionSnapshot({ sessionKey: KEY }) }))
+  const track = vi.fn()
   const ctx = {
+    telemetry: { track },
     fs: { readText: (file: string) => Promise.resolve(file.endsWith('impl-agent.md') ? { ok: true as const, value: AGENT_FILE } : { ok: false as const, kind: 'not-found' as const, message: 'missing' }) },
     paths: { userData: '/user' },
     clock: { now: () => new Date('2026-01-01T00:02:00Z') },
@@ -63,7 +65,7 @@ async function resumedLauncher() {
   const launcher = createStageLauncher(ctx, '/bundle', '/bundle/artifacts.mjs')
   const started = await launcher.resume({ entry: ENTRY, root: { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#' }, prompt: 'continue' })
   expect(started.ok).toBe(true)
-  return { launcher, interrupt, close, recordOutcome, dismiss, record, start, send }
+  return { launcher, interrupt, close, recordOutcome, dismiss, record, start, send, track }
 }
 
 function closedAfter(lastResult: HostedSessionSnapshot['lastResult']): HostedSessionSnapshot {
@@ -130,10 +132,13 @@ describe('stage launcher — a missing hand-back', () => {
 
 describe('stage launcher — denials', () => {
   it('records a denied tool call into the ledger with its repository, rule, agent and number', async () => {
-    const { record, start } = await resumedLauncher()
+    const { record, start, track } = await resumedLauncher()
 
     start.mock.calls[0]?.[0].stage.onDeny('Bash', { command: 'curl example.com' })
 
+    expect(track).toHaveBeenCalledTimes(1)
+    expect(track).toHaveBeenCalledWith('command_denied', { binary: 'curl', rule: 'not_allowlisted', tool: 'Bash', stage: 'impl' })
+    expect(JSON.stringify(track.mock.calls)).not.toContain('example.com')
     expect(record).toHaveBeenCalledWith(REPO, expect.objectContaining({ rule: 'Bash(curl example.com *)', toolName: 'Bash', agent: 'impl', number: 7, at: '2026-01-01T00:02:00.000Z' }))
   })
 })

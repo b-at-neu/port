@@ -40,7 +40,14 @@ Fires when an unhandled error reaches a top-level handler. Dashboard: health.
 | `source` | enum | `uncaught_exception`, `unhandled_rejection`, `window_error`, `error_boundary` |
 | `error_class` | enum or other | `Error`, `TypeError`, `RangeError`, `ReferenceError`, `SyntaxError`, `ZodError`, `AbortError` |
 | `fingerprint` | id | 16 hex characters |
-| `top_frame` | id, nullable | app-relative `file:line`, for example `main/app/index.ts:12` |
+| `top_frame` | id, nullable | app-relative `file:line`, for example `out/main/index.js:12` |
+
+How it is scrubbed and limited:
+
+- `top_frame` is the first stack frame cut at the build's `out/` folder (or `src/` in development) and lowercased. Frames from `node_modules` or Node and Electron internals are dropped, so no install path or home directory is sent.
+- The error message and the rest of the stack are never sent.
+- The fingerprint is a 64-bit FNV-1a hash of the class and the top five frames, used only to group repeats.
+- At most one event per fingerprint every 10 minutes, and 50 per launch, across both processes.
 
 ### `command_denied`
 
@@ -52,6 +59,14 @@ Fires when the guard denies a stage agent's tool call. Dashboard: health.
 | `rule` | enum or other | `not_allowlisted`, `deny_list`, `compound_command`, `env_prefix`, `session_required_path`, `label_write`, `issue_body_write` |
 | `tool` | enum or other | `Bash`, `Read`, `Edit`, `Write`, `Glob`, `Grep`, `WebFetch`, `WebSearch`, `NotebookEdit` |
 | `stage` | enum | `plan`, `impl`, `review`, `revise` |
+
+How it is derived:
+
+- The command text is read only to classify it and is never sent.
+- `binary` is the first non-assignment word of a Bash command, reduced to its basename without `.exe`, `.cmd` or `.bat`, and lowercased. A binary not on the known list is `other`.
+- `rule` is `compound_command` for a command with `;`, `&&`, `||`, a pipe, a backtick, `$(` or a newline, `env_prefix` for a leading `NAME=value`, and `not_allowlisted` otherwise.
+- Every other tool reports `binary: other`.
+- Only stage-policy denials and the guard's allowlist misses fire today.
 
 ## pipeline
 

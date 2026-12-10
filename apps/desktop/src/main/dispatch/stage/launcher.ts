@@ -23,6 +23,7 @@ import { LEGACY_STAGE_SYSTEM_PROMPT, loadStageAgentDefinition } from '@/main/dis
 import { classifyHandback } from '@/main/pipeline/handback'
 import { stageTitle } from '@/main/sessions/hosting/title'
 import { bareTicketLabel } from '@/utils/tickets/ticket'
+import { denialProps } from '@/utils/telemetry/denial'
 
 import type { StageLauncherHandle } from '@/types/stage'
 
@@ -91,6 +92,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       const rule = proposedRule(toolName, input)
       const at = ctx.clock.now().toISOString()
       void ctx.stores.denialLedger.record(repoId, { rule, at, toolName, inputSummary, agent, number })
+      ctx.telemetry.track('command_denied', denialProps(toolName, input, agent))
     }
   }
 

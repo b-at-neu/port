@@ -8,6 +8,7 @@ import type { Dispatcher, RunStateStore } from '@/types/dispatch'
 import type { HostedStore } from '@/types/hosting'
 import type { LinearSetupGate } from '@/types/linear'
 import type { RunStore, StageLauncherHandle } from '@/types/stage'
+import type { Telemetry } from '@/types/telemetry'
 import type { PipelineWatcher } from '@/types/state'
 import type { RepoId } from '@/utils/repos'
 
@@ -42,6 +43,7 @@ export type HaltContext = StateWriteContext &
   }
 
 export type StageLaunchContext = Pick<Platform, 'git' | 'fs' | 'clock' | 'paths'> & {
+  readonly telemetry: Pick<Telemetry, 'track'>
   readonly stores: { readonly runs: RunStore; readonly denialLedger: Pick<DenialLedgerStore, 'record'> }
   readonly live: {
     readonly hostedStore: Pick<HostedStore, 'list' | 'close' | 'start' | 'send' | 'dismiss'>

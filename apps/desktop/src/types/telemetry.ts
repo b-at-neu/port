@@ -10,6 +10,15 @@ type CommonKey = keyof CommonProperties
 /** What a caller passes: the event's own properties, never the common ones. */
 export type TrackProps<E extends TelemetryEvent> = Omit<EventProps<E>, CommonKey>
 
+export type ScrubbedError = Pick<TrackProps<'app_error'>, 'error_class' | 'fingerprint' | 'top_frame'>
+export type ErrorSource = TrackProps<'app_error'>['source']
+export type ErrorArea = TrackProps<'app_error'>['area']
+
+export interface ErrorReporter {
+  /** Never throws. */
+  report(area: ErrorArea, source: ErrorSource, error: ScrubbedError): void
+}
+
 export type DeviceProperties = Omit<CommonProperties, 'install_id'>
 
 export interface TelemetrySink {
