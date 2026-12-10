@@ -86,6 +86,7 @@ Every plan, review, comment and cockpit line is user-facing.
 - `pnpm-lock.yaml` — generated.
 - `schema/fixtures/**` — the content is the thing under test.
 - `plugins/port/tools/**` — copied alone into adopters (§1), so it cannot be split.
+- `apps/desktop/bin/**` — downloaded alone by an adopted repository's CI, so it must stay one file.
 
 - **`scripts/` runs `noUncheckedIndexedAccess: false` deliberately;** `apps/desktop` runs it on. `tsconfig.scripts.json` sets `erasableSyntaxOnly` (no `enum`/`namespace`/parameter properties) and `allowImportingTsExtensions`.
 - **A check that cannot fail is not a check.** Assert every validator against a passing and a failing example, and break each new rule once on purpose.

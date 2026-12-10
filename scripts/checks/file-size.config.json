@@ -4,7 +4,8 @@
   "exclude": [
     { "glob": "pnpm-lock.yaml", "why": "lockfile — generated, never hand-edited" },
     { "glob": "schema/fixtures/**", "why": "fixtures — the document being validated is the point, not its length" },
-    { "glob": "plugins/port/tools/**", "why": "copied alone into an adopting repository, so the runner-plus-modules split is unavailable — a permanent exemption (docs/ENGINEERING.md §1, §7; #183)" }
+    { "glob": "plugins/port/tools/**", "why": "copied alone into an adopting repository, so the runner-plus-modules split is unavailable — a permanent exemption (docs/ENGINEERING.md §1, §7; #183)" },
+    { "glob": "apps/desktop/bin/**", "why": "downloaded alone by an adopted repository's CI, so it must stay one file" }
   ],
   "allowlist": []
 }
