@@ -109,7 +109,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
       'never refresh a head SHA this session already refreshed',
       'at most 5 refreshes per tick, oldest first',
       'at most 3 consecutive refreshes per pull request',
-      'leaves `<labels.approved>` in place',
+      'withdraws approval and is set to `<labels.revising>`',
     ]) {
       expect(skillText.includes(phrase), 'refresh-bounded', `${skillRel} is missing the literal phrase '${phrase}'`);
     }
@@ -156,7 +156,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
 
     expect(skillText.includes('counted per in-flight item, never pooled'), 'file-contention', `${skillRel} is missing the literal phrase "counted per in-flight item, never pooled"`);
 
-    expect(skillText.includes('<labels.prOpened>'), 'file-contention', `${skillRel} never names '<labels.prOpened>' as part of the occupied-set input`);
+    expect(skillText.includes('<labels.reviewing>') && skillText.includes('<labels.implementing>'), 'file-contention', `${skillRel} never names '<labels.implementing>' and '<labels.reviewing>' as the occupied-set input`);
 
     expect(skillText.includes('dispatch #N anyway'), 'file-contention', `${skillRel} never declares the 'dispatch #N anyway' override`);
   }

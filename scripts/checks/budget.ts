@@ -221,6 +221,6 @@ export default async function ({ expect, fail, ok }: Reporter) {
     expect(skillText.includes("Still can't read #158's cost ledger after two ticks"), 'budget-docs', `${skillRel} is missing the plan's second-tick UX copy for a ledger still unreadable after two ticks`);
 
     // The caller must also name which flag each dispatched row uses — --issue instead of --pr on a review/revise row reintroduces the same under-count.
-    expect(/`--issue N` for the three issue-triggered rows.*`--pr N` for the three pull-request-triggered rows/.test(skillText), 'budget-docs', `${skillRel}'s Budget gate must name --issue vs --pr per stage row, or a caller can rebuild the R2-M1 ticket-keyed miss`);
+    expect(/`--issue N` for the plan and implementation rows.*`--pr N` for the review, revision and refresh rows/.test(skillText), 'budget-docs', `${skillRel}'s Budget gate must name --issue vs --pr per stage row, or a caller can rebuild the R2-M1 ticket-keyed miss`);
   }
 }

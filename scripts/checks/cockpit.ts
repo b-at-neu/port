@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { root, pipelineSkillText } from '#lib/files.ts';
 import type { Reporter } from '#lib/report.ts';
 
@@ -32,7 +31,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
     if (reviseBulletStart === -1) {
       fail('cockpit-rails', `${skillRel} has no "revise #N: <the change>" conversational command bullet`);
     } else {
-      const reviseBulletEnd = text.indexOf('\n- **"refresh #N"', reviseBulletStart);
+      const reviseBulletEnd = text.indexOf('\n- **"auto plan #N"', reviseBulletStart);
       const reviseBullet = reviseBulletEnd === -1 ? text.slice(reviseBulletStart) : text.slice(reviseBulletStart, reviseBulletEnd);
       const commentIdx = reviseBullet.indexOf('gh pr comment');
       const swapIdx = reviseBullet.indexOf('--remove-label "<labels.approved>"');
@@ -46,14 +45,19 @@ export default async function ({ expect, fail, ok }: Reporter) {
     const rel = 'plugins/port/skills/pipeline/*.md';
     const text = pipelineSkillText();
 
-    expect(text.includes('.temp/dispatch-log.md'), 'liveness-reset', `${rel} never names the '.temp/dispatch-log.md' artifact`);
+    expect(text.includes('.port/dispatch-log.json'), 'liveness-reset', `${rel} never names the '.port/dispatch-log.json' artifact`);
+    expect(!text.includes('.temp/dispatch-log.md'), 'liveness-reset', `${rel} still names the retired '.temp/dispatch-log.md'`);
 
-    expect(text.includes("reset only an item this session's own dispatch log records"), 'liveness-reset', `${rel} is missing the literal precondition phrase "reset only an item this session's own dispatch log records"`);
+    expect(text.includes("trusts only the current session's entries"), 'liveness-reset', `${rel} is missing the literal phrase "trusts only the current session's entries"`);
 
-    expect(text.includes('at most one automatic reset per item per session'), 'liveness-reset', `${rel} is missing the literal phrase 'at most one automatic reset per item per session'`);
+    expect(text.includes('re-dispatched once per item per session'), 'liveness-reset', `${rel} is missing the literal phrase 're-dispatched once per item per session'`);
 
-    // CONFLICTING no longer removes '<labels.approved>' — it adds '<labels.refreshBranch>' instead, leaving the approval in place.
-    expect(text.includes('adding `<labels.refreshBranch>` to an approved pull request when `mergeable` reads `CONFLICTING` is permitted'), 'liveness-reset', `${rel}'s '<labels.approved>' carve-out never documents the refresh-without-withdrawal fact`);
+    // A CONFLICTING approved pull request withdraws its approval onto the revising state.
+    expect(text.includes('withdraws approval and is set to `<labels.revising>`'), 'liveness-reset', `${rel}'s refresh rule never documents that a CONFLICTING approved pull request withdraws approval and is set to '<labels.revising>'`);
+
+    // `autoPlan` lives in the durable log, so a restart cannot lose it.
+    expect(text.includes('autoPlan flags survive a restart'), 'liveness-reset', `${rel} never states that autoPlan flags survive a restart`);
+    expect(text.includes('auto plan #N') && text.includes('auto plan off #N'), 'liveness-reset', `${rel} never declares the 'auto plan #N' / 'auto plan off #N' commands`);
   }
 
   // --- Unconditional cycle cap and the zero-diff review gate: the cap must never carry a
@@ -114,10 +118,9 @@ export default async function ({ expect, fail, ok }: Reporter) {
     for (const rel of ['plugins/port/agents/review-agent.md', 'plugins/port/docs/PIPELINE.md', 'plugins/port/docs/FORMATS.md', 'plugins/port/skills/pipeline/TICK-PROSE.md', 'plugins/port/skills/pipeline/SKILL.md']) {
       expect(readFileSync(join(root, rel), 'utf8').includes(heading), 'integration-red', `${rel} never names the literal '${heading}'`);
     }
-    const { INTEGRATION_RED_HOLD_HOURS } = await import(pathToFileURL(join(root, 'scripts/port-tick/gates.ts')).href);
-    const window = `${INTEGRATION_RED_HOLD_HOURS} hours`;
+    const window = '24 hours';
     for (const rel of ['plugins/port/docs/PIPELINE.md', 'plugins/port/skills/pipeline/TICK-PROSE.md']) {
-      expect(readFileSync(join(root, rel), 'utf8').includes(window), 'integration-red', `${rel} never states the hold window as '${window}', which gates.ts's INTEGRATION_RED_HOLD_HOURS sets`);
+      expect(readFileSync(join(root, rel), 'utf8').includes(window), 'integration-red', `${rel} never states the hold window as '${window}'`);
     }
     expect(readFileSync(join(root, 'plugins/port/docs/PIPELINE.md'), 'utf8').includes('Red on integration'), 'integration-red', 'plugins/port/docs/PIPELINE.md carries no "Red on integration" rule');
   }

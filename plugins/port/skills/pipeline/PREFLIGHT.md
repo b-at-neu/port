@@ -93,23 +93,12 @@ Also in this pass, when both files are present but the branch from step 1's `git
 
    | Config key | Default name | Role | Module |
    | --- | --- | --- | --- |
-   | `marker` | `claude` | marker | core |
-   | `autoPlan` | `auto plan` | marker | core |
-   | `ready` | `ready` | trigger | core |
-   | `planChangesRequested` | `plan changes requested` | trigger | core |
-   | `planApproved` | `plan approved` | trigger | core |
-   | `readyForReview` | `ready for review` | trigger | core |
-   | `needsRevision` | `needs revision` | trigger | core |
-   | `refreshBranch` | `refresh branch` | trigger | core |
+   | `port` | `port` | marker | core |
+   | `needsYou` | `needs you` | gate | core |
    | `planning` | `planning` | in-flight | core |
-   | `inProgress` | `in progress` | in-flight | core |
+   | `implementing` | `implementing` | in-flight | core |
    | `reviewing` | `reviewing` | in-flight | core |
    | `revising` | `revising` | in-flight | core |
-   | `refreshing` | `refreshing` | in-flight | core |
-   | `planReview` | `plan review` | gate | core |
-   | `blocked` | `blocked` | gate | core |
-   | `needsHuman` | `needs human` | gate | core |
-   | `prOpened` | `pr opened` | terminal | core |
    | `approved` | `approved` | terminal | core |
 
 2. **Verify against the repository's real labels**, one call:
@@ -125,10 +114,9 @@ Also in this pass, when both files are present but the branch from step 1's `git
    - **Verified (verdict `verified`):**
 
      > **Label vocabulary** — resolved from `.claude/port.config.json` + defaults, all <n> present in `<repo>`:
-     > triggers `ready` · `plan changes requested` · `plan approved` · `ready for review` · `needs revision` · `refresh branch`
-     > in flight `planning` · `in progress` · `reviewing` · `revising` · `refreshing`
-     > gates `plan review` · `blocked` · `needs human`
-     > marker / terminal `claude` · `auto plan` · `pr opened` · `approved`
+     > in flight `planning` · `implementing` · `reviewing` · `revising`
+     > gate `needs you`
+     > marker / terminal `port` · `approved`
 
      Append one line per config override: `overrides from config: <key> → <name>`.
 
@@ -162,18 +150,15 @@ node "${CLAUDE_PLUGIN_ROOT}/tools/worktrees.mjs" reclaim --max 5
 
 Echo its output block verbatim — this is the ticket's "reconciled and reported on startup." It runs the identical safety rules a tick does (locked, dirty, and unresolved candidates are never force-removed), so nothing is reclaimed here that a tick would have refused. A non-zero exit is reported plainly, never treated as "nothing to reclaim."
 
-**Step 7 — dispatch log.** `.temp/dispatch-log.md` is this session's own proof of what it has dispatched — the record the liveness cross-check reads to decide whether a stalled item is safe to reset. Write it fresh (Write tool), overwriting any prior session's copy: that overwrite *is* the session scoping, so no clock and no session id are needed.
+**Step 7 — dispatch log.** `.port/dispatch-log.json` is the durable record of what this cockpit has dispatched, session-tagged, carrying the `autoPlan` list (`${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Dispatch log"). Generate this session's id (the ISO start time), then read the file under `<base-root>` (step 10's resolution):
 
-```
-# Dispatch log — <repo>
+- **Absent** → write `{ "version": 1, "repo": <repo>, "autoPlan": [], "entries": [] }` (Write tool).
+- **Present and valid** (`repo` matches, `version` is 1) → keep it as is. Entries tagged with a previous session are never read as live; `autoPlan` flags survive a restart.
+- **`repo` mismatch, unparseable, or an unknown `version`** → report it once, leave the file untouched, and dispatch nothing until the operator says `reset dispatch log`, which rewrites it empty.
 
-| Item | Stage | State | Resets |
-| --- | --- | --- | --- |
-```
+Every dispatch (see Dispatching) rewrites the item's entry with this session's id; every tick's liveness step (see Tick procedure, step 5) reads the file before classifying a no-match. Reporting fails open and actions fail closed: an unreadable log never resets an item.
 
-Never acted on here beyond writing it. Every dispatch (see Dispatching) adds or updates the item's row; every tick's liveness step (see Tick procedure, step 5) reads it before classifying a no-match. A file whose `<repo>` header names a **different** repository — another checkout's leftover, or this checkout used for a different repository since — is treated as absent and rewritten fresh, exactly like a mismatched `.temp/label-vocabulary.md`. Two cockpits sharing one checkout clobber each other's copy; that degrades both to report-only on liveness, which is the safe direction, never a false reset.
-
-**Step 8 — tick state**. `.temp/tick-state.md` is the only memory that survives from one tick to the next — everything else (the pacing ladder, the resume line, the denial-log offset, the change-only reports) needs to know what the *previous* tick already told the human, and nothing else records that. Write it fresh (Write tool) exactly like `.temp/dispatch-log.md` — that overwrite *is* the session scoping, and a `Repo` header naming a different repository is treated as absent, same as a mismatched vocabulary file.
+**Step 8 — tick state**. `.temp/tick-state.md` is the only memory that survives from one tick to the next — everything else (the pacing ladder, the resume line, the denial-log offset, the change-only reports) needs to know what the *previous* tick already told the human, and nothing else records that. Write it fresh (Write tool) — that overwrite *is* the session scoping, and a `Repo` header naming a different repository is treated as absent, same as a mismatched vocabulary file.
 
 ```
 # Tick state — <repo>

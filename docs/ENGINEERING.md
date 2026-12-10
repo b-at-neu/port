@@ -16,13 +16,13 @@ Every pipeline agent reads this before working. Plans account for it, implementa
 - **Pure logic apart from I/O.** `hooks/lib/guard-rules.mjs` holds the pure, unit-tested decisions; `hooks/agent-guard.mjs` is the thin stdin/stdout wrapper, tested by spawning it. The worktree reclamation script follows the same split. New logic goes in the library.
 - **`scripts/checks.ts` only wires.** It discovers every `scripts/checks/<topic>.ts`, runs each, then calls `report()`. A new check goes in its topic module, never the runner. Assert with `expect(cond, check, detail)`; use `fail`/`ok` only when the logic branches. `scripts/lib/report.ts` decides nothing; `scripts/lib/files.ts` holds the shared file helpers.
 - **In `scripts/`,** every `catch` uses `message(e)` from `scripts/lib/errors.ts`. JSON from `readJson` stays `any`; config shape comes from the schema, never a hand-written interface.
-- **The trajectory record is write-only.** `scripts/port-tick/events.ts` exports nothing named `read*`/`parse*`, and only `port-tick.ts` and `report.ts` may import it or `report.ts`.
+- **The cockpit's decisions are prose, not code.** `skills/pipeline/TICK-PROSE.md` is the tick; the only state beyond the labels is the durable `.port/dispatch-log.json`. No script computes a tick.
 - **A file an adopter copies alone is self-contained.** `plugins/port/tools/*.mjs` have no relative imports and must work on Windows (no `execSync`, no `shell: true`). This is why §7's line limit exempts `tools/`.
 - **`plugins/port/` is one contract per directory:** `templates/` holds fill-in templates only, `tools/` self-contained executables only, `data/` canonical data only (`labels.json`, `labels.legacy.json`; the desktop app keeps its own copies under `apps/desktop/src/utils/labels/`).
 - **Two products, one version and one config.** The plugin and the desktop app each own what they run; neither reads the other's files at run time. For every change, check whether it fits both products. If it only fits the app, do the app alone and give the plugin an empty version bump.
 - **No repository-specific literal in prompt text.** Label, check and branch names and the repository slug come from `.claude/port.config.json` or PIPELINE.md's default table. Test: would it work in a freshly `/port:init`-ed repository with renamed labels, one branch and different CI checks?
 - **Shipped files reference only shipped paths.** Nothing under `plugins/port/` may point at `docs/USAGE.md`, `CONTRIBUTING.md`, `scripts/` or other repository-only files.
-- **Under root `scripts/`, cross-folder imports use the `imports` map** (`#lib/…`, `#port-tick/…`, `#plugins/…`, `#desktop/…`), never `../`.
+- **Under root `scripts/`, cross-folder imports use the `imports` map** (`#lib/…`, `#plugins/…`, `#desktop/…`), never `../`.
 
 ## 2. Data and integrity
 
