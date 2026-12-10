@@ -1,12 +1,28 @@
 // The scope flow's reading, build and proposal cards as pending interactions on a session that would otherwise look like the documents one.
 import type { HostedSessionSnapshot, PendingPermission, SessionKey } from '@/types/hosting'
 import type { PendingInteraction } from '@/utils/hosting/controls'
-import { epicProposal, ticket } from '../scope/proposal'
+import type { ProposedTicket, TicketProposal } from '@/utils/scope/proposal'
 
 export const READING_KEY = 'fixture-session-reading' as SessionKey
 export const BUILD_MAJOR_KEY = 'fixture-session-build-major' as SessionKey
 export const BUILD_SKIP_KEY = 'fixture-session-build-skip' as SessionKey
 export const PROPOSAL_KEY = 'fixture-session-proposal' as SessionKey
+
+function ticket(overrides: Partial<ProposedTicket> & Pick<ProposedTicket, 'ref'>): ProposedTicket {
+  return { epic: false, title: `Title ${overrides.ref}`, summary: 'Summary.', body: 'Body.\n\n## Size\n\n3 files, 100 lines.', estimate: { files: 3, lines: 100 }, parent: null, blockedBy: [], ...overrides }
+}
+
+const PROPOSAL: TicketProposal = {
+  shape: 'epic',
+  why: 'Too large for one pull request.',
+  tickets: [
+    ticket({ ref: 'T1', epic: true, title: 'Invoice export', body: 'Epic body.', estimate: null }),
+    ticket({ ref: 'T2', parent: 'T1', title: 'CSV writer', estimate: { files: 6, lines: 240 } }),
+    ticket({ ref: 'T3', parent: 'T1', blockedBy: ['T2'], title: 'Export route and screen', body: 'Body.\n\n## Size\n\n44 files, 1,320 lines.', estimate: { files: 44, lines: 1320 } }),
+  ],
+  existing: [],
+  order: ['T2', 'T3'],
+}
 
 const CARDS: readonly { readonly key: SessionKey; readonly title: string; readonly toolName: string; readonly interaction: PendingInteraction }[] = [
   {
@@ -54,13 +70,7 @@ const CARDS: readonly { readonly key: SessionKey; readonly title: string; readon
     toolName: 'mcp__port_flow__propose_tickets',
     interaction: {
       kind: 'proposal',
-      input: epicProposal({
-        tickets: [
-          ticket({ ref: 'T1', epic: true, title: 'Invoice export', body: 'Epic body.', estimate: null }),
-          ticket({ ref: 'T2', parent: 'T1', title: 'CSV writer', estimate: { files: 6, lines: 240 } }),
-          ticket({ ref: 'T3', parent: 'T1', blockedBy: ['T2'], title: 'Export route and screen', body: 'Body.\n\n## Size\n\n44 files, 1,320 lines.', estimate: { files: 44, lines: 1320 } }),
-        ],
-      }),
+      input: PROPOSAL,
     },
   },
 ]
