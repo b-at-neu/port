@@ -6,6 +6,7 @@ import { openSession } from '@/renderer/app/navigation'
 import { QuestionCard } from '@/renderer/session/question-card'
 import { QUESTION_SKIPPED_MESSAGE } from '@/renderer/session/copy'
 import { CLEANUP_FAILED_HELP, LAUNCH_FAILED_HELP, LAUNCH_FAILED_NO_DETAIL, OPEN_SESSION_LABEL, PROTECTED_PATH_HELP, SHARED_FILES_LABEL, usageLimitEntryLine } from '@/renderer/pages/needs-you/copy'
+import { primaryLine } from '@/renderer/session/permission/copy'
 import type { NeedsYouItem } from '@/types/board'
 
 function StageQuestionCard({ item }: { readonly item: Extract<NeedsYouItem, { readonly kind: 'stage-question' }> }) {
@@ -75,6 +76,15 @@ export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
       <div className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
         <p className="whitespace-pre-wrap break-words font-mono">{item.interrupted.worktree.path}</p>
         <p>{CLEANUP_FAILED_HELP}</p>
+      </div>
+    )
+  }
+  if (item.kind === 'session-permission') {
+    return (
+      <div className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
+        <p className="font-mono">
+          {item.permission.toolName}: {primaryLine(item.permission.toolName, item.permission.input, item.root)}
+        </p>
       </div>
     )
   }

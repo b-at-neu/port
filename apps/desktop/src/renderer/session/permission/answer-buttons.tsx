@@ -1,4 +1,4 @@
-// The Deny / Allow once / Allow for this session row the permission dialog and the inline card share.
+// The Deny / Allow once / Allow for this session row of the inline permission card.
 import { useCallback, useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'

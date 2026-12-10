@@ -17,6 +17,7 @@ export const GROUP_NAMES: Readonly<Record<NeedsYouGroupKey, string>> = {
   blocked: 'Blocked',
   questions: 'Questions',
   approvals: 'Edit approvals',
+  permissions: 'Permission requests',
   interrupted: 'Interrupted',
   'usage-limit': 'Usage limit',
   held: 'Held',
@@ -241,6 +242,8 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
       return `${label} is asking: ${item.questions[0]?.header ?? 'a question'}`
     case 'stage-approval':
       return `${agentStageName(item.agent)} ${label} wants to edit ${item.path}`
+    case 'session-permission':
+      return `${item.session} wants to use ${item.permission.displayName ?? item.permission.toolName}${item.waiting > 1 ? ` · ${String(item.waiting)} waiting` : ''}`
     case 'flow-waiting':
       return flowWaitingCopy(item)
     case 'stage-interrupted':

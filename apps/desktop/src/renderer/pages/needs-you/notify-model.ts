@@ -36,7 +36,8 @@ export function diffNeedsYou(previous: NeedsYouBaseline | null, items: readonly 
   if (previous === null) return { baseline: current, fresh: [] }
 
   const known = new Set(Object.values(previous).flat())
-  const fresh = items.filter((item) => !known.has(dismissKeyOf(item)))
+  // Main already notifies for each new plain permission, so a second one here would duplicate it.
+  const fresh = items.filter((item) => item.kind !== 'session-permission' && !known.has(dismissKeyOf(item)))
 
   const baseline: Record<string, readonly string[]> = { ...current }
   for (const [repoId, keys] of Object.entries(previous)) {

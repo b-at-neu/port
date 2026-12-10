@@ -79,7 +79,9 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
 
     'session.list': () => {
       if (scenario === 'unregistered') return []
-      return scenario === 'empty' ? fixturePermissionSnapshots(now) : fixtureSessionSnapshots(now, scenario)
+      if (scenario === 'empty') return []
+      const sessions = fixtureSessionSnapshots(now, scenario)
+      return scenario === 'attention' ? [...sessions, ...fixturePermissionSnapshots(now)] : sessions
     },
     'session.index': () => (scenario === 'empty' || scenario === 'unregistered' ? [] : fixtureSessionIndex(now)),
     'session.capacity': () => ({ limit: 4, ceiling: 8 }),

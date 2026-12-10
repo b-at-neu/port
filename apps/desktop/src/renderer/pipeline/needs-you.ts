@@ -6,6 +6,8 @@ import type { InterruptedStage } from '@/types/stage'
 import type { RepoId } from '@/utils/repos'
 import type { TickHeld } from '@/types/tick'
 import { isRunningSession } from '@/utils/stage/live'
+import { sessionTitle } from '@/utils/hosting/label'
+import { folderLabel } from '@/utils/workspace/label'
 import { failingDispatches } from '@/renderer/pipeline/dispatch-failures'
 import { projectBoard } from '@/renderer/pipeline/project'
 import { readyRepositories } from '@/renderer/pipeline/repos'
@@ -122,6 +124,30 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
         path: permission.protectedPath,
       })
     }
+  }
+
+  for (const session of sessions) {
+    if (session.stage !== null || !isRunningSession(session.phase)) continue
+    const plain = session.pendingPermissions.filter((permission) => permission.interaction === null).sort((a, b) => a.requestedAt.localeCompare(b.requestedAt) || a.permissionId.localeCompare(b.permissionId))
+    const oldest = plain[0]
+    if (oldest === undefined) continue
+    items.push({
+      kind: 'session-permission',
+      repoId: session.repoId,
+      repo: (session.repoId !== null ? displayNameOf.get(session.repoId) : undefined) ?? folderLabel(session.workspace.folder),
+      number: null,
+      title: null,
+      url: null,
+      ticket: null,
+      at: oldest.requestedAt,
+      matchedRow: null,
+      sessionKey: session.sessionKey,
+      permissionId: oldest.permissionId,
+      session: sessionTitle(session),
+      permission: oldest,
+      root: session.workspace.worktree?.path ?? session.workspace.folder,
+      waiting: plain.length,
+    })
   }
 
   for (const session of sessions) {
@@ -280,9 +306,10 @@ export function needsYouCount(items: readonly NeedsYouItem[]): number {
   return items.length
 }
 
-/** A usage-limit item has no repo of its own, so it belongs to every repository with an entry in it. */
+/** A usage-limit item has no repo of its own, so it belongs to every repository with an entry in it; a folder session's permission belongs to every repository. */
 export function belongsToRepo(item: NeedsYouItem, repoId: RepoId): boolean {
   if (item.kind === 'usage-limit') return item.entries.some((entry) => entry.repoId === repoId)
+  if (item.kind === 'session-permission' && item.repoId === null) return true
   return item.repoId === repoId
 }
 

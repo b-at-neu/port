@@ -7,7 +7,6 @@ import { CommandPalette } from '@/renderer/app/palette'
 import { Toaster } from '@/renderer/components/ui/sonner'
 import { GateDialog } from '@/renderer/actions/gate/dialog'
 import { DecisionDialog } from '@/renderer/actions/decision/dialog'
-import { PermissionDialog } from '@/renderer/session/permission/dialog'
 import { NewSessionDialog } from '@/renderer/session/new-session-dialog'
 
 export function ShellLayout() {
@@ -22,7 +21,6 @@ export function ShellLayout() {
       <CommandPalette />
       <GateDialog />
       <DecisionDialog />
-      <PermissionDialog />
       <NewSessionDialog />
       <TelemetryNotice />
       <Toaster />

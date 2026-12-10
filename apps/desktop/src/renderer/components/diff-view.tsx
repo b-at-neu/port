@@ -3,11 +3,11 @@ import { cn } from '@/renderer/lib/utils'
 import type { DiffHunk, FileDiff } from '@/utils/sessions/transcript'
 import { diffSummary, hunkHeader } from '@/renderer/components/conversation-model'
 
-function HunkView({ hunk }: { readonly hunk: DiffHunk }) {
+function HunkView({ hunk, header }: { readonly hunk: DiffHunk; readonly header: boolean }) {
   return (
     <div className="flex flex-col">
-      <div className="px-3 py-1 font-mono text-meta text-muted-foreground">{hunkHeader(hunk)}</div>
-      <pre className="overflow-x-auto px-3 pb-2 font-mono text-meta leading-[1.5]">
+      {header ? <div className="px-3 py-1 font-mono text-meta text-muted-foreground">{hunkHeader(hunk)}</div> : null}
+      <pre className={cn('overflow-x-auto px-3 font-mono text-meta leading-[1.5]', header ? 'pb-2' : 'py-1')}>
         {hunk.lines.map((line, index) => (
           <div
             key={index}
@@ -25,13 +25,13 @@ function HunkView({ hunk }: { readonly hunk: DiffHunk }) {
   )
 }
 
-/** `header={false}` omits the summary bar for a caller that already names the file. */
-export function DiffView({ diff, header = true }: { readonly diff: FileDiff; readonly header?: boolean }) {
+/** `header={false}` omits the summary bar for a caller that already names the file; `hunkHeaders={false}` omits each `@@` line. */
+export function DiffView({ diff, header = true, hunkHeaders = true }: { readonly diff: FileDiff; readonly header?: boolean; readonly hunkHeaders?: boolean }) {
   return (
     <div className="flex flex-col overflow-hidden rounded-lg border border-border">
       {header ? <div className="border-b border-border bg-muted px-3 py-1.5 font-mono text-meta text-foreground-secondary">{diffSummary(diff)}</div> : null}
       {diff.hunks.map((hunk, index) => (
-        <HunkView key={index} hunk={hunk} />
+        <HunkView key={index} hunk={hunk} header={hunkHeaders} />
       ))}
     </div>
   )

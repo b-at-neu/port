@@ -5,7 +5,7 @@ import type { ItemStatus, PipelineState, ReconciledItem, RepositoryState } from 
 import type { ActionAvailability, DecisionAvailability, ItemActionResult, OperatorAction, OperatorDecision, OverrideAvailability } from '@/types/actions'
 import type { StageAgent, TickClaim, TickHeld, TickLabelRepair, TickReport } from '@/types/tick'
 import type { BudgetNote, DispatchOwner, DispatchRecord, RepoDispatchStatus, RunStatesSnapshot } from '@/types/dispatch'
-import type { SessionKey } from '@/types/hosting'
+import type { PendingPermission, SessionKey } from '@/types/hosting'
 import type { AskQuestion, PendingInteraction } from '@/utils/hosting/controls'
 import type { InterruptedStage } from '@/types/stage'
 import type { Ticket, TicketRef } from '@/types/ticket'
@@ -266,6 +266,8 @@ export type NeedsYouItem =
   | (NeedsYouItemBase & { readonly kind: 'stalled'; readonly claim: TickClaim })
   | (NeedsYouItemBase & { readonly kind: 'stage-question'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly questions: readonly AskQuestion[] })
   | (NeedsYouItemBase & { readonly kind: 'stage-approval'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly agent: StageAgent; readonly toolName: string; readonly path: string })
+  /** One row per non-stage session, for its oldest plain permission; `waiting` counts that session's plain permissions and `root` is its worktree root (else folder). */
+  | (NeedsYouItemBase & { readonly kind: 'session-permission'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly session: string; readonly permission: PendingPermission; readonly root: string; readonly waiting: number })
   /** `question` is the first question's text, `null` for a plan approval. */
   | (NeedsYouItemBase & { readonly kind: 'flow-waiting'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly flowLabel: string; readonly waitingOn: PendingInteraction['kind']; readonly question: string | null })
   /** `live` is true while the denial's own session is still open and idle after it; otherwise the session has ended and Allow applies to future runs. */
@@ -279,8 +281,8 @@ export type NeedsYouItem =
 /** The Needs you item keys last seen, by repository — `''` for an item with no repository. */
 export type NeedsYouBaseline = Readonly<Record<string, readonly string[]>>
 
-/** The groups Needs you renders — `stage-question`/`stage-questions` share `questions`, and `stage-approval` is `approvals`. */
-export type NeedsYouGroupKey = 'plan-review' | 'ready-to-merge' | 'needs-human' | 'blocked' | 'questions' | 'approvals' | 'interrupted' | 'usage-limit' | 'held' | 'stalled' | 'budget' | 'half-labelled' | 'launch-failed'
+/** The groups Needs you renders — `stage-question`/`stage-questions` share `questions`, `stage-approval` is `approvals`, and `session-permission` is `permissions`. */
+export type NeedsYouGroupKey = 'plan-review' | 'ready-to-merge' | 'needs-human' | 'blocked' | 'questions' | 'approvals' | 'permissions' | 'interrupted' | 'usage-limit' | 'held' | 'stalled' | 'budget' | 'half-labelled' | 'launch-failed'
 
 export const PHASE_KEYS = ['plan', 'implement', 'review', 'revision', 'merge'] as const
 
