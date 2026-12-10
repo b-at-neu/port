@@ -1,12 +1,14 @@
 // The one place above the composer where the session's oldest pending prompt is answered.
 import { useState } from 'react'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
-import type { PlanDecision, ProposalDecision } from '@/utils/hosting/controls'
+import type { PlanDecision } from '@/utils/hosting/controls'
+import type { CardDecision } from '@/utils/flow/cards'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import { QuestionCard } from '@/renderer/session/question-card'
 import { PlanCard } from '@/renderer/session/plan-card'
 import { DocumentsCard } from '@/renderer/session/documents-card'
 import { ProposalCard } from '@/renderer/session/proposal-card'
+import { BuildCard, ReadingCard } from '@/renderer/session/scope-step-cards'
 import { PluginInstallCard, PluginsCard } from '@/renderer/session/plugin-cards'
 import { SkillCard } from '@/renderer/session/skill-card'
 import { WrapUpCard } from '@/renderer/session/wrap-up-card'
@@ -20,13 +22,13 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
   const key = snapshot.sessionKey
   const questionAnswer = useActionMutation('session.questionAnswer')
   const planAnswer = useActionMutation('session.planAnswer')
-  const proposalAnswer = useActionMutation('session.proposalAnswer')
+  const cardAnswer = useActionMutation('session.cardAnswer')
   const permissionAnswer = useActionMutation('session.permissionAnswer')
   const picksAnswer = useActionMutation('session.picksAnswer')
   const [questionError, setQuestionError] = useState<string | null>(null)
   const [planError, setPlanError] = useState<string | null>(null)
   const [documentsError, setDocumentsError] = useState<string | null>(null)
-  const [proposalError, setProposalError] = useState<string | null>(null)
+  const [cardError, setCardError] = useState<string | null>(null)
   const needsYou = needsYouOf(snapshot)
 
   if (needsYou === null) return null
@@ -61,10 +63,10 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
     if (result !== 'unreachable' && !result.ok) setDocumentsError(result.kind)
   }
 
-  async function answerProposal(decision: ProposalDecision): Promise<void> {
-    setProposalError(null)
-    const result = await proposalAnswer.perform({ sessionKey: key, permissionId: permission.permissionId, decision })
-    if (result !== 'unreachable' && !result.ok) setProposalError(result.kind)
+  async function answerCard(decision: CardDecision): Promise<void> {
+    setCardError(null)
+    const result = await cardAnswer.perform({ sessionKey: key, permissionId: permission.permissionId, decision })
+    if (result !== 'unreachable' && !result.ok) setCardError(result.kind)
   }
 
   async function answerPicks(picked: readonly string[]): Promise<void> {
@@ -92,8 +94,14 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
       />
     )
   }
+  if (interaction.kind === 'reading') {
+    return <ReadingCard key={permission.permissionId} input={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
+  }
+  if (interaction.kind === 'build') {
+    return <BuildCard key={permission.permissionId} input={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
+  }
   if (interaction.kind === 'proposal') {
-    return <ProposalCard key={permission.permissionId} proposal={interaction.proposal} sending={proposalAnswer.pending} error={proposalError} onDecide={(decision) => void answerProposal(decision)} />
+    return <ProposalCard key={permission.permissionId} proposal={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
   }
   if (interaction.kind === 'plugins') {
     return <PluginsCard key={permission.permissionId} input={interaction.input} sending={permissionAnswer.pending} error={documentsError} onApprove={approve} onDecline={() => decline(PLUGINS_DECLINED_MESSAGE)} />

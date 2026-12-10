@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { parseScopeSummary, ticketProposal } from '@/utils/scope/proposal'
+import { overCap, parseScopeSummary, ticketProposal } from '@/utils/scope/proposal'
 import { epicProposal, oneTicket, ticket } from '../../../fixtures/scope/proposal'
 
 describe('ticketProposal', () => {
   it.each([
     ['one ticket', oneTicket()],
     ['an epic with ordered children', epicProposal()],
+    ['a Size section that writes a thousand with a separator', oneTicket({ tickets: [ticket({ ref: 'T1', body: '## Size\n\nAbout 1,000 lines across 3 files.', estimate: { files: 3, lines: 1000 } })] })],
     ['an update of an existing ticket', oneTicket({ existing: [{ key: '#12', action: 'update', why: 'Same request.', title: 'New title' }] })],
     ['an existing blocker', oneTicket({ existing: [{ key: 'ENG-4', action: 'block', why: 'Needed first.', blocks: ['T1'] }] })],
   ])('accepts %s', (_name, proposal) => {
@@ -19,11 +20,24 @@ describe('ticketProposal', () => {
     ['an order that puts a blocker after its dependent', epicProposal({ order: ['T3', 'T2'] })],
     ['a blockedBy that is not transitive', epicProposal({ tickets: [ticket({ ref: 'T1', epic: true }), ticket({ ref: 'T2', parent: 'T1' }), ticket({ ref: 'T3', parent: 'T1', blockedBy: ['T2'] }), ticket({ ref: 'T4', parent: 'T1', blockedBy: ['T3'] })], order: ['T2', 'T3', 'T4'] })],
     ['a body without a Size section', oneTicket({ tickets: [ticket({ ref: 'T1', body: 'No size here.' })] })],
+    ['a ticket without an estimate', oneTicket({ tickets: [ticket({ ref: 'T1', estimate: null })] })],
+    ['an epic with an estimate', epicProposal({ tickets: [ticket({ ref: 'T1', epic: true }), ticket({ ref: 'T2', parent: 'T1' }), ticket({ ref: 'T3', parent: 'T1', blockedBy: ['T2'] })] })],
+    ['a Size section that does not state the estimate', oneTicket({ tickets: [ticket({ ref: 'T1', estimate: { files: 12, lines: 420 } })] })],
     ['an update with neither title nor body', oneTicket({ existing: [{ key: '#12', action: 'update', why: 'Same request.' }] })],
     ['a block entry without blocks', oneTicket({ existing: [{ key: '#12', action: 'block', why: 'Needed first.' }] })],
     ['a one-ticket proposal with two tickets', oneTicket({ tickets: [ticket({ ref: 'T1' }), ticket({ ref: 'T2' })], order: ['T1', 'T2'] })],
   ])('rejects %s', (_name, proposal) => {
     expect(ticketProposal.safeParse(proposal).success).toBe(false)
+  })
+})
+
+describe('overCap', () => {
+  it.each([
+    [{ files: 40, lines: 1000 }, false],
+    [{ files: 1, lines: 1001 }, true],
+    [{ files: 41, lines: 10 }, true],
+  ])('reads %o as over the cap: %s', (estimate, over) => {
+    expect(overCap(estimate)).toBe(over)
   })
 })
 

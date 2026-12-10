@@ -1,5 +1,6 @@
 import type { ImageMediaType, ComposerAttachment } from '@/utils/hosting/attachments'
-import type { HandlePicks, StorePicks, QuestionAnswerResult, PlanDecision, PlanAnswerResult, ProposalAnswerResult, ProposalDecision, SetControlsResult } from '@/utils/hosting/controls'
+import type { HandlePicks, StorePicks, QuestionAnswerResult, PlanDecision, PlanAnswerResult, CardAnswerResult, SetControlsResult } from '@/utils/hosting/controls'
+import type { CardDecision } from '@/utils/flow/cards'
 
 // Renderer-safe contract for a hosted session. No import here may reach a Node builtin — only `main/sessions/hosting/` spawns a `claude` child or holds a `Query`. `message: unknown` on the event envelope is deliberate: narrowing it is the renderer's own job, never a second guess at the SDK's union here.
 import type { RepoId } from '@/utils/repos'
@@ -376,7 +377,7 @@ export interface HostedHandle extends HandleQueue, HandlePicks {
   setControls(patch: { readonly permissionMode?: SessionControls['permissionMode']; readonly model?: string; readonly effort?: SessionControls['effort'] }): Promise<SetControlsResult>
   answerQuestion(permissionId: string, answers: Readonly<Record<string, string>>): QuestionAnswerResult
   answerPlan(permissionId: string, decision: PlanDecision): PlanAnswerResult
-  answerProposal(permissionId: string, decision: ProposalDecision): ProposalAnswerResult
+  answerCard(permissionId: string, decision: CardDecision): CardAnswerResult
   history(): SessionHistory
   /** `unknown-task` for an id not in this handle's own `backgroundTasks` — never forwards an arbitrary id. */
   stopTask(taskId: string): Promise<SessionTaskStopResult>
@@ -426,7 +427,7 @@ export interface HostedStore extends StoreQueue, StorePicks {
   setControls(sessionKey: SessionKey, patch: { readonly permissionMode?: SessionControls['permissionMode']; readonly model?: string; readonly effort?: SessionControls['effort'] }): Promise<SetControlsResult>
   answerQuestion(sessionKey: SessionKey, permissionId: string, answers: Readonly<Record<string, string>>): QuestionAnswerResult
   answerPlan(sessionKey: SessionKey, permissionId: string, decision: PlanDecision): PlanAnswerResult
-  answerProposal(sessionKey: SessionKey, permissionId: string, decision: ProposalDecision): ProposalAnswerResult
+  answerCard(sessionKey: SessionKey, permissionId: string, decision: CardDecision): CardAnswerResult
   /** Removes an ended handle — `still-open` for any other phase. A worktree session's `'remove'`/`'force'` choice removes the worktree first; `'dirty'`/`'failed'` outcomes leave the handle in place. */
   dismiss(sessionKey: SessionKey, worktree: WorktreeChoice): Promise<SessionDismissResult>
   snapshotOf(sessionKey: SessionKey): HostedSessionSnapshot | null

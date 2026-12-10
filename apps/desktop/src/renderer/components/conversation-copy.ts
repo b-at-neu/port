@@ -26,6 +26,13 @@ export function flowSummaryUpdated(keys: readonly string[]): string {
   return `Updated: ${keys.join(', ')}`
 }
 
+export function flowStepTick(step: 'reading' | 'build' | 'tickets', outcome: 'confirmed' | 'approved' | 'skipped', note: string | null): string {
+  if (step === 'reading') return 'Reading confirmed'
+  if (step === 'tickets') return 'Tickets approved'
+  if (outcome === 'skipped') return note === null ? 'Build step skipped' : `Build step skipped · ${note}`
+  return 'Build proposal approved'
+}
+
 export function groupTitle(kind: ToolGroupKind, count: number): string {
   switch (kind) {
     case 'read':

@@ -3,11 +3,13 @@ import type { StagePolicyDecision } from '@/types/hosting'
 // The per-session permission broker: every call becomes a pending request, settled by
 // an operator answer or by the SDK's own AbortSignal, never by a timer of its own.
 import { isRecord } from '@/utils/guards'
-import type { AskQuestion, PicksAnswerResult, QuestionAnswerResult, PlanAnswerResult, PlanDecision, ProposalAnswerResult, ProposalDecision } from '@/utils/hosting/controls'
-import type { TicketProposal } from '@/utils/scope/proposal'
+import type { AskQuestion, CardAnswerResult, PicksAnswerResult, PendingInteraction, QuestionAnswerResult, PlanAnswerResult, PlanDecision } from '@/utils/hosting/controls'
+import { CARD_DECISIONS, CARD_KINDS, type CardDecision, type FlowCard } from '@/utils/flow/cards'
+import type { CardApproval } from '@/types/flow'
 import type { PendingPermission, PermissionDecision, SessionPermissionAnswerResult } from '@/types/hosting'
 import { narrowSessionGrant } from '@/main/sessions/hosting/grant'
-import { answersMatch, isApprovalInteraction, narrowInteraction, picksResult, planApproveResult, planKeepResult, proposalDenyResult, questionResult } from '@/main/sessions/hosting/interactions'
+import type { FlowCardTool } from '@/main/sessions/hosting/flow-policy'
+import { answersMatch, cardDenyResult, isApprovalInteraction, narrowInteraction, picksResult, planApproveResult, planKeepResult, questionResult } from '@/main/sessions/hosting/interactions'
 import type { CanUseTool, PermissionResult, PermissionUpdate } from '@/main/platform/sdk'
 
 export const DEFAULT_DENY_MESSAGE = 'The operator denied this tool call.'
@@ -17,12 +19,18 @@ interface CreatePermissionBrokerParams {
   readonly onChange: () => void
   // Fired after a plan is approved into a mode, so the controls snapshot reflects it without a second SDK call.
   readonly onPlanApproved?: (mode: 'default' | 'acceptEdits') => void
-  /** Fired once when the operator approves a ticket proposal, after the call is allowed. The only place a flow's write gate is opened. */
-  readonly onProposalApproved?: (proposal: TicketProposal) => void
+  /** Fired once when the operator approves a card, after the call is allowed. The only place a flow's write gate is opened. */
+  readonly onCardApproved?: (approval: CardApproval) => void
+  /** The card tools by full tool name, so a call to one is narrowed to its card. */
+  readonly cards?: Readonly<Record<string, FlowCardTool>>
   /** Set only for a stage session. Evaluated before the SDK's own suggestions: `deny` and `allow` resolve immediately and create no pending entry; `ask` creates the normal entry with `protectedPath` set, forcing `sessionGrant: null` so "allow for this session" is never offered on a protected edit. */
   readonly policy?: (toolName: string, input: Readonly<Record<string, unknown>>) => StagePolicyDecision
   /** Fired once per `policy`-denied call, never for a protected-path or interaction `ask` — `main/dispatch/stage/launcher.ts`'s own seam into the denial ledger. */
   readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void
+}
+
+function cardOf(interaction: PendingInteraction | null): FlowCard | null {
+  return interaction !== null && (CARD_KINDS as readonly string[]).includes(interaction.kind) ? (interaction as FlowCard) : null
 }
 
 export type AskOutcome = { readonly kind: 'answered'; readonly answers: Readonly<Record<string, string>> } | { readonly kind: 'denied'; readonly message: string }
@@ -35,7 +43,7 @@ interface PermissionBroker {
   answerQuestion(permissionId: string, answers: Readonly<Record<string, string>>): QuestionAnswerResult
   answerPlan(permissionId: string, decision: PlanDecision): PlanAnswerResult
   answerPicks(permissionId: string, picked: readonly string[]): PicksAnswerResult
-  answerProposal(permissionId: string, decision: ProposalDecision): ProposalAnswerResult
+  answerCard(permissionId: string, decision: CardDecision): CardAnswerResult
   /** Opens a question entry for an in-process tool; never resolves `null` and never times out. */
   ask(params: { readonly toolName: string; readonly questions: readonly AskQuestion[]; readonly signal: AbortSignal | null }): Promise<AskOutcome>
   cancelAsks(): void
@@ -103,7 +111,7 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
           agentId: options.agentID ?? null,
           requestedAt: new Date(params.now()).toISOString(),
           sessionGrant: protectedPath !== null ? null : (grant?.summary ?? null),
-          interaction: narrowInteraction(toolName, input),
+          interaction: narrowInteraction(toolName, input, params.cards),
         },
         toolUseID: options.toolUseID,
         input,
@@ -225,17 +233,19 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
     }
   }
 
-  function answerProposal(permissionId: string, decision: ProposalDecision): ProposalAnswerResult {
+  function answerCard(permissionId: string, decision: CardDecision): CardAnswerResult {
     const entry = entries.get(permissionId)
     if (!entry) return { ok: false, kind: 'unknown-permission' }
-    const interaction = entry.pending.interaction
-    if (interaction === null || interaction.kind !== 'proposal') return { ok: false, kind: 'not-a-proposal' }
-    if (decision.kind === 'create') {
+    const card = cardOf(entry.pending.interaction)
+    if (card === null) return { ok: false, kind: 'not-a-card' }
+    if (!CARD_DECISIONS[card.kind].includes(decision.kind)) return { ok: false, kind: 'decision-not-allowed' }
+    const allow = (overruled: boolean): void => {
       settle(permissionId, { behavior: 'allow', updatedInput: entry.input, toolUseID: entry.toolUseID })
-      params.onProposalApproved?.(interaction.proposal)
-    } else {
-      settle(permissionId, proposalDenyResult(decision, entry.toolUseID))
+      params.onCardApproved?.({ card, overruled })
     }
+    if (decision.kind === 'approve') allow(false)
+    else if (decision.kind === 'overrule' && card.kind === 'build' && card.input.major) allow(true)
+    else settle(permissionId, cardDenyResult(card, decision, entry.toolUseID))
     return { ok: true }
   }
 
@@ -245,5 +255,5 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
     }
   }
 
-  return { canUseTool, pending, answer, answerQuestion, answerPlan, answerPicks, answerProposal, ask, cancelAsks, cancelAll }
+  return { canUseTool, pending, answer, answerQuestion, answerPlan, answerPicks, answerCard, ask, cancelAsks, cancelAll }
 }

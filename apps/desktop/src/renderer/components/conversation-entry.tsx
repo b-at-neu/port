@@ -1,10 +1,10 @@
 // DESIGN §3 Conversation — one shared row per `TranscriptEntry`, reused by
 // the live session view and the on-disk transcript view.
 import { useState } from 'react'
-import { ChevronRight, Pencil } from 'lucide-react'
+import { Check, ChevronRight, Pencil } from 'lucide-react'
 import { IconButton } from '@/renderer/components/icon-button'
 import { PromptEditor } from '@/renderer/components/prompt-editor'
-import { EDIT_PROMPT_LABEL, EDIT_PROMPT_TOOLTIP } from '@/renderer/components/conversation-copy'
+import { EDIT_PROMPT_LABEL, EDIT_PROMPT_TOOLTIP, flowStepTick } from '@/renderer/components/conversation-copy'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/renderer/components/ui/collapsible'
 import { Markdown } from '@/renderer/components/markdown'
 import { StageCard } from '@/renderer/components/stage-card'
@@ -104,6 +104,13 @@ function EntryBody({ node, marks, editing }: EntryProps) {
       )
     case 'flow-summary':
       return <FlowSummaryCard summary={row.summary} />
+    case 'flow-step':
+      return (
+        <div data-slot="flow-step" className="flex items-center gap-1.5 text-small text-foreground-secondary">
+          <Check aria-hidden="true" size={14} className="shrink-0 text-success" />
+          {flowStepTick(row.result.step, row.result.outcome, row.result.note)}
+        </div>
+      )
     case 'meta':
       return <div className="text-meta text-muted-foreground">System · {row.label}</div>
   }

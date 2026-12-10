@@ -4,11 +4,34 @@ import { z } from 'zod'
 const REF = /^T\d+$/
 const KEY = /^(?:#?\d+|[A-Za-z][A-Za-z0-9]*-\d+)$/
 const SIZE_HEADING = /^## Size\b/m
+const ANY_HEADING = /^## /m
+
+/** The most one ticket may be: past either number the proposal card flags it. */
+export const SIZE_CAP = { lines: 1_000, files: 40 } as const
 
 const ref = z.string().regex(REF, 'a ref looks like T1')
 const ticketKeyText = z.string().regex(KEY, 'a ticket key looks like #12 or ENG-12')
 
 export const isRef = (text: string): boolean => REF.test(text)
+
+const estimate = z.object({ files: z.number().int().min(1).max(1_000), lines: z.number().int().min(1).max(100_000) })
+
+export type SizeEstimate = z.infer<typeof estimate>
+
+export const overCap = (value: SizeEstimate): boolean => value.lines > SIZE_CAP.lines || value.files > SIZE_CAP.files
+
+/** Every integer in the text, with thousands separators read through (`1,000` is 1000). */
+function integersIn(text: string): ReadonlySet<number> {
+  return new Set([...text.matchAll(/\d[\d,]*/g)].map((match) => Number(match[0].replaceAll(',', ''))))
+}
+
+function sizeSection(body: string): string | null {
+  const start = body.search(SIZE_HEADING)
+  if (start === -1) return null
+  const rest = body.slice(start + 1)
+  const next = rest.search(ANY_HEADING)
+  return next === -1 ? rest : rest.slice(0, next)
+}
 
 const newTicket = z.object({
   ref,
@@ -16,7 +39,7 @@ const newTicket = z.object({
   title: z.string().min(1).max(256),
   summary: z.string().min(1).max(600),
   body: z.string().min(1).max(65_536),
-  size: z.string().min(1).max(200),
+  estimate: estimate.nullable(),
   parent: ref.nullable(),
   blockedBy: z.array(z.union([ref, ticketKeyText])).max(20),
 })
@@ -65,7 +88,18 @@ export const ticketProposal = proposalObject
     for (const ticket of value.tickets) {
       if (ticket.parent !== null) mustExist(`${ticket.ref} parent`, ticket.parent)
       for (const dependency of ticket.blockedBy) mustExist(`${ticket.ref} blockedBy`, dependency)
-      if (!ticket.epic && !SIZE_HEADING.test(ticket.body)) issue(`${ticket.ref}'s body needs a "## Size" section.`)
+      if (ticket.epic) {
+        if (ticket.estimate !== null) issue(`${ticket.ref} is the epic and carries no estimate.`)
+        continue
+      }
+      const section = sizeSection(ticket.body)
+      if (section === null) issue(`${ticket.ref}'s body needs a "## Size" section.`)
+      if (ticket.estimate === null) {
+        issue(`${ticket.ref} needs an estimate of its files and lines.`)
+      } else if (section !== null) {
+        const stated = integersIn(section)
+        if (!stated.has(ticket.estimate.lines) || !stated.has(ticket.estimate.files)) issue(`${ticket.ref}'s "## Size" must state its estimate: ${ticket.estimate.lines.toLocaleString('en-US')} lines and ${ticket.estimate.files} files.`)
+      }
     }
     for (const entry of value.existing) {
       for (const blocked of entry.blocks ?? []) mustExist(`${entry.key} blocks`, blocked)
@@ -123,9 +157,4 @@ export function parseScopeSummary(text: string): ScopeSummary | null {
   }
   const parsed = scopeSummary.safeParse(raw)
   return parsed.success ? parsed.data : null
-}
-
-/** One line per zod issue, so a proposal the agent got wrong can be fixed and re-sent. */
-export function proposalProblems(error: z.ZodError): string {
-  return error.issues.map((entry) => (entry.path.length > 0 ? `${entry.path.join('.')}: ${entry.message}` : entry.message)).join('; ')
 }

@@ -198,8 +198,40 @@ export function proposalExistingLine(action: 'update' | 'adopt' | 'block', key: 
   return `${verb} ${key}`
 }
 
-export function proposalAnswerFailed(kind: string): string {
-  return kind === 'unknown-permission' || kind === 'not-a-proposal' ? 'This proposal is no longer waiting.' : `Couldn't send your decision: ${kind}.`
+export function cardAnswerFailed(kind: string): string {
+  return kind === 'unknown-permission' || kind === 'not-a-card' ? 'This card is no longer waiting.' : `Couldn't send your decision: ${kind}.`
+}
+
+export const PROPOSAL_SIZE_FLAG = 'Over the size cap'
+export const PROPOSAL_SIZE_FLAG_TIP = 'The cap is 1,000 lines or 40 files.'
+
+export function proposalEstimate(estimate: { readonly files: number; readonly lines: number }): string {
+  return `About ${estimate.lines.toLocaleString('en-US')} lines across ${String(estimate.files)} files`
+}
+
+export const READING_HEADING = 'Check the reading'
+export const READING_PURPOSE = 'Purpose'
+export const READING_AFFECTED = 'Who is affected'
+export const READING_TOUCHES = 'What it touches'
+export const READING_UNCLEAR = 'Still unclear'
+export const READING_FEEDBACK_PLACEHOLDER = 'What did Claude get wrong?'
+export const READING_CORRECT = 'Correct'
+export const READING_APPROVE = 'Looks right'
+
+export const BUILD_HEADING_MAJOR = 'Review the build proposal'
+export const BUILD_HEADING_SKIP = 'Skip the build proposal?'
+export const BUILD_COMPONENTS = 'Components'
+export const BUILD_DATA_FLOW = 'Data flow'
+export const BUILD_TRADE_OFFS = 'Trade-offs'
+export const BUILD_FEEDBACK_PLACEHOLDER = 'What should change?'
+export const BUILD_KEEP_EDITING = 'Keep editing'
+export const BUILD_APPROVE_MAJOR = 'Approve build'
+export const BUILD_APPROVE_SKIP = 'Skip build step'
+export const BUILD_OVERRULE_MAJOR = 'Skip the build step'
+export const BUILD_OVERRULE_SKIP = 'Propose a build'
+
+export function buildCall(major: boolean, why: string): string {
+  return `Claude's call: ${major ? 'major' : 'not major'}. ${why}`
 }
 
 export const COMPOSER_QUESTION_PLACEHOLDER = "Answer Claude's question above."
@@ -218,6 +250,8 @@ const SIDEBAR_DOT_LABELS = {
   question: 'Claude is asking a question',
   plan: 'Plan ready for review',
   documents: 'Documents to review',
+  reading: 'Reading to check',
+  build: 'Build proposal to review',
   proposal: 'Tickets to approve',
   plugins: 'Plugins to review',
   'plugin-install': 'Plugin to install',
