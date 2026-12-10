@@ -143,7 +143,7 @@ function cmdPlan(root: string, cfg: any): void {
 
   // Denial delta since tickState's own offset — the read stays here; denials.ts only classifies it.
   let denialAll: string[] = [];
-  try { denialAll = readFileSync(join(root, '.agents', 'denials.log'), 'utf8').split('\n'); } catch {}
+  try { denialAll = readFileSync(join(root, '.port', 'denials.log'), 'utf8').split('\n'); } catch {}
   if (denialAll.at(-1) === '') denialAll.pop();
   const denialsDelta = summarizeDelta(denialAll.slice(tickState.denialsConsumed ?? 0));
 

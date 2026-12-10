@@ -242,7 +242,7 @@ export async function dispatchContext(options: DispatchContextOptions = {}): Pro
   await ctx.ready
   if (entry !== undefined && isReadyEntry(entry)) {
     const owner = options.owner ?? 'none'
-    if (owner !== 'none') await ctx.fs.writeText(pathOps.join(entry.path, '.agents', 'cockpit.json'), JSON.stringify({ repo: entry.config.repo, owner: owner === 'app' ? 'app' : 'terminal', since: '2026-01-01T00:00:00.000Z' }))
+    if (owner !== 'none') await ctx.fs.writeText(pathOps.join(entry.path, '.port', 'cockpit.json'), JSON.stringify({ repo: entry.config.repo, owner: owner === 'app' ? 'app' : 'terminal', since: '2026-01-01T00:00:00.000Z' }))
     await ctx.stores.runStates.set([entry.id], options.runState ?? 'dispatching', ctx.clock.now().toISOString())
   }
   return Object.assign(ctx, { github, watcher, wire: live })

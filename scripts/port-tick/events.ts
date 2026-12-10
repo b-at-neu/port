@@ -3,8 +3,8 @@
 import { appendFileSync, existsSync, statSync, renameSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 
-export const EVENTS_PATH = '.agents/events.jsonl';
-export const EVENTS_PREV_PATH = '.agents/events.1.jsonl';
+export const EVENTS_PATH = '.port/events.jsonl';
+export const EVENTS_PREV_PATH = '.port/events.1.jsonl';
 
 const MAX_LINE_BYTES = 8 * 1024;
 const ROTATE_AT_BYTES = 8 * 1024 * 1024;
@@ -54,7 +54,7 @@ export function appendEvent(root: string, event: string | any): void {
   }
 }
 
-/** Pure: whether `.agents/events.jsonl` should rotate. At or over `capBytes`, never under. */
+/** Pure: whether `.port/events.jsonl` should rotate. At or over `capBytes`, never under. */
 export function rotationDecision(sizeBytes: number, capBytes = ROTATE_AT_BYTES): boolean {
   return sizeBytes >= capBytes;
 }

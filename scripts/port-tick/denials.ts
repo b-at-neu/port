@@ -1,4 +1,4 @@
-// Pure: classifies new `.agents/denials.log` lines into the delta counts `plan` stamps on its
+// Pure: classifies new `.port/denials.log` lines into the delta counts `plan` stamps on its
 // `tick` record. The offset read stays in the caller; this module never touches the filesystem.
 
 /** The closed set the guard hook actually writes, pinned against its `log()` call sites and

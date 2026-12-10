@@ -30,11 +30,7 @@ A pull request carries the last four states. Once a pull request exists, its iss
 
 `labels` (`port`, `needsYou`) and `states` (`planning`, `implementing`, `reviewing`, `revising`, `approved`) in `.claude/port.config.json` rename them. The casing is used verbatim and matching is case-insensitive. port never renames a label that already exists.
 
-On an app-only repository, `CLAUDE.md` takes `labels.port`, `labels.needsYou` and `states.*` as well; see `PIPELINE.md` → "CLAUDE.md overrides".
-
-## `appOnly`
-
-`/port:init` sets `appOnly` in `.claude/port.config.json`, on a fresh init and when it migrates a repository from the old labels. `port-tick`, the cockpit's preflight and `/port:implement` refuse a repository with it set.
+`CLAUDE.md` takes `labels.port`, `labels.needsYou` and `states.*` as well; see `PIPELINE.md` → "CLAUDE.md overrides".
 
 ## Reading labels
 

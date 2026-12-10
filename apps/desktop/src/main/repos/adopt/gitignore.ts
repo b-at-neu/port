@@ -3,7 +3,7 @@ import type { FileBuild } from '@/types/adoption'
 
 export const GITIGNORE_PATH = '.gitignore'
 
-const ENTRIES = ['.agents/', '.temp/', '.claude/worktrees/'] as const
+const ENTRIES = ['.port/','.temp/', '.claude/worktrees/'] as const
 
 const yourself = `Add ${listPaths(ENTRIES)} yourself.`
 

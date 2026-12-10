@@ -19,7 +19,7 @@ Unreleased builds from `dev` are on the **Package desktop app** workflow's runs,
 
 ## Terminal cockpit
 
-Running `/port:pipeline` in a repository this app manages is unsupported. The app reads a `.agents/cockpit.json` that names the terminal as owner as unreadable, and won't run that repository until the file is deleted.
+A repository is run by either this app or a terminal cockpit (`/port:pipeline`), never both. The choice lives in `.port/cockpit.json`. While it names the terminal as owner, the app shows the board from the repository's labels, changes nothing, and refuses Run and Drain. **Take over** in the repository's pill menu hands the pipeline back to the app, and Pause hands it to a terminal cockpit's next start.
 
 Hosted sessions load only the plugins installed in Claude Code, never a repository's own `plugins/port/`.
 

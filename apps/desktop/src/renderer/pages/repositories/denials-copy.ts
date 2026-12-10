@@ -59,7 +59,7 @@ export function actorAttributionPill(actor: DenialActor | null, attribution: Ses
   }
 }
 
-export const EMPTY_LOG = 'No denial log yet. The guard hook writes .agents/denials.log the first time it records a decision.'
+export const EMPTY_LOG = 'No denial log yet. The guard hook writes .port/denials.log the first time it records a decision.'
 export const NO_ENTRIES = 'The denial log is empty.'
 
 export function lastSeenCopy(iso: string | null, now: Date): string {

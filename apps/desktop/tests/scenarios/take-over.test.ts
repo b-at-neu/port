@@ -24,16 +24,35 @@ describe('taking over a repository', () => {
     expect(app.ticket(52)).toMatchObject({ stage: 'implement', status: { kind: 'running' } })
   })
 
-  it('a repository another session owns refuses the run, keeps that owner, and launches nothing', async () => {
+  it('a repository the terminal cockpit owns refuses the run, keeps that owner, and launches nothing', async () => {
     const app = await scenarioRig({ fs: await diskWith(queued), items: ITEMS, owner: 'terminal', runState: 'paused' })
 
     const result = await callAction(app.ctx, 'dispatch.control', { command: 'run', repoId: SCENARIO_REPO })
-    expect(result).toMatchObject({ ok: false, command: 'run', reason: 'ownership-unreadable' })
+    expect(result).toMatchObject({ ok: false, command: 'run', reason: 'terminal-owns' })
     expect(await app.ownerOnDisk()).toBe('terminal')
 
     await app.consider(WORK)
     expect(app.stage.launches).toHaveLength(0)
     expect(app.ticket(52)).toMatchObject({ status: { kind: 'queued' } })
+  })
+
+  it('taking over a terminal-owned repository starts dispatching with the record reading app', async () => {
+    const app = await scenarioRig({ fs: await diskWith(queued), items: ITEMS, owner: 'terminal', runState: 'paused' })
+
+    const result = await callAction(app.ctx, 'dispatch.control', { command: 'take-over', repoId: SCENARIO_REPO })
+    expect(result).toMatchObject({ ok: true, command: 'take-over', runState: { state: 'dispatching' } })
+    expect(await app.ownerOnDisk()).toBe('app')
+
+    await app.consider(WORK)
+    expect(app.stage.launches).toHaveLength(1)
+  })
+
+  it('taking over a repository the terminal does not own changes nothing', async () => {
+    const app = await scenarioRig({ fs: await diskWith(queued), items: ITEMS, owner: 'none', runState: 'paused' })
+
+    const result = await callAction(app.ctx, 'dispatch.control', { command: 'take-over', repoId: SCENARIO_REPO })
+    expect(result).toMatchObject({ ok: false, command: 'take-over', reason: 'not-terminal' })
+    expect(await app.ownerOnDisk()).toBeNull()
   })
 
   it('a restart that finds the record gone while dispatching takes the repository back', async () => {

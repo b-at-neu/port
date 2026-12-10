@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildGitignore } from '@/main/repos/adopt/gitignore'
 
-const ALL = '.agents/\n.temp/\n.claude/worktrees/\n'
+const ALL = '.port/\n.temp/\n.claude/worktrees/\n'
 
 describe('buildGitignore', () => {
   it('creates the file when there is none', () => {
@@ -9,14 +9,14 @@ describe('buildGitignore', () => {
       ok: true,
       change: 'create',
       content: `# port\n${ALL}`,
-      summary: 'Create `.gitignore` ignoring `.agents/`, `.temp/` and `.claude/worktrees/`',
+      summary: 'Create `.gitignore` ignoring `.port/`, `.temp/` and `.claude/worktrees/`',
     })
   })
 
   it.each([
     ['trailing-slash form', ALL],
-    ['bare form', '.agents\n.temp\n.claude/worktrees\n'],
-    ['leading-slash form', '/.agents/\n/.temp/\n/.claude/worktrees/\n'],
+    ['bare form', '.port\n.temp\n.claude/worktrees\n'],
+    ['leading-slash form', '/.port/\n/.temp/\n/.claude/worktrees/\n'],
   ])('leaves %s alone', (_name, existing) => {
     expect(buildGitignore(existing)).toMatchObject({ ok: true, change: 'none', content: existing, summary: '`.gitignore` already ignores port\'s working folders' })
   })
@@ -24,8 +24,8 @@ describe('buildGitignore', () => {
   it('appends only the missing entries, adding a final newline first', () => {
     expect(buildGitignore('node_modules\n.temp/')).toMatchObject({
       change: 'edit',
-      content: 'node_modules\n.temp/\n# port\n.agents/\n.claude/worktrees/\n',
-      summary: 'Add `.agents/` and `.claude/worktrees/` to `.gitignore`',
+      content: 'node_modules\n.temp/\n# port\n.port/\n.claude/worktrees/\n',
+      summary: 'Add `.port/` and `.claude/worktrees/` to `.gitignore`',
     })
   })
 
@@ -35,7 +35,7 @@ describe('buildGitignore', () => {
 
   it('never re-adds an entry the repository negated', () => {
     const built = buildGitignore('!.temp/\n')
-    expect(built.ok && built.content).toBe('!.temp/\n# port\n.agents/\n.claude/worktrees/\n')
+    expect(built.ok && built.content).toBe('!.temp/\n# port\n.port/\n.claude/worktrees/\n')
   })
 
   it.each([

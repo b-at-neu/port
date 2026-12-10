@@ -4,9 +4,9 @@ Read alongside `SKILL.md`, not a standalone component — moved byte-identical o
 
 ## Startup preflight (before the first tick)
 
-Run once, before the first tick — never on a wakeup, never acted on beyond what each step says. A refused or stopped preflight schedules no wakeup (see Pacing). **Step 0 — resolve the root, once, before any Read.** `git rev-parse --show-toplevel`, bound to `<root>`. Non-zero exit → not a git repository at all: emit the "nothing carries it" **UX states** message below with `<branch>` rendered as "no git repository here" and stop. **Every Read and Write this skill performs resolves against `<root>`, never against the session's transcript or project directory** — `.temp/` and `.agents/` paths are the one exception, touched only after `<root>` is established.
+Run once, before the first tick — never on a wakeup, never acted on beyond what each step says. A refused or stopped preflight schedules no wakeup (see Pacing). **Step 0 — resolve the root, once, before any Read.** `git rev-parse --show-toplevel`, bound to `<root>`. Non-zero exit → not a git repository at all: emit the "nothing carries it" **UX states** message below with `<branch>` rendered as "no git repository here" and stop. **Every Read and Write this skill performs resolves against `<root>`, never against the session's transcript or project directory** — `.temp/` and `.port/` paths are the one exception, touched only after `<root>` is established.
 
-**Step 1 — config.** Read `<root>/.claude/port.config.json`. Present and parses as JSON with `appOnly` set to `true` → emit the **App-only repository** **UX states** message and **stop — no tick, no dispatch, no `ScheduleWakeup`**; this covers the prose path when `commands.tick` is null. Present, parses, and `appOnly` is not `true` → continue to step 2. Absent, or present but unparseable → treat a parse failure identically to absent, with the same hard-stop messages:
+**Step 1 — config.** Read `<root>/.claude/port.config.json`. Present and parses as JSON → continue to step 2. Absent, or present but unparseable → treat a parse failure identically to absent, with the same hard-stop messages:
 
 ```bash
 git rev-parse --abbrev-ref HEAD
@@ -202,7 +202,7 @@ Orphans reported:
 Baseline `Denials consumed` with one call, and report nothing from the log on this first tick — a fresh session has no prior offset to diff against, so there is nothing new to report, not zero:
 
 ```bash
-wc -l ".agents/denials.log"
+wc -l ".port/denials.log"
 ```
 
 If the file does not exist, baseline at `0`. Every field after this step is written and read exactly where its own procedure names it — the ladder in Pacing, the resume line and denial offset at the top of the Tick procedure, the three change-only reports in Housekeeping, `Refreshed:` in the Refresh sweep, and `Budget holds:` in the Budget gate.
@@ -211,8 +211,8 @@ If the file does not exist, baseline at `0`. Every field after this step is writ
 
 **Step 10 — cockpit ownership.** Full contract: `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Cockpit ownership". One cockpit runs a checkout at a time (#331) — this terminal skill or a desktop application, never both; this step is what decides which, once at startup and again every tick (see Tick procedure → Housekeeping for the per-tick re-read).
 
-1. **Resolve `<base-root>`**: `git rev-parse --git-common-dir`, then take that path's parent directory (resolved against `<root>` when the output is relative, e.g. a bare `.git`) — the same resolution `.agents/denials.log` already uses, so every worktree of a checkout sees the one record rather than a per-worktree copy.
-2. **Read `<base-root>/.agents/cockpit.json`** (Read tool).
+1. **Resolve `<base-root>`**: `git rev-parse --git-common-dir`, then take that path's parent directory (resolved against `<root>` when the output is relative, e.g. a bare `.git`) — the same resolution `.port/denials.log` already uses, so every worktree of a checkout sees the one record rather than a per-worktree copy.
+2. **Read `<base-root>/.port/cockpit.json`** (Read tool).
 3. **Classify into exactly one of four verdicts**, mirroring the app's own classifier field-for-field:
    - **`absent`** — the file does not exist, or it parses but its `repo` field names a different repository than this session's `<repo>`. **Write** `{repo: <repo>, owner: "terminal", since: <now, ISO 8601>}` to the same path (Write tool) — this session takes ownership. Report **Taken** (**UX states** below) and proceed; the rest of the session runs normally.
    - **`app`** — parses as a JSON object, `repo` matches, `owner` is `"app"`, and `since` is a string. Report **App owns it** (**UX states** below) and **end the session** — no `ScheduleWakeup`. The app runs this checkout; this session makes no write and launches no stage agent.
@@ -232,10 +232,6 @@ Exact copy, one message per state, `<…>` substituted:
 - **Config absent or unparseable, nothing carries it** (hard stop; also covers "no git repository here", with `<n>` at `0`):
 
   > ⛔ Not port-managed. `<.claude/port.config.json is absent | .claude/port.config.json fails to parse as JSON>` on `<branch>` and on none of the `<n>` local branches I checked. Run `/port:init` to adopt the pipeline here. Not ticking.
-
-- **App-only repository** (hard stop):
-
-  > ⛔ `<repo>` uses the port app's labels (`appOnly` in `.claude/port.config.json`). The terminal cockpit only runs the old label set, so it won't start here. Open this repository in the port desktop app instead.
 
 - **Permissions missing or empty** (warn, then Stop / Start anyway):
 
@@ -311,7 +307,7 @@ Exact copy, one message per state, `<…>` substituted:
 
 - **Unreadable** (the loud stall the fail direction chooses — nobody can tell who should run the checkout):
 
-  > ⚠️ `.agents/cockpit.json` can't be read (`<reason>`). One cockpit per repository can't be decided, so this one won't start. Fix or delete the file.
+  > ⚠️ `.port/cockpit.json` can't be read (`<reason>`). One cockpit per repository can't be decided, so this one won't start. Fix or delete the file.
 
 - **Taken** (`absent` → wrote `terminal`; at preflight only, one line):
 

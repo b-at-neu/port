@@ -12,7 +12,7 @@ This replaces the two gate-claim scopes (`plan-gate`, `dispatch`) #92/#265/#292 
 
 ## The ownership record
 
-**The record.** `<base repository root>/.agents/cockpit.json` — beside the guard hook's own `denials.log`, resolved through `git rev-parse --git-common-dir` so every worktree of a checkout sees the one record rather than a per-worktree copy. `.agents/` is already gitignored, so the record is per-checkout, the axis ownership actually varies on.
+**The record.** `<base repository root>/.port/cockpit.json` — beside the guard hook's own `denials.log`, resolved through `git rev-parse --git-common-dir` so every worktree of a checkout sees the one record rather than a per-worktree copy. `.port/` is gitignored, so the record is per-checkout, the axis ownership actually varies on. The folder was `.agents/` before #1112; the app and the guard hook each move `cockpit.json` and `denials.log` across the first time they run, and only when the new path is absent.
 
 ```json
 {
@@ -37,7 +37,7 @@ This replaces the two gate-claim scopes (`plan-gate`, `dispatch`) #92/#265/#292 
 | `terminal` | same, `owner: "terminal"` | refuses Run/Drain and every write; read-only board | proceeds — re-entrant, so a crashed earlier session reads the same record and carries on |
 | `unreadable` | unparseable, not an object, unknown `owner`, or missing `since` | refuses as `terminal` does | refuses |
 
-**Lifecycle.** The app takes ownership when the operator runs or drains a repository, and gives it up on pause and quit. A terminal cockpit takes ownership at its own preflight, the moment it starts on an `absent` record, and never gives it up on its own — there is no expiry and no automatic release, because an idle terminal looks identical to a crashed one and this app cannot tell the two apart. The operator clears a stale `terminal` record from inside the app, through **Take over**: a confirmed, explicit action that overwrites the record with `owner: "app"` and starts running. **Neither side ever edits the record to merely report state** — writing it always means taking or releasing ownership, nothing short of that. A repository with `appOnly` set is refused by the terminal cockpit at preflight whatever the record says, so the record's `terminal` verdict only ever arises on a legacy repository.
+**Lifecycle.** The app takes ownership when the operator runs or drains a repository, and gives it up on pause and quit. A terminal cockpit takes ownership at its own preflight, the moment it starts on an `absent` record, and never gives it up on its own — there is no expiry and no automatic release, because an idle terminal looks identical to a crashed one and this app cannot tell the two apart. The operator clears a stale `terminal` record from inside the app, through **Take over**: a confirmed, explicit action that overwrites the record with `owner: "app"` and starts running. **Neither side ever edits the record to merely report state** — writing it always means taking or releasing ownership, nothing short of that. While the record reads `terminal` the app honours it: the board shows the repository's labels and changes nothing, Run and Drain are refused, and Take over is the one way back. Pausing in the app releases the record, so a terminal cockpit can take it over on its next start.
 
 **Implemented.** `main/repos/ownership.ts` is the app's own reader and writer (`readOwnership`, `takeOwnership`, `releaseOwnership`), and `plugins/port/hooks/lib/ownership-rules.mjs`'s `classifyOwnership` is its pure-JS mirror, pinned field-for-field by `scripts/checks/cockpit-ownership.ts` against a shared fixture set. The guard hook's two rules — `dispatchDenial` (the `Agent`-call arm) and `cockpitWriteDenial` (the write-tool arm) — live in the same file; the cockpit's own stand-down is the prose half of the same rail, in `PIPELINE.md` and `pipeline/PREFLIGHT.md`/`SKILL.md`.
 
@@ -51,7 +51,7 @@ This replaces the two gate-claim scopes (`plan-gate`, `dispatch`) #92/#265/#292 
 
 **The dispatch arm** (`ownership-rules.mjs`'s `dispatchDenial`) denies a cockpit session's `Agent` call while the verdict is `app` or `unreadable` — the app runs this checkout, or nobody can tell who does, so the terminal cockpit launches no stage agent either way. A `terminal` or `absent` verdict denies nothing: a terminal cockpit that obeys this rule and its own preflight never races the app for a dispatch, so there is nothing left to deny once it is already running. Exempt for a subagent, since every stage agent already declares `disallowedTools: Agent`.
 
-**The write arm** (`cockpitWriteDenial`) denies a `Write`/`Edit`/`NotebookEdit` to `.agents/cockpit.json` for every caller, including a subagent or an operator worktree — releasing or overwriting the record is a machine's own constraint, the #138 failure again if any session could clear it itself. **One exception:** a cockpit session's `Write` whose own content classifies as `owner: "terminal"` for this repository, while the record's current verdict is `absent` or `terminal` — the terminal skill's own preflight write, taking ownership the first time or re-entering after a crash. `Edit`/`NotebookEdit` never qualify for the exception: neither tool call carries the file's full intended content to classify, only a diff.
+**The write arm** (`cockpitWriteDenial`) denies a `Write`/`Edit`/`NotebookEdit` to `.port/cockpit.json` for every caller, including a subagent or an operator worktree — releasing or overwriting the record is a machine's own constraint, the #138 failure again if any session could clear it itself. **One exception:** a cockpit session's `Write` whose own content classifies as `owner: "terminal"` for this repository, while the record's current verdict is `absent` or `terminal` — the terminal skill's own preflight write, taking ownership the first time or re-entering after a crash. `Edit`/`NotebookEdit` never qualify for the exception: neither tool call carries the file's full intended content to classify, only a diff.
 
 ## Detecting and presenting a conflict
 
@@ -89,7 +89,7 @@ Three rules govern every one of them: **abort, never resolve** · **show both re
 
 - **Ownership unreadable** (the loud stall the fail direction below chooses):
 
-  > **`.agents/cockpit.json` can't be read.** Until it is valid or removed, this app and a terminal cockpit both stand down — nothing will answer #148. Fix or delete the file.
+  > **`.port/cockpit.json` can't be read.** Until it is valid or removed, this app and a terminal cockpit both stand down — nothing will answer #148. Fix or delete the file.
 
 **The cockpit's stand-down report** (implemented in `PREFLIGHT.md`/`SKILL.md`; one line per tick, never a silent omission):
 

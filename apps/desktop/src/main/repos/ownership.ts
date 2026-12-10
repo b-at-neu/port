@@ -91,9 +91,7 @@ export function toOwnershipSummary(read: OwnershipRead): OwnershipSummary {
   }
 }
 
-/** Always writes `owner: "app"`, the only owner this process ever claims for itself — no
- *  read-modify-write, since a record carries exactly one owner and `since` always starts fresh.
- *  Refuses a terminal record unless `overwrite: 'terminal'`; the record is re-read first, and an unreadable one is never overwritten. */
+/** Always writes `owner: "app"` with a fresh `since`. Refuses a terminal record unless `overwrite: 'terminal'`, and never overwrites an unreadable one. */
 export async function takeOwnership(ctx: Pick<Platform, 'git' | 'fs' | 'clock'>, params: OwnershipParams, options: TakeOwnershipOptions = {}): Promise<TakeOwnershipResult> {
   const { read, store, path } = await load(ctx, params)
   if (read.kind === 'unreadable') return { ok: false, kind: 'refused', verdict: read, path }

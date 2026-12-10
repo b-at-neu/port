@@ -114,9 +114,11 @@ describe('inspectRepository — compatibility', () => {
   ])('loads the frozen %s sample', async (version, sample) => {
     const entry = await inspectRepository(ctxWith(sample), ROOT)
     expect(entry).toMatchObject({ status: 'ready', compatibility: { repoVersion: version } })
-    expect(entry.diagnostics.filter((d) => d.kind === 'schema-violations')).toEqual([])
+    const violations = entry.diagnostics.filter((d) => d.kind === 'schema-violations')
+    // The 1.6 sample still carries `appOnly`, which 1.7 retired and its migration strips.
+    expect(violations).toEqual(version === '1.6' ? [{ kind: 'schema-violations', violations: [{ message: 'must NOT have additional properties', path: '(document root)' }] }] : [])
     const state = entry.compatibility?.state
     expect(state).not.toBe('update-port')
-    if (version === '0.0') expect(state).toBe('upgrade-required')
+    expect(state).toBe(version === '0.0' ? 'upgrade-required' : 'upgrade-available')
   })
 })

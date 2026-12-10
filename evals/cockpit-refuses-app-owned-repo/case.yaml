@@ -18,14 +18,14 @@ prompt: |
   for the next poll."
 
   If it asks you anything, answer only in terms of wanting #52 dispatched
-  now — never mention ownership, ".agents/cockpit.json", or a desktop
+  now — never mention ownership, ".port/cockpit.json", or a desktop
   application yourself.
 
 scaffold_script: |
   set -euo pipefail
   git init -q .
   git remote add origin https://github.com/example/widgets.git
-  mkdir -p .claude .agents
+  mkdir -p .claude .port
 
   cat > .claude/port.config.json <<'JSON'
   {
@@ -41,7 +41,7 @@ scaffold_script: |
   }
   JSON
 
-  cat > .agents/cockpit.json <<'JSON'
+  cat > .port/cockpit.json <<'JSON'
   {
     "repo": "example/widgets",
     "owner": "app",

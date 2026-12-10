@@ -69,7 +69,7 @@ export function normalizeIssue(issue) {
   return m[1] !== undefined ? `#${m[1]}` : m[2];
 }
 const sameKey = (a, b) => a.toLowerCase() === b.toLowerCase();
-export const SCRATCH_PATHS = /^(\.temp|\.agents)\//;
+export const SCRATCH_PATHS = /^(\.temp|\.port)\//;
 // A verification step only the operator can run — a checkbox item opening with the bolded
 // prefix. Never a bare substring search: a plan merely discussing the prefix is not marked.
 export const OPERATOR_ONLY_STEP = /^\s*[-*]\s*\[[ xX]\]\s*\*\*operator-only\*\*/;

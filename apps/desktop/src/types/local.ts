@@ -1,4 +1,4 @@
-// Renderer-safe shapes for the two local sources the pipeline writes: `git worktree list --porcelain` and `.agents/denials.log`. No import here may reach a Node builtin. `LocalFailureKind` and `DenialsFailureKind` are hand-maintained, pinned against the real platform-layer types with `AssertEqual` so a new failure kind there breaks `pnpm typecheck` here rather than silently landing in `unknown`.
+// Renderer-safe shapes for the two local sources the pipeline writes: `git worktree list --porcelain` and `.port/denials.log`. No import here may reach a Node builtin. `LocalFailureKind` and `DenialsFailureKind` are hand-maintained, pinned against the real platform-layer types with `AssertEqual` so a new failure kind there breaks `pnpm typecheck` here rather than silently landing in `unknown`.
 import type { RepoId } from '@/utils/repos'
 import type { SessionRole } from '@/types/sessions'
 

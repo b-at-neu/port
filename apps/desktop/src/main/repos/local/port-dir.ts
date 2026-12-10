@@ -5,16 +5,16 @@ import { pathOps } from '@/main/platform/paths'
 const MOVED_FILES = ['cockpit.json', 'denials.log'] as const
 const LEFTOVER = /^desktop-events.*\.jsonl$/
 
-const settled = new Map<string, Promise<void>>()
+const settled = new WeakMap<Platform['fs'], Map<string, Promise<void>>>()
 
-/** Moves `.agents/cockpit.json` and `denials.log` into `.port/` where the destination is absent, deletes the leftover
- *  desktop event logs, and removes `.agents/` once empty. Idempotent and memoized per base root; any failure is swallowed,
- *  so readers see `.port/` as it stands. */
+/** Moves the old `.agents/` state into `.port/`, once per base root; failures are swallowed. */
 export function ensurePortDir(ctx: Pick<Platform, 'fs'>, baseRoot: string): Promise<void> {
-  const known = settled.get(baseRoot)
+  const roots = settled.get(ctx.fs) ?? new Map<string, Promise<void>>()
+  settled.set(ctx.fs, roots)
+  const known = roots.get(baseRoot)
   if (known) return known
   const run = movePortDir(ctx, baseRoot).catch(() => undefined)
-  settled.set(baseRoot, run)
+  roots.set(baseRoot, run)
   return run
 }
 

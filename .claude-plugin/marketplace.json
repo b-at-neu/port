@@ -11,7 +11,7 @@
         "source": "git-subdir",
         "url": "b-at-neu/port",
         "path": "plugins/port",
-        "ref": "v1.6.3"
+        "ref": "v1.7.0-dev"
       },
       "description": "A GitHub-driven agent pipeline — plan, implement, review, revise — installable into any repository."
     }
