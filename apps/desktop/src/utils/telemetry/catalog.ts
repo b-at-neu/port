@@ -8,6 +8,7 @@ import {
   DENIAL_RULES,
   DURATION_BUCKETS,
   ERROR_CLASSES,
+  FRAME,
   KNOWN_BINARIES,
   SCREENS,
   SEMVER,
@@ -37,9 +38,6 @@ export const DASHBOARDS = ['health', 'pipeline', 'adoption', 'usage', 'cost'] as
 
 type Group = (typeof TELEMETRY_GROUPS)[number]
 type Dashboard = (typeof DASHBOARDS)[number]
-
-export const FRAME =
-  /^[a-z0-9_-][a-z0-9_.-]*(\/[a-z0-9_-][a-z0-9_.-]*)*\.(ts|tsx|js|mjs):\d+$/
 
 function event<S extends z.ZodRawShape>(
   group: Group,

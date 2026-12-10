@@ -114,6 +114,9 @@ export const ERROR_CLASSES = [
   'AbortError',
 ] as const
 
+export const FRAME =
+  /^[a-z0-9_-][a-z0-9_.-]*(\/[a-z0-9_-][a-z0-9_.-]*)*\.(ts|tsx|js|mjs):\d+$/
+
 export const DENIAL_RULES = [
   'not_allowlisted',
   'deny_list',

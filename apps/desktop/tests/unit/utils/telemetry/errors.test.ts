@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { FRAME } from '@/utils/telemetry/catalog'
 import { errorClassOf, scrubError } from '@/utils/telemetry/errors'
+import { FRAME } from '@/utils/telemetry/properties'
 
 function stackOf(...frames: string[]): { name: string; stack: string } {
   return { name: 'Error', stack: ['Error: /home/alice/secret', ...frames.map((f) => `    at ${f}`)].join('\n') }

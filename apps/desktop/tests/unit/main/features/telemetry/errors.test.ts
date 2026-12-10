@@ -35,10 +35,12 @@ describe('createErrorReporter', () => {
   })
 })
 
+const fakeProcess = () => new EventEmitter() as unknown as Pick<NodeJS.Process, 'on'> & EventEmitter
+
 describe('installMainErrorReporting', () => {
   it('reports a monitored unhandled rejection as unhandled_rejection in the main area', () => {
     const { reporter, track } = setup()
-    const proc = new EventEmitter()
+    const proc = fakeProcess()
     installMainErrorReporting(proc, reporter)
     proc.emit('uncaughtExceptionMonitor', new TypeError('x'), 'unhandledRejection')
     expect(track).toHaveBeenCalledWith('app_error', expect.objectContaining({ area: 'main', source: 'unhandled_rejection', error_class: 'TypeError' }))
@@ -46,7 +48,7 @@ describe('installMainErrorReporting', () => {
 
   it('reports an uncaught exception as uncaught_exception', () => {
     const { reporter, track } = setup()
-    const proc = new EventEmitter()
+    const proc = fakeProcess()
     installMainErrorReporting(proc, reporter)
     proc.emit('uncaughtExceptionMonitor', new Error('x'), 'uncaughtException')
     expect(track).toHaveBeenCalledWith('app_error', expect.objectContaining({ source: 'uncaught_exception' }))

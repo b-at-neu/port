@@ -1,6 +1,5 @@
 import type { ScrubbedError } from '@/types/telemetry'
-import { FRAME } from '@/utils/telemetry/catalog'
-import { ERROR_CLASSES } from '@/utils/telemetry/properties'
+import { ERROR_CLASSES, FRAME } from '@/utils/telemetry/properties'
 
 const FINGERPRINT_FRAMES = 5
 const FNV_OFFSET = 0xcbf29ce484222325n
