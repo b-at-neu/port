@@ -12,7 +12,7 @@ function section(text: string): string {
 }
 
 function mentioned(text: string): Set<string> {
-  return new Set([...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]))
+  return new Set([...text.matchAll(/`([^`]+)`/g)].flatMap((m) => (m[1] === undefined ? [] : [m[1]])))
 }
 
 function missing(expected: Iterable<string>, found: Set<string>): string[] {
