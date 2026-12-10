@@ -33,17 +33,18 @@ const rowFor = (files: readonly PlannedFile[], path: string): PlannedFile | unde
 const configOf = (files: readonly PlannedFile[]): Record<string, unknown> => JSON.parse(rowFor(files, CONFIG_PATH)?.content ?? '{}') as Record<string, unknown>
 
 describe('planUpgrade of the frozen 0.0 config', () => {
-  const planned = run(legacyTexts())
+  const planned = run(legacyTexts(), { to: '1.7' })
   const config = planned.ok ? configOf(planned.files) : {}
 
   it('retires the commands and carries the label names', () => {
     expect(planned).toMatchObject({ ok: true, labels: true })
-    expect(config.portVersion).toBe('1.6')
+    expect(config.portVersion).toBe('1.7')
     expect(Object.keys(config.commands as object)).toEqual(expect.not.arrayContaining(['worktrees', 'budget', 'artifacts']))
     expect(config.labels).toBeUndefined()
     expect(config.states).toEqual({ planning: 'in planning' })
     expect(validateConfig(config).violations).toEqual([])
-    expect(probePortVersion(config)).toBe('1.6')
+    expect(Object.keys(config.commands as object)).toEqual(expect.not.arrayContaining(['tracker', 'tick', 'forensics']))
+    expect(probePortVersion(config)).toBe('1.7')
   })
 })
 

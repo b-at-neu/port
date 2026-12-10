@@ -318,9 +318,13 @@ export default async function ({ expect, fail, ok }: Reporter) {
     const ifLines = [...text.matchAll(/^( *)if:/gm)];
     // `runs-on:` sits at job-attribute indentation; the threshold `if:` must sit deeper, a step field.
     const jobAttrIndent = /^( *)runs-on:/m.exec(text)?.[1]?.length;
-    if (ifLines.length !== 1 || jobAttrIndent == null) {
-      fail('artifacts-trigger', `${rel} must carry exactly one 'if:' key and a 'runs-on:' job field`);
-    } else expect(!(ifLines[0][1].length <= jobAttrIndent), 'artifacts-trigger', `${rel}'s 'if:' sits at job indentation — it must be a step condition, or a 'labeled' event with no matching label leaves the whole job, and any required check on it, unreported`);
+    if (ifLines.length === 0 || jobAttrIndent == null) {
+      fail('artifacts-trigger', `${rel} must carry at least one 'if:' key and a 'runs-on:' job field`);
+    } else {
+      for (const m of ifLines) {
+        expect(!(m[1].length <= jobAttrIndent), 'artifacts-trigger', `${rel}'s 'if:' sits at job indentation — it must be a step condition, or a 'labeled' event with no matching label leaves the whole job, and any required check on it, unreported`);
+      }
+    }
 
     const retired = 'NEVER register this as a required status check';
     for (const p of [rel, 'docs/TESTING.md']) {

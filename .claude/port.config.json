@@ -1,5 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json",
+  "portVersion": "1.7",
   "tracker": "github",
   "repo": "b-at-neu/port",
   "branches": {
@@ -10,11 +11,7 @@
     "bootstrap": ["pnpm install"],
     "checks": [{ "run": "node scripts/checks.ts", "fix": null }],
     "artifacts": "node plugins/port/tools/artifacts.mjs",
-    "screenshots": { "run": "pnpm screenshots", "dir": "apps/desktop/out/screenshots" },
-    "worktrees": "node plugins/port/tools/worktrees.mjs",
-    "budget": "node plugins/port/tools/budget.mjs",
-    "tracker": "node plugins/port/tools/tracker.mjs",
-    "tick": "node scripts/port-tick.ts"
+    "screenshots": { "run": "pnpm screenshots", "dir": "apps/desktop/out/screenshots" }
   },
   "docs": {
     "engineering": "docs/ENGINEERING.md",
@@ -27,7 +24,6 @@
     "revise": "sonnet"
   },
   "labels": {},
-  "appOnly": true,
   "modules": {
     "approvalGate": true,
     "release": true,
@@ -55,10 +51,6 @@
     "Bash(node scripts/checks.ts)",
     "Bash(node scripts/checks.ts *)",
     "Bash(node plugins/port/tools/artifacts.mjs *)",
-    "Bash(node plugins/port/tools/worktrees.mjs *)",
-    "Bash(node plugins/port/tools/budget.mjs *)",
-    "Bash(node plugins/port/tools/tracker.mjs *)",
-    "Bash(node scripts/port-tick.ts *)",
     "Bash(pnpm screenshots)"
   ]
 }

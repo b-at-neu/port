@@ -22,4 +22,11 @@ describe('retireAppOnlyMigration', () => {
     expect(result.state.config).toEqual({ repo: 'a/b' })
     expect(result.state.reasons).toEqual({})
   })
+
+  it('also retires the plugin commands in the same migration', () => {
+    const result = retireAppOnlyMigration.apply(stateOf({ repo: 'a/b', appOnly: true, commands: { worktrees: 'node w.mjs' } }), FACTS)
+    if (!result.ok) throw new Error(result.reason)
+    expect(result.state.config).toEqual({ repo: 'a/b', commands: {} })
+    expect(Object.values(result.state.reasons).flat()).toHaveLength(2)
+  })
 })

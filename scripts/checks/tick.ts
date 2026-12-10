@@ -270,15 +270,14 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     }
   }
 
-  // --- SKILL.md names tickId, the verbatim rail, and the TICK-PROSE.md fallback
-  // guard: the model re-deriving a decision the plan already settled, or skipping `start` so session-scoped state never resets.
+  // --- The cockpit follows TICK-PROSE.md and never names the retired tick command.
   {
     const skillRel = 'plugins/port/skills/pipeline/*.md';
     const skillText = pipelineSkillText();
-    for (const phrase of ['tickId', 'TICK-PROSE.md', 'commands.tick', '<commands.tick> start', '--live']) {
+    for (const phrase of ['TICK-PROSE.md', '--live']) {
       expect(skillText.includes(phrase), 'tick-skill', `${skillRel} never names '${phrase}'`);
     }
-    expect(/verbatim/i.test(skillText), 'tick-skill', `${skillRel} never states the verbatim-execution rail`);
+    expect(!skillText.includes('commands.tick'), 'tick-skill', `${skillRel} names the retired 'commands.tick'`);
 
     const proseRel = 'plugins/port/skills/pipeline/TICK-PROSE.md';
     const proseText = readFileSync(join(root, proseRel), 'utf8');

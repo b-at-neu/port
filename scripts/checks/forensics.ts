@@ -181,13 +181,12 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     ok();
   }
 
-  // --- (7b) schema/template both carry commands.forensics, defaulting null, so the key never lands in one and not the other. ---
+  // --- (7b) commands.forensics is retired, so neither the schema nor the template carries it. ---
   {
     const schema = readJson('schema/port.config.schema.json');
-    const forensicsSchema = schema.properties?.commands?.properties?.forensics;
-    expect(!(!forensicsSchema || JSON.stringify(forensicsSchema.type) !== JSON.stringify(['string', 'null']) || forensicsSchema.default !== null), 'forensics-scope', "schema/port.config.schema.json's commands.forensics must be type ['string','null'] with default null");
+    expect(!('forensics' in (schema.properties?.commands?.properties ?? {})), 'forensics-scope', "schema/port.config.schema.json's commands must not carry a retired forensics key");
     const template = readJson('plugins/port/templates/port.config.json');
-    expect(!(template.commands?.forensics !== null), 'forensics-scope', `plugins/port/templates/port.config.json's commands.forensics must be null, got ${JSON.stringify(template.commands?.forensics)}`);
+    expect(!('forensics' in (template.commands ?? {})), 'forensics-scope', "plugins/port/templates/port.config.json's commands must not carry a retired forensics key");
   }
 
   // --- (7c) No hardcoded ~/.claude — must always resolve via CLAUDE_CONFIG_DIR, never break for an operator whose home is elsewhere. ---

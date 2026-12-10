@@ -36,6 +36,7 @@ Any draft 2020-12 validator works; the fixtures carry no tool-specific content. 
 | `invalid.linear-missing-prefix.json` | A `linear` tracker without a `ticketPrefix` is rejected |
 | `invalid.linear-hash-prefix.json` | A `linear` tracker with the `#` prefix is rejected |
 | `invalid.linear-lowercase-prefix.json` | A `linear` tracker with a lowercase `ticketPrefix` is rejected |
+| `invalid.retired-command.json` | A retired `commands.*` key such as `worktrees` is rejected |
 
 **Ticket prefix.** `ticketPrefix` is stored without a separator: `#` gives `#729`, any other prefix gives prefix-dash-number (`ENG-123`). A `linear` repository must set it to its team key: an uppercase letter, then up to six uppercase letters or digits. It is never overridable from `CLAUDE.md`.
 

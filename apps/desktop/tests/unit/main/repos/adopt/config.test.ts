@@ -20,6 +20,24 @@ function config(overrides: Partial<AdoptForm>) {
   return built.ok ? (JSON.parse(built.content) as Record<string, unknown>) : built
 }
 
+describe('parity with the plugin config writer', () => {
+  const pluginVersion = '1.6.0'
+  const rows: [string, AdoptForm][] = [
+    ['GitHub two-branch', form],
+    ['single branch with release off', { ...form, production: null, modules: { ...form.modules, release: false } }],
+    ['Linear with a prefix', { ...form, tracker: 'linear', ticketPrefix: 'ENG', bootstrap: [], checks: [] }],
+  ]
+  it.each(rows)('%s', async (_name, answers) => {
+    // @ts-expect-error config.mjs ships without a declaration file
+    const plugin = (await import('../../../../../../../plugins/port/tools/config.mjs')) as { render: (answers: unknown, version: string) => { ok: boolean; content: string } }
+    const { render } = plugin
+    const built = buildConfig(answers, '1.6')
+    const written = render(answers, pluginVersion)
+    expect(written.ok).toBe(true)
+    expect(built.ok && built.content).toBe(written.content)
+  })
+})
+
 describe('buildConfig', () => {
   it('builds the expected object for a two-branch GitHub form', () => {
     const built = buildConfig(form, '1.6')

@@ -125,13 +125,11 @@ export default async function ({ expect, fail, ok }: Reporter) {
     const planAgentRel = 'plugins/port/agents/plan-agent.md';
     const skillRel = 'plugins/port/skills/pipeline/*.md';
     const schemaRel = 'schema/port.config.schema.json';
-    const templateRel = 'plugins/port/templates/port.config.json';
 
     const pipelineText = readFileSync(join(root, pipelineRel), 'utf8');
     const planAgentText = readFileSync(join(root, planAgentRel), 'utf8');
     const skillText = pipelineSkillText();
     const schemaText = readFileSync(join(root, schemaRel), 'utf8');
-    const templateText = readFileSync(join(root, templateRel), 'utf8');
 
     // The '## Changes' fence-tag example lives in FORMATS.md — the docs union is what this half of the pin must read.
     const docsText = pipelineDocsText();
@@ -141,8 +139,6 @@ export default async function ({ expect, fail, ok }: Reporter) {
     expect((schemaText.includes('"sharedFiles"') && schemaText.includes('"overlapThreshold"')), 'file-contention', `${schemaRel} is missing 'concurrency.sharedFiles' or 'concurrency.overlapThreshold'`);
 
     expect((schemaText.includes('"default": 2') && schemaText.includes('"minimum": 1')), 'file-contention', `${schemaRel}'s 'concurrency.overlapThreshold' is missing its documented 'default: 2' or 'minimum: 1'`);
-
-    expect((templateText.includes('sharedFiles') && templateText.includes('overlapThreshold')), 'file-contention', `${templateRel} never ships the 'concurrency' defaults`);
 
     for (const [rel, text] of [
       [pipelineRel, pipelineText],

@@ -107,7 +107,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
     const rel = 'plugins/port/skills/pipeline/SKILL.md';
     const text = readFileSync(join(root, rel), 'utf8');
 
-    expect(text.includes('commands.worktrees'), 'worktree-hygiene', `${rel} never names 'commands.worktrees' — hygiene must be delegated to the script, not reimplemented in prose`);
+    expect(text.includes('tools/worktrees.mjs'), 'worktree-hygiene', `${rel} never names 'tools/worktrees.mjs' — hygiene must be delegated to the script, not reimplemented in prose`);
 
     const hygieneStart = text.indexOf('Worktree hygiene');
     if (hygieneStart === -1) {
@@ -119,15 +119,12 @@ export default async function ({ expect, fail, ok }: Reporter) {
     }
   }
 
-  // --- Cockpit's config table carries commands.worktrees everywhere, or it would read a placeholder nothing sets. ---
+  // --- commands.worktrees is retired: the plugin runs the tool in place. ---
   {
     const schemaProps = readJson('schema/port.config.schema.json').properties.commands.properties;
-    expect(schemaProps.worktrees, 'worktree-hygiene', "schema/port.config.schema.json's commands object has no 'worktrees' property");
+    expect(!('worktrees' in schemaProps), 'worktree-hygiene', "schema/port.config.schema.json's commands object still has a 'worktrees' property");
 
     const template = readJson('plugins/port/templates/port.config.json');
-    expect(('worktrees' in (template.commands ?? {})), 'worktree-hygiene', 'plugins/port/templates/port.config.json has no commands.worktrees key');
-
-    const selfHost = readJson('.claude/port.config.json');
-    expect(!(typeof selfHost.commands?.worktrees !== 'string'), 'worktree-hygiene', ".claude/port.config.json's commands.worktrees must be set for this repository's own self-hosting");
+    expect(!('worktrees' in (template.commands ?? {})), 'worktree-hygiene', 'plugins/port/templates/port.config.json still has a commands.worktrees key');
   }
 }
