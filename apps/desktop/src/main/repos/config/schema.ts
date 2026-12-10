@@ -18,7 +18,6 @@ export const CONFIG_DEFAULTS = {
   modules: { approvalGate: true, release: true, scope: true },
   reviewCycleCap: 5,
   ticketPrefix: '#',
-  commands: { tracker: null },
   concurrency: { sharedFiles: [] as readonly string[], overlapThreshold: 2, stacking: true },
   /** The port's own seed for a `sessionRequiredPaths +=` override — nothing else in the app consumes the resolved list. */
   sessionRequiredPaths: ['CLAUDE.md', '.claude/**'] as readonly string[],
@@ -53,20 +52,6 @@ const commandsSchema = z
     artifacts: nullableString(
       "Read only by the repository's own CI artifacts workflow until upgraded; stage sessions validate through the app's `check_artifact` tool.",
       'node scripts/port-artifacts.mjs',
-    ),
-    worktrees: nullableString('No longer read by port; the upgrade removes it.', 'node scripts/port-worktrees.mjs'),
-    budget: nullableString('No longer read by port; the upgrade removes it.', 'node scripts/port-budget.mjs'),
-    tracker: nullableString(
-      'Command prefix `/port:scope` appends `create`/`link-child`/`block` to, which creates tickets on whichever vendor `tracker` names. Null means `/port:scope` refuses to create tickets.',
-      'node scripts/port-tracker.mjs',
-    ),
-    tick: nullableString(
-      "Command prefix the cockpit appends `start`/`plan`/`commit`/`resolve` to for the tick engine, which moves the tick's decisions (query build, envelope classification, ownership partition, label classification, mergeability/contention/cycle-cap/liveness routing, and the pacing ladder) out of prose and into a deterministic script. Null means the cockpit follows the prose tick procedure in `TICK-PROSE.md` instead.",
-      'node scripts/port-tick.mjs',
-    ),
-    forensics: nullableString(
-      "Command prefix the operator and the cockpit-tick housekeeping sweep append `report` to for the forensics engine, which asserts on what a dispatched agent's transcript actually shows (terminations, missing task-notifications, orphaned in-flight labels, shell loops, Bash timeouts, and BLOCKED: compliance after a denial) rather than only on the artifacts a run leaves behind. Reads a machine-local transcript tree outside the repository, so it is never run from `commands.checks`. Null means the repository has no forensics engine wired up, and the cockpit skips it silently.",
-      'node scripts/port-forensics.mjs',
     ),
     screenshots: z
       .strictObject({

@@ -90,10 +90,11 @@ describe('inspectRepository — budgetGate', () => {
     expect(entry.diagnostics.filter((d) => d.kind === 'schema-violations')).toHaveLength(1)
   })
 
-  it('still accepts the retired command fields without a violation', async () => {
-    const entry = await inspectRepository(ctxWith({ repo: 'o/n', commands: { worktrees: 'node w.mjs', budget: 'node b.mjs', artifacts: 'node a.mjs' } }), ROOT)
-    expect(entry).toMatchObject({ status: 'ready', config: { budgetGate: false } })
+  it('reports the retired command fields as violations, and keeps artifacts', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n', commands: { artifacts: 'node a.mjs' } }), ROOT)
     expect(entry.diagnostics.filter((d) => d.kind === 'schema-violations')).toHaveLength(0)
+    const retired = await inspectRepository(ctxWith({ repo: 'o/n', commands: { worktrees: 'node w.mjs', budget: 'node b.mjs' } }), ROOT)
+    expect(retired.diagnostics.filter((d) => d.kind === 'schema-violations')).toHaveLength(1)
   })
 })
 
@@ -115,8 +116,14 @@ describe('inspectRepository — compatibility', () => {
     const entry = await inspectRepository(ctxWith(sample), ROOT)
     expect(entry).toMatchObject({ status: 'ready', compatibility: { repoVersion: version } })
     const violations = entry.diagnostics.filter((d) => d.kind === 'schema-violations')
-    // The 1.6 sample still carries `appOnly`, which 1.7 retired and its migration strips.
-    expect(violations).toEqual(version === '1.6' ? [{ kind: 'schema-violations', violations: [{ message: 'must NOT have additional properties', path: '(document root)' }] }] : [])
+    // The 1.6 sample still carries `appOnly`, and the 0.0 one three retired commands, which 1.7 retired and its migration strips.
+    const extra = { message: 'must NOT have additional properties' }
+    expect(violations).toEqual([
+      {
+        kind: 'schema-violations',
+        violations: version === '1.6' ? [{ ...extra, path: '(document root)' }] : [{ ...extra, path: '/commands' }, { ...extra, path: '/commands' }, { ...extra, path: '/commands' }],
+      },
+    ])
     const state = entry.compatibility?.state
     expect(state).not.toBe('update-port')
     expect(state).toBe(version === '0.0' ? 'upgrade-required' : 'upgrade-available')

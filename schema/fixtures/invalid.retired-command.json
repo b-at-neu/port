@@ -1,6 +1,6 @@
 {
   "repo": "b-at-neu/port",
   "commands": {
-    "forensics": 42
+    "worktrees": "node scripts/port-worktrees.mjs"
   }
 }
