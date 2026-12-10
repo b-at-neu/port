@@ -14,8 +14,8 @@ export default async function ({ expect }: Reporter) {
     const linux = mod.browserCandidates('linux', {}, '/home/u');
     expect(linux[0] === 'google-chrome' && linux.includes('chromium') && linux.at(-1) === 'microsoft-edge-stable', 'scope-mockups-browser', `linux candidates are not Chrome-first PATH names ending in Edge: ${JSON.stringify(linux)}`);
 
-    const mac = mod.browserCandidates('darwin', {}, '/Users/u');
-    expect(mac[0].endsWith('Google Chrome.app/Contents/MacOS/Google Chrome') && mac.some((c: string) => c.startsWith('/Users/u/Applications')), 'scope-mockups-browser', `darwin candidates miss /Applications Chrome first or ~/Applications: ${JSON.stringify(mac)}`);
+    const mac = mod.browserCandidates('darwin', {}, '/Users/u').map((c: string) => c.replaceAll('\\', '/'));
+    expect(mac[0].endsWith('Google Chrome.app/Contents/MacOS/Google Chrome') && mac.some((c: string) => c.endsWith('/Users/u/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')), 'scope-mockups-browser', `darwin candidates miss /Applications Chrome first or ~/Applications: ${JSON.stringify(mac)}`);
 
     const win = mod.browserCandidates('win32', { ProgramFiles: 'C:\\PF', 'ProgramFiles(x86)': 'C:\\PF86', LOCALAPPDATA: 'C:\\LA' }, 'C:\\Users\\u');
     const winText = win.join('\n');
