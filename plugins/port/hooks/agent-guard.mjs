@@ -63,8 +63,8 @@ if (configRoot) {
     const payload = JSON.parse(readFileSync(0, 'utf8')); // PreToolUse JSON on stdin
     const config = JSON.parse(readFileSync(join(configRoot, '.claude', 'port.config.json'), 'utf8'));
     const sessionRequiredPaths = config?.sessionRequiredPaths ?? ['CLAUDE.md', '.claude/**'];
-    const needsHumanLabel = config?.labels?.needsHuman ?? 'needs human';
-    const approvedLabel = config?.labels?.approved ?? 'approved';
+    const needsYouLabel = config?.labels?.needsYou ?? 'needs you';
+    const approvedLabel = config?.states?.approved ?? 'approved';
 
     const matchers = allowMatchers([
       join(configRoot, '.claude', 'settings.json'),
@@ -99,7 +99,7 @@ if (configRoot) {
       const who = callerKind(payload);
       if (!who.isSubagent && !who.isOperatorWorktree) {
         const command = payload.tool_input.command;
-        const gate = gateClearAttempt(command, needsHumanLabel);
+        const gate = gateClearAttempt(command, needsYouLabel);
         const approval = gateClearAttempt(command, approvedLabel);
         const needsTranscript = gate.isAttempt || approval.isAttempt || switchesBranch(command);
         if (needsTranscript && typeof payload?.transcript_path === 'string') {
@@ -131,7 +131,7 @@ if (configRoot) {
       matchers,
       sessionRequiredPaths,
       root: configRoot,
-      needsHumanLabel,
+      needsYouLabel,
       operatorMessages,
       isCockpitSession,
       ownership,

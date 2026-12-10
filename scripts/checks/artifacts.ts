@@ -9,7 +9,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // --- Artifact validator's LABELS table matches labels.json: must agree on keys, names, and modules, both directions.
   {
     const { LABELS }: { LABELS: Record<string, any> } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
-    const canonical = new Map<string, any>(readJson('plugins/port/data/labels.legacy.json').labels.map((l: any) => [l.key, l]));
+    const canonical = new Map<string, any>(readJson('plugins/port/data/labels.json').labels.map((l: any) => [l.key, l]));
     for (const [key, entry] of Object.entries(LABELS)) {
       const c = canonical.get(key);
       if (!c) {
@@ -263,73 +263,36 @@ export default async function ({ expect, fail, ok }: Reporter) {
     expect(badKey.status === 1 && /kebab-case/.test(badKey.stderr), 'artifacts-scope-key', `screenshots accepted a non-kebab --key: ${badKey.status} ${badKey.stderr}`);
   }
 
-  // --- stageViolation: pair-wise pull-request stage legality. Legal: at most one stage
-  // label, beside at most one refresh label — the sanctioned co-presence. A failing case's message must name the labels actually offending, not just a count. ---
+  // --- stageViolation: state legality. At most one state label; `needs you` is not a state, so it passes beside one.
+  // A failing case's message must name the labels actually offending, not just a count. ---
   {
     const { stageViolation } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
-    const legal = [
-      [['ready for review'], ['refresh branch']],
-      [['approved'], ['refreshing']],
-      [['approved'], []],
-      [[], []],
-    ];
-    for (const [stages, refresh] of legal) {
-      expect(!(stageViolation(stages, refresh) != null), 'artifacts-stage-legality', `stageViolation(${JSON.stringify(stages)}, ${JSON.stringify(refresh)}) reported a violation for a legal state`);
+    const legal = [['reviewing'], ['approved'], []];
+    for (const stages of legal) {
+      expect(stageViolation(stages) == null, 'artifacts-stage-legality', `stageViolation(${JSON.stringify(stages)}) reported a violation for a legal state`);
     }
-    const violating = [
-      { stages: ['ready for review', 'needs human'], refresh: ['refresh branch'], offending: ['ready for review', 'needs human'] },
-      { stages: ['approved'], refresh: ['refresh branch', 'refreshing'], offending: ['refresh branch', 'refreshing'] },
-    ];
-    for (const { stages, refresh, offending } of violating) {
-      const msg = stageViolation(stages, refresh);
+    const violating = [['reviewing', 'revising'], ['planning', 'approved']];
+    for (const stages of violating) {
+      const msg = stageViolation(stages);
       if (msg == null) {
-        fail('artifacts-stage-legality', `stageViolation(${JSON.stringify(stages)}, ${JSON.stringify(refresh)}) reported no violation for an illegal state`);
-      } else expect(offending.every((name) => msg.includes(name)), 'artifacts-stage-legality', `stageViolation's message ${JSON.stringify(msg)} does not name every offending label in ${JSON.stringify(offending)}`);
+        fail('artifacts-stage-legality', `stageViolation(${JSON.stringify(stages)}) reported no violation for an illegal state`);
+      } else expect(stages.every((name) => msg.includes(name)), 'artifacts-stage-legality', `stageViolation's message ${JSON.stringify(msg)} does not name every offending label in ${JSON.stringify(stages)}`);
     }
   }
 
-  // pin: `artifacts.mjs`'s `ISSUE_STAGE_KEYS` ↔ `data/labels.json`'s non-marker `issue`-surface keys, both directions
-  // pin: `artifacts.mjs`'s `PR_STAGE_KEYS` ∪ `PR_REFRESH_KEYS` ↔ `data/labels.json`'s non-marker `pr`-surface keys, both directions
+  // pin: `artifacts.mjs`'s `STATE_KEYS` ↔ `data/labels.json`'s entries whose role is in-flight or terminal, both directions
   {
-    const { ISSUE_STAGE_KEYS, PR_STAGE_KEYS, PR_REFRESH_KEYS, stageViolation } =
-      await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
-    // `artifacts.mjs` stays on the legacy vocabulary, so its stage keys are pinned to the legacy file's roles.
-    const LABEL_ROLES: Record<string, string> = Object.fromEntries(
-      readJson('plugins/port/data/labels.legacy.json').labels.map((l: any) => [l.key, l.role]),
-    );
-    const LABEL_SURFACE: Record<string, string> = {
-      ready: 'issue', planChangesRequested: 'issue', planApproved: 'issue', planning: 'issue', inProgress: 'issue',
-      planReview: 'issue', blocked: 'issue', prOpened: 'issue', readyForReview: 'pr', needsRevision: 'pr',
-      refreshBranch: 'pr', reviewing: 'pr', revising: 'pr', refreshing: 'pr', needsHuman: 'pr', approved: 'pr',
-      marker: 'both', autoPlan: 'issue',
-    };
-
-    const issueKeys = new Set(
-      Object.keys(LABEL_ROLES).filter((k) => LABEL_ROLES[k] !== 'marker' && LABEL_SURFACE[k] === 'issue'),
-    );
-    for (const key of ISSUE_STAGE_KEYS) {
-      expect(issueKeys.has(key), 'artifacts-stage-keys', `artifacts.mjs's ISSUE_STAGE_KEYS names '${key}', which labels.json does not mark as a non-marker issue-surface key`);
+    const { STATE_KEYS, IN_FLIGHT_KEYS } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
+    const labels: any[] = readJson('plugins/port/data/labels.json').labels;
+    const stateKeys = new Set(labels.filter((l) => l.role === 'in-flight' || l.role === 'terminal').map((l) => l.key));
+    for (const key of STATE_KEYS) {
+      expect(stateKeys.has(key), 'artifacts-stage-keys', `artifacts.mjs's STATE_KEYS names '${key}', which labels.json does not mark in-flight or terminal`);
     }
-    for (const key of issueKeys) {
-      expect(ISSUE_STAGE_KEYS.includes(key), 'artifacts-stage-keys', `labels.json marks '${key}' as a non-marker issue-surface key, which artifacts.mjs's ISSUE_STAGE_KEYS omits`);
+    for (const key of stateKeys) {
+      expect(STATE_KEYS.includes(key), 'artifacts-stage-keys', `labels.json marks '${key}' in-flight or terminal, which artifacts.mjs's STATE_KEYS omits`);
     }
-
-    const prKeys = new Set(
-      Object.keys(LABEL_ROLES).filter((k) => LABEL_ROLES[k] !== 'marker' && LABEL_SURFACE[k] === 'pr'),
-    );
-    const prUnion = new Set([...PR_STAGE_KEYS, ...PR_REFRESH_KEYS]);
-    for (const key of prUnion) {
-      expect(prKeys.has(key), 'artifacts-stage-keys', `artifacts.mjs's PR_STAGE_KEYS/PR_REFRESH_KEYS names '${key}', which labels.json does not mark as a non-marker pr-surface key`);
-    }
-    for (const key of prKeys) {
-      expect(prUnion.has(key), 'artifacts-stage-keys', `labels.json marks '${key}' as a non-marker pr-surface key, which artifacts.mjs's PR_STAGE_KEYS/PR_REFRESH_KEYS omits`);
-    }
-
-    const issueLabel = (key: string) => readJson('plugins/port/data/labels.legacy.json').labels.find((l: any) => l.key === key)?.name;
-    const flagged = stageViolation([issueLabel('planApproved'), issueLabel('prOpened')], []);
-    expect(!(flagged == null || !flagged.includes(issueLabel('planApproved')) || !flagged.includes(issueLabel('prOpened'))), 'artifacts-stage-keys', `stageViolation(['plan approved', 'pr opened'], []) must name both offending labels — got ${JSON.stringify(flagged)}`);
-    const legal = stageViolation([issueLabel('prOpened')], []);
-    expect(!(legal != null), 'artifacts-stage-keys', `stageViolation(['pr opened'], []) reported a violation for a legal single issue-stage label`);
+    const inFlight = new Set(labels.filter((l) => l.role === 'in-flight').map((l) => l.key));
+    expect(IN_FLIGHT_KEYS.length === inFlight.size && IN_FLIGHT_KEYS.every((k: string) => inFlight.has(k)), 'artifacts-stage-keys', `artifacts.mjs's IN_FLIGHT_KEYS disagrees with labels.json's in-flight roles`);
   }
 
   // --- Artifact workflow's trigger widened, narrowing moved to the step. Read off the

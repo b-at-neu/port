@@ -15,14 +15,14 @@ export default async function ({ fail, ok, expect }: Reporter) {
 
   // --- Cockpit rules: gate rule — the cockpit must never clear its own needs-human gate
   // under throughput pressure, unverified. A branch-selector rung lets `unblock #<ticket>` clear via the pull request's own branch too. ---
-  const needsHumanLabel = 'needs human';
-  const gate = makeDecide(decide, { matchers, sessionRequiredPaths: [], root, needsHumanLabel });
+  const needsYouLabel = 'needs you';
+  const gate = makeDecide(decide, { matchers, sessionRequiredPaths: [], root, needsYouLabel });
 
   // A gate-clear attempt with operator messages naming a different item → denied.
   check(
     '#138 gate clear denied — operator named a different item',
     gate({
-      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs human" --add-label "needs revision"'),
+      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs you" --add-label "revising"'),
       operatorMessages: ['reset #63 back to ready', 'thanks, thats everything for now'],
     }),
     'deny',
@@ -32,7 +32,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#138 gate clear allowed — operator named the item',
     gate({
-      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs human" --add-label "needs revision"'),
+      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs you" --add-label "revising"'),
       operatorMessages: ['unblock #134'],
     }),
     'gate-clear',
@@ -42,7 +42,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#138 gate clear with an unreadable transcript',
     gate({
-      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs human" --add-label "needs revision"'),
+      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs you" --add-label "revising"'),
       operatorMessages: null,
     }),
     'gate-clear',
@@ -53,7 +53,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#142 gate clear denied — command names no item number (branch form, no leading N-)',
     gate({
-      payload: bash('gh pr edit my-feature-branch --repo b-at-neu/port --remove-label "needs human"'),
+      payload: bash('gh pr edit my-feature-branch --repo b-at-neu/port --remove-label "needs you"'),
       operatorMessages: ['unblock #134'],
     }),
     'deny',
@@ -64,7 +64,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#281 gate clear allowed — branch selector names the ticket the operator named',
     gate({
-      payload: bash('gh pr edit "281-cockpit-ticket-numbers" --repo b-at-neu/port --remove-label "needs human" --add-label "needs revision"'),
+      payload: bash('gh pr edit "281-cockpit-ticket-numbers" --repo b-at-neu/port --remove-label "needs you" --add-label "revising"'),
       operatorMessages: ['unblock #281'],
     }),
     'gate-clear',
@@ -74,7 +74,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#281 gate clear denied — branch selector names a ticket the operator did not name',
     gate({
-      payload: bash('gh pr edit "281-cockpit-ticket-numbers" --repo b-at-neu/port --remove-label "needs human" --add-label "needs revision"'),
+      payload: bash('gh pr edit "281-cockpit-ticket-numbers" --repo b-at-neu/port --remove-label "needs you" --add-label "revising"'),
       operatorMessages: ['unblock #290'],
     }),
     'deny',
@@ -84,7 +84,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#281 gate clear denied — no prefix collision between 281 and 2810',
     gate({
-      payload: bash('gh pr edit 2810-x --repo b-at-neu/port --remove-label "needs human"'),
+      payload: bash('gh pr edit 2810-x --repo b-at-neu/port --remove-label "needs you"'),
       operatorMessages: ['unblock #281'],
     }),
     'deny',
@@ -94,7 +94,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#142 gate clear denied — operator named a different item (139-guard-… branch names 139)',
     gate({
-      payload: bash('gh pr edit 139-guard-cockpit-loop-and-gate-rules --repo b-at-neu/port --remove-label "needs human"'),
+      payload: bash('gh pr edit 139-guard-cockpit-loop-and-gate-rules --repo b-at-neu/port --remove-label "needs you"'),
       operatorMessages: ['unblock #134'],
     }),
     'deny',
@@ -104,17 +104,17 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#142 gate clear denied — command names no item number (no identifier)',
     gate({
-      payload: bash('gh pr edit --repo b-at-neu/port --remove-label "needs human"'),
+      payload: bash('gh pr edit --repo b-at-neu/port --remove-label "needs you"'),
       operatorMessages: null,
     }),
     'deny',
   );
 
-  // Adding, not removing, the needsHuman label is not a gate-clear attempt at all.
+  // Adding, not removing, the needsYou label is not a gate-clear attempt at all.
   check(
-    'adding the needsHuman label is not guarded',
+    'adding the needsYou label is not guarded',
     gate({
-      payload: bash('gh issue edit 5 --repo b-at-neu/port --add-label "needs human"'),
+      payload: bash('gh issue edit 5 --repo b-at-neu/port --add-label "needs you"'),
       operatorMessages: null,
     }),
     'allow',
@@ -124,7 +124,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#138 gate clear from a subagent is always denied',
     gate({
-      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs human" --add-label "needs revision"', subagentPayload),
+      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs you" --add-label "revising"', subagentPayload),
       operatorMessages: ['unblock #134'],
     }),
     'deny',
@@ -132,29 +132,29 @@ export default async function ({ fail, ok, expect }: Reporter) {
 
   // gateClearAttempt itself: quote-aware and label-aware.
   {
-    const noMatch = gateClearAttempt('gh pr edit 134 --add-label "needs human"', 'needs human');
+    const noMatch = gateClearAttempt('gh pr edit 134 --add-label "needs you"', 'needs you');
     expect(!noMatch.isAttempt, 'guard-classifier', 'gateClearAttempt: adding the label was read as removing it');
 
-    const match = gateClearAttempt('gh pr edit 134 --remove-label "needs human"', 'needs human');
+    const match = gateClearAttempt('gh pr edit 134 --remove-label "needs you"', 'needs you');
     expect(
       match.isAttempt && match.numbers.length === 1 && match.numbers[0] === 134,
       'guard-classifier',
       () => `gateClearAttempt: expected isAttempt and numbers [134], got ${JSON.stringify(match)}`,
     );
 
-    const batch = gateClearAttempt('gh issue edit 63 67 71 --remove-label "planning"', 'needs human');
-    expect(!batch.isAttempt, 'guard-classifier', 'gateClearAttempt: a different label was read as a needsHuman clear');
+    const batch = gateClearAttempt('gh issue edit 63 67 71 --remove-label "planning"', 'needs you');
+    expect(!batch.isAttempt, 'guard-classifier', 'gateClearAttempt: a different label was read as a needsYou clear');
     expect(batch.numbers.length === 3, 'guard-classifier', () => `gateClearAttempt: expected 3 numbers, got ${JSON.stringify(batch.numbers)}`);
 
     // hasNumbers is false for a branch-name identifier and for no identifier at all, even though isAttempt is still true.
-    const branchForm = gateClearAttempt('gh pr edit my-feature-branch --remove-label "needs human"', 'needs human');
+    const branchForm = gateClearAttempt('gh pr edit my-feature-branch --remove-label "needs you"', 'needs you');
     expect(
       branchForm.isAttempt && !branchForm.hasNumbers && branchForm.numbers.length === 0,
       'guard-classifier',
       () => `gateClearAttempt: expected isAttempt with hasNumbers false for a branch name, got ${JSON.stringify(branchForm)}`,
     );
 
-    const noIdentifier = gateClearAttempt('gh pr edit --remove-label "needs human"', 'needs human');
+    const noIdentifier = gateClearAttempt('gh pr edit --remove-label "needs you"', 'needs you');
     expect(
       noIdentifier.isAttempt && !noIdentifier.hasNumbers,
       'guard-classifier',
@@ -162,7 +162,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
     );
 
     // A `gh pr edit` branch selector with a leading N- names N.
-    const branchSelector = gateClearAttempt('gh pr edit 281-x --remove-label "needs human"', 'needs human');
+    const branchSelector = gateClearAttempt('gh pr edit 281-x --remove-label "needs you"', 'needs you');
     expect(
       branchSelector.isAttempt && branchSelector.hasNumbers && branchSelector.numbers.length === 1 && branchSelector.numbers[0] === 281,
       'guard-classifier',
@@ -170,7 +170,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
     );
 
     // `gh issue edit` gets no branch rung at all: an issue has no branch selector, so a dash-shaped argument is never read as one.
-    const issueEditBranchShaped = gateClearAttempt('gh issue edit 281-x --remove-label "needs human"', 'needs human');
+    const issueEditBranchShaped = gateClearAttempt('gh issue edit 281-x --remove-label "needs you"', 'needs you');
     expect(
       issueEditBranchShaped.isAttempt && !issueEditBranchShaped.hasNumbers,
       'guard-classifier',
@@ -178,7 +178,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
     );
 
     // No dash after the leading digits is not a branch selector.
-    const noDash = gateClearAttempt('gh pr edit 281x-branch --remove-label "needs human"', 'needs human');
+    const noDash = gateClearAttempt('gh pr edit 281x-branch --remove-label "needs you"', 'needs you');
     expect(
       noDash.isAttempt && !noDash.hasNumbers,
       'guard-classifier',
@@ -236,11 +236,11 @@ export default async function ({ fail, ok, expect }: Reporter) {
     );
   }
 
-  // --- Approval arm: audit-only, the revise #N route off `approved`. The hook must never deny
-  // an unnamed `approved` removal, since that would also block automatic red-check withdrawal and stuck-refresh escalation from the same command shape — it only ever adds a 'gate-clear' audit line. ---
+  // --- Approval arm: for the cockpit, audit-only, the revise #N route off `approved`. The hook must never deny
+  // an unnamed cockpit `approved` removal, since that would also block automatic red-check withdrawal from the same command shape — it only ever adds a 'gate-clear' audit line. A subagent's removal is denied. ---
   {
     const approvedLabel = 'approved';
-    const removeApproved = 'gh pr edit 300 --repo b-at-neu/port --remove-label "approved" --add-label "needs revision"';
+    const removeApproved = 'gh pr edit 300 --repo b-at-neu/port --remove-label "approved" --add-label "revising"';
     const approvalGate = makeDecide(decide, { matchers, sessionRequiredPaths: [], root, approvedLabel });
 
     // Named → gate-clear (allowed and logged as the audit record).
@@ -273,14 +273,34 @@ export default async function ({ fail, ok, expect }: Reporter) {
       'allow',
     );
 
-    // Subagent (e.g. revise-agent's own refresh-mode withdrawal) → allow — this arm is inert for `who.isSubagent`, same as the gate rule.
+    // A stage agent never removes `approved`, whatever an operator message says.
     check(
-      '#288 approval arm — allow for a subagent (refresh mode)',
+      'a subagent removing approved is denied',
       approvalGate({
         payload: bash(removeApproved, subagentPayload),
         operatorMessages: ['revise #300: rename the --limit flag to --max'],
       }),
+      'deny',
+    );
+
+    // The cockpit's own unnamed withdrawal (red check, CONFLICTING) stays allowed.
+    check(
+      'a cockpit removing approved unnamed is allowed',
+      approvalGate({
+        payload: bash(removeApproved),
+        operatorMessages: ['thanks, that is everything'],
+      }),
       'allow',
+    );
+
+    // A subagent removing the `needs you` gate is denied.
+    check(
+      'a subagent removing needs you is denied',
+      gate({
+        payload: bash('gh pr edit 300 --repo b-at-neu/port --remove-label "needs you"', subagentPayload),
+        operatorMessages: ['unblock #300'],
+      }),
+      'deny',
     );
 
     // No number in the command → allow, since this must never fall through to operatorNamed's vacuously-true empty check.
@@ -313,7 +333,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
       'deny',
     );
 
-    // approvedLabel omitted → the arm is inert, matching needsHumanLabel's own pattern.
+    // approvedLabel omitted → the arm is inert, matching needsYouLabel's own pattern.
     check(
       '#288 approval arm — inert when approvedLabel is omitted',
       decide({
