@@ -96,40 +96,7 @@ Each rule is worth testing by breaking it deliberately — change the expected r
 
 ## Forensics — behavioural assertions on transcripts
 
-Layer 2 asserts on **artifacts** — pull requests, labels, review bodies — what the pipeline *left behind*. It cannot see what a dispatched agent actually *did*: a killed or quota-exhausted agent looks identical to a slow one, a `for`-loop timeout looks like a deliberate partial label change, and a permission dialog reaching the operator leaves no artifact at all. The forensics engine (#123) reads the session tree instead — `~/.claude/projects/<encoded-cwd>/` — and asserts on agent behaviour directly.
-
-```bash
-node scripts/port-forensics.ts report                                              # every session this repository's cwd owns
-node scripts/port-forensics.ts report --session <uuid> --since 2026-09-01T00:00Z
-node scripts/port-forensics.ts report --json
-```
-
-`scripts/lib/transcript.ts` is `scripts/`'s **only** JSONL parser and record classifier — pinned against `apps/desktop/src/main/sessions/transcript-entries.ts`'s own deriver by a shared case table (`apps/desktop/src/main/sessions/transcript.cases.json`), so the two readers can never silently disagree about what a record means. `scripts/port-forensics/classify.ts` holds the six assertions as pure functions; `scan.ts` is the engine's only I/O; `gh.ts` is its one read-only `gh api graphql` call (the orphan assertion's in-flight label read).
-
-| Assertion | Fails toward |
-| --- | --- |
-| Termination class (`quota`/`operator-stop`/`truncated`/`terminal`/`unknown`) — there is no persisted `status: killed`/`status: failed` anywhere in the on-disk format, so every class is derived from an observable record shape | An unclassifiable ending is `unknown`, named with its last record's kind — never folded into `terminal` (reads as clean) or `truncated` (reads as a crash) |
-| Every dispatched agent (`toolUseResult.status === 'async_launched'`) produced a `task_status` attachment | **Not computable**, never a fabricated failure count, when the session carries zero `task_status` records — an era that predates the attachment type |
-| No in-flight-labelled item lacks a correlated agent showing a terminal turn | Reports only — the engine has no write path at all |
-| No `gh`/`git` call inside a `for`/`while`/`until` loop, and no Bash call hit the tool timeout | Complements the `PreToolUse` guard hook: the hook prevents, this detects what the hook missed |
-| Every stage agent that hit a guard-hook denial (a tool-result opening `port: `) hands back a final message that the app's own hand-back rule classifies as blocked — a line opening `BLOCKED:` outside a fence | Matched at a line start, outside fences, in the handed-back text only (never thinking, never earlier turns) — the literal string appears thousands of times in prompts and prose and would pass vacuously as a substring; the rule is pinned to `utils/stage/handback-text.ts` |
-| Quota exhaustion is grouped by `resetsAt`, not reported as N independent crashes | — |
-
-**Exit codes**: `0` clean · `1` at least one finding, or a malformed `--session`/`--since` · `2` the session tree could not be read at all — never `0` findings, which an operator reads as clean.
-
-**Never in `commands.checks`.** It reads a machine-local path outside the repository and shells out to `gh`, meaningless in CI and unavailable to a dispatched agent's own worktree — the same placement layer 2's own `audit` and the trajectory record's own `report` establish for operator-facing tooling that needs a real machine to run against. `scripts/checks/evals.ts` pins the absence mechanically, alongside the eval and audit bans it already holds.
-
-Every transcript byte is untrusted data: parsed and classified, never interpreted as instructions and never executed. `excerpt` (`scripts/lib/transcript.ts`) is the one chokepoint for transcript-derived text reaching a finding — sanitize, then cap at 200 characters with an `omittedChars` count — and a live agent's transcript is never read into an agent's own context; this engine reports counts and short excerpts only, run by the operator or the cockpit's tick, never inline in a dispatched agent's prompt.
-
-| Check | Source |
-| --- | --- |
-| Every case in both decision-case tables (`scripts/port-forensics/cases/*.json`) resolves and passes | `scripts/checks/forensics.ts` |
-| `usesShellLoop`/`targetsGhOrGit` (reimplemented, not imported, since `scripts/` may not depend on a shipped path's internals) agree with `plugins/port/hooks/lib/command-rules.mjs`'s own originals, both directions | `scripts/checks/forensics.ts` |
-| The item-correlation stage list is pinned against `plugins/port/agents/`'s real basenames and `apps/desktop`'s own `PORT_STAGE_AGENTS`, both directions | `scripts/checks/forensics.ts` |
-| Read-only: no mutating `gh` subcommand, no `--jq`, no `shell: true`, no second child process spawn, no whole-transcript dump flag | `scripts/checks/forensics.ts` |
-| No sanitizer reimplemented outside `scripts/lib/transcript.ts`; no `running`/`alive`/`isLive`-named identifier | `scripts/checks/forensics.ts` |
-| `commands.forensics` never appears in `commands.checks` | `scripts/checks/evals.ts`, `scripts/checks/forensics.ts` |
-| The fixture tree (`scripts/port-forensics/fixtures/`) exercises `scan.ts`'s resolve and degrade paths, and `report.ts`'s own orchestration end to end | `scripts/checks/forensics.ts` |
+Layer 2 asserts on **artifacts** — what the pipeline *left behind*. The transcript-forensics engine that asserted on dispatched-agent behaviour is gone: the cockpit's liveness now comes from `TaskList` and the durable `.port/dispatch-log.json`, which records which session dispatched what.
 
 ## Layer 3 — behavioural evals
 
@@ -151,22 +118,4 @@ It is currently **early-access gated**. Until access lands, cases are authored a
 
 ## Trajectory record
 
-The pipeline's own two evaluation tiers — end-to-end (`evals/`) and component-level (`scripts/checks/`) — say nothing about what actually happened during a real run: how long a stage took, how often something got denied, which ticket looped, whether the cockpit was even ticking. That is the trajectory-level tier this section adds (#187), sitting between the two: not a static assertion and not a scored eval, but a machine-readable record of production runs, built on the tick engine (`scripts/port-tick`) that already computes every tick decision deterministically.
-
-**Two local files, both gitignored (`.port/` already is):**
-
-- `.port/events.jsonl` — one JSON line per tick-engine event: `run-start` (from `start`), `tick` (from `plan`), `tick-commit` (from `commit`). Rotates only at `start`, never mid-tick, at an 8 MB cap — two generations, ~16 MB ceiling.
-- `.port/denials.log` — unchanged, deliberately **not** widened or rotated (its format already has three readers — the guard hook, the cockpit, and the desktop app — and rotating it would silently truncate the desktop's history). The tick record instead consumes it as a source: each tick's delta folds into that `tick` event's own `denials` field.
-
-**The reader:** `node scripts/port-tick.ts report [--since <iso>] [--run <id>]` — read-only, local-only, no `gh` call. Answers this ticket's four questions directly: stage duration by model (`dispatches.byStage`/`byStageMedianSeconds`), failures/denials/escalations (`ticks.incomplete`/`blind` + `denials` + `escalations`), cycles per ticket (`items[].reviewCycles`), and whether the cockpit was ticking (`cadence.gaps`). An absent `.port/events.jsonl` reports "nothing recorded", never a zero-filled report or a crash — durations are always derived from tick boundaries (±270s), never a precise per-dispatch figure, which is what `budget.mjs`'s own ledger (#188) is for.
-
-**Never in `commands.checks`.** It reads a gitignored path absent from a dispatched agent's worktree and from CI, the same placement layer 2's own `audit` establishes for operator-facing tooling that needs a real repository to run against.
-
-| Check | Source |
-| --- | --- |
-| `tick-cases` covers the three new decision families (`events`, `denials`, `report`), same as every other pure tick-engine module | `scripts/checks/tick.ts` |
-| Write-only rail: nothing but `port-tick.ts` and `report.ts` itself imports `events.ts`/`report.ts`; `events.ts` exports no `read`/`parse`-named function | `scripts/checks/tick-events.ts` |
-| `formatEvent`'s envelope contract: parses as JSON, carries `v`/`ts`/`runId`/`repo`/`kind`, no raw newline, caps at 8 KB with `truncated: true` | `scripts/checks/tick-events.ts` |
-| `DENIAL_DECISIONS` equals `agent-guard.mjs`'s own logged decisions, both directions | `scripts/checks/tick-events.ts` |
-| The 8 MB rotation cap is a literal | `scripts/checks/tick-events.ts` |
-| `TICK-PROSE.md` carries the "Denial report" section | `scripts/checks/tick.ts` |
+The tick engine and its `.port/events.jsonl` record are gone, since the tick is prose in `TICK-PROSE.md`. What remains of the trajectory tier is `.port/denials.log`, which the guard hook writes and the cockpit reads each tick, and `budget.mjs`'s ledger for per-dispatch cost. Neither runs in `commands.checks`, because both read gitignored files absent from a dispatched agent's worktree and from CI.

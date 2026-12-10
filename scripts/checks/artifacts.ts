@@ -26,12 +26,9 @@ export default async function ({ expect, fail, ok }: Reporter) {
     ok();
   }
 
-  // --- The per-SHA review cap is one number: the tick's dispatch gate and the audit must agree,
-  // guard: the audit failing by construction on a head the gate itself allowed. ---
+  // --- The per-SHA review audit accepts a head at the cap and flags one over it. ---
   {
-    const gates: any = await import(pathToFileURL(join(root, 'scripts/port-tick/gates.ts')).href);
     const mod: any = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
-    expect(gates.MAX_REVIEWS_PER_SHA === mod.MAX_REVIEWS_PER_SHA, 'artifacts-sha-cap', `gates.ts's MAX_REVIEWS_PER_SHA is ${gates.MAX_REVIEWS_PER_SHA}, artifacts.mjs's is ${mod.MAX_REVIEWS_PER_SHA} — the gate would allow a review the audit fails`);
 
     const cap = mod.MAX_REVIEWS_PER_SHA;
     const within = mod.shaReviewViolations(['a', 'a', 'b']);
@@ -273,7 +270,16 @@ export default async function ({ expect, fail, ok }: Reporter) {
   {
     const { ISSUE_STAGE_KEYS, PR_STAGE_KEYS, PR_REFRESH_KEYS, stageViolation } =
       await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
-    const { LABEL_ROLES, LABEL_SURFACE } = await import(pathToFileURL(join(root, 'scripts/port-tick/config.ts')).href);
+    // `artifacts.mjs` stays on the legacy vocabulary, so its stage keys are pinned to the legacy file's roles.
+    const LABEL_ROLES: Record<string, string> = Object.fromEntries(
+      readJson('plugins/port/data/labels.legacy.json').labels.map((l: any) => [l.key, l.role]),
+    );
+    const LABEL_SURFACE: Record<string, string> = {
+      ready: 'issue', planChangesRequested: 'issue', planApproved: 'issue', planning: 'issue', inProgress: 'issue',
+      planReview: 'issue', blocked: 'issue', prOpened: 'issue', readyForReview: 'pr', needsRevision: 'pr',
+      refreshBranch: 'pr', reviewing: 'pr', revising: 'pr', refreshing: 'pr', needsHuman: 'pr', approved: 'pr',
+      marker: 'both', autoPlan: 'issue',
+    };
 
     const issueKeys = new Set(
       Object.keys(LABEL_ROLES).filter((k) => LABEL_ROLES[k] !== 'marker' && LABEL_SURFACE[k] === 'issue'),

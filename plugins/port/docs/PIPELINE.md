@@ -1,6 +1,6 @@
 # Agent Pipeline
 
-This plugin takes GitHub issues from idea to merge-ready pull request with minimal human intervention. A `/port:pipeline` session is the human's cockpit: it polls GitHub, dispatches background stage subagents, relays their questions, and applies every label. Humans converse; they never run `gh` commands. Each operator runs their own cockpit, and every query is scoped to that operator's assigned items (see "Multi-operator partitioning"). For the terminal cockpit, GitHub labels are the durable state machine; the desktop app keeps state in its own store and labels only mirror it (`STATE.md`).
+This plugin takes GitHub issues from idea to merge-ready pull request with minimal human intervention. A `/port:pipeline` session is the human's cockpit: it polls GitHub, dispatches background stage subagents, relays their questions, and applies every label. Humans converse; they never run `gh` commands. Each operator runs their own cockpit, and every query is scoped to that operator's assigned items (see "Multi-operator partitioning"). For the terminal cockpit, the seven labels are the record; the desktop app keeps state in its own store and labels only mirror it (`STATE.md`).
 
 **This document is the single source of truth for the operating rules, label lifecycle, permission model, and output formats.** Every stage agent reads it before working and restates only the rules unique to itself.
 
@@ -11,7 +11,7 @@ Agents and skills reference it as `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md`, whic
 | File | Holds |
 | --- | --- |
 | `FORMATS.md` | Output formats — writing style, the implementation plan, reviews and revisions, approval withdrawn, rebase required, the pull request description, commit messages |
-| `STATE.md` | Pipeline state in the app — the store, the mirror, the seven labels, `labels`/`states`, which label reads are allowed, the legacy terminal cockpit |
+| `STATE.md` | Pipeline state in the app — the store, the mirror, the seven labels, `labels`/`states`, which label reads are allowed, the terminal cockpit |
 | `LINEAR.md` | Linear tickets — configuration, the encrypted key, the states and labels port writes, the setup check, the automations advice, linking |
 | `RECOVERY.md` | Escalation, Liveness, the Rebase conflict protocol, Stopping and draining, the Recovery runbook, reading current state without the cockpit |
 
@@ -31,7 +31,7 @@ Throughout this document:
 | `<integration>` | `branches.integration` — what feature pull requests target |
 | `<production>` | `branches.production` — what releases promote to; null in a single-branch repository, where there is no release flow |
 
-Label names are written as their defaults (`ready`, `plan review`, …). A repository may rename any of them through `labels` and `states` (an app-only repository: see `STATE.md`), in which case the renamed string is what agents read and write.
+Label names are written as their defaults (`port`, `needs you`, `planning`, …). A repository may rename any of them through `labels` and `states` (see `STATE.md`), in which case the renamed string is what agents read and write.
 
 **One section is an optional subsystem**, marked at its heading and inert when its flag is false: "CI merge gate" (`modules.approvalGate`). When the module is off, its labels are never created, its queries never run, and the agents carry no instructions about it.
 
@@ -87,9 +87,7 @@ Then talk to it: `work on #142` · `scope out a notifications feature` · `statu
 
 Same as above through step 3, then it diverges: some tickets cannot be handed to an agent at all, because the harness denies a subagent's edits under the paths in `sessionRequiredPaths`. Their plan carries a **`SESSION REQUIRED`** marker, and at step 3 the cockpit **announces instead of dispatching** — it hands you a launch command and you run **`/port:implement <n>` in a separate session**. Nothing moves until you do; no agent will ever pick it up. Review and merge are unchanged. Full detail: "Session-required tickets".
 
-### Bug fix
-
-File the issue, then in the cockpit: "work on #N, auto-approve the plan", wait, merge on GitHub. The plan gate is skipped (`auto plan`); the merge gate never is.
+A bug fix is the same flow with the plan gate skipped: "work on #N, auto-approve the plan" (`auto plan`). The merge gate never is.
 
 ## Architecture
 
@@ -117,15 +115,13 @@ A tick used to cost ~15 GitHub round trips — one `gh issue list`/`gh pr list` 
 
 **Failure and truncation are fail-closed on actions, never on reporting.** `gh api graphql` exits non-zero whenever GraphQL's `errors` array is present, even when `data` is still usable — exit status alone must never be read as "the tick learned nothing":
 
-- `errors` present, `data` usable → only the aliases named in `errors[].path` are unavailable; every other alias in the same response is trustworthy.
-- No `data` at all, or the call errors with no parseable JSON → a **blind tick**: dispatch nothing, run no hygiene, reset nothing, and never claim "all clear" — but still schedule the next wakeup, at the pacing floor.
-- A connection's `totalCount` exceeds its `nodes` length → that set is **truncated, not complete**: act on what came back, never report the stage as empty.
+`errors` present with `data` usable → only the aliases named in `errors[].path` are unavailable. No `data`, or no parseable JSON → a **blind tick**: dispatch nothing, run no hygiene, never claim "all clear", but still schedule the next wakeup at the pacing floor. A `totalCount` above its `nodes` length → that set is **truncated**: act on what came back, never report the stage as empty.
 
 **Ownership moved from the query to the response.** Dropping the per-alias assignee filter is what makes the unowned sweep derivable from the same call rather than a second round trip — every issue and pull-request node now carries `assignees`, and the cockpit partitions client-side against `viewer.login`. The rail itself is unchanged: **an item whose assignees do not include the viewer is never acted on, only reported.**
 
 **The clock is the `Date:` response header**, read via `--include` on the same call. GitHub's GraphQL schema exposes no server time, and no allowlisted command emits one, so this is the only authoritative "now" the session has — at negligible extra cost (~25 header lines), which the collapse from ~15 calls to 1 more than pays for. It is what makes the resume line possible: a session that stalled or was closed compares this tick's header against the last one it recorded and, on a material overshoot, treats the tick as changed rather than silently assuming nothing happened while it was gone.
 
-**`.temp/tick-state.md` is the memory the collapse needs and the old per-tick queries never did.** One artifact, rewritten whole each tick, carrying: the clock (`Last tick`, `Scheduled`), the pacing ladder's own state (`Cadence step`, `No-change ticks`), the denial log's read offset (`Denials consumed`), and the three change-only reports' remembered sets (`Announced approved`, `Unowned reported`, `Ungated reported`, `Worktrees reported`, `Uncorrelatable announced`), plus `Contradictions reported`, `Duplicates reported`, and `Orphans reported` for the reconciliation reports below (#220). Gitignored, and — like `.temp/dispatch-log.md` — a `Repo` header naming a different repository is treated as absent, never trusted.
+**`.temp/tick-state.md` is the memory the collapse needs and the old per-tick queries never did.** One artifact, rewritten whole each tick, carrying: the clock (`Last tick`, `Scheduled`), the pacing ladder's own state (`Cadence step`, `No-change ticks`), the denial log's read offset (`Denials consumed`), and the three change-only reports' remembered sets (`Announced approved`, `Unowned reported`, `Ungated reported`, `Worktrees reported`, `Uncorrelatable announced`), plus `Contradictions reported`, `Duplicates reported`, and `Orphans reported` for the reconciliation reports below (#220). Gitignored, and a `Repo` header naming a different repository is treated as absent, never trusted. Its sibling `.port/dispatch-log.json` is the durable half: it survives sessions and carries each ticket's `autoPlan` flag (see "Label lifecycle").
 
 **The pacing ladder replaces a two-speed rule that measured as one speed.** The old rule was binary — any agent in flight or item mid-pipeline polls every 270s, fully idle polls every 1500s — and in a 27-tick, 25-hour observed run, 26 of 27 wakeups landed at 270s: a tick with one long `review-agent` in flight polled every 4.5 minutes waiting for a completion notification that arrives on its own regardless, because background-agent completions wake the session between scheduled ticks. The fix separates two different questions the old rule conflated: *is something running* (irrelevant to polling need, since completions are event-driven) and *will anything move without a human* (the real reason to poll fast). **The ladder: floor 270s with no backoff whenever something will move on its own; otherwise back off one rung per consecutive no-change tick, 270 → 540 → 1080 → 1800, resetting to the floor on any observed change.** An hour-of-quiet shutoff was considered and explicitly rejected: **the cockpit must never stop scheduling wakeups on its own** while it owns the checkout — it is the only dispatcher then, and a `ready` label applied while it is silent would never be picked up. One exception: the ownership re-read schedules no wakeup when a desktop application takes over mid-session (#331) — there is nothing left for this cockpit to do. The cost: worst-case pickup latency for a human label change rises from 4.5 to 30 minutes, and only in the fully-idle, fully-backed-off state — the ladder only backs off once nothing can move without a human, and the first observed change resets it to the floor, so the delay is bounded by how long the operator was away rather than by the pipeline's own state.
 
@@ -135,9 +131,9 @@ The tick's decisions — query build, envelope classification, ownership partiti
 
 Concurrency is otherwise correct and desirable — the account's usage window is time-based, not concurrency-based, so more agents running inside one window is strictly better. The one thing dispatch must never do is start two plans that write the same file at the same time: whichever pull request merges first invalidates the other's rebase, and the loser escalates to `<labels.needsHuman>` on a conflict a human never needed to see, because the information to prevent it — each plan's own `## Changes` file list — was sitting in the issue body unread.
 
-**The occupied set.** Before dispatching `impl-agent` (step 4 of the tick), build the union of every in-flight item's claimed files, excluding any path in `concurrency.sharedFiles`: every `<labels.inProgress>` issue's `## Changes` block, plus every open `<labels.prOpened>` issue's — an **open** issue at that label is exactly "a pull request exists for it and has not merged," so it is the whole unmerged-branch set without a second query for pull request state. A `sharedFiles` path is still **claimed** by the plan that lists it, only ever **contended**: it never contributes to a hold, in either direction.
+**The occupied set.** Before dispatching `impl-agent` (step 4 of the tick), build the union of every in-flight item's claimed files, excluding any path in `concurrency.sharedFiles`: the `## Changes` block of every open issue at `<labels.implementing>`, `<labels.reviewing>` or `<labels.revising>` — an **open** issue at one of those states is exactly "work exists for it and has not merged," so it is the whole unmerged-branch set without a second query for pull request state. A `sharedFiles` path is still **claimed** by the plan that lists it, only ever **contended**: it never contributes to a hold, in either direction.
 
-**The gate.** A `<labels.planApproved>` candidate holds only when one in-flight item's plan claims `concurrency.overlapThreshold` or more of the candidate's non-`sharedFiles` paths, counted per in-flight item, never pooled — reported every tick with the conflicting item, the contended paths, and their count, never silently skipped (a silent hold is the same invisibility #67's orphaned worktree taught this project to avoid). It dispatches automatically once the conflicting item's pull request merges or closes; no operator action required. Candidates below the threshold, once `sharedFiles` is excluded, dispatch freely, so throughput for genuinely independent work is unchanged. The predicate **fails open toward dispatch**: a false hold costs throughput on every ticket behind it, silently, and its cost compounds with how many tickets are in flight, while a false dispatch costs one rebase that usually resolves as a union and escalates by name when it does not — the two outcomes are not symmetric.
+**The gate.** A candidate the human just approved (`<labels.planning>` plus `<labels.implementing>`) holds only when one in-flight item's plan claims `concurrency.overlapThreshold` or more of the candidate's non-`sharedFiles` paths, counted per in-flight item, never pooled — reported every tick with the conflicting item, the contended paths, and their count, never silently skipped (a silent hold is the same invisibility #67's orphaned worktree taught this project to avoid). It dispatches automatically once the conflicting item's pull request merges or closes; no operator action required. Candidates below the threshold, once `sharedFiles` is excluded, dispatch freely, so throughput for genuinely independent work is unchanged. The predicate **fails open toward dispatch**: a false hold costs throughput on every ticket behind it, silently, and its cost compounds with how many tickets are in flight, while a false dispatch costs one rebase that usually resolves as a union and escalates by name when it does not — the two outcomes are not symmetric.
 
 **Fewest-conflicts-first.** Sort the surviving (non-held) candidates ascending by how many *other survivors* they overlap at or above `concurrency.overlapThreshold` after excluding `sharedFiles`, and dispatch in that order, adding each dispatched candidate's claimed files to the occupied set as you go — so a ticket touching one contended file is not stuck behind one touching five, and a later survivor that now overlaps an earlier one's freshly-claimed files at or above the threshold is held this same tick.
 
@@ -148,7 +144,7 @@ Concurrency is otherwise correct and desirable — the account's usage window is
 - **A `held` label** — a new vocabulary entry no already-`/port:init`-ed repository has until re-run, and a second place the truth lives that can strand an item exactly as an unreleased ad-hoc hold once did.
 - **GitHub's native `blockedBy` graph** — issue-to-issue only, and it would overwrite the real dependency record `/port:scope` writes with a transient scheduling fact.
 
-**The decision, stated literally: a hold is derived every tick from live labels and plan bodies, never a new label and never GitHub's dependency graph.** A `<labels.planApproved>` item dispatches only when no single in-flight item's plan claims `concurrency.overlapThreshold` or more of the same non-shared files.
+**The decision, stated literally: a hold is derived every tick from live labels and plan bodies, never a new label and never GitHub's dependency graph.** An `<labels.implementing>` item dispatches only when no single in-flight item's plan claims `concurrency.overlapThreshold` or more of the same non-shared files.
 
 ### Worktree lifecycle
 
@@ -258,50 +254,58 @@ The desktop app can take tickets from Linear instead of GitHub issues. The refer
 
 ## Label lifecycle
 
-The terminal cockpit's vocabulary. An app-only repository uses the seven labels in `STATE.md` instead, and the terminal cockpit refuses it.
+The terminal cockpit runs on the seven labels in `STATE.md`, and **the labels are its record.** The keys are `port`, `needsYou`, `planning`, `implementing`, `reviewing`, `revising` and `approved`; names resolve through `labels.*`/`states.*` and `CLAUDE.md` overrides, so `<labels.needsYou>` is `needs you` in a repository with no override and never the literal string `needsYou`. Because `gh issue list --label <unknown>` returns `[]` with exit code 0, a component that types the key instead of the resolved name gets a silently empty result, never an error.
 
-Rule: **every stage agent's first action is swapping its trigger label for its in-flight label.** Absence of a trigger label means the cockpit skips the item, so a tick can never double-dispatch. **An in-flight label means a stage *claimed* the item, never that an agent is still alive** — a crashed or killed agent leaves the label in place with nothing running. Liveness is a separate question, answered by `TaskList`, not by the label; see "Liveness" under Escalation. Recovery either way is re-applying the trigger label (`retry #N`) — for `impl-agent` specifically, that re-dispatch resumes from the branch the prior attempt pushed rather than re-implementing it, per `RECOVERY.md` → "Resume protocol".
+An item's state is exactly one of `planning`, `implementing`, `reviewing`, `revising` or `approved`, or none (queued), with `<labels.needsYou>` optionally on top; `approved` never carries it. Once a pull request exists it carries the state and its issue mirrors it, and the cockpit writes both in the same step, pull request first.
 
-**The `<labels.X>` placeholder is a config lookup, never a label name.** `X` is a `.claude/port.config.json` `labels` key from the `Config key` column below; the resolved name a `gh` call actually uses is `labels[key] ?? default` — the repository's override when `labels` sets one, otherwise the `Label` column's default. So `<labels.planApproved>` resolves to `plan approved` in a repository with no override, never to the literal string `planApproved`. Because `gh issue list --label <unknown>` returns `[]` with exit code 0, a component that types the key instead of the resolved name gets a silently empty result, never an error — resolve every name from this table (or the live config) before issuing a `--label` argument.
+A repository on the old 17-label vocabulary moves over with `/port:init`'s label migration (`data/labels.legacy.json` is the frozen old set).
+
+### Stage mapping
+
+| Labels seen | Meaning | Cockpit action |
+| --- | --- | --- |
+| `port`, no state | queued | set `planning`, dispatch plan (fresh) |
+| `planning`, no `## Implementation Plan` in the body | planning | dispatch plan (fresh) unless live |
+| `planning`, plan present, a human comment newer than the body edit | changes requested | dispatch plan (revision) unless live |
+| `planning`, plan present, no newer comment, not live | plan written, gate lost | `autoPlan` → set `implementing`; else add `needs you` |
+| `planning` + `needs you` | plan gate | wait |
+| `planning` + `implementing` | human approved | remove `planning` and `needs you`, then treat as `implementing` |
+| `implementing`, no open pull request | implementing | dispatch impl unless live |
+| `reviewing` | review | dispatch review unless live, after the gates |
+| `revising` | revise or refresh | dispatch revise unless live; revise reads the newest `## Rebase required` to pick refresh mode |
+| `approved` | done, a human merges | re-verify checks; red → `## Approval withdrawn`, set `revising` |
+| any state + `needs you` | waiting on a person | wait; a removed `needs you` is the unblock |
+
+**Hand-back transitions.** `plan-written`: with `autoPlan`, set `implementing`; otherwise add `needs you`. impl opens a pull request: it gets `port` + `reviewing` and the issue gets `reviewing`. A review verdict of `approved` sets `approved`; `needs revision` sets `revising`. Revise done sets `reviewing`. `QUESTIONS FOR HUMAN:` or `BLOCKED:` adds `needs you`.
+
+**Human actions by label.** Approve a plan: set `implementing`. Request plan changes: comment, then remove `needs you`. Unblock: remove `needs you`.
+
+**Refresh.** A pull request reading `CONFLICTING`, or a same-SHA refresh loop, is set to `revising` and gets a `## Rebase required` comment. On `approved` a `CONFLICTING` pull request withdraws approval and is set to `<labels.revising>`. A refresh consumes no review cycle and never runs on a schedule.
+
+**Cycle cap, zero-diff, integration red, contention exhaust.** Each adds `<labels.needsYou>` on top of the current state and keeps its existing comment format. A gate clear is the `needs you` unlabeled event.
+
+### Dispatch log
+
+`.port/dispatch-log.json` is the cockpit's durable record of what it dispatched, beside `.port/cockpit.json`. The cockpit reads it at preflight and every tick and writes the whole file after each change. It is gitignored.
+
+```json
+{ "version": 1, "repo": "<owner>/<name>", "autoPlan": [123],
+  "entries": [{ "item": 123, "stage": "plan", "mode": "fresh", "session": "<id>", "task": "<TaskList id>", "at": "<ISO>", "state": "dispatched", "resets": 0 }] }
+```
+
+`stage` is `plan`, `impl`, `review` or `revise`; `state` is `dispatched`, `finished` or `reset`; `session` is the cockpit session that made the dispatch. At most one entry per item holds the latest dispatch, and a closed or `approved` item's entry and its `autoPlan` flag are pruned at the tick that sees it. `autoPlan` flags survive a restart because they live in the file, and a ticket in it skips the plan gate when its plan finishes. A `repo` mismatch, unparseable JSON or an unknown `version` is reported once, the file is left untouched, and nothing is dispatched until the operator says `reset dispatch log`.
+
+**Liveness.** An in-flight state without `needs you` is live when a current-session entry has `state: dispatched` and its task is running in `TaskList`. A current-session `dispatched` entry whose task is gone with no hand-back processed died: it is re-dispatched once per item per session, and a second death adds `needs you` with a one-line `## Pipeline Escalation`. With no current-session entry (another session's, or none), the label outlived its agent: dispatch again and write a current-session entry. The log trusts only the current session's entries, and another session's entry is never read as live. An in-flight label is a claim, never a heartbeat; recovery is `retry #N`, which for `impl-agent` resumes from the branch the prior attempt pushed (`RECOVERY.md` → "Resume protocol").
 
 ### State invariant
 
-**Excluding the two markers (`<labels.marker>`, `<labels.autoPlan>`) and the one sanctioned pair `<labels.refreshBranch>`/`<labels.refreshing>` beside `<labels.approved>`, an item holds at most one role-bearing label.** The tick is this invariant's one reader (#209's cockpit half, #220): every tick it inverts the 16 role-bearing aliases the collapsed query already carries into a number → labels map, at no extra query cost, and flags any item holding two or more. A flagged item is removed from every action for that tick — dispatch, a human gate, an automatic write — and only ever **reported**, never repaired and never escalated to `<labels.needsHuman>`: adding a gate label beside a surviving stage label would itself be a second contradiction, and stripping the stage label instead is the co-operator stampede "Liveness" below forbids. That rejection was reasoned through once (#209) and is not relitigated here.
+**An item holds at most one state label, with `<labels.needsYou>` optionally on top and `<labels.port>` as its marker.** The tick is this invariant's one reader: it inverts the state labels the one query already carries into a number → labels map and flags any item holding two or more states, outside the transient `planning` + `implementing` approval. A flagged item is removed from every action for that tick and only ever **reported**, never repaired: stripping a label is the co-operator stampede "Liveness" forbids.
 
-**An open pull request that is mine, carries `<labels.marker>`, and holds no role-bearing label at all is *stranded*** (#494) — the one invariant breach the tick repairs rather than only reports, because restoring a label beside nothing is not the two-label contradiction above; a stage exited without leaving a trigger behind. The stranded-pull-request sweep (`SKILL.md` → "Stranded pull requests") recovers the last trigger it can read from the pull request's own label timeline, or escalates to `<labels.needsHuman>` when the timeline gives no recoverable answer.
+**An open pull request that is mine, carries `<labels.port>`, and holds no state label at all is *stranded*.** The tick reads its label timeline, restores the last state it can find, or adds `<labels.needsYou>` when the timeline gives no recoverable answer.
 
-**Detection fails open on reporting a clear; exclusion fails closed on acting.** When any alias feeding this tick's read came back unavailable or truncated, a signature that has vanished is carried forward rather than announced cleared — an incomplete read must never claim an item is fixed. Exclusion from action has no such carve-out: a stalled item costs one visible line every tick, while acting through contradictory state risks a duplicate pull request or a silently lost stage label.
+**Detection fails open on reporting a clear; exclusion fails closed on acting.** When any alias feeding this tick's read came back unavailable or truncated, a signature that has vanished is carried forward rather than announced cleared. A stalled item costs one visible line every tick, while acting through contradictory state risks a duplicate pull request or a silently lost state label.
 
-**Duplicate open pull requests on one issue are flagged by the same predicate `impl-agent`'s own existing-work lookup uses** — `Closes #N` in the body, or the branch's leading `N-` prefix — restricted to pull requests based on `<integration>`, since a release pull request into `<production>` carries no pipeline labels at all. Reported the same change-only way, never resolved automatically: nothing here picks which of the two survives.
-
-### Issue labels
-
-| Config key | Label | Set by | Type | Meaning |
-| --- | --- | --- | --- | --- |
-| `marker` | `claude` | Cockpit (at opt-in) | marker | The pipeline is handling this ticket |
-| `ready` | `ready` | Cockpit (at opt-in) | trigger | Dispatch `plan-agent` |
-| `planning` | `planning` | `plan-agent` | in-flight | Plan being researched and written |
-| `planReview` | `plan review` | `plan-agent` | gate | Plan written — awaiting human approval in the cockpit |
-| `planChangesRequested` | `plan changes requested` | Cockpit (human feedback) | trigger | Dispatch `plan-agent` in revision mode |
-| `planApproved` | `plan approved` | Cockpit (human approval, or `auto plan`) | trigger | Dispatch `impl-agent` |
-| `autoPlan` | `auto plan` | Cockpit (at opt-in) | marker | Plan gate skipped: `plan review` auto-approved |
-| `inProgress` | `in progress` | `impl-agent` | in-flight | Implementation underway |
-| `prOpened` | `pr opened` | `impl-agent` | terminal | Pull request open; remaining state tracked there |
-| `blocked` | `blocked` | `impl-agent` | gate | Needs a human decision; details in an issue comment that opens with the decision. The desktop app lists it in Needs You |
-
-### Pull request labels
-
-| Config key | Label | Set by | Type | Meaning |
-| --- | --- | --- | --- | --- |
-| `marker` | `claude` | `impl-agent` (at `gh pr create`) | marker | The pipeline owns this pull request |
-| `readyForReview` | `ready for review` | `impl-agent` / `revise-agent` | trigger | Dispatch `review-agent` |
-| `reviewing` | `reviewing` | `review-agent` | in-flight | Review underway |
-| `needsRevision` | `needs revision` | `review-agent` | trigger | Dispatch `revise-agent` (subject to the cycle cap) |
-| `revising` | `revising` | `revise-agent` | in-flight | Fixes underway |
-| `approved` | `approved` | `review-agent` | terminal | Findings are at or under the current cycle's bar; a human merges. Removed only under the `## Check evidence` carve-out — a check on it has gone red since approval, a same-SHA refresh loop is stuck, or an operator's `revise #N` names it |
-| `needsHuman` | `needs human` | Cockpit / `revise-agent` | gate | Cycle cap reached (unconditional — whatever the latest verdict said), an ambiguous rebase conflict, a zero-diff review bounce (the newest review already covers the current head), or a history-derived check went red after approval; the pipeline stops. Clears only via `unblock #N` — the guard hook denies any other removal, cockpit included |
-| `refreshBranch` | `refresh branch` | Cockpit / human | trigger | Dispatch `revise-agent` in refresh mode |
-| `refreshing` | `refreshing` | `revise-agent` | in-flight | Branch refresh underway; other labels are left in place |
+**Duplicate open pull requests on one issue are flagged by the same predicate `impl-agent`'s own existing-work lookup uses** — `Closes #N` in the body, or the branch's leading `N-` prefix — restricted to pull requests based on `<integration>`. Reported change-only, never resolved automatically.
 
 ## Stages and models
 
@@ -373,7 +377,7 @@ A record never expires — no `since` age is ever compared against a clock — b
 
 The gate is on because the workflow file exists. It gates a pull request into `<integration>` that carries the marker (`port`, or `claude` on a legacy repository), a job-level condition. On an app-only repository that pull request merges once it has `approved` and none of `needs you` or the four non-terminal states (`planning`, `implementing`, `reviewing`, `revising`). A legacy repository blocks on its in-flight and gate labels. Names match case-insensitively. Every other pull request — human, dependency bot — gets a skipped check run, which GitHub counts as satisfied, so it merges on its own merits.
 
-This is deliberately **fail-open**: a pipeline pull request without the marker is indistinguishable in CI from a human one and simply loses its gate. Nothing in the workflow can close that, so the mitigations live upstream, one per writer. The terminal `impl-agent` passes `--label "<labels.marker>"` at creation and the **ungated sweep** reports a tracked pull request missing it. The app writes `port` from the `pr-opened` hand-back, rewrites it on every mirror write, and reports a failed write under Label problems. The ungated sweep reads the same unconditional open-pull-request alias the duplicate-pull-request sweep also needs (#220) — only its own filter and report stay module-gated; the alias itself is fetched every tick regardless of `approvalGate`.
+This is deliberately **fail-open**: a pipeline pull request without the marker is indistinguishable in CI from a human one and simply loses its gate. Nothing in the workflow can close that, so the mitigations live upstream, one per writer. The terminal `impl-agent` passes `--label "<labels.port>"` at creation and the **ungated sweep** reports a tracked pull request missing it. The app writes `port` from the `pr-opened` hand-back, rewrites it on every mirror write, and reports a failed write under Label problems. The ungated sweep reads the same unconditional open-pull-request alias the duplicate-pull-request sweep also needs (#220) — only its own filter and report stay module-gated; the alias itself is fetched every tick regardless of `approvalGate`.
 
 **Never narrow the workflow's trigger to exclude a pull request.** A workflow that never runs creates no check run, leaving a required check pending forever. For the same reason, the workflow is scoped to `<integration>` only — release pull requests into `<production>` carry no pipeline labels and must not be gated. In single-branch mode that carve-out is vacuous: every pull request targets `<integration>`, so every pipeline pull request is gated.
 
@@ -383,12 +387,12 @@ The gate is only *enforced* if the check is registered as required in a branch r
 
 Refresh is the one route for a stale branch: rebase it onto its base and force-push, with **no review reading, no bootstrap, no code edits, no new commits**. Reachable two ways:
 
-- **Automatic** — the cockpit's dispatch gate, its approved re-verify, and `review-agent`'s own mergeability exit all read `mergeable: CONFLICTING` and route the pull request to `<labels.refreshBranch>` instead of `<labels.needsRevision>`, leaving its stage label — and `<labels.approved>`, if present — in place. See "The `<labels.approved>` carve-out" under "Check evidence".
+- **Automatic** — the cockpit's dispatch gate, its approved re-verify, and `review-agent`'s own mergeability exit all read `mergeable: CONFLICTING` and route the pull request to `<labels.revising>` with a `## Rebase required` comment. On `<labels.approved>` a `CONFLICTING` pull request withdraws approval and is set to `<labels.revising>`. See "The `<labels.approved>` carve-out" under "Check evidence".
 - **Manual** — `refresh #N`, for any other reason a human wants a fresh push. Freeing a preview-deployment slot for a redeploy is one such reason, not the definition.
 
 Both routes dispatch `revise-agent` in refresh mode (`revise-agent.md` → "Refresh mode"): fetch, rebase onto the base branch — resolving conflicts through the same **Rebase conflict protocol** (`RECOVERY.md`) as any other rebase — then force-push, skipping the push on a no-op rebase. Note that a refresh consumes no review cycle, since no review runs and nothing is counted.
 
-Two further bounds, enforced by the cockpit — the exact constants live in `pipeline/SKILL.md`, not here: never refresh a head SHA this session already refreshed (escalate to `<labels.needsHuman>` instead), and a capped number of refreshes per tick and consecutive refreshes per pull request, past which a non-converging branch also escalates.
+Two further bounds, enforced by the cockpit — the exact constants live in `pipeline/SKILL.md`, not here: never refresh a head SHA this session already refreshed (add `<labels.needsYou>` instead), and a capped number of refreshes per tick and consecutive refreshes per pull request, past which a non-converging branch also escalates.
 
 ## Session-required tickets
 
@@ -455,8 +459,6 @@ claude -n "#503: operator config route"   # then, in that session: /port:impleme
 
 A running session **can** be renamed: `/rename <name>` works, and where a session-title tool is in scope a skill can set the title itself. So the cockpit hands over the launch command with the name pre-filled as a convenience, not a necessity — an operator who already has a session open renames it rather than starting a new one. The name always carries the **issue** number, and so does `/port:implement` itself (#281) — it resolves a ticket to its open pull request in revise mode, so the session name and the launch command never diverge.
 
-Note the asymmetry when implementing this: a session-title **tool** can be called by a skill, while `/rename` is typed by the operator. A skill can never issue the slash command itself.
-
 **Always in a worktree.** `/port:implement` never works in the main checkout, for two reasons: editing `.claude/` from the session that is *using* it mutates live configuration mid-task, and the ticket may be editing the very agent file the session is following. In a worktree the session reads its instructions from the installed plugin while every edit lands on the worktree copy, so the committed behaviour holds for the whole run.
 
 ## Check evidence
@@ -487,13 +489,11 @@ One shared contract, read by `review-agent` before it forms a verdict and by the
 
 **The `<labels.approved>` carve-out to the never-touch rail — exactly four authorising facts, three that remove it and one that does not.** The cockpit may touch `<labels.approved>` on a pull request **only** when it has just read, on that pull request's **current** head: a red conclusion — other than the excused check above — for a named check, `mergeable: CONFLICTING`, a stuck same-SHA refresh loop (see `SKILL.md` → "Refresh sweep" step 1, "Same-SHA guard"), **or** an operator's own message naming the pull request and stating a change (`revise #N: <the change>`, #288 — see `SKILL.md` → "Conversational commands"). **The red-check fact, the stuck-refresh-loop fact, and the operator fact all remove it.** The red-check fact routes to `<labels.needsRevision>` with `## Approval withdrawn` naming the check — or straight to `<labels.needsHuman>` when the check is the history-derived `audit-artifacts`, which grades the pull request's own review history and so cannot be changed by any revision. The stuck-refresh-loop fact routes straight to `<labels.needsHuman>` — the cockpit drops the label itself rather than dispatching `revise-agent`, since the whole point of the guard is that a refresh here is already known to change nothing; dispatching only to have `revise-agent` rediscover that and strip the label from inside a run that accomplishes nothing else would cost a full agent turn to reach the same outcome the cockpit can already see. The operator fact routes to `<labels.needsRevision>` too, with `## Changes requested` naming the change, posted **before** the label swap so the request survives even if the swap's own compare-and-swap then fails. **The conflicting fact never removes it** — it authorises *adding* `<labels.refreshBranch>` alongside the existing `<labels.approved>`, with a `## Rebase required` comment, since a clean rebase does not change the diff that was approved; only if `revise-agent`'s refresh mode has to actually resolve a conflict — the diff is no longer the one that was approved — does it withdraw the approval itself (see `revise-agent.md` → "Refresh mode"). These are the **sole** authorising facts for touching the label at all; none is a general licence to revisit terminal states. **The operator fact is the only one of the four the hook can observe**, so it is the only one the guard hook's gate rule (above) logs an audit line for; the other three are never guard-hook rules — the hook cannot observe "a check went red," "GitHub reports a conflict," or "this SHA was already refreshed this session," so the mechanical guard for those three is the layer-1 prose check plus the eval cases regression-testing each, not `agent-guard.mjs`.
 
-**No scheduled rebase — on demand, from `mergeable`, only.** A rebase force-pushes and re-runs every check on a pull request, so refreshing every open one whenever `<integration>` moves would multiply CI churn to prevent a condition `mergeable` already reports exactly and for free. Pull requests are therefore rebased **only** when GitHub itself reports `CONFLICTING` — at the review dispatch gate, at the approved re-verify, or inside `revise-agent`'s own rebase step — never on a schedule and never because the base "might have moved." The one exception is a pull request held by `## Integration red`: it is refreshed once, when `<integration>`'s named checks turn green — still no schedule, and no rebase merely because the base moved. This is a decision, not an omission: it was considered and rejected for the CI-churn cost above, and is recorded here so it is not re-litigated.
+**No scheduled rebase.** A rebase re-runs every check, so pull requests are rebased **only** when GitHub reports `CONFLICTING` (review dispatch gate, approved re-verify, `revise-agent`'s rebase step), plus once for a pull request held by `## Integration red` when `<integration>`'s named checks turn green — never on a schedule. Considered and rejected for the CI-churn cost.
 
 **Zero-diff review.** A head SHA a `## Code Review` has already been submitted against gets no second cycle: before every `<labels.readyForReview>` dispatch the cockpit compares the newest review's `commit.oid` against the pull request's current `headRefOid` (see `SKILL.md` → "Zero-diff review gate"). Equal, with no `## Gate cleared` comment or `<labels.needsHuman>` label event newer than that review's `submittedAt` → escalate to `<labels.needsHuman>` instead of dispatching a review that would grade a diff it already graded. Such a clear authorizes exactly one more review against the same head — the next review resets the comparison by construction. **No head takes more than `MAX_REVIEWS_PER_SHA` (2) reviews:** the operator override and the check-only recheck compete for the one repeat, a head already carrying that many escalates to `<labels.needsHuman>` whatever a clear says, and `artifacts.mjs audit` fails only above the same constant, so the audit cannot fail from the pipeline's own behaviour. The way past the limit is a new head.
 
 **Check-only hold.** When the newest review's body carries the `Blocked only by checks:` marker (written by `review-agent` only when every blocking finding is a red check), the gate holds the pull request at `<labels.readyForReview>` instead of escalating. It holds while a named check is unconcluded, or red inside `ZERO_DIFF_CHECK_HOLD_MINUTES` (120) of the review's `submittedAt`. Once every named check is green and nothing else in the rollup is red or pending, it dispatches `review-agent` once for that head. A named check missing from the rollup, an elapsed window, an unreadable clock, or a second review already on the head escalates exactly as above. It holds rather than escalating because the guard hook denies every `<labels.needsHuman>` removal the operator did not name, so a flake that reached `<labels.needsHuman>` could never clear itself. It re-reviews rather than promoting because only `review-agent` applies `<labels.approved>`. Before any review is dispatched, the tick reruns a red blocking Actions check once per head (`gh run rerun --failed`) and holds review until it concludes, so a flake usually never reaches review at all; `revise-agent`'s check-only re-run is the fallback for a check the tick cannot rerun. The desktop app passes the same check input and holds the same way.
-
-This is a head-SHA rule in the same family as "The head must not move" above, checking the other side of the same fact: that rule protects one review's evidence from going stale mid-wait; this one stops a *second* review from ever being dispatched against a diff already graded.
 
 **Raising `reviewCycleCap` vs. granting one ticket an extra cycle.** `reviewCycleCap` is a repository-wide, permanent setting — raising it in `.claude/port.config.json` uncaps every ticket's revision loop going forward, not just the one an operator is looking at. A per-ticket, one-shot override sits alongside it: `unblock #N` on a cycle-cap escalation offers **Grant one more cycle**, which writes a `## Gate cleared` comment carrying a `### Cycle grant` line (`FORMATS.md` → "Gate cleared") instead of the usual rebase-decision block. The effective cap for the cycle-cap check (`SKILL.md` → "Cycle cap", `TICK-PROSE.md` → "Cycle cap") is `reviewCycleCap` plus the count of such comments on that pull request — there is no separate counter to consume or reset: the extra cycle's own `## Code Review` brings the count back to the (raised) effective cap, so the next cap hit escalates as usual unless granted again.
 

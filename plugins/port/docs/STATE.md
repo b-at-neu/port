@@ -45,6 +45,6 @@ A layer 1 check in this repository pins the rule. A new label read is added to t
 
 Seeding is label-derived, and four of the old names (`planning`, `reviewing`, `revising`, `approved`) collide with display names. A repository that loses its store file can therefore come back with some tickets at an approximate stage.
 
-## The terminal cockpit is legacy
+## The terminal cockpit runs on the labels
 
-`/port:pipeline`, `port-tick` and `/port:implement` are label-driven and GitHub-only. They run the 17-label vocabulary in `PIPELINE.md` → "Label lifecycle", and they refuse an app-only repository.
+`/port:pipeline` and `/port:implement` are label-driven and GitHub-only. They run the seven labels in `PIPELINE.md` → "Label lifecycle", and they refuse an app-only repository. The labels are the cockpit's record. The only other state is `.port/dispatch-log.json`, which carries each ticket's `autoPlan` flag and which dispatches belong to the current session.
