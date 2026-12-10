@@ -25,6 +25,7 @@ import { BUMP_BRANCH_DIR, versionOfBumpBranch } from '@/utils/release/format'
 import { resolvePhase } from '@/main/github/release-phase'
 import { normalizeVersion, stableVersion } from '@/utils/release/version'
 import { isSafeRef } from '@/utils/adoption'
+import { readVersionIn } from '@/utils/release/version-file'
 
 function failure(message: string, readAt: string): ReleaseRead {
   return { ok: false, message, readAt }
@@ -64,21 +65,30 @@ function releaseOf(node: Obj): Omit<ReleaseInfo, 'previousTag'> | null {
 }
 
 function bumpOf(node: Obj): BumpBranchInput {
-  const pr = nodesOf(node.associatedPullRequests)[0]
-  const number = pr?.number
-  const url = str(pr?.url)
-  return { name: `${BUMP_BRANCH_DIR}${str(node.name) ?? ''}`, pr: typeof number === 'number' && url !== null ? { number, url } : null }
+  const latest = nodesOf(node.associatedPullRequests)[0]
+  const number = latest?.number
+  const url = str(latest?.url)
+  const open = latest?.state === 'OPEN' && typeof number === 'number' && url !== null
+  return {
+    name: `${BUMP_BRANCH_DIR}${str(node.name) ?? ''}`,
+    oid: str(obj(node.target)?.oid) ?? '',
+    merged: latest?.state === 'MERGED',
+    pr: open ? { number, url } : null,
+  }
 }
 
-// `null` for a missing blob, a non-JSON file or one without a string `version`.
-function versionIn(blob: unknown): string | null {
+// A tag's commit, peeled through an annotated tag.
+function tagOf(node: Obj): readonly [string, string] | null {
+  const name = str(node.name)
+  const target = obj(node.target)
+  const oid = str(obj(target?.target)?.oid) ?? str(target?.oid)
+  return name === null || oid === null ? null : [name, oid]
+}
+
+// `null` for a missing blob, an unsupported file or one without a version.
+function versionIn(path: string, blob: unknown): string | null {
   const text = str(obj(blob)?.text)
-  if (text === null) return null
-  try {
-    return str((JSON.parse(text) as { version?: unknown }).version)
-  } catch {
-    return null
-  }
+  return text === null ? null : readVersionIn(path, text)
 }
 
 function headOf(ref: unknown): BranchHead | null {
@@ -132,11 +142,11 @@ export async function fetchReleaseStatus(ctx: GitHubReadContext, params: FetchRe
     production,
     versionSource: config.versionSource,
     versionFiles: config.versionFiles,
-    versionCommand: config.versionCommand,
     bumpBranches: [],
     openReleasePr: null,
     lastClosedReleasePr: null,
     publishedTags: new Set(),
+    tags: new Map(),
     integrationVersion: null,
     productionVersion: null,
     gatherEmpty: false,
@@ -181,8 +191,12 @@ export async function fetchReleaseStatus(ctx: GitHubReadContext, params: FetchRe
     openReleasePr: prOf(nodesOf(repository.openReleasePr)[0]),
     lastClosedReleasePr: closedPrOf(nodesOf(repository.closedReleasePr)[0]),
     publishedTags,
-    integrationVersion: versionIn(repository.integrationFile),
-    productionVersion: versionIn(repository.productionFile),
+    tags: new Map(nodesOf(repository.tags).flatMap((node) => {
+      const tag = tagOf(node)
+      return tag === null ? [] : [tag]
+    })),
+    integrationVersion: versionFile === null ? null : versionIn(versionFile, repository.integrationFile),
+    productionVersion: versionFile === null ? null : versionIn(versionFile, repository.productionFile),
   }
 
   const phase = resolvePhase(input)

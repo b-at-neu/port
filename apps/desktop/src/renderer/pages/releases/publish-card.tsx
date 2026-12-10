@@ -13,11 +13,13 @@ import { shortOid } from '@/renderer/pages/releases/model'
 interface PublishCardProps {
   readonly status: ReleaseStatus
   readonly version: string
+  /** The commit an existing tag of this version points at, or `null` when it is not tagged yet. */
+  readonly tagged: string | null
   readonly pending: boolean
   readonly onPublish: (notes: string) => void
 }
 
-export function PublishCard({ status, version, pending, onPublish }: PublishCardProps) {
+export function PublishCard({ status, version, tagged, pending, onPublish }: PublishCardProps) {
   const [notes, setNotes] = useState(() => draftNotes(status.entries))
   const [confirming, setConfirming] = useState(false)
   const production = status.production ?? 'the production branch'
@@ -41,7 +43,7 @@ export function PublishCard({ status, version, pending, onPublish }: PublishCard
       <ConfirmDialog
         open={confirming}
         title={publishDialogTitle(version)}
-        description={publishDialogBody(version, production, shortOid(status.productionHead ?? ''))}
+        description={publishDialogBody(version, production, shortOid(tagged ?? status.productionHead ?? ''), tagged)}
         confirmLabel={publishLabel(version)}
         onCancel={() => setConfirming(false)}
         onConfirm={() => {

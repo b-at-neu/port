@@ -1,5 +1,5 @@
 // Every string on the Releases screen.
-import type { PullLink, ReleaseRunResult, ReleaseStatus, VersionOption } from '@/types/release'
+import type { BumpOutcome, PullLink, ReleaseRunResult, ReleaseStatus, VersionOption } from '@/types/release'
 
 export const RELEASES_TITLE = 'Releases'
 export const NO_REPOSITORIES = 'Register a repository to see its releases.'
@@ -91,8 +91,23 @@ export function publishDialogTitle(version: string): string {
   return `Publish v${version}?`
 }
 
-export function publishDialogBody(version: string, production: string, oid: string): string {
+export function publishDialogBody(version: string, production: string, oid: string, tagged: string | null): string {
+  if (tagged !== null) return `v${version} is already tagged at ${oid}. This publishes its GitHub release with these notes.`
   return `This tags ${oid} on ${production} as v${version} and publishes a GitHub release with these notes.`
+}
+
+/** What the bump did about a leftover `bump/v<version>`; nothing to say when it was simply created. */
+export function bumpOutcomeCopy(outcome: BumpOutcome | null, branch: string, integration: string, version: string): string | null {
+  switch (outcome) {
+    case 'reused':
+      return `Reused ${branch}, which already carries v${version}.`
+    case 'recreated':
+      return `Recreated ${branch} from ${integration}, because its version files didn't carry v${version}.`
+    case 'skipped':
+      return `${integration} already carries v${version}, so no bump PR was needed.`
+    default:
+      return null
+  }
 }
 
 export const OPENING_PENDING = 'Opening the release PR…'
@@ -117,14 +132,13 @@ const MUTED_LINES = {
   off: 'Releases are off for this repository.',
   'single-branch': 'This repository has one long-lived branch, so there is nothing to release into.',
   misconfigured: 'release.versionFiles is empty, so there is no version to bump. Fix .claude/port.config.json.',
-  'needs-terminal': "This repository bumps its version with release.versionCommand, which port doesn't run. Cut this release with /port:release in a terminal.",
 } as const
 
 export function mutedLine(kind: keyof typeof MUTED_LINES): string {
   return MUTED_LINES[kind]
 }
 
-const STEP_LABELS = { bump: 'push the bump commit', 'bump-pr': 'open the bump PR', 'release-pr': 'open the release PR', publish: 'publish the release' } as const
+const STEP_LABELS = { version: 'run release.versionCommand', bump: 'push the bump commit', 'bump-pr': 'open the bump PR', 'release-pr': 'open the release PR', publish: 'publish the release' } as const
 
 /** The toast for a `refused` or `failed` result; every other result has its own success path. */
 export function runProblemCopy(result: Extract<ReleaseRunResult, { kind: 'refused' | 'failed' }>): string {

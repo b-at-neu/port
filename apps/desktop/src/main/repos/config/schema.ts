@@ -167,8 +167,8 @@ const rest = {
         ['package.json', 'package-lock.json'],
       ),
       versionCommand: nullableString(
-        'Command that writes the new version into `versionFiles` without committing or tagging, with `{{version}}` substituted. Null means edit the files directly instead. Ignored for `tags`.',
-        'npm version {{version}} --no-git-tag-version --allow-same-version',
+        'Command that writes the new version into `versionFiles` without committing or tagging, run once, verbatim, from a scratch checkout of the integration head, with `{{version}}` substituted in each argument. The desktop app runs it without a shell and only when it starts with `node`. Null means edit the files directly (JSON, `Cargo.toml`, `pyproject.toml` or `VERSION`). Ignored for `tags`.',
+        'node scripts/bump-version.mjs {{version}}',
       ),
     })
     .meta({ description: 'Configures the release flow. Whether that flow is offered at all is `modules.release`; these settings only shape it once it is.' }),
