@@ -151,14 +151,14 @@ It is currently **early-access gated**. Until access lands, cases are authored a
 
 ## Trajectory record
 
-The pipeline's own two evaluation tiers — end-to-end (`evals/`) and component-level (`scripts/checks/`) — say nothing about what actually happened during a real run: how long a stage took, how often something got denied, which ticket looped, whether the cockpit was even ticking. That is the trajectory-level tier this section adds (#187), sitting between the two: not a static assertion and not a scored eval, but a machine-readable record of production runs, built on the tick engine (`commands.tick`) that already computes every tick decision deterministically.
+The pipeline's own two evaluation tiers — end-to-end (`evals/`) and component-level (`scripts/checks/`) — say nothing about what actually happened during a real run: how long a stage took, how often something got denied, which ticket looped, whether the cockpit was even ticking. That is the trajectory-level tier this section adds (#187), sitting between the two: not a static assertion and not a scored eval, but a machine-readable record of production runs, built on the tick engine (`scripts/port-tick`) that already computes every tick decision deterministically.
 
 **Two local files, both gitignored (`.port/` already is):**
 
 - `.port/events.jsonl` — one JSON line per tick-engine event: `run-start` (from `start`), `tick` (from `plan`), `tick-commit` (from `commit`). Rotates only at `start`, never mid-tick, at an 8 MB cap — two generations, ~16 MB ceiling.
 - `.port/denials.log` — unchanged, deliberately **not** widened or rotated (its format already has three readers — the guard hook, the cockpit, and the desktop app — and rotating it would silently truncate the desktop's history). The tick record instead consumes it as a source: each tick's delta folds into that `tick` event's own `denials` field.
 
-**The reader:** `node scripts/port-tick.ts report [--since <iso>] [--run <id>]` — read-only, local-only, no `gh` call. Answers this ticket's four questions directly: stage duration by model (`dispatches.byStage`/`byStageMedianSeconds`), failures/denials/escalations (`ticks.incomplete`/`blind` + `denials` + `escalations`), cycles per ticket (`items[].reviewCycles`), and whether the cockpit was ticking (`cadence.gaps`). An absent `.port/events.jsonl` reports "nothing recorded", never a zero-filled report or a crash — durations are always derived from tick boundaries (±270s), never a precise per-dispatch figure, which is what `commands.budget`'s own ledger (#188) is for.
+**The reader:** `node scripts/port-tick.ts report [--since <iso>] [--run <id>]` — read-only, local-only, no `gh` call. Answers this ticket's four questions directly: stage duration by model (`dispatches.byStage`/`byStageMedianSeconds`), failures/denials/escalations (`ticks.incomplete`/`blind` + `denials` + `escalations`), cycles per ticket (`items[].reviewCycles`), and whether the cockpit was ticking (`cadence.gaps`). An absent `.port/events.jsonl` reports "nothing recorded", never a zero-filled report or a crash — durations are always derived from tick boundaries (±270s), never a precise per-dispatch figure, which is what `budget.mjs`'s own ledger (#188) is for.
 
 **Never in `commands.checks`.** It reads a gitignored path absent from a dispatched agent's worktree and from CI, the same placement layer 2's own `audit` establishes for operator-facing tooling that needs a real repository to run against.
 
@@ -169,4 +169,4 @@ The pipeline's own two evaluation tiers — end-to-end (`evals/`) and component-
 | `formatEvent`'s envelope contract: parses as JSON, carries `v`/`ts`/`runId`/`repo`/`kind`, no raw newline, caps at 8 KB with `truncated: true` | `scripts/checks/tick-events.ts` |
 | `DENIAL_DECISIONS` equals `agent-guard.mjs`'s own logged decisions, both directions | `scripts/checks/tick-events.ts` |
 | The 8 MB rotation cap is a literal | `scripts/checks/tick-events.ts` |
-| `SKILL.md` names `<commands.tick> start` and `--live`; `TICK-PROSE.md` carries the moved "Denial report" section | `scripts/checks/tick.ts` |
+| `TICK-PROSE.md` carries the "Denial report" section | `scripts/checks/tick.ts` |

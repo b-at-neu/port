@@ -168,17 +168,15 @@ export default async function ({ expect }: Reporter) {
   // --- Skill pins ---
   const scopeText = readFileSync(join(root, 'plugins/port/skills/scope/SKILL.md'), 'utf8');
   const scopeFront = /^---\n([\s\S]*?)\n---/.exec(scopeText)?.[1] ?? '';
-  expect(!/(^|[\s`])gh /m.test(scopeText), 'tracker-skill', 'skills/scope/SKILL.md must not invoke gh — tickets go through commands.tracker');
+  expect(!/(^|[\s`])gh /m.test(scopeText), 'tracker-skill', 'skills/scope/SKILL.md must not invoke gh — tickets go through tools/tracker.mjs');
   expect(!scopeText.includes('api.github.com'), 'tracker-skill', 'skills/scope/SKILL.md must not name api.github.com');
   expect(!scopeFront.includes('Bash(gh'), 'tracker-skill', "skills/scope/SKILL.md's frontmatter must not grant Bash(gh …)");
-  expect(scopeText.includes('commands.tracker'), 'tracker-skill', 'skills/scope/SKILL.md must name commands.tracker');
-  const initText = readFileSync(join(root, 'plugins/port/skills/init/SKILL.md'), 'utf8');
-  expect(initText.includes('tools/tracker.mjs') && initText.includes('Bash(node scripts/port-tracker.mjs *)'), 'tracker-install', 'skills/init/SKILL.md must install tools/tracker.mjs and add Bash(node scripts/port-tracker.mjs *)');
+  expect(scopeText.includes('${CLAUDE_PLUGIN_ROOT}/tools/tracker.mjs'), 'tracker-skill', 'skills/scope/SKILL.md must run tools/tracker.mjs in place from the plugin');
+  expect(!scopeText.includes('commands.tracker'), 'tracker-skill', 'skills/scope/SKILL.md names the retired commands.tracker');
 
   // --- Schema and template ---
   const schema = readJson('schema/port.config.schema.json');
-  const prop = schema.properties?.commands?.properties?.tracker;
-  expect(JSON.stringify(prop?.type) === JSON.stringify(['string', 'null']) && prop?.default === null, 'tracker-schema', 'commands.tracker must be string|null defaulting to null in the generated schema');
+  expect(!('tracker' in (schema.properties?.commands?.properties ?? {})), 'tracker-schema', 'the generated schema must not carry a retired commands.tracker');
   const template = readJson('plugins/port/templates/port.config.json');
-  expect(template.commands?.tracker === null, 'tracker-schema', "plugins/port/templates/port.config.json's commands.tracker must be null");
+  expect(!('tracker' in (template.commands ?? {})), 'tracker-schema', "plugins/port/templates/port.config.json must not carry a retired commands.tracker");
 }

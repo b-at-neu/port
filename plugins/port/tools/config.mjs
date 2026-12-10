@@ -1,10 +1,5 @@
 #!/usr/bin/env node
-// The plugin's config tool: writes .claude/port.config.json in the app's exact shape, gates every skill on its `portVersion`, and upgrades an older config.
-// Usage:
-//   config.mjs write --answers <file>   write the config from a JSON answers file; prints `WROTE <path>` or `FAIL <reason>`
-//   config.mjs check                    prints one line and exits 0 (OK), 2 (NEWER), 3 (UPGRADE), 4 (UPGRADE-REQUIRED) or 1 (FAIL)
-//   config.mjs upgrade                  removes retired keys and rules, sets portVersion, prints one `REMOVED <what>` line per change
-// Self-contained on purpose: no relative imports, Node 18+, any platform.
+// Usage: config.mjs write --answers <file> | check | upgrade — see docs/CONFIG-VERSION.md. Self-contained: no relative imports, Node 18+.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

@@ -178,14 +178,12 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // --- Schema and template carry both new keys with documented defaults. ---
   {
     const schema = readJson('schema/port.config.schema.json');
-    const budgetCommand = schema.properties?.commands?.properties?.budget;
-    expect(!(!budgetCommand || budgetCommand.default !== null), 'budget-schema', "schema/port.config.schema.json's commands.budget must exist with default null");
+    expect(!('budget' in (schema.properties?.commands?.properties ?? {})), 'budget-schema', "schema/port.config.schema.json's commands must not carry a retired budget key");
     const ceiling = schema.properties?.budget?.properties?.wallClockMinutes;
     expect(!(!ceiling || ceiling.default !== null || ceiling.minimum !== 1), 'budget-schema', "schema/port.config.schema.json's budget.wallClockMinutes must exist with default null and minimum 1");
 
     const template = readJson('plugins/port/templates/port.config.json');
-    expect(!(template.commands?.budget !== null), 'budget-schema', "plugins/port/templates/port.config.json's commands.budget must default to null");
-    expect(!(!('budget' in template) || template.budget.wallClockMinutes !== null), 'budget-schema', "plugins/port/templates/port.config.json's budget.wallClockMinutes must default to null");
+    expect(!('budget' in (template.commands ?? {})), 'budget-schema', "plugins/port/templates/port.config.json's commands must not carry a retired budget key");
   }
 
   // --- A zero ceiling is rejected by the invalid fixture. ---
@@ -202,13 +200,13 @@ export default async function ({ expect, fail, ok }: Reporter) {
     // Some phrases live in RECOVERY.md's own escalation bullet — the docs union is what this assertion must read.
     const docsText = pipelineDocsText();
 
-    for (const key of ['commands.budget', 'budget.wallClockMinutes']) {
+    for (const key of ['budget.wallClockMinutes']) {
       expect(skillText.includes(key), 'budget-docs', `${skillRel} never names '${key}'`);
       expect(docsText.includes(key), 'budget-docs', `${docsRel} never names '${key}'`);
     }
 
     expect(docsText.includes('cumulative agent wall-clock'), 'budget-docs', `${docsRel} does not state the ceiling is cumulative agent wall-clock per ticket`);
-    expect(skillText.includes('skip silently, say nothing'), 'budget-docs', `${skillRel} does not state commands.budget's null-means-skip-silently rule`);
+    expect(skillText.includes('tools/budget.mjs'), 'budget-docs', `${skillRel} must run budget.mjs in place from the plugin`);
 
     // `--completed` must never be sourced from "TaskList reports finished" — every other
     // contract here infers termination from absence, which would make `completed` unreachable.

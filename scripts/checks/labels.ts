@@ -240,18 +240,6 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
           blockingLabels,
         },
       },
-      {
-        label: 'artifacts.yml',
-        templateRel: 'plugins/port/templates/artifacts.yml',
-        liveRel: '.github/workflows/artifacts.yml',
-        enabled: typeof cfg.commands?.artifacts === 'string' && cfg.commands.artifacts.length > 0,
-        disabledNote: 'commands.artifacts is not set',
-        subs: {
-          approvedLabel: resolvedName('approved'),
-          markerLabel: resolvedName(markerKey),
-          artifactsCommand: cfg.commands?.artifacts,
-        },
-      },
     ];
 
     for (const pair of pairs) {
