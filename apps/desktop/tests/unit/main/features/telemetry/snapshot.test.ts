@@ -66,7 +66,7 @@ describe('createUsageSnapshot', () => {
   it('skips the send when the marker cannot be written', async () => {
     const platform = createFakePlatform()
     const failing = { ...platform, fs: { ...platform.fs, writeJsonAtomic: () => Promise.resolve({ ok: false as const, kind: 'io' as const, message: 'disk full' }) } }
-    const blocked = service(failing as typeof platform)
+    const blocked = service(failing)
     await blocked.tick()
     expect(blocked.track).not.toHaveBeenCalled()
   })
