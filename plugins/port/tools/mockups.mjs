@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Headless mockup capture for /port:scope, self-contained. `capture <file.html>...` saves a PNG
-// beside each HTML file using a local Chrome, Chromium or Edge; with none installed it names the
-// PNG paths the human should save a screenshot to instead.
+// Headless mockup capture for /port:scope: saves a PNG beside each HTML file, or names the paths to save to when no browser is found.
 import { execFileSync } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
