@@ -101,7 +101,15 @@ In a terminal, run:
 /port:scope <description>
 ```
 
-Either way it is a conversation, not a form. It asks questions until it understands the feature, proposes a breakdown into pull-request-sized sub-tickets in dependency order, and creates them only once you approve.
+Either way it is a conversation, not a form, in five steps. Each one ends only when you approve it, and nothing is created before the last:
+
+1. **Reading.** What it understood the idea to be, who it affects, and what existing behaviour it touches.
+2. **Specifics.** Questions, one at a time, until the constraints and success criteria are settled.
+3. **Build proposal.** For a major feature only (its call, which you can overrule): components, data flow and trade-offs.
+4. **Mockups.** For a change users will see: one HTML mockup per screen or state.
+5. **Sized breakdown.** Pull-request-sized sub-tickets in dependency order, each with its estimated files and lines.
+
+In the app's Code tab each mockup shows inline. In a plain terminal the skill names each mockup's HTML path. It captures a PNG of each with a local Chrome, Chromium or Edge. With none installed, it asks you to save a screenshot to the path it names. The approved PNGs are published and shown on the epic and on each UI sub-ticket.
 
 It deliberately leaves them **unassigned** — `work on #N` is what claims a ticket. Until then they sit in the backlog, and the cockpit's unowned sweep keeps them visible.
 

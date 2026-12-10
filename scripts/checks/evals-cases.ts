@@ -16,6 +16,7 @@ const PREFIX_SURFACE: Record<string, { needle: string; skill?: string; agent?: s
   pipeline: { needle: '/port:pipeline', skill: 'pipeline' },
   analyze: { needle: '/port:analyze', skill: 'analyze' },
   init: { needle: '/port:init', skill: 'init' },
+  scope: { needle: '/port:scope', skill: 'scope' },
   plan: { needle: '', agent: 'plan' },
   impl: { needle: '', agent: 'impl' },
   review: { needle: '', agent: 'review' },
