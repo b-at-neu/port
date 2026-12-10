@@ -111,7 +111,7 @@ describe('repos.upgrade', () => {
 
     expect(s.trees).toHaveLength(1)
     const tree = treeOf(s)
-    expect(Object.keys(tree).sort()).toEqual([CONFIG, '.claude/settings.json', '.github/workflows/artifacts.yml', 'scripts/port-artifacts.mjs', 'scripts/port-budget.mjs', 'scripts/port-tracker.mjs', 'scripts/port-worktrees.mjs'].sort())
+    expect(Object.keys(tree).sort()).toEqual([CONFIG, '.claude/settings.json', '.github/workflows/artifacts.yml', 'scripts/port-artifacts.mjs', 'scripts/port-budget.mjs', 'scripts/port-worktrees.mjs'].sort())
     expect(['scripts/port-artifacts.mjs', 'scripts/port-budget.mjs', 'scripts/port-worktrees.mjs'].map((path) => tree[path])).toEqual([null, null, null])
     const config = JSON.parse(tree[CONFIG] ?? '{}') as { portVersion: string; commands: Record<string, unknown> }
     expect(config.portVersion).toBe('1.6')

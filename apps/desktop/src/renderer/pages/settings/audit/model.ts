@@ -2,7 +2,7 @@
 import type { AuditEntry, AuditRowView, LabelAuditEntry, PurgeAuditEntry, ReclaimAuditEntry } from '@/types/writes'
 import type { ReleaseAuditEntry } from '@/types/release'
 import type { TicketAuditEntry } from '@/types/ticket-writes'
-import { isAdoptAuditEntry, isAllowAuditEntry, isAnalyzeAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isTicketAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
+import { isAdoptAuditEntry, isAllowAuditEntry, isAnalyzeAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLabelsCreateAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isTicketAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
 import type { ActionOutput, ReposListResponse } from '@/types/ipc'
 import { okDependency, optionalDependency } from '@/renderer/components/readiness'
 import type { Dependency, QueryLike } from '@/renderer/components/readiness'
@@ -140,7 +140,7 @@ export function outcomeOf(entry: AuditEntry): Outcome {
   if (isTicketAuditEntry(entry)) return ticketOutcome(entry.result)
   if (isPurgeAuditEntry(entry)) return purgeOutcome(entry.result)
   if (isAnalyzeAuditEntry(entry)) return releaseOutcome(entry.result === 'failed' ? 'failed' : 'applied')
-  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isAdoptAuditEntry(entry) || isUpgradeAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
+  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isAdoptAuditEntry(entry) || isLabelsCreateAuditEntry(entry) || isUpgradeAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
   return isReleaseAuditEntry(entry) ? releaseOutcome(entry.result) : reclaimOutcome(entry.result)
 }
 
@@ -189,6 +189,10 @@ export function detailOf(entry: AuditEntry): string | null {
   if (isAdoptAuditEntry(entry)) {
     const adopted = entry.number === null ? 'Adopt port.' : `Adopt port: created ${String(entry.githubLabels.length)} labels, opened #${String(entry.number)}.`
     return entry.failure === null ? adopted : `Adopt port. ${entry.failure}`
+  }
+  if (isLabelsCreateAuditEntry(entry)) {
+    const created = entry.created.length === 0 ? 'none' : entry.created.join(', ')
+    return entry.failure === null ? `Created labels: ${created}.` : `Created ${created}; failed: ${entry.failure}`
   }
   if (isUpgradeAuditEntry(entry)) {
     const upgraded = `Upgrade port config to ${entry.to}`

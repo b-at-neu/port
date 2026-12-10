@@ -13,7 +13,7 @@ export interface WorktreeCorrelation {
 /** Set only when `correlation` is `null` — a rung that could not run (`subjects-unavailable`) is never conflated with one that ran and found nothing (`no-rung-matched`). */
 export type UnresolvedReason = 'no-rung-matched' | 'subjects-unavailable'
 
-/** `impl-<n>` is an operator's own `/port:implement` worktree; `agent-*` is a dispatched agent's; anything else is `other`. */
+/** `impl-<n>` is an operator's own implementation worktree; `agent-*` is a dispatched agent's; anything else is `other`. */
 export type WorktreeProducer = 'operator' | 'dispatched' | 'other'
 
 export interface WorktreeEntry {

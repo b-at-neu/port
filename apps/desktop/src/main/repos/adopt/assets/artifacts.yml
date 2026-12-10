@@ -51,7 +51,7 @@ jobs:
           github.event.action != 'labeled' ||
           (github.event.label.name == '{{approvedLabel}}' &&
            contains(github.event.pull_request.labels.*.name, '{{markerLabel}}'))
-        run: curl -fsSL --retry 3 -o "$RUNNER_TEMP/port-artifacts.mjs" "https://raw.githubusercontent.com/{{releaseRepo}}/{{releaseRef}}/plugins/port/tools/artifacts.mjs"
+        run: curl -fsSL --retry 3 -o "$RUNNER_TEMP/port-artifacts.mjs" "https://raw.githubusercontent.com/{{releaseRepo}}/{{releaseRef}}/apps/desktop/bin/artifacts.mjs"
       - name: Audit pipeline artifacts
         if: >-
           github.event.action != 'labeled' ||

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { releaseRefOf } from '@/main/repos/adopt/assets'
-import { buildApprovalCheck, buildArtifactsWorkflow, buildTrackerScript } from '@/main/repos/adopt/workflows'
+import { buildApprovalCheck, buildArtifactsWorkflow } from '@/main/repos/adopt/workflows'
 import { resolveDisplayVocabulary } from '@/utils/labels/display'
 
 const vocabulary = resolveDisplayVocabulary({})
@@ -56,12 +56,12 @@ describe('buildArtifactsWorkflow', () => {
   const build = (appVersion: string, existing: string | null = null) => buildArtifactsWorkflow({ existing, vocabulary, releaseRepo: 'b-at-neu/port', appVersion })
 
   it('pins a release tag', () => {
-    expect(content(build('1.6.4'))).toContain('https://raw.githubusercontent.com/b-at-neu/port/v1.6.4/plugins/port/tools/artifacts.mjs')
+    expect(content(build('1.6.4'))).toContain('https://raw.githubusercontent.com/b-at-neu/port/v1.6.4/apps/desktop/bin/artifacts.mjs')
     expect(build('1.6.4')).toMatchObject({ summary: "Add the artifacts workflow, running port `v1.6.4`'s checker in CI" })
   })
 
   it('pins main for a build that is not a release', () => {
-    expect(content(build('1.6.4-dev'))).toContain('/b-at-neu/port/main/plugins/port/tools/artifacts.mjs')
+    expect(content(build('1.6.4-dev'))).toContain('/b-at-neu/port/main/apps/desktop/bin/artifacts.mjs')
     expect(build('1.6.4-dev')).toMatchObject({ summary: "Add the artifacts workflow, running port `main`'s checker in CI (this build isn't a release)" })
   })
 
@@ -75,10 +75,3 @@ describe('buildArtifactsWorkflow', () => {
   })
 })
 
-describe('buildTrackerScript', () => {
-  it('writes the copy at the shared path and recognises it as current', () => {
-    const fresh = buildTrackerScript(null)
-    expect(fresh).toMatchObject({ ok: true, path: 'scripts/port-tracker.mjs', change: 'create' })
-    expect(buildTrackerScript(fresh.ok ? fresh.content : null)).toMatchObject({ change: 'none', summary: '`scripts/port-tracker.mjs` is already current' })
-  })
-})

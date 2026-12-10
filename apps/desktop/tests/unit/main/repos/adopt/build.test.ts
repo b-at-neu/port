@@ -22,8 +22,8 @@ const pathsOf = (result: ReturnType<typeof build>): string[] => (result.ok ? res
 
 describe('buildAdoptionFiles', () => {
   it.each([
-    ['the gate on', true, 6],
-    ['the gate off', false, 5],
+    ['the gate on', true, 5],
+    ['the gate off', false, 4],
   ])('builds every file with %s', (_name, approvalGate, count) => {
     const result = build({ modules: { ...form.modules, approvalGate } })
     expect(pathsOf(result)).toHaveLength(count)

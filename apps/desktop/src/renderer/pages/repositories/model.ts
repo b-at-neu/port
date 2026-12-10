@@ -3,9 +3,10 @@ import type { PageStateKind } from '@/renderer/components/page-state'
 import { okDependency } from '@/renderer/components/readiness'
 import type { Dependency, QueryLike } from '@/renderer/components/readiness'
 import { inspectDenials } from '@/renderer/pipeline/denials/inspect'
-import { REPO_INVOKE_ERROR, problemCopy, problemLabel, registryBannerCopy } from '@/renderer/pages/repositories/copy'
+import { CREATE_LABELS_REFUSED, REPO_INVOKE_ERROR, labelsCreatedCopy, labelsFailedCopy, labelsUnreadableCopy, problemCopy, problemLabel, registryBannerCopy } from '@/renderer/pages/repositories/copy'
 import type { RegistryErrorReason } from '@/renderer/pages/repositories/copy'
 import { MISSING_VERSION_HELP, NOT_ADOPTED_HELP, NOT_ADOPTED_LABEL, versionHelp, versionLabel } from '@/renderer/pages/repositories/version-copy'
+import type { CreateLabelsResult } from '@/types/adoption'
 import type { BoardSnapshot } from '@/types/board'
 import type { PillStatus } from '@/types/components'
 import type { RegistryFailureKind, ReposAddResponse, ReposListResponse, ReposRemoveResponse } from '@/types/ipc'
@@ -90,6 +91,13 @@ export function addResultToast(result: ReposAddResponse): ActionToast | null {
 
 export function removeResultToast(name: string, result: ReposRemoveResponse): ActionToast {
   return result.ok ? toast('success', `Removed ${name}.`) : toast('error', `Couldn't remove ${name}: ${result.message}`)
+}
+
+export function createLabelsToast(repo: string, result: CreateLabelsResult): ActionToast {
+  if (result.ok) return toast('success', labelsCreatedCopy(result.created.length, repo))
+  if (result.kind === 'refused') return toast('error', CREATE_LABELS_REFUSED)
+  if (result.kind === 'unreadable') return toast('error', labelsUnreadableCopy(result.message))
+  return toast('error', labelsFailedCopy(result.created, result.message))
 }
 
 /** `null` when the repository isn't in the snapshot, or its state couldn't be read. */

@@ -147,7 +147,7 @@ export function removeAttachmentLabel(name: string): string {
   return `Remove ${name}`
 }
 
-export const PIPELINE_SEND_BLOCKED = '/port:pipeline runs in a terminal session, not in port. Start it with `claude` in the repository.'
+export const PIPELINE_SEND_BLOCKED = "The terminal pipeline runs in a terminal session, not in port. port runs this repository's pipeline itself."
 export const STAGE_COMMAND_BLOCKED = "port commands don't run inside a stage session. Start them from a new session."
 
 export const QUESTION_HEADING = 'Claude is asking'
@@ -248,11 +248,6 @@ export function documentsTierSummary(counts: { readonly observed: number; readon
 export const COMPOSER_DOCUMENTS_PLACEHOLDER = 'Review the documents above, then write them or keep editing.'
 export const COMPOSER_CARD_PLACEHOLDER = 'Answer the card above to continue.'
 
-function joinWithAnd(items: readonly string[]): string {
-  if (items.length <= 2) return items.join(' and ')
-  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
-}
-
 interface CapabilitiesBanner {
   readonly text: string
   readonly detail: string | null
@@ -261,17 +256,6 @@ interface CapabilitiesBanner {
 export function bannerCopy(capabilities: SessionCapabilities): CapabilitiesBanner | null {
   if (capabilities.kind === 'pending') return null
   if (capabilities.kind === 'unavailable') return { text: "Claude Code didn't return this session's commands.", detail: capabilities.message }
-
-  const { plugin } = capabilities
-
-  if (plugin.kind === 'missing') {
-    return { text: "This session has no port plugin. The repository's `.claude/settings.json` enables `port@port` — check the install with `/plugin` in a terminal session.", detail: null }
-  }
-
-  if (plugin.kind === 'duplicate') {
-    return { text: `Claude Code loaded port from ${joinWithAnd(plugin.paths)}. A command may resolve to either copy.`, detail: null }
-  }
-
   return null
 }
 

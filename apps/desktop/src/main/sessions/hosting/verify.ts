@@ -1,31 +1,6 @@
-// Pure verification logic over a hosted session's plugin load and command/agent inventory, read
+// Pure verification logic over a hosted session's command/agent inventory, read
 // back rather than assumed. Split from capabilities.ts's I/O and timing shell.
-import type { PluginLoad } from '@/types/hosting'
-
 export const PLUGIN_NAME = 'port'
-
-/** The shape `system`/`init`'s own `plugins` field carries, narrowed to what this module reads. */
-export interface InitPlugin {
-  readonly name: string
-  readonly path: string
-  readonly version?: string
-}
-
-interface CheckPluginLoadParams {
-  /** `null` before any `init` has arrived. */
-  readonly initPlugins: readonly InitPlugin[] | null
-}
-
-/** Zero plugins named `port` → `missing`; two or more → `duplicate`; exactly one → `loaded`. */
-export function checkPluginLoad(params: CheckPluginLoadParams): PluginLoad {
-  if (params.initPlugins === null) return { kind: 'unconfirmed' }
-
-  const loaded = params.initPlugins.filter((plugin) => plugin.name === PLUGIN_NAME)
-  const only = loaded[0]
-  if (only === undefined) return { kind: 'missing' }
-  if (loaded.length > 1) return { kind: 'duplicate', paths: loaded.map((plugin) => plugin.path) }
-  return { kind: 'loaded', path: only.path, version: only.version ?? null }
-}
 
 type CommandNameResult = { readonly ok: true } | { readonly ok: false; readonly reason: string }
 

@@ -1,4 +1,4 @@
-import { TRACKER_ALLOW, permissionsBase } from '@/main/repos/adopt/assets'
+import { permissionsBase } from '@/main/repos/adopt/assets'
 import { changeOf, fill } from '@/main/repos/adopt/file'
 import type { SettingsBuild } from '@/types/adoption'
 import type { AdoptForm } from '@/utils/adoption'
@@ -55,7 +55,7 @@ export function buildSettings({ existing, form, retired = [] }: { readonly exist
   const deny = rawDeny.filter((rule) => !dropped.has(rule))
   const removed = new Set(rawAllow).size + new Set(rawDeny).size - new Set(allow).size - new Set(deny).size
 
-  const portAllow = [...resolveRules(permissionsBase.allow, form), TRACKER_ALLOW]
+  const portAllow = resolveRules(permissionsBase.allow, form)
   const portDeny = resolveRules(permissionsBase.deny, form)
   const mergedAllow = union(allow, portAllow)
   const mergedDeny = union(deny, portDeny)

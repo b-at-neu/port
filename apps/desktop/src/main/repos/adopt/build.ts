@@ -2,14 +2,13 @@
 import { buildConfig, CONFIG_PATH } from '@/main/repos/adopt/config'
 import { buildGitignore, GITIGNORE_PATH } from '@/main/repos/adopt/gitignore'
 import { buildSettings, SETTINGS_PATH } from '@/main/repos/adopt/settings'
-import { TRACKER_SCRIPT_PATH } from '@/main/repos/adopt/assets'
-import { APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH, buildApprovalCheck, buildArtifactsWorkflow, buildTrackerScript } from '@/main/repos/adopt/workflows'
+import { APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH, buildApprovalCheck, buildArtifactsWorkflow } from '@/main/repos/adopt/workflows'
 import { appPortVersion } from '@/main/repos/config/version'
 import type { FileBuild } from '@/types/adoption'
 import type { AdoptForm } from '@/utils/adoption'
 import { DISPLAY_DEFAULTS, resolveDisplayVocabulary, type DisplayVocabulary } from '@/utils/labels/display'
 
-export const ADOPT_PATHS = [CONFIG_PATH, SETTINGS_PATH, GITIGNORE_PATH, APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH, TRACKER_SCRIPT_PATH] as const
+export const ADOPT_PATHS = [CONFIG_PATH, SETTINGS_PATH, GITIGNORE_PATH, APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH] as const
 
 type BuiltFile = Extract<FileBuild, { ok: true }>
 
@@ -39,7 +38,6 @@ export function buildAdoptionFiles(params: {
     buildGitignore(text(GITIGNORE_PATH)),
     ...(form.modules.approvalGate ? [buildApprovalCheck({ existing: text(APPROVAL_CHECK_PATH), integration: form.integration, vocabulary })] : []),
     buildArtifactsWorkflow({ existing: text(ARTIFACTS_WORKFLOW_PATH), vocabulary, releaseRepo: params.releaseRepo, appVersion: params.appVersion }),
-    buildTrackerScript(text(TRACKER_SCRIPT_PATH)),
   ]
   const refused = builds.find((build) => !build.ok)
   if (refused !== undefined && !refused.ok) return { ok: false, reason: refused.reason }

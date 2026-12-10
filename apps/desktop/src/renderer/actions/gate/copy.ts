@@ -42,8 +42,8 @@ interface SessionRequiredCopy {
   readonly launchLine: string | null
 }
 
-/** The `SESSION REQUIRED` banner — names `/port:implement` and the fact that
- *  no agent picks it up. An app-owned repository runs the plan itself and asks per edit. */
+/** The `SESSION REQUIRED` banner — names the fact that
+ *  no agent picks it up and that the operator implements it in their own session. An app-owned repository runs the plan itself and asks per edit. */
 export function sessionRequiredCopy(number: number, title: string, reason: string, ownership: OwnershipSummary): SessionRequiredCopy {
   if (ownership.kind === 'app') {
     return {
@@ -54,7 +54,7 @@ export function sessionRequiredCopy(number: number, title: string, reason: strin
   }
   return {
     banner: "⚠️ You'll run this one yourself.",
-    note: `The plan is marked session-required: ${reason}. Approving labels it \`plan approved\`, but no agent will ever pick it up — open a named session and run /port:implement ${String(number)}.`,
+    note: `The plan is marked session-required: ${reason}. Approving labels it \`plan approved\`, but no agent will ever pick it up — open a named session and implement #${String(number)} there.`,
     launchLine: `claude -n "#${String(number)}: ${title}"`,
   }
 }
@@ -159,7 +159,7 @@ function answeredCopy(n: string, decision: GateDecision, response: Extract<GateA
 
 function approvedNote(sessionRequired: boolean, ownership: OwnershipSummary): string {
   if (sessionRequired && ownership.kind === 'app') return 'port dispatches implementation on its next poll and asks you in Needs you before each protected edit.'
-  if (sessionRequired) return 'Session-required — this announces the /port:implement command instead of dispatching.'
+  if (sessionRequired) return 'Session-required — you run implementation yourself instead of a dispatched agent.'
   return 'A cockpit assigned to you dispatches implementation on its next tick.'
 }
 

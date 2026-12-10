@@ -78,7 +78,7 @@ describe('inspectAdoption', () => {
         protectedMergeBranch: true,
         labels: { existing: NAMES.slice(0, 3), missing: NAMES.slice(3) },
         githubProblem: null,
-        existing: { gitignore: 'node_modules\n', settings: null, approvalCheck: null, artifactsWorkflow: null, trackerScript: null },
+        existing: { gitignore: 'node_modules\n', settings: null, approvalCheck: null, artifactsWorkflow: null },
         prefill: {
           repo: 'o/n',
           tracker: 'github',

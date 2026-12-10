@@ -142,12 +142,36 @@ export function verdictCopy(verdict: VocabularyVerdict, total: number, missing: 
     case 'verified':
       return `All ${String(total)} labels exist on GitHub.`
     case 'partial':
-      return `${String(missing)} of ${String(total)} labels are missing on GitHub. Run /port:init to create the missing labels.`
+      return `${String(missing)} of ${String(total)} labels are missing on GitHub.`
     case 'mis-resolved':
-      return `None of the ${String(total)} labels this config resolves exist on GitHub. Run /port:init to create them, or check \`labels\` and \`states\` in .claude/port.config.json and the CLAUDE.md overrides.`
+      return `None of the ${String(total)} labels this config resolves exist on GitHub. Create them, or check \`labels\` and \`states\` in .claude/port.config.json and the CLAUDE.md overrides.`
     case 'unverified':
       return `Couldn't check labels on GitHub — ${unverifiedReason ?? 'unknown reason'}.`
   }
+}
+
+export const CREATE_LABELS_BUTTON = 'Create missing labels'
+export const CREATE_LABELS_CONFIRM = 'Create labels'
+export const CREATE_LABELS_CANCEL = 'Cancel'
+export const CREATING_LABELS = 'Creating labels on GitHub…'
+export const CREATE_LABELS_DESCRIPTION = "port creates the missing labels on GitHub with their default colours. Existing labels aren't changed."
+export const CREATE_LABELS_REFUSED = "This repository isn't ready, so no labels were created."
+
+export function createLabelsTitle(count: number, repo: string): string {
+  return `Create ${String(count)} labels on ${repo}?`
+}
+
+export function labelsCreatedCopy(count: number, repo: string): string {
+  return `Created ${String(count)} labels on ${repo}.`
+}
+
+export function labelsUnreadableCopy(problem: string): string {
+  return `Couldn't check which labels exist on GitHub (${problem}), so none were created.`
+}
+
+export function labelsFailedCopy(created: readonly string[], message: string): string {
+  const lead = created.length === 0 ? '' : `Created ${created.join(', ')}. `
+  return `${lead}${message}`
 }
 
 // `LabelSource`'s own values are already the exact display strings.

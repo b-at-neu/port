@@ -31,7 +31,7 @@ export function fixtureInspectionFor(repoId: RepoId): AdoptionInspectionReply {
       protectedMergeBranch: false,
       labels: { existing: LABEL_NAMES.slice(0, 3), missing: LABEL_NAMES.slice(3) },
       linear: null,
-      existing: { settings: null, gitignore: null, approvalCheck: null, artifactsWorkflow: null, trackerScript: null },
+      existing: { settings: null, gitignore: null, approvalCheck: null, artifactsWorkflow: null },
       githubProblem: null,
     },
   }

@@ -207,7 +207,7 @@ function skippedLine(outcome: Extract<HaltItemOutcome, { readonly kind: 'skipped
   const n = String(outcome.number)
   switch (outcome.reason) {
     case 'session-required':
-      return `#${n} skipped — session required; your own /port:implement session owns it.`
+      return `#${n} skipped — session required; your own implementation session owns it.`
     case 'not-owned':
       return `#${n} skipped — @${outcome.owner ?? 'someone else'} owns it.`
     case 'viewer-unknown':
@@ -215,7 +215,7 @@ function skippedLine(outcome: Extract<HaltItemOutcome, { readonly kind: 'skipped
   }
 }
 
-/** A stage name (`review-agent`) shortens to `review`; an operator's `/port:implement session` is left as is. */
+/** A stage name (`review-agent`) shortens to `review`; an operator's `implementation session` is left as is. */
 function agentLabel(attachedAgent: string | null): string {
   if (attachedAgent === null) return ''
   return attachedAgent.endsWith('-agent') ? attachedAgent.slice(0, -'-agent'.length) : attachedAgent
@@ -363,7 +363,7 @@ export function heldDetailCopy(held: TickHeld, owner: DispatchOwner = 'none'): s
     case 'other-operator':
       return `#${n} assigned to someone else.`
     case 'session-required':
-      return byApp ? `#${n} is marked session-required — port runs it and asks you in Needs you before each protected edit.` : `#${n} session required — run /port:implement.`
+      return byApp ? `#${n} is marked session-required — port runs it and asks you in Needs you before each protected edit.` : `#${n} session required — you run this one in your own session.`
     case 'contended': {
       const c = held.contention
       // Defensive: `planTick` never emits `reason: 'contended'` without a populated `contention`.

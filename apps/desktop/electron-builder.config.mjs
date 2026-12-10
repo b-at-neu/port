@@ -96,7 +96,7 @@ export default {
     // A stage session's `claude` process reads these from disk, so they can't live inside the asar.
     { from: 'stage-prompts', to: 'stage-prompts' },
     // Run from disk by the stage sessions' `check_artifact` tool.
-    { from: '../../plugins/port/tools/artifacts.mjs', to: 'bin/artifacts.mjs' },
+    { from: 'bin/artifacts.mjs', to: 'bin/artifacts.mjs' },
   ],
   linux: {
     target: ['AppImage', 'deb'],

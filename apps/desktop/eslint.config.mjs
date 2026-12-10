@@ -22,7 +22,7 @@ const boundedFiles = ['src', 'tests/fixtures/app'].flatMap((dir) =>
 const portPlugin = { rules: { 'no-raw-colour': noRawColourRule, 'no-parent-import': noParentImportRule } }
 
 export default tseslint.config(
-  { ignores: ['out/**', 'dist/**', 'src/main/repos/adopt/assets/**'] },
+  { ignores: ['out/**', 'dist/**', 'src/main/repos/adopt/assets/**', 'bin/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
