@@ -67,7 +67,12 @@ export function createRoutedTracker(ctx: RouterContext, deps: { readonly github:
   async function audited(target: WriteTarget, run: () => Promise<WriteOutcome>): Promise<WriteOutcome> {
     const ownership = await readOwnership(ctx, { repoRoot: target.repoRoot, repo: target.repo })
     const ownershipKind: OwnershipKind = ownership.kind
-    const outcome: WriteOutcome = ownership.kind === 'unreadable' ? { kind: 'ownership-unreadable', path: ownership.path, message: ownership.message } : await run()
+    const outcome: WriteOutcome =
+      ownership.kind === 'unreadable'
+        ? { kind: 'ownership-unreadable', path: ownership.path, message: ownership.message }
+        : ownership.kind === 'terminal'
+          ? { kind: 'owned-by-terminal', path: ownership.path, since: ownership.since }
+          : await run()
     const entry: LabelAuditEntry = {
       at: ctx.clock.now().toISOString(),
       repo: target.repo,

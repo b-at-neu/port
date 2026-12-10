@@ -132,7 +132,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
 
       const owner = ownerOf(ownership)
       const state = stateFor(entry.id)
-      state.ownedSince = ownership.kind === 'app' ? ownership.since : null
+      state.ownedSince = ownership.kind === 'app' || ownership.kind === 'terminal' ? ownership.since : null
       state.unreadableMessage = ownership.kind === 'unreadable' ? ownership.message : null
       await syncRuns(entry.id)
       const records = recordsOf(entry.id)

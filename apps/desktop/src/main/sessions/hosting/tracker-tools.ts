@@ -1,5 +1,6 @@
 // The in-process MCP server that lets a flow session write tickets: create, link a child under a parent, mark one blocked by another, and update. One tracker call per tool call, never retried.
 import { z } from 'zod'
+import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { ToolResult } from '@/main/sessions/hosting/artifact-tool'
 import type { McpSdkServerConfigWithInstance, SdkModule } from '@/main/platform/sdk'
 import type { TakenUpRefusal, TicketWriteResult, TicketWriteTarget } from '@/types/ticket-writes'
@@ -98,6 +99,8 @@ export function trackerWriteTools(params: TrackerWriteParams) {
         return failure('invalid', result.message)
       case 'ownership-unreadable':
         return failure('ownership-unreadable', `Couldn't read ${result.path}: ${result.message}`)
+      case 'owned-by-terminal':
+        return failure('ownership-unreadable', TERMINAL_OWNS_COPY)
       case 'failed':
         return failure('failed', `${result.classification}: ${result.message}`)
     }

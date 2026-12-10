@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/u
 import { phaseLineOf } from '@/renderer/app/pipelines-model'
 import { REPO_SCREENS } from '@/renderer/app/repo-nav-model'
 import { runStateMenu } from '@/renderer/app/repo-pill'
+import { TERMINAL_RUNS_REASON } from '@/renderer/app/run-state-copy'
 import type { RunStateMenuItem } from '@/renderer/app/repo-pill'
 import { LiveSessionEntry } from '@/renderer/app/sidebar-sessions'
 import type { ActiveRepoScreen, PipelineRow, PipelineSessionRow, SidebarSelection } from '@/types/shell'
@@ -24,8 +25,14 @@ const SCREEN_ROW_CLASS = 'flex h-7 items-center gap-2 rounded-md px-2 text-body 
 /** `unreadable` ownership disables Run and Drain outright — the pill itself
  *  never reads `Running`/`Draining` under it. */
 function ownershipDisabledReason(owner: Extract<PipelineRow, { readonly ready: true }>['owner'], unreadableMessage: string | null): string | null {
-  if (owner === 'unreadable') return `.agents/cockpit.json can't be read (${unreadableMessage ?? 'unknown reason'})`
+  if (owner === 'unreadable') return `.port/cockpit.json can't be read (${unreadableMessage ?? 'unknown reason'})`
+  if (owner === 'terminal') return TERMINAL_RUNS_REASON
   return null
+}
+
+function pillTooltip(row: Extract<PipelineRow, { readonly ready: true }>): string | undefined {
+  if (row.pill.kind === 'error') return row.pill.reason
+  return row.owner === 'terminal' ? 'Your terminal cockpit runs this repo.' : undefined
 }
 
 function RunStateMenu({ row, onRetry }: { readonly row: Extract<PipelineRow, { readonly ready: true }>; readonly onRetry: () => void }) {
@@ -36,6 +43,7 @@ function RunStateMenu({ row, onRetry }: { readonly row: Extract<PipelineRow, { r
     drain: () => runState.drain(row.repoId, row.name),
     stop: () => runState.stop(row.repoId, row.name),
     retry: onRetry,
+    'take-over': () => runState.takeOver(row.repoId, row.name),
   }
   return (
     <>
@@ -43,8 +51,8 @@ function RunStateMenu({ row, onRetry }: { readonly row: Extract<PipelineRow, { r
         status={row.pill.status}
         label={row.pill.label}
         pending={runState.pending}
-        items={runStateMenu(row.pill, ownershipReason).map((entry) => ({ ...entry, onSelect: selectors[entry.key] }))}
-        tooltip={row.pill.kind === 'error' ? row.pill.reason : undefined}
+        items={runStateMenu(row.pill, ownershipReason, row.owner === 'terminal').map((entry) => ({ ...entry, onSelect: selectors[entry.key] }))}
+        tooltip={pillTooltip(row)}
       />
       {runState.confirmDialog}
     </>

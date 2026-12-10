@@ -1,10 +1,15 @@
 // Copy for the owner and dispatch states that need the operator's attention.
 import type { RepoDispatchStatus } from '@/types/dispatch'
+import { formatAgoSince } from '@/renderer/lib/time'
 
 /** `null` for `app` and `none` — nothing for the operator to act on. */
 export function ownershipBannerFor(status: RepoDispatchStatus, repoName: string): string | null {
+  if (status.owner === 'terminal') {
+    const since = status.ownedSince === null ? '' : ` (since ${formatAgoSince(status.ownedSince, new Date())})`
+    return `Your terminal cockpit runs ${repoName}${since}. This board shows its labels and changes nothing here.`
+  }
   if (status.owner !== 'unreadable') return null
-  return `${repoName} — .agents/cockpit.json can't be read (${status.unreadableMessage ?? 'unknown reason'}). Neither this app nor a terminal cockpit runs this repo until it's fixed or deleted.`
+  return `${repoName} — .port/cockpit.json can't be read (${status.unreadableMessage ?? 'unknown reason'}). Neither this app nor a terminal cockpit runs this repo until it's fixed or deleted.`
 }
 
 /** `null` unless this app runs the repository and its Linear setup check blocks dispatch. */

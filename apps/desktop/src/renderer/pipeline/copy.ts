@@ -1,5 +1,6 @@
 // The pipeline's strings that more than one page or component reads. A union's copy is an exhaustive record or switch, so a new variant is a compile error rather than a blank row.
 import type { ItemStatus, RepositoryFreshness } from '@/types/state'
+import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { BlockedOnTag, BoardColumnKey, SourceHealth, SourceKind, TicketSessionLink } from '@/types/board'
 import { defaultNameOf } from '@/utils/labels/display'
 import type { Event, Stage } from '@/utils/pipeline/ticket'
@@ -183,6 +184,8 @@ export function actionResultCopy(params: {
       return preconditionFailedCopy(number, outcome.conflict, now)
     case 'ownership-unreadable':
       return `${outcome.path} can't be read — ${outcome.message}. Until it is valid or removed, this app stands down here — nothing will act on #${n}. Fix or delete the file.`
+    case 'owned-by-terminal':
+      return `${TERMINAL_OWNS_COPY} Nothing was written for #${n}.`
     case 'unresolvable-label':
       return `This repository's label vocabulary doesn't resolve: ${outcome.keys.join(', ')}. Nothing was written.`
     case 'item-unavailable':

@@ -3,6 +3,7 @@
 // line, the same rule `claim/copy.ts`'s and `board/copy.ts`'s own headers
 // state. Pure string functions; no DOM here.
 import type { GateAnswerResponse, GateDecision, GateVerdict } from '@/types/gate'
+import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { OwnershipSummary } from '@/types/writes'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
 
@@ -173,6 +174,8 @@ function labelAbortDetail(labels: Extract<GateAnswerResponse, { kind: 'answered'
       return labels.stderr
     case 'ownership-unreadable':
       return 'This app no longer owns the repository.'
+    case 'owned-by-terminal':
+      return TERMINAL_OWNS_COPY
     case 'unresolvable-label':
       return `Check the following keys in .claude/port.config.json's labels: ${labels.keys.join(', ')}.`
     case 'verify-failed':
@@ -201,6 +204,8 @@ function labelOnlyCopy(n: string, labels: Extract<GateAnswerResponse, { kind: 'a
       return { line: `#${n} already carries that label.`, note: 'Nothing was written.', actions: ['dismiss'] }
     case 'ownership-unreadable':
       return { line: 'This app no longer owns the repository.', note: `${labels.path} can't be read (${labels.message}). Nothing was written.`, actions: ['dismiss'] }
+    case 'owned-by-terminal':
+      return { line: TERMINAL_OWNS_COPY, note: 'Nothing was written.', actions: ['dismiss'] }
     case 'write-failed':
       return { line: 'GitHub refused the write.', note: `${labels.stderr} Nothing else was changed.`, actions: ['dismiss'] }
     case 'verify-failed':

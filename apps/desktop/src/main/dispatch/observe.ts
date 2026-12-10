@@ -36,6 +36,7 @@ function observationOutcomeOf(outcome: WriteOutcome): ObservationRecord['outcome
     case 'item-unavailable':
       return 'moved'
     case 'ownership-unreadable':
+    case 'owned-by-terminal':
     case 'unresolvable-label':
       return 'refused'
     case 'verify-failed':

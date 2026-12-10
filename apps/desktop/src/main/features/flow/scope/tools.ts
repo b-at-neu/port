@@ -1,5 +1,6 @@
 // The tools a scope session gets: tracker reads, the proposal call, the gated writes and the closing report. Every write runs only what the operator-approved proposal names; titles and bodies come from the proposal, never from the agent's arguments.
 import { z } from 'zod'
+import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { AppContext } from '@/main/app/context'
 import { createScopeGate, type GateOutcome, type Granted, type ScopeOp } from '@/main/features/flow/scope/gate'
 import { repoRefOf } from '@/main/pipeline/board/issue-half'
@@ -25,6 +26,8 @@ function reasonOf(result: Exclude<TicketWriteResult, { ok: true }>): string {
       return result.message
     case 'ownership-unreadable':
       return `could not read ${result.path}`
+    case 'owned-by-terminal':
+      return TERMINAL_OWNS_COPY
     case 'taken-up':
       return 'a ticket is already taken up by port'
     case 'not-found':

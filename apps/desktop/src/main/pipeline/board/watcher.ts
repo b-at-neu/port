@@ -16,6 +16,7 @@ import { createGithubPrecheck } from '@/main/pipeline/board/precheck'
 import { precheckRepo, refreshBoard, repoRefOf } from '@/main/pipeline/board/issue-half'
 import type { WatcherContext } from '@/main/pipeline/context'
 import { finishPipelineState, retryMirrors } from '@/main/pipeline/state/finish'
+import { readOwnership } from '@/main/repos/ownership'
 
 import type { PipelineWatcher, RefreshRequest, TimerFactory, TimerHandle } from '@/types/state'
 
@@ -118,7 +119,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     const entries = repositories
     await store.ready
     const views: Record<string, PipelineView> = {}
-    for (const entry of entries.filter(isReady)) views[entry.id] = store.view(entry.id)
+    for (const entry of entries.filter(isReady)) views[entry.id] = await viewFor(entry)
     let state: PipelineState
     try {
       state = await ctx.live.engine.project({ repositories: entries, views })
@@ -129,6 +130,14 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     await seedUnseeded(state, views)
     retryFailedMirrors(entries, views)
     return assembleSnapshot(state)
+  }
+
+  /** A repository the terminal cockpit owns is shown from its labels and its stored record is dropped, so a later take-over reseeds from the labels as the terminal left them. */
+  async function viewFor(entry: Extract<RepositoryEntry, { status: 'ready' }>): Promise<PipelineView> {
+    const ownership = await readOwnership(ctx, { repoRoot: entry.path, repo: entry.config.repo })
+    if (ownership.kind !== 'terminal') return store.view(entry.id)
+    await store.unseed(entry.id)
+    return { kind: 'labels' }
   }
 
   /** One pass per projection over the repositories the store holds; a failure is already recorded on the item, so it is only logged here. */

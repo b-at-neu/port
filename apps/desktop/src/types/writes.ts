@@ -59,6 +59,7 @@ export type Conflict =
 export type OwnershipSummary =
   | { readonly kind: 'absent' }
   | { readonly kind: 'app'; readonly since: string }
+  | { readonly kind: 'terminal'; readonly since: string }
   | { readonly kind: 'unreadable'; readonly path: string; readonly message: string }
 
 export type OwnershipKind = OwnershipSummary['kind']
@@ -83,8 +84,10 @@ export type WriteOutcome =
   | { readonly kind: 'applied'; readonly argv: readonly string[] }
   | { readonly kind: 'no-op' }
   | { readonly kind: 'precondition-failed'; readonly conflict: Conflict }
-  /** `.agents/cockpit.json` could not be read — no `gh` call was made. */
+  /** `.port/cockpit.json` could not be read — no `gh` call was made. */
   | { readonly kind: 'ownership-unreadable'; readonly path: string; readonly message: string }
+  /** The terminal cockpit owns this repository — no `gh` call was made. */
+  | { readonly kind: 'owned-by-terminal'; readonly path: string; readonly since: string }
   | { readonly kind: 'unresolvable-label'; readonly keys: readonly string[] }
   | { readonly kind: 'item-unavailable' }
   | { readonly kind: 'verify-failed'; readonly message: string }

@@ -72,6 +72,7 @@ function unfinishedMessage(plan: LabelMigrationPlan): string {
 export async function runLabelMigration(ctx: MigrationContext, entry: ReadyEntry, sources: MigrationSources): Promise<LabelMigrationResult> {
   const ownership = await readOwnership(ctx, { repoRoot: entry.path, repo: entry.config.repo })
   if (ownership.kind === 'unreadable') return { ok: false, step: 'ownership', message: `Couldn't read ${ownership.path}: ${ownership.message}.`, applied: EMPTY_TALLY }
+  if (ownership.kind === 'terminal') return { ok: false, step: 'ownership', message: 'Your terminal cockpit runs this repo — take over to change it here.', applied: EMPTY_TALLY }
 
   const request = { repo: entry.config.repo, repoId: entry.id, auditDir: ctx.paths.userData }
   const first = await planFor(ctx, entry, sources)

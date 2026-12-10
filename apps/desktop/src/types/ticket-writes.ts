@@ -54,6 +54,7 @@ export type TicketWriteResult =
   /** A pull request target, a self-link, an empty title, or an update with nothing to change. */
   | { readonly ok: false; readonly kind: 'invalid'; readonly message: string }
   | { readonly ok: false; readonly kind: 'ownership-unreadable'; readonly path: string; readonly message: string }
+  | { readonly ok: false; readonly kind: 'owned-by-terminal'; readonly path: string; readonly since: string }
   | { readonly ok: false; readonly kind: 'failed'; readonly classification: GhWriteFailureKind; readonly message: string }
 
 export type TicketWriteAction = 'ticket-create' | 'ticket-update' | 'ticket-link-parent' | 'ticket-block'
