@@ -62,9 +62,9 @@ describe('buildConfig', () => {
   })
 
   it('leaves out empty bootstrap and checks, and never writes the retired commands', () => {
-    const built = config({ bootstrap: [], checks: [] }) as { commands: Record<string, unknown> }
-    expect(Object.keys(built.commands)).toEqual(['tracker'])
-    expect(JSON.stringify(built)).not.toMatch(/artifacts|worktrees|budget/)
+    const built = config({ bootstrap: [], checks: [] }) as { commands?: Record<string, unknown> }
+    expect(Object.keys(built.commands ?? {})).toEqual([])
+    expect(JSON.stringify(built)).not.toMatch(/artifacts|worktrees|budget|port-tracker/)
     expect(validateConfig(built).violations).toEqual([])
   })
 })

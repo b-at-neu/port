@@ -2,6 +2,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ROUTE_IDS } from '@/renderer/app/routes'
+import { CreateLabelsButton } from '@/renderer/pages/repositories/create-labels-button'
 import { StandardsCard } from '@/renderer/pages/repositories/standards-card'
 import { UpgradeCard } from '@/renderer/pages/repositories/upgrade-card'
 import { UPDATE_PORT_ACTION, updatePortBanner } from '@/renderer/pages/repositories/version-copy'
@@ -109,6 +110,9 @@ export function OverviewTab({ entry, repoId }: { readonly entry: RepositoryEntry
                 label={verdictCopy(health.labels.verdict, health.labels.rows.length, health.labels.rows.length - health.labels.rows.filter((r) => r.present === true).length, health.labels.unverifiedReason)}
               />
             </div>
+            {health.labels.verdict === 'partial' || health.labels.verdict === 'mis-resolved' ? (
+              <CreateLabelsButton repoId={repoId} repoName={config.repo} missing={health.labels.rows.filter((row) => row.present !== true).length} onCreated={() => refresh.request({ repoId, source: 'github' })} />
+            ) : null}
             {health.labels.problems.length > 0 ? (
               <div className="flex flex-col gap-0.5">
                 {health.labels.problems.map((problem, index) => (

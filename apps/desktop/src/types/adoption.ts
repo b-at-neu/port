@@ -70,6 +70,11 @@ export type AdoptResult =
   | { readonly kind: 'refused'; readonly reason: string }
   | { readonly kind: 'failed'; readonly step: 'read' | 'labels' | 'linear' | 'commit' | 'pr'; readonly message: string; readonly created: AdoptCreated }
 
+/** `refused` and `unreadable` create nothing; `failed` keeps the labels created before the one that failed. */
+export type CreateLabelsResult =
+  | { readonly ok: true; readonly created: readonly string[] }
+  | { readonly ok: false; readonly kind: 'refused' | 'unreadable' | 'failed'; readonly message: string; readonly created: readonly string[] }
+
 export type AdoptionInspectionReply =
   | { readonly ok: true; readonly inspection: AdoptionInspection }
   | { readonly ok: false; readonly kind: 'unlistable' | 'not-registered' | 'uninspectable' | 'unreadable'; readonly message: string }

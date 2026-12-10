@@ -108,6 +108,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'repos.adopt': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
     'repos.upgradePlan': (request) => fixtureUpgradePlanFor(request.repoId),
     'repos.upgrade': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
+    'repos.createLabels': () => ({ ok: false, kind: 'refused', message: 'Not available in fixture mode.', created: [] }),
     'repos.inspectAdoption': (request) => fixtureInspectionFor(request.repoId),
 
     'item.action': () => ({ ok: true, outcome: { kind: 'no-op' }, ended: false }),

@@ -70,7 +70,7 @@ export function agentSummaryOf(agents: readonly AttachedAgent[], sessions: reado
   const session = sessions.find((s) => s.role === 'implement')
   if (session) {
     const idleS = Math.round(session.idleMs / 1000)
-    return session.activity === 'active' ? `/port:implement session · active ${idleS}s ago` : '/port:implement session · idle'
+    return session.activity === 'active' ? `implementation session · active ${idleS}s ago` : 'implementation session · idle'
   }
   return null
 }
@@ -97,7 +97,7 @@ export function ownershipNoteFor(actions: Readonly<Record<OperatorAction, Action
 
 export function stopAttachedAgentNote(row: BoardItemRow): string | null {
   const agent = row.item.agents[0]
-  const name = agent !== undefined ? (agent.stage ?? agent.agentType) : (row.item.sessions.find((s) => s.role === 'implement') !== undefined ? '/port:implement session' : null)
+  const name = agent !== undefined ? (agent.stage ?? agent.agentType) : (row.item.sessions.find((s) => s.role === 'implement') !== undefined ? 'implementation session' : null)
   if (name === null) return null
   const n = String(row.ticket.ref.number)
   return `A ${name} is attached to #${n}. This app didn't dispatch it, so it can't stop it — stop it in the session that did, or run stop #${n} in the cockpit.`

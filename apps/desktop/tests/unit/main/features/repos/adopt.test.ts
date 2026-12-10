@@ -108,8 +108,8 @@ function gateOf(results: LinearSetupResult[]): LinearSetupGate {
 
 describe('adoptRepository', () => {
   it.each([
-    ['the gate on', true, 6],
-    ['the gate off', false, 5],
+    ['the gate on', true, 5],
+    ['the gate off', false, 4],
   ])('creates the missing labels and opens one pull request with %s', async (_name, approvalGate, count) => {
     const s = scenario()
     const result = await adopt(s, { form: { ...form, modules: { ...form.modules, approvalGate } } })
