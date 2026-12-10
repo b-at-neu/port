@@ -29,7 +29,6 @@
   },
   "labels": {},
   "states": {},
-  "appOnly": true,
   "modules": {
     "approvalGate": false,
     "release": true,

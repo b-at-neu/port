@@ -143,16 +143,6 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     } else expect(!mutatingGhRe.test(ghText), 'tick-readonly', `${TICK_DIR}/gh.ts appears to call a mutating gh subcommand — its one call must be 'gh api graphql'`);
   }
 
-  // --- The terminal cockpit refuses an app-only repository, and only that ----
-  // guard: a legacy writer running on a repository whose old labels no longer exist.
-  {
-    const { appOnlyRefusal } = await importEngine(`${TICK_DIR}/config.ts`);
-    const refusal = appOnlyRefusal({ repo: 'o/r', appOnly: true });
-    expect(typeof refusal === 'string' && refusal.includes('port desktop app'), 'tick-app-only', `appOnlyRefusal({appOnly:true}) returned ${JSON.stringify(refusal)}, expected the message naming the port desktop app`);
-    expect(appOnlyRefusal({ repo: 'o/r' }) === null, 'tick-app-only', 'appOnlyRefusal({}) refused a repository that is not app-only');
-    expect(appOnlyRefusal({ repo: 'o/r', appOnly: false }) === null, 'tick-app-only', 'appOnlyRefusal({appOnly:false}) refused a repository that is not app-only');
-  }
-
   // --- Defaults table matches labels.legacy.json, both directions --------------------
   // guard: the engine's label vocabulary drifting from the template it must resolve against.
   {

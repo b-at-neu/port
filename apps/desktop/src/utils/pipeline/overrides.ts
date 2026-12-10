@@ -26,7 +26,7 @@ export const OVERRIDABLE = [
 ]
 
 /** Every other top-level config key is refused, so a key added later and never classified fails closed. */
-export const NEVER_OVERRIDABLE = ['commands', 'extraAllow', 'repo', 'tracker', 'docs', 'release', 'budget', 'appOnly', 'ticketPrefix', 'portVersion', '$schema']
+export const NEVER_OVERRIDABLE = ['commands', 'extraAllow', 'repo', 'tracker', 'docs', 'release', 'budget','ticketPrefix', 'portVersion', '$schema']
 
 /** The two paths free-form prose could otherwise use to expand a dispatched agent's shell authority. */
 export const PERMISSION_SURFACE = new Set(['commands', 'extraAllow'])

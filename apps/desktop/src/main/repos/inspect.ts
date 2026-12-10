@@ -50,7 +50,6 @@ interface LooseConfig {
   readonly tracker?: unknown
   readonly labels?: Readonly<Record<string, unknown>>
   readonly states?: Readonly<Record<string, unknown>>
-  readonly appOnly?: unknown
   readonly branches?: { readonly integration?: unknown; readonly production?: unknown }
   readonly models?: { readonly plan?: unknown; readonly impl?: unknown; readonly review?: unknown; readonly revise?: unknown }
   readonly modules?: {
@@ -173,7 +172,6 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
 
   // Folds a root CLAUDE.md's port-overrides block over the port-resolved values above — never a second, hand-rolled resolution.
   const portResolved: PortResolved = { branches, models, modules, reviewCycleCap, concurrency, sessionRequiredPaths }
-  const appOnly = !violatedPaths.has('/appOnly') && cfg.appOnly === true
   const effective = await resolveEffectiveConfig(read, portResolved, cfg.labels ?? {}, cfg.states ?? {})
   if (!effective.ok) {
     return problemEntry(root, effective.problem, [], compatibility)
@@ -191,7 +189,6 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     reviewCycleCap: effective.reviewCycleCap,
     ticketPrefix,
     tracker,
-    appOnly,
     checks,
     docs: { engineering: docPathOf(cfg.docs?.engineering, '/docs/engineering', violatedPaths), design: docPathOf(cfg.docs?.design, '/docs/design', violatedPaths) },
     displayVocabulary,
@@ -207,7 +204,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   if (permissions === 'missing') diagnostics.push({ kind: 'permissions-missing' })
   else if (permissions === 'empty') diagnostics.push({ kind: 'permissions-empty' })
 
-  const legacyKeys = appOnly ? [] : Object.keys(cfg.labels ?? {}).filter((key) => key !== 'port' && key !== 'needsYou')
+  const legacyKeys = Object.keys(cfg.labels ?? {}).filter((key) => key !== 'port' && key !== 'needsYou')
   const reportedViolations = foldLegacyLabelViolations(nonRepoViolations, legacyKeys.length)
   if (legacyKeys.length > 0) diagnostics.push({ kind: 'legacy-label-overrides', keys: legacyKeys })
   if (reportedViolations.length > 0) {

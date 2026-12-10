@@ -246,7 +246,6 @@ export const configSchema = z
         'The port `major.minor` this config was written for. Set by port on adopt and upgrade; never hand-edited. Absent means a legacy config from before versioning (`0.0`).',
       examples: ['1.6'],
     }),
-    appOnly: z.boolean().default(false).meta({ description: 'Set by `/port:init` when the repository moves to the app vocabulary. The terminal cockpit refuses a repository with this set.' }),
     modules: rest.modules.optional(),
     release: rest.release.optional(),
     reviewCycleCap: z

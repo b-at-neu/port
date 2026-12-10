@@ -62,8 +62,6 @@ export interface ResolvedRepoConfig {
   readonly reviewCycleCap: number
   /** The prefix of a ticket key without its separator: `#` renders as `#<n>`, any other as `<prefix>-<n>`. Never overridable from `CLAUDE.md`. */
   readonly ticketPrefix: string
-  /** `appOnly` in `.claude/port.config.json`: the terminal cockpit refuses the repository. Absent reads as `false`; `inspectRepository` always sets it. */
-  readonly appOnly?: boolean
   /** `tracker` in `.claude/port.config.json`: where the repository's tickets live. Absent reads as `github`; `inspectRepository` always sets it. */
   readonly tracker?: TrackerVendor
   /** The `run` of each `commands.checks` entry, in order, read from `.claude/port.config.json` alone. Absent reads as `[]`; `inspectRepository` always sets it. */

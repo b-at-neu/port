@@ -216,11 +216,10 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     }
 
     const cfg = readJson('.claude/port.config.json');
-    // An app-only repository's workflows render on the seven labels; every other on the legacy 17.
-    const appOnly = cfg.appOnly === true;
-    const labelDefs = readJson(appOnly ? 'plugins/port/data/labels.json' : SHIPPED_LABELS_REL).labels;
-    const resolvedName = (key: string): string => (appOnly ? (cfg.labels?.[key] ?? cfg.states?.[key]) : cfg.labels?.[key]) ?? labelDefs.find((l: any) => l.key === key).name;
-    const markerKey = appOnly ? 'port' : 'marker';
+    // Workflows render on the seven app labels.
+    const labelDefs = readJson('plugins/port/data/labels.json').labels;
+    const resolvedName = (key: string): string => (cfg.labels?.[key] ?? cfg.states?.[key]) ?? labelDefs.find((l: any) => l.key === key).name;
+    const markerKey = 'port';
     const blockingLabels = labelDefs
       .filter((l: any) => l.role === 'in-flight' || l.role === 'gate')
       .filter((l: any) => l.module === 'core' || cfg.modules?.[l.module])
