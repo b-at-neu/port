@@ -194,6 +194,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
       termsUrl: 'https://github.com/b-at-neu/port/blob/main/docs/TERMS.md',
     }),
     'telemetry.consentSet': () => ({ ok: true }),
+    'telemetry.errorReport': () => undefined,
     'storage.report': () => fixtureStorageReport(),
     'usage.summary': () => fixtureUsageSummary(now),
     'denials.list': () => fixtureDenialLedger(now, scenario),

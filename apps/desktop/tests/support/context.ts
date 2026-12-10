@@ -35,7 +35,8 @@ import type { Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { createFakePlatform, type FakePlatform } from './fake-platform'
 import { recordingTelemetry } from './telemetry'
-import type { Telemetry } from '@/types/telemetry'
+import type { ErrorReporter, Telemetry } from '@/types/telemetry'
+import { createErrorReporter } from '@/main/features/telemetry/errors'
 
 const SEEDED_AT = '2026-11-23T12:00:00.000Z'
 
@@ -51,6 +52,7 @@ export interface TestContextOptions {
   readonly linearSetup?: LinearSetupGate
   /** Defaults to a recording fake over the real service. */
   readonly telemetry?: Telemetry
+  readonly errorReports?: ErrorReporter
   readonly stores?: Partial<AppContext['stores']>
   readonly live?: Partial<AppContext['live']>
 }
@@ -123,6 +125,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     ...options.stores,
   }
 
+  const telemetry = options.telemetry ?? recordingTelemetry()
   return {
     ...platform,
     stagePrompts: '/test/stage-prompts',
@@ -135,7 +138,8 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     repos,
     tracker: options.tracker ?? createGithubTracker(platform),
     linearSetup: options.linearSetup ?? createLinearSetupGate(platform),
-    telemetry: options.telemetry ?? recordingTelemetry(),
+    telemetry,
+    errorReports: options.errorReports ?? createErrorReporter({ telemetry, clock: platform.clock }),
     stores: unscriptedGroup('stores', stores),
     live: unscriptedGroup('live', options.live ?? {}),
   }

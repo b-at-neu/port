@@ -10,6 +10,7 @@ import { bindRepoScopeQueryClient } from '@/renderer/app/repo-scope'
 import type { RepoId } from '@/utils/repos'
 import { createQueryClient, ipcQueryOptions } from '@/renderer/data/query'
 import { connectQueryCache } from '@/renderer/data/subscriptions'
+import { connectErrorReporting, reportRendererError } from '@/renderer/data/error-report'
 import { connectItemActionPruning } from '@/renderer/pages/board/screen'
 import { connectNeedsYouNotifications } from '@/renderer/pages/needs-you/notify'
 import { connectPermissionTitle } from '@/renderer/session/permission/title'
@@ -27,7 +28,8 @@ import { checkForUpdates } from '@/renderer/app/update/actions'
 
 const app = document.querySelector<HTMLDivElement>('#app')
 
-// Boot order: theme, query client, push-cache wiring, React mount, keyboard map.
+// Boot order: error reporting, theme, query client, push-cache wiring, React mount, keyboard map.
+connectErrorReporting(window)
 themeStore().apply()
 const queryClient = createQueryClient()
 connectQueryCache(queryClient)
@@ -38,7 +40,17 @@ setSessionsQueryClient(queryClient)
 bindRepoScopeQueryClient(queryClient)
 initSidebarCollapsed(shellPrefs().sidebarCollapsed)
 if (app) {
-  createRoot(app).render(
+  // Supplying these replaces React's `reportError`, so a render error does not also reach the window listener.
+  createRoot(app, {
+    onCaughtError: (error, info) => {
+      console.error(error, info.componentStack)
+      reportRendererError('error_boundary', error)
+    },
+    onUncaughtError: (error, info) => {
+      console.error(error, info.componentStack)
+      reportRendererError('error_boundary', error)
+    },
+  }).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>

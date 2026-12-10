@@ -21,6 +21,7 @@ import { presentWindow, windowPresentation } from '@/main/app/shell/presentation
 import { chromeSandboxPath, needsNoSandbox } from '@/main/app/shell/sandbox'
 import type { RunStore } from '@/types/stage'
 import type { Telemetry } from '@/types/telemetry'
+import { installMainErrorReporting } from '@/main/features/telemetry/errors'
 
 // A hung registry write must never block quitting.
 const MARK_ALL_QUIT_TIMEOUT_MS = 2_000
@@ -189,6 +190,7 @@ if (fixture.kind === 'invalid') {
         shutdownDispatch = ctx.live.shutdown
         runs = ctx.stores.runs
         telemetry = ctx.telemetry
+        installMainErrorReporting(process, ctx.errorReports)
       }
       Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(process.platform, app.isPackaged, [], broadcastAppCommand)))
       void createWindow()

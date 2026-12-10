@@ -99,6 +99,7 @@ import { updateDownloadState } from '@/main/features/update/actions/download-sta
 import { updateOpen } from '@/main/features/update/actions/open'
 import { telemetryState } from '@/main/features/telemetry/actions/state'
 import { telemetryConsentSet } from '@/main/features/telemetry/actions/consent-set'
+import { telemetryErrorReport } from '@/main/features/telemetry/actions/error-report'
 
 export { events } from '@/main/app/events'
 export type { EventMap, EventName } from '@/main/app/events'
@@ -204,6 +205,7 @@ export const actions = [
   updateOpen,
   telemetryState,
   telemetryConsentSet,
+  telemetryErrorReport,
 ] as const
 
 type AnyAction = (typeof actions)[number]
