@@ -65,6 +65,7 @@ jobs:
         env:
           ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder-cache
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          PORT_POSTHOG_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
       - name: Upload installers to the release
         shell: bash
         env:

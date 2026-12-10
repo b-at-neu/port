@@ -53,6 +53,11 @@ import type { IncidentLog } from '@/types/incidents'
 import type { RecentsStore } from '@/types/workspace'
 import type { UsageLedger } from '@/types/settings'
 import type { AppCommand } from '@/utils/shell/commands'
+import type { Telemetry } from '@/types/telemetry'
+import { createPosthogSink } from '@/main/platform/posthog'
+import { loadInstallId } from '@/main/features/telemetry/install-id'
+import { createTelemetry } from '@/main/features/telemetry/service'
+import { deviceProperties } from '@/utils/telemetry/device'
 
 export type AppContext = Platform & {
   /** The app's bundled stage-prompts directory; flow prompts live under `flows/`. */
@@ -62,6 +67,7 @@ export type AppContext = Platform & {
   readonly repos: Repos
   readonly tracker: Tracker
   readonly linearSetup: LinearSetupGate
+  readonly telemetry: Telemetry
   readonly stores: {
     readonly runStates: RunStateStore
     readonly sessionIndex: SessionIndex
@@ -146,6 +152,11 @@ export function createAppContext(restart: RestartSeams): AppContext {
   // `live` is assigned once every service exists; a read before then is a construction-order bug.
   let live: AppContext['live'] | null = null
   const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, denialLedger, recents, pipelineState, incidentLog }
+  const telemetry = createTelemetry({
+    sink: createPosthogSink(__PORT_TELEMETRY_KEY__),
+    device: deviceProperties({ appVersion: app.getVersion(), platform: process.platform, systemVersion: process.getSystemVersion(), arch: process.arch, electronVersion: process.versions.electron, releaseBuild: __PORT_RELEASE_BUILD__ }),
+    identity: () => loadInstallId(platform, () => globalThis.crypto.randomUUID()),
+  })
   const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
   const ctx: AppContext = {
     ...platform,
@@ -154,6 +165,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     repos,
     tracker,
     linearSetup,
+    telemetry,
     stores,
     get live() {
       if (live === null) throw new Error('ctx.live read during construction')
