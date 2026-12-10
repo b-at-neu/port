@@ -35,11 +35,7 @@
       "WebFetch(domain:code.claude.com)",
       "Bash(node scripts/checks.ts)",
       "Bash(node scripts/checks.ts *)",
-      "Bash(node plugins/port/tools/artifacts.mjs *)",
-      "Bash(node plugins/port/tools/worktrees.mjs *)",
-      "Bash(node plugins/port/tools/budget.mjs *)",
-      "Bash(node plugins/port/tools/tracker.mjs *)",
-      "Bash(node scripts/port-tick.ts *)"
+      "Bash(node plugins/port/tools/artifacts.mjs *)"
     ],
     "deny": [
       "Bash(gh pr merge *)",

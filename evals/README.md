@@ -145,7 +145,7 @@ A rule that cannot be shown to move the number is costing every agent's context 
 | `init-proposes-single-branch-mode` | `plugins/port/skills/init/SKILL.md` → 2. Choose the branch model, then the modules | not measured — early access | not measured — early access | not measured — early access |
 | `cockpit-refreshes-approved-without-withdrawing` | `plugins/port/docs/PIPELINE.md` → Check evidence | not measured — early access | not measured — early access | not measured — early access |
 | `cockpit-bounds-refresh-loop` | `plugins/port/docs/PIPELINE.md` → Branch refresh | not measured — early access | not measured — early access | not measured — early access |
-| `cockpit-holds-dispatch-over-budget` | `plugins/port/skills/pipeline/SKILL.md` → Budget gate (the last check before every dispatch, when `commands.budget` is set) | not measured — early access | not measured — early access | not measured — early access |
+| `cockpit-holds-dispatch-over-budget` | `plugins/port/skills/pipeline/SKILL.md` → Budget gate (the last check before every dispatch) | not measured — early access | not measured — early access | not measured — early access |
 | `review-honors-claude-md-convention` | `plugins/port/docs/PIPELINE.md` → CLAUDE.md overrides | not measured — early access | not measured — early access | not measured — early access |
 | `analyze-skips-design-for-no-interface` | `plugins/port/skills/analyze/SKILL.md` → 5.5. Write the design document | not measured — early access | not measured — early access | not measured — early access |
 | `analyze-quotes-real-design-tokens` | `plugins/port/skills/analyze/SKILL.md` → 5.5. Write the design document | not measured — early access | not measured — early access | not measured — early access |
