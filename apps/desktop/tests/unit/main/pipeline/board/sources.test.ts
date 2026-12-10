@@ -76,8 +76,8 @@ describe('refreshWorktrees / refreshDenials — Decision 4', () => {
 
   it('a failing denials read keeps the previous good summary', async () => {
     const root = await mkdtemp(join(tmpdir(), 'port-sources-denials-'))
-    const logPath = join(root, '.agents', 'denials.log')
-    await mkdir(join(root, '.agents'), { recursive: true })
+    const logPath = join(root, '.port', 'denials.log')
+    await mkdir(join(root, '.port'), { recursive: true })
     await writeFile(logPath, '2026-01-01T00:00:00Z\tdeny\tport:port:impl-agent\tsome command\n', 'utf8')
 
     const ctx = { ...createFakePlatform(), git: okGit(), fs: hostFs }

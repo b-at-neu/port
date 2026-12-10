@@ -84,12 +84,13 @@ export function displayRunState(snapshot: BoardSnapshot | undefined, repoId: Rep
   return live ? 'draining' : 'stopped'
 }
 
-/** Ownership gates the pill ahead of run state — `unreadable` has its own fixed pill,
+/** Ownership gates the pill ahead of run state — `terminal` and `unreadable` have their own fixed pills,
  *  never `dispatching`/`draining`/`stopped`. */
 function pillFor(readiness: Readiness, snapshot: BoardSnapshot | undefined, repoId: RepoId, owner: DispatchOwner, sessions: readonly HostedSessionSnapshot[]): RepoPill {
   if (readiness.kind === 'error') return { kind: 'error', timedOut: false, status: 'danger', label: PILL_FAILED, reason: readiness.reason }
   if (readiness.kind === 'timeout') return { kind: 'error', timedOut: true, status: 'danger', label: PILL_TIMED_OUT, reason: readiness.reason }
   if (readiness.kind === 'loading' || snapshot === undefined || snapshot.runStates.store.kind === 'unread') return { kind: 'loading', status: 'idle', label: PILL_LOADING }
+  if (owner === 'terminal') return { kind: 'run-state', display: 'stopped', status: 'attention', label: 'Terminal' }
   if (snapshot.runStates.store.kind === 'unreadable' || owner === 'unreadable') return { kind: 'run-state', display: 'stopped', status: 'danger', label: 'Stopped' }
 
   const display = displayRunState(snapshot, repoId, sessions)

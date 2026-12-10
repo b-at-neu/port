@@ -1,12 +1,13 @@
-// readOwnership / takeOwnership / releaseOwnership over `<base repo root>/.agents/cockpit.json`,
+// readOwnership / takeOwnership / releaseOwnership over `<base repo root>/.port/cockpit.json`,
 // resolving the base root the same way every worktree of a checkout sees the one record.
 import { z } from 'zod'
 import type { Platform } from '@/main/platform'
 import { resolveGitBaseRoot } from '@/main/platform/git'
 import { createJsonStore, type JsonStore } from '@/main/platform/json-store'
 import { pathOps } from '@/main/platform/paths'
+import { ensurePortDir } from '@/main/repos/local/port-dir'
 import type { OwnershipSummary } from '@/types/writes'
-import type { TakeOwnershipResult, OwnershipWriteResult, OwnershipParams, OwnershipRead } from '@/types/dispatch'
+import type { TakeOwnershipResult, TakeOwnershipOptions, OwnershipWriteResult, OwnershipParams, OwnershipRead } from '@/types/dispatch'
 
 interface OwnershipRecord {
   readonly repo: string
@@ -23,6 +24,7 @@ interface OwnershipFileShape {
 type OwnershipVerdict =
   | { readonly kind: 'absent' }
   | { readonly kind: 'app'; readonly since: string }
+  | { readonly kind: 'terminal'; readonly since: string }
   | { readonly kind: 'unreadable'; readonly message: string }
 
 /** The classification alone, over the parsed file (`undefined` when absent) — a `repo` mismatch reads as
@@ -34,7 +36,7 @@ export function classifyOwnership(raw: unknown, repo: string): OwnershipVerdict 
   if (typeof value.repo !== 'string' || value.repo !== repo) return { kind: 'absent' }
   if (typeof value.since !== 'string') return { kind: 'unreadable', message: "cockpit.json is missing 'since'" }
   if (value.owner === 'app') return { kind: 'app', since: value.since }
-  if (value.owner === 'terminal') return { kind: 'unreadable', message: "it names the terminal cockpit as owner — the terminal cockpit can't run a repository this app manages" }
+  if (value.owner === 'terminal') return { kind: 'terminal', since: value.since }
   return { kind: 'unreadable', message: "cockpit.json has an unknown 'owner'" }
 }
 
@@ -43,9 +45,10 @@ function ownershipStore(ctx: Pick<Platform, 'fs'>, path: string): JsonStore<unkn
   return createJsonStore<unknown>({ file: path, version: null, schema: z.unknown(), initial: undefined, unreadable: 'read-only', fs: ctx.fs })
 }
 
-export async function resolveOwnershipPath(ctx: Pick<Platform, 'git'>, repoRoot: string): Promise<string> {
+export async function resolveOwnershipPath(ctx: Pick<Platform, 'git' | 'fs'>, repoRoot: string): Promise<string> {
   const baseRoot = await resolveGitBaseRoot(ctx.git, repoRoot, pathOps)
-  return pathOps.join(baseRoot, '.agents', 'cockpit.json')
+  await ensurePortDir(ctx, baseRoot)
+  return pathOps.join(baseRoot, '.port', 'cockpit.json')
 }
 
 async function load(ctx: Pick<Platform, 'git' | 'fs' | 'clock'>, params: OwnershipParams): Promise<{ readonly read: OwnershipRead; readonly store: JsonStore<unknown>; readonly path: string }> {
@@ -63,6 +66,8 @@ async function load(ctx: Pick<Platform, 'git' | 'fs' | 'clock'>, params: Ownersh
       return { read: { kind: 'absent', path, readAt }, store, path }
     case 'app':
       return { read: { kind: 'app', since: verdict.since, path, readAt }, store, path }
+    case 'terminal':
+      return { read: { kind: 'terminal', since: verdict.since, path, readAt }, store, path }
     case 'unreadable':
       return { read: { kind: 'unreadable', message: verdict.message, path, readAt }, store, path }
   }
@@ -79,16 +84,18 @@ export function toOwnershipSummary(read: OwnershipRead): OwnershipSummary {
       return { kind: 'absent' }
     case 'app':
       return { kind: 'app', since: read.since }
+    case 'terminal':
+      return { kind: 'terminal', since: read.since }
     case 'unreadable':
       return { kind: 'unreadable', path: read.path, message: read.message }
   }
 }
 
-/** Always writes `owner: "app"`, the only owner this process ever claims for itself — no
- *  read-modify-write, since a record carries exactly one owner and `since` always starts fresh. */
-export async function takeOwnership(ctx: Pick<Platform, 'git' | 'fs' | 'clock'>, params: OwnershipParams): Promise<TakeOwnershipResult> {
+/** Always writes `owner: "app"` with a fresh `since`. Refuses a terminal record unless `overwrite: 'terminal'`, and never overwrites an unreadable one. */
+export async function takeOwnership(ctx: Pick<Platform, 'git' | 'fs' | 'clock'>, params: OwnershipParams, options: TakeOwnershipOptions = {}): Promise<TakeOwnershipResult> {
   const { read, store, path } = await load(ctx, params)
   if (read.kind === 'unreadable') return { ok: false, kind: 'refused', verdict: read, path }
+  if (read.kind === 'terminal' && options.overwrite !== 'terminal') return { ok: false, kind: 'refused', verdict: read, path }
 
   const value: OwnershipRecord = { repo: params.repo, owner: 'app', since: ctx.clock.now().toISOString() }
   const written = await store.write(value)

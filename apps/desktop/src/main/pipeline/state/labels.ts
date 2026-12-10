@@ -9,9 +9,9 @@ import type { RepoId } from '@/utils/repos'
 /** What an action on an unseeded repository tells the operator. */
 export const UNSEEDED_MESSAGE = "port hasn't loaded this repository's pipeline state yet"
 
-/** `null` for an unseeded repository, which has no store to read; `[]` for an untracked item in a seeded one. */
+/** `null` for an unseeded or terminal-owned repository, which has no store to read; `[]` for an untracked item in a seeded one. */
 export function stateLabelsOf(view: PipelineView, kind: PipelineItemKind, number: number, vocabulary: DisplayVocabulary): readonly string[] | null {
-  if (view.kind === 'unseeded') return null
+  if (view.kind !== 'store') return null
   const item = view.items.find((candidate) => candidate.kind === kind && candidate.number === number)
   return item === undefined ? [] : displayNamesOf(vocabulary, displayOf(item.ticket))
 }

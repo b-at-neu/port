@@ -166,6 +166,16 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
         await ready
         await persistBestEffort(repoId, seedFrom(state,params.now().toISOString()))
       }),
+    unseed: (repoId) =>
+      serialize(async () => {
+        await ready
+        if (file.repositories[repoId] === undefined) return
+        const kept = Object.entries(file.repositories).filter(([id]) => id !== repoId)
+        const next = { ...file, repositories: Object.fromEntries(kept) }
+        file = next
+        const result = await store.write(next)
+        if (!result.ok) console.error(`[pipeline-state] could not write ${params.path}: ${result.message}`)
+      }),
     prune: (repoId, closed) =>
       serialize(async () => {
         await ready

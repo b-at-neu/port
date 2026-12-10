@@ -254,11 +254,6 @@
       "type": "string",
       "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"
     },
-    "appOnly": {
-      "default": false,
-      "description": "Set by `/port:init` when the repository moves to the app vocabulary. The terminal cockpit refuses a repository with this set.",
-      "type": "boolean"
-    },
     "modules": {
       "type": "object",
       "properties": {

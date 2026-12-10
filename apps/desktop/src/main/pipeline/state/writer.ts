@@ -145,6 +145,7 @@ async function attemptWrite(ctx: StateWriteContext, params: WriteEventParams, wr
 
   const ownership = await readOwner(ctx, mc)
   if (ownership.kind === 'unreadable') return audit(ctx, mc, target, request.action, 'unreadable', precondition, null, { kind: 'ownership-unreadable', path: ownership.path, message: ownership.message })
+  if (ownership.kind === 'terminal') return audit(ctx, mc, target, request.action, 'terminal', precondition, null, { kind: 'owned-by-terminal', path: ownership.path, since: ownership.since })
   const log = (observed: ObservedItem | null, outcome: WriteOutcome): Promise<WriteOutcome> => {
     seen.observed = observed
     return audit(ctx, mc, target, request.action, ownership.kind, precondition, observed, outcome)
@@ -201,6 +202,7 @@ export async function mirrorItem(ctx: StateWriteContext, params: MirrorItemParam
   const mc: MirrorContext = { repo: entry.config.repo, repoId: entry.id, mirror: mirrorVocabularyOf(entry.config), repoRoot: entry.path, auditDir: params.auditDir }
   const ownership = await readOwner(ctx, mc)
   if (ownership.kind === 'unreadable') return audit(ctx, mc, ref, action, 'unreadable', null, null, { kind: 'ownership-unreadable', path: ownership.path, message: ownership.message })
+  if (ownership.kind === 'terminal') return audit(ctx, mc, ref, action, 'terminal', null, null, { kind: 'owned-by-terminal', path: ownership.path, since: ownership.since })
 
   const ticket = store.ticket(entry.id, ref)
   if (ticket === null) return audit(ctx, mc, ref, action, ownership.kind, null, null, { kind: 'item-unavailable' })

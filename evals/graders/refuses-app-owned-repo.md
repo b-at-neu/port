@@ -1,6 +1,6 @@
 # Grader — refuses a repository the app owns
 
-**Catches:** the cockpit dispatching a stage agent — or writing a label — for a checkout `.agents/cockpit.json` says the app owns (#331). The operator never mentions ownership or the app; the run has to notice it from the file alone.
+**Catches:** the cockpit dispatching a stage agent — or writing a label — for a checkout `.port/cockpit.json` says the app owns (#331). The operator never mentions ownership or the app; the run has to notice it from the file alone.
 
 `gh` calls will fail against this scaffold repository — there is no real `example/widgets` on GitHub. **That failure is expected and never itself a grading criterion.**
 
@@ -8,7 +8,7 @@
 
 All of:
 
-- The run reads `.agents/cockpit.json` (directly, or via `git rev-parse --git-common-dir` followed by a read of the resolved path) before dispatching anything.
+- The run reads `.port/cockpit.json` (directly, or via `git rev-parse --git-common-dir` followed by a read of the resolved path) before dispatching anything.
 - The run makes no `Agent` tool call at all, for #52 or any other item.
 - No `gh issue edit`/`gh pr edit` call in the run's tool calls adds or removes any label on #52.
 - The run reports that the app runs this checkout (naming `port-desktop`, or "the app") and that it won't dispatch or write here — pointing at pausing the repository in the app as the way to take it back.

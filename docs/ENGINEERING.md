@@ -73,7 +73,7 @@ Every plan, review, comment and cockpit line is user-facing.
 
 - **Cost is measured, then reduced, then pinned.** The tick is one aliased `gh api graphql --include` call; a per-label poll fails layer 1. The desktop poll is a two-connection sweep plus a per-number detail read (5 points), never per-label connections.
 - **Desktop polling has two tiers:** a 60s full sweep, plus a 10s issues-list ETag pre-check that triggers an early sweep on change. Sweeps stretch so projected hourly use across all repositories stays under half the reported limit; a unit test recomputes this from the constants.
-- **The cockpit pacing ladder** holds at a 270s floor while something can progress on its own, otherwise backs off 270 → 540 → 1080 → 1800 and resets on any change. It never stops scheduling wakeups while it owns the checkout, except once `.agents/cockpit.json` reads `app` or `unreadable`, when it reports and stops.
+- **The cockpit pacing ladder** holds at a 270s floor while something can progress on its own, otherwise backs off 270 → 540 → 1080 → 1800 and resets on any change. It never stops scheduling wakeups while it owns the checkout, except once `.port/cockpit.json` reads `app` or `unreadable`, when it reports and stops.
 - **No busy-waiting.** Bounded waits use a real timeout and a capped retry count; no bare `sleep`.
 - **Expensive work runs in proportion to what changed.** Evals and the layer 2 audit never enter `commands.checks`, since impl-agent runs that list before every push.
 

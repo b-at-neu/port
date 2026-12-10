@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -99,7 +99,7 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
     const cockpitWho = { isSubagent: false, isOperatorWorktree: false, isManagedWorktree: false, agent: null, signal: null };
     const subagentWho = { isSubagent: true, isOperatorWorktree: false, isManagedWorktree: true, agent: 'impl-agent', signal: 'agent_type' };
     const operatorWho = { isSubagent: false, isOperatorWorktree: true, isManagedWorktree: true, agent: null, signal: null };
-    const path = join(root, '.agents', 'cockpit.json');
+    const path = join(root, '.port', 'cockpit.json');
     const terminalContent = JSON.stringify({ repo: 'b-at-neu/port', owner: 'terminal', since: '2026-10-06T14:02:11Z' });
     const appContent = JSON.stringify({ repo: 'b-at-neu/port', owner: 'app', since: '2026-10-06T14:02:11Z' });
 
@@ -164,7 +164,7 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
       expect(denied?.decision === 'deny', 'cockpit-ownership-write', () => `expected ${toolName} to never qualify for the takeover exception — it carries no full content to classify, got ${JSON.stringify(denied)}`);
     }
 
-    const unaffected = cockpitWriteDenial({ toolName: 'Write', who: cockpitWho, filePath: join(root, '.agents', 'denials.log'), cockpitFilePath: path, isCockpitSession: true, content: '', repo: 'b-at-neu/port', currentOwnership: { kind: 'absent' } });
+    const unaffected = cockpitWriteDenial({ toolName: 'Write', who: cockpitWho, filePath: join(root, '.port', 'denials.log'), cockpitFilePath: path, isCockpitSession: true, content: '', repo: 'b-at-neu/port', currentOwnership: { kind: 'absent' } });
     expect(unaffected === null, 'cockpit-ownership-write', () => `a write to a different path must not match on path equality, got ${JSON.stringify(unaffected)}`);
   }
 
@@ -175,6 +175,7 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
     const fixture = mkdtempSync(join(tmpdir(), 'port-guard-ownership-'));
     try {
       mkdirSync(join(fixture, '.claude'), { recursive: true });
+      // The record starts at its pre-rename path: the hook must move it to `.port/` and honour it there.
       mkdirSync(join(fixture, '.agents'), { recursive: true });
       writeFileSync(join(fixture, '.claude', 'port.config.json'), JSON.stringify({ repo: 'example/widgets', sessionRequiredPaths: ['CLAUDE.md', '.claude/**'], labels: {} }));
       writeFileSync(join(fixture, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash(gh *)'] } }));
@@ -194,8 +195,9 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
         fail('cockpit-ownership-wiring', `expected JSON deny output against an app-owned repo, got ${JSON.stringify(stdout)}`);
       }
       expect(parsed && parsed.hookSpecificOutput?.permissionDecision === 'deny', 'cockpit-ownership-wiring', () => `expected permissionDecision 'deny' against an app-owned repo from a cockpit session, got ${JSON.stringify(parsed)}`);
+      expect(existsSync(join(fixture, '.port', 'cockpit.json')) && !existsSync(join(fixture, '.agents', 'cockpit.json')), 'cockpit-ownership-wiring', 'the hook did not move .agents/cockpit.json to .port/cockpit.json');
 
-      const writeDenied = run({ cwd: fixture, session_id: 'sess-ownership-2', transcript_path: transcriptPath, tool_name: 'Write', tool_input: { file_path: join(fixture, '.agents', 'cockpit.json'), content: JSON.stringify({ repo: 'example/widgets', owner: 'terminal', since: '2026-10-06T15:00:00Z' }) } });
+      const writeDenied = run({ cwd: fixture, session_id: 'sess-ownership-2', transcript_path: transcriptPath, tool_name: 'Write', tool_input: { file_path: join(fixture, '.port', 'cockpit.json'), content: JSON.stringify({ repo: 'example/widgets', owner: 'terminal', since: '2026-10-06T15:00:00Z' }) } });
       let writeParsed: any;
       try {
         writeParsed = JSON.parse(writeDenied);

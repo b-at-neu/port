@@ -35,6 +35,8 @@ export function ticketOutcome(result: TicketWriteResult): Pick<TicketAuditEntry,
       return { result: 'refused', failure: `No issue ${String(result.number)}`, refusal: null }
     case 'ownership-unreadable':
       return { result: 'refused', failure: `Couldn't read ${result.path}: ${result.message}`, refusal: null }
+    case 'owned-by-terminal':
+      return { result: 'refused', failure: `The terminal cockpit owns this repository (${result.path})`, refusal: null }
     case 'may-exist':
       return { result: 'uncertain', failure: result.message, refusal: null }
     case 'failed':
@@ -46,7 +48,11 @@ export function ticketOutcome(result: TicketWriteResult): Pick<TicketAuditEntry,
 export async function auditedTicketWrite(ctx: Pick<Platform, 'git' | 'fs' | 'clock'>, place: TicketAuditPlace, base: TicketAuditBase, run: () => Promise<VendorTicketWrite>): Promise<TicketWriteResult> {
   const ownership = await readOwnership(ctx, { repoRoot: place.repoRoot, repo: base.repo })
   const done: VendorTicketWrite =
-    ownership.kind === 'unreadable' ? { result: { ok: false, kind: 'ownership-unreadable', path: ownership.path, message: ownership.message }, call: null } : await run()
+    ownership.kind === 'unreadable'
+      ? { result: { ok: false, kind: 'ownership-unreadable', path: ownership.path, message: ownership.message }, call: null }
+      : ownership.kind === 'terminal'
+        ? { result: { ok: false, kind: 'owned-by-terminal', path: ownership.path, since: ownership.since }, call: null }
+        : await run()
   const number = base.number ?? (done.result.ok ? done.result.number : null)
   const entry: TicketAuditEntry = {
     at: ctx.clock.now().toISOString(),

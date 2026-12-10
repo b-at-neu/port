@@ -1,5 +1,6 @@
 // The one `AuditEntry` → row mapping — pure, no DOM.
 import type { AuditEntry, AuditRowView, LabelAuditEntry, PurgeAuditEntry, ReclaimAuditEntry } from '@/types/writes'
+import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { ReleaseAuditEntry } from '@/types/release'
 import type { TicketAuditEntry } from '@/types/ticket-writes'
 import { isAdoptAuditEntry, isAllowAuditEntry, isAnalyzeAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLabelsCreateAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isTicketAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
@@ -59,6 +60,7 @@ function labelOutcome(result: LabelAuditEntry['result']): Outcome {
     case 'mirror-failed':
       return { tone: 'attention', label: 'Label not updated' }
     case 'ownership-unreadable':
+    case 'owned-by-terminal':
     case 'unresolvable-label':
     case 'item-unavailable':
       return { tone: 'attention', label: 'Refused' }
@@ -170,6 +172,8 @@ function resultDetail(result: LabelAuditEntry['result']): string | null {
       return mirrorReason(result.mirror)
     case 'ownership-unreadable':
       return `Couldn't read ${result.path}: ${result.message}`
+    case 'owned-by-terminal':
+      return TERMINAL_OWNS_COPY
     case 'unresolvable-label':
       return `No label is configured for ${result.keys.join(', ')}.`
     case 'item-unavailable':

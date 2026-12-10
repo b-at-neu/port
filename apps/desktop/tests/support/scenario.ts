@@ -77,7 +77,7 @@ export async function scenarioRig(options: ScenarioOptions = {}) {
   const entry = options.tracker === 'linear' ? readyEntry(versioned, { tracker: 'linear', ticketPrefix: 'ENG' }) : readyEntry(versioned)
   const ctx = createTestContext({ platform: { ...github.platform, fs, paths: { userData: SCRATCH, temp: SCRATCH, logs: SCRATCH } }, repositories: [entry], live, linearSetup: options.linearSetup })
   await ctx.ready
-  const ownershipFile = pathOps.join(entry.path, '.agents', 'cockpit.json')
+  const ownershipFile = pathOps.join(entry.path, '.port', 'cockpit.json')
   const owner = options.owner ?? 'app'
   if (owner !== 'none') await ctx.fs.writeText(ownershipFile, JSON.stringify({ repo: entry.config.repo, owner: owner === 'app' ? 'app' : 'terminal', since: AT }))
   await ctx.stores.runStates.set([SCENARIO_REPO], options.runState ?? 'dispatching', ctx.clock.now().toISOString())

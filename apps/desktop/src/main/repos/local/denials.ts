@@ -2,6 +2,7 @@
 import type { Platform } from '@/main/platform'
 import { resolveGitBaseRoot } from '@/main/platform/git'
 import { pathOps } from '@/main/platform/paths'
+import { ensurePortDir } from '@/main/repos/local/port-dir'
 import type { FileFailureKind } from '@/types/platform'
 import type { AssertEqual } from '@/types/assert-type'
 import { summarizeDenials } from '@/utils/local/summary'
@@ -70,7 +71,8 @@ export async function readDenials(ctx: Pick<Platform, 'git' | 'fs' | 'clock'>, r
   const readAt = ctx.clock.now().toISOString()
 
   const baseRoot = await resolveGitBaseRoot(ctx.git, repoRoot, pathOps)
-  const path = pathOps.join(baseRoot, '.agents', 'denials.log')
+  await ensurePortDir(ctx, baseRoot)
+  const path = pathOps.join(baseRoot, '.port', 'denials.log')
 
   const fileResult = await ctx.fs.readText(path)
   if (!fileResult.ok) {

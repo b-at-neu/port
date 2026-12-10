@@ -3,14 +3,14 @@ import type { BoardSnapshot } from '@/types/board'
 import type { RepoPill } from '@/types/shell'
 import { snapshotDependency } from '@/renderer/components/readiness'
 import type { Dependency, QueryLike } from '@/renderer/components/readiness'
-import { RUN_STATE_LOADING } from '@/renderer/app/run-state-copy'
+import { RUN_STATE_LOADING, TERMINAL_RUNS_REASON } from '@/renderer/app/run-state-copy'
 
 export const PILL_LOADING = 'Loading…'
 export const PILL_FAILED = 'Read failed'
 export const PILL_TIMED_OUT = 'Timed out'
 
 export interface RunStateMenuItem {
-  readonly key: 'run' | 'drain' | 'stop' | 'retry'
+  readonly key: 'run' | 'drain' | 'stop' | 'retry' | 'take-over'
   readonly label: string
   readonly hint: string
   readonly current: boolean
@@ -34,9 +34,12 @@ function disabledMenu(reason: string): readonly RunStateMenuItem[] {
   return [item('run', 'Run', 'start dispatching', false, reason), item('drain', 'Drain', 'finish in-flight', false, reason), item('stop', 'Stop', 'stop now', false, reason)]
 }
 
-export function runStateMenu(pill: RepoPill, ownershipReason: string | null): readonly RunStateMenuItem[] {
+export function runStateMenu(pill: RepoPill, ownershipReason: string | null, terminalOwned = false): readonly RunStateMenuItem[] {
   if (pill.kind === 'loading') return disabledMenu(RUN_STATE_LOADING)
   if (pill.kind === 'error') return [...disabledMenu(pill.reason), item('retry', 'Retry', 'read again', false, null)]
+  if (terminalOwned) {
+    return [item('take-over', 'Take over', 'run it here instead', false, null), item('run', 'Run', 'start dispatching', false, TERMINAL_RUNS_REASON), item('drain', 'Drain', 'finish in-flight', false, TERMINAL_RUNS_REASON)]
+  }
 
   const { display } = pill
   return [

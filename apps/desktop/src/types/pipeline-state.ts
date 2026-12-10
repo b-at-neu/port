@@ -77,8 +77,8 @@ export interface UnsettledRun {
 }
 
 
-/** `unseeded` means the repository has no record yet and reseeds once from labels; `store` means the stored items decide stage. */
-export type PipelineView = { readonly kind: 'unseeded' } | { readonly kind: 'store'; readonly items: readonly TrackedItem[] }
+/** `unseeded` means the repository has no record yet and reseeds once from labels; `store` means the stored items decide stage; `labels` means the terminal cockpit owns the repository, so the board reads its labels and persists nothing. */
+export type PipelineView = { readonly kind: 'unseeded' } | { readonly kind: 'labels' } | { readonly kind: 'store'; readonly items: readonly TrackedItem[] }
 
 /** One mirror write with no transition: whatever the store holds for the ticket. */
 export interface MirrorItemParams {
@@ -110,6 +110,8 @@ export interface PipelineStateStore {
   /** Every ticket the repository holds, `null` while it is unseeded. */
   readonly tickets: (repoId: RepoId) => readonly Ticket[] | null
   readonly seed: (repoId: RepoId, state: Extract<RepositoryState, { readonly ok: true }>) => Promise<void>
+  /** Drops the repository's record, so the next projection reseeds from the labels as they are then. */
+  readonly unseed: (repoId: RepoId) => Promise<void>
   readonly prune: (repoId: RepoId, closed: readonly ItemRef[]) => Promise<void>
   readonly recordMirror: (repoId: RepoId, ref: TicketRef, failure: MirrorFailure | null) => Promise<void>
   /** Runs the table on the ticket `ref` names and persists the result; `expectedRev` `null` skips the concurrency check. */

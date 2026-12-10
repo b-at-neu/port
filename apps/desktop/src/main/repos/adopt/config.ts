@@ -22,7 +22,6 @@ export function buildConfig(form: AdoptForm, portVersion: string): FileBuild {
       ...(form.checks.length > 0 ? { checks: form.checks } : {}),
     },
     modules: form.modules,
-    appOnly: true,
   }
   const { violations } = validateConfig(config)
   if (violations.length > 0) {

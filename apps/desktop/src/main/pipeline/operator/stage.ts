@@ -1,5 +1,6 @@
 // Every state write a stage session needs — claim, rollback, hand-back, next turn — as one typed ticket event through `writeEvent` and nowhere else.
 import { accepts, actionOf, handbackRefusal, ticketEventOf } from '@/main/pipeline/transitions'
+import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import { pullRequestNumberOf } from '@/utils/stage/handback-tokens'
 import type { ReadyEntry } from '@/types/actions'
 import type { ResolvedItem } from '@/types/github'
@@ -59,6 +60,8 @@ export function refusalOf(outcome: WriteOutcome): StageTransitionResult {
       return refused('write-failed', true, outcome.message)
     case 'ownership-unreadable':
       return refused('write-failed', true, outcome.message)
+    case 'owned-by-terminal':
+      return refused('write-failed', true, TERMINAL_OWNS_COPY)
     case 'item-unavailable':
       return refused('write-failed', true, 'the item could not be read')
     case 'applied':

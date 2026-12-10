@@ -32,7 +32,6 @@ describe('buildConfig', () => {
       branches: { integration: 'dev', production: 'main' },
       commands: { bootstrap: ['pnpm install'], checks: [{ run: 'pnpm test', fix: null }] },
       modules: { approvalGate: true, release: true, scope: true },
-      appOnly: true,
     })
   })
 

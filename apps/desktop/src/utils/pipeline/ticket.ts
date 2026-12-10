@@ -38,6 +38,7 @@ const WRITE_OUTCOME_KINDS = [
   'no-op',
   'precondition-failed',
   'ownership-unreadable',
+  'owned-by-terminal',
   'unresolvable-label',
   'item-unavailable',
   'verify-failed',

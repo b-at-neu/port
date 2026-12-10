@@ -28,11 +28,12 @@ export const RUN_STATES = ['dispatching', 'draining', 'paused'] as const
 export type RunState = (typeof RUN_STATES)[number]
 
 /** The three per-repository operator commands — map onto `RUN_TARGET` 1:1, which is what `resolveDispatchControl` writes. */
-export const RUN_COMMANDS = ['run', 'drain', 'pause'] as const
+export const RUN_COMMANDS = ['run', 'drain', 'pause', 'take-over'] as const
 export type RunCommand = (typeof RUN_COMMANDS)[number]
 
 export const RUN_TARGET: Readonly<Record<RunCommand, RunState>> = {
   run: 'dispatching',
+  'take-over': 'dispatching',
   drain: 'draining',
   pause: 'paused',
 }
@@ -87,12 +88,16 @@ export type HaltReport =
 export type DispatchControlResult =
   | { readonly ok: true; readonly command: 'run'; readonly repoId: RepoId; readonly runState: RepoRunState }
   | { readonly ok: false; readonly command: 'run'; readonly repoId: RepoId; readonly reason: 'ownership-unreadable' | 'unwritable' | 'unreadable'; readonly message?: string; readonly path?: string }
+  | { readonly ok: false; readonly command: 'run'; readonly repoId: RepoId; readonly reason: 'terminal-owns'; readonly since: string }
   | { readonly ok: true; readonly command: 'drain'; readonly repoId: RepoId; readonly runState: RepoRunState; readonly persisted: boolean }
   | { readonly ok: false; readonly command: 'drain'; readonly repoId: RepoId; readonly reason: 'ownership-unreadable' | 'unwritable' | 'unreadable'; readonly message?: string; readonly path?: string }
+  | { readonly ok: false; readonly command: 'drain'; readonly repoId: RepoId; readonly reason: 'terminal-owns'; readonly since: string }
+  | { readonly ok: true; readonly command: 'take-over'; readonly repoId: RepoId; readonly runState: RepoRunState }
+  | { readonly ok: false; readonly command: 'take-over'; readonly repoId: RepoId; readonly reason: 'ownership-unreadable' | 'unwritable' | 'not-terminal'; readonly message?: string; readonly path?: string }
   | { readonly ok: true; readonly command: 'pause'; readonly repoId: RepoId; readonly runState: RepoRunState; readonly report: HaltReport; readonly released: boolean }
 
-/** Who runs the pipeline for one ready repository, read fresh off `.agents/cockpit.json` every pass, never cached. `absent` → `none`; `unreadable` stands on its own. */
-export type DispatchOwner = 'app' | 'none' | 'unreadable'
+/** Who runs the pipeline for one ready repository, read fresh off `.port/cockpit.json` every pass, never cached. `absent` → `none`; `terminal` and `unreadable` stand on their own. */
+export type DispatchOwner = 'app' | 'none' | 'terminal' | 'unreadable'
 
 /** One stage-session launch this app's loop attempted, tracked from `started` through `ended` or `failed`. `detail` is set only on `failed`. Bounded to the newest 20 per repository. */
 export interface DispatchRecord {
@@ -158,7 +163,7 @@ export interface RepoDispatchStatus {
   readonly state: DispatcherState
   /** This repository's own persisted run state — the owner line appends " · draining"/" · paused" for the two non-dispatching values. */
   readonly runState: RunState
-  /** The ownership record's own `since` — `null` unless `owner` is `'app'`. */
+  /** The ownership record's own `since` — `null` unless `owner` is `'app'` or `'terminal'`. */
   readonly ownedSince: string | null
   /** Set only while `owner === 'unreadable'` — the read failure, for the "can't be read (<reason>)" copy. */
   readonly unreadableMessage: string | null
@@ -276,7 +281,12 @@ export interface StageLaunchRequest {
 /** Every `TickObservation` kind this module writes — excludes the one report-only kind, `refresh-deferred`. */
 export type WriteObservation = Exclude<TickObservation, { readonly kind: 'refresh-deferred' | 'adopt' | 'rerun-checks' | 'stack-base' | 'stack-link' }>
 
-export type TakeOwnershipResult = OwnershipWriteResult | { readonly ok: false; readonly kind: 'refused'; readonly verdict: Extract<OwnershipRead, { kind: 'unreadable' }>; readonly path: string }
+export type TakeOwnershipResult = OwnershipWriteResult | { readonly ok: false; readonly kind: 'refused'; readonly verdict: Extract<OwnershipRead, { kind: 'unreadable' | 'terminal' }>; readonly path: string }
+
+/** `overwrite: 'terminal'` lets a take-over replace a terminal cockpit's record; an unreadable one is never overwritten. */
+export interface TakeOwnershipOptions {
+  readonly overwrite?: 'terminal'
+}
 
 export interface OwnershipParams {
   readonly repoRoot: string
@@ -288,6 +298,7 @@ export type OwnershipWriteResult = { readonly ok: true; readonly path: string } 
 export type OwnershipRead =
   | { readonly kind: 'absent'; readonly path: string; readonly readAt: string }
   | { readonly kind: 'app'; readonly since: string; readonly path: string; readonly readAt: string }
+  | { readonly kind: 'terminal'; readonly since: string; readonly path: string; readonly readAt: string }
   | { readonly kind: 'unreadable'; readonly message: string; readonly path: string; readonly readAt: string }
 
 export interface QuitWarningCopy {

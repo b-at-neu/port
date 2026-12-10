@@ -27,10 +27,9 @@ Any draft 2020-12 validator works; the fixtures carry no tool-specific content. 
 | `invalid.check-missing-run.json` | A check without a command is an error |
 | `invalid.release-with-null-production.json` | A null `production` alongside `modules.release: true` is rejected |
 | `invalid.null-production-default-release.json` | A null `production` with `modules` omitted is rejected — `release` defaults to true |
-| `valid.app-only.json` | `appOnly` with `labels` and `states` overrides validates |
+| `valid.app-only.json` | `labels` and `states` overrides validate |
 | `invalid.legacy-label-key.json` | A legacy label key under `labels` is rejected |
 | `invalid.unknown-state-key.json` | An unknown key under `states` is rejected |
-| `invalid.bad-app-only.json` | `appOnly` must be a boolean |
 | `valid.ticket-prefix.json` | A `ticketPrefix` such as `ENG` validates |
 | `invalid.bad-ticket-prefix.json` | A `ticketPrefix` carrying a separator is rejected |
 | `valid.linear.json` | `tracker: "linear"` with `ticketPrefix: "ENG"` validates |
@@ -40,6 +39,6 @@ Any draft 2020-12 validator works; the fixtures carry no tool-specific content. 
 
 **Ticket prefix.** `ticketPrefix` is stored without a separator: `#` gives `#729`, any other prefix gives prefix-dash-number (`ENG-123`). A `linear` repository must set it to its team key: an uppercase letter, then up to six uppercase letters or digits. It is never overridable from `CLAUDE.md`.
 
-**Labels and states.** Two override maps rename the seven app labels: `labels` for `port` and `needsYou`, `states` for the five states. The casing is used verbatim and matching is case-insensitive. `appOnly` marks a repository the terminal cockpit must refuse. See `plugins/port/docs/STATE.md`.
+**Labels and states.** Two override maps rename the seven app labels: `labels` for `port` and `needsYou`, `states` for the five states. The casing is used verbatim and matching is case-insensitive. See `plugins/port/docs/STATE.md`.
 
 **What the schema cannot express.** Draft 2020-12 has no way to compare two sibling values, so "`production` must differ from `integration`" is not a schema rule — `/port:init`'s pre-write validation and layer 1's coherence check (`scripts/checks/config.ts`), which compare resolved defaults, enforce it instead.

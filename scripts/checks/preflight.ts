@@ -255,7 +255,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
           encoding: 'utf8',
         });
       const readLog = () => {
-        const p = join(fixture, '.agents', 'denials.log');
+        const p = join(fixture, '.port', 'denials.log');
         return existsSync(p) ? readFileSync(p, 'utf8').trim().split('\n').filter(Boolean) : [];
       };
 
