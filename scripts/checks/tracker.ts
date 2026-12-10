@@ -17,7 +17,6 @@ export default async function ({ expect }: Reporter) {
   expect(!/['"]--jq['"]/.test(cliText), 'tracker-template', `${cliRel} passes --jq to gh — parse the JSON in Node instead`);
 
   const mod = await import(pathToFileURL(join(root, cliRel)).href);
-  const { ticketKey } = await import(pathToFileURL(join(root, 'apps/desktop/src/utils/tickets/key.ts')).href);
   const { parseKey, renderKey, issueNumberFromUrl, graphqlFailure, backendFor, createGithubBackend, createLinearBackend, execute } = mod;
 
   const keyCases: [string, number | null][] = [['#12', 12], ['12', 12], ['ENG-1', null], ['#0', null], ['', null], ['12a', null], ['#-1', null]];
@@ -28,10 +27,9 @@ export default async function ({ expect }: Reporter) {
   for (const [input, want] of engCases) {
     expect(parseKey(input, 'ENG') === want, 'tracker-parse-key', `parseKey(${JSON.stringify(input)}, 'ENG') should be ${want}, got ${parseKey(input, 'ENG')}`);
   }
-  for (const prefix of ['#', 'ENG']) {
-    for (const n of [1, 12, 4096]) {
-      expect(renderKey(prefix, n) === ticketKey(prefix, n), 'tracker-render-key', `renderKey(${prefix}, ${n}) must equal ticketKey in utils/tickets/key.ts`);
-    }
+  const renderCases: [string, number, string][] = [['#', 1, '#1'], ['#', 12, '#12'], ['#', 4096, '#4096'], ['ENG', 1, 'ENG-1'], ['ENG', 12, 'ENG-12'], ['ENG', 4096, 'ENG-4096']];
+  for (const [prefix, n, want] of renderCases) {
+    expect(renderKey(prefix, n) === want, 'tracker-render-key', `renderKey(${prefix}, ${n}) should be ${want}, got ${renderKey(prefix, n)}`);
   }
 
   expect(issueNumberFromUrl('https://github.com/o/r/issues/42\n') === 42, 'tracker-issue-number', 'issueNumberFromUrl must read the number past a trailing newline');

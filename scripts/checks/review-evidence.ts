@@ -59,7 +59,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
 
     expect(/D<n>/.test(text), 'rebase-protocol', `${rel}'s escalation format declares no 'D<n>' decision ID form`);
 
-    for (const copy of ['plugins/port/docs/RECOVERY.md', 'plugins/port/agents/revise-agent.md', 'apps/desktop/stage-prompts/docs/RECOVERY.md', 'apps/desktop/stage-prompts/agents/revise-agent.md']) {
+    for (const copy of ['plugins/port/docs/RECOVERY.md', 'plugins/port/agents/revise-agent.md']) {
       expect(readFileSync(join(root, copy), 'utf8').includes('never group several files into one decision'), 'rebase-protocol', `${copy} is missing the no-grouping rule 'never group several files into one decision'`);
     }
   }
