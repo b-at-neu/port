@@ -16,7 +16,7 @@ import type { DispatchContext } from '@/main/dispatch/context'
 
 const OBSERVED_LIMIT = 20
 
-type ObservationContext = StateWriteContext & Pick<Platform, 'clock' | 'paths'> & { readonly live: Pick<DispatchContext['live'], 'watcher' | 'memos'> }
+type ObservationContext = StateWriteContext & Pick<Platform, 'clock' | 'paths'> & { readonly telemetry: DispatchContext['telemetry']; readonly live: Pick<DispatchContext['live'], 'watcher' | 'memos'> }
 
 /** The mutable slice of `RepoDispatcherState` this pass reads and writes. */
 interface ObservationPassState {
@@ -112,6 +112,7 @@ export async function runObservationPass(
       if (observationOutcomeOf(result.labels) === 'written') {
         if (observation.kind === 'refresh') ctx.live.memos.refreshMemo.set(entry.id, observation.number, { sha: observation.headRefOid, count: observation.count })
         else if (observation.kind === 'refresh-stuck') ctx.live.memos.refreshMemo.clear(entry.id, observation.number)
+        else if (observation.kind === 'cycle-cap') ctx.telemetry.track('budget_gate_hit', { gate: 'review_cycle_cap' })
       }
       pushObserved(state, {
         kind: observation.kind,

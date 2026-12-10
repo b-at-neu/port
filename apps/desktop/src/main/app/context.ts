@@ -60,6 +60,7 @@ import { createPosthogSink } from '@/main/platform/posthog'
 import { createTelemetryConsent } from '@/main/features/telemetry/consent'
 import { loadInstallId } from '@/main/features/telemetry/install-id'
 import { createTelemetry } from '@/main/features/telemetry/service'
+import { createUsageSnapshot } from '@/main/features/telemetry/snapshot'
 import { deviceProperties } from '@/utils/telemetry/device'
 
 export type AppContext = Platform & {
@@ -151,10 +152,10 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const denialLedger = createDenialLedger(platform)
 
   const sessionIndex = createSessionIndex({ path: join(userData, 'session-index.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now })
-  void sessionIndex.load()
+  const sessionIndexLoaded = sessionIndex.load()
 
   const usageLedger = createUsageLedger({ path: join(userData, 'usage-ledger.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now, bootId: globalThis.crypto.randomUUID() })
-  void usageLedger.load()
+  const usageLedgerLoaded = usageLedger.load()
 
   // `live` is assigned once every service exists; a read before then is a construction-order bug.
   let live: AppContext['live'] | null = null
@@ -206,6 +207,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const dispatcher = createDispatcher(ctx)
   const autoPlanner = createAutoPlanner(ctx)
   const stageSweeper = createInterruptedSweeper(ctx)
+  const usageSnapshot = createUsageSnapshot(ctx, { loaded: Promise.allSettled([sessionIndexLoaded, usageLedgerLoaded]) })
 
   // One watcher for the process lifetime. `onTick` fires only on a fresh poll, never awaited.
   const watcher = createPipelineWatcher(ctx, {
@@ -216,6 +218,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     onTick: (snapshot) => {
       void dispatcher.consider(snapshot)
       void stageSweeper.consider(snapshot, dispatcher.status())
+      usageSnapshot.consider(snapshot)
     },
   })
 

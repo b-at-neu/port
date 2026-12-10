@@ -200,7 +200,7 @@ Fires when the plugin install or update finishes. Dashboard: adoption.
 
 ### `usage_snapshot`
 
-Fires on a schedule with bucketed totals. Dashboards: usage, cost.
+Fires at most once per 24 h per install, on the board poll after the window passes; counts cover the last 24 h, tickets are those open now. Dashboards: usage, cost.
 
 | Property | Type | Values |
 | --- | --- | --- |
@@ -212,7 +212,7 @@ Fires on a schedule with bucketed totals. Dashboards: usage, cost.
 
 ### `budget_gate_hit`
 
-Fires when a budget gate holds work back. Dashboard: cost.
+Fires when a budget gate holds work back. `ticket_budget` fires when a ticket is escalated for being over budget, `review_cycle_cap` when the cycle-cap escalation is written, and `session_window` when a stage session ends on a usage limit. `daily_budget` is reserved and not emitted yet. Dashboard: cost.
 
 | Property | Type | Values |
 | --- | --- | --- |

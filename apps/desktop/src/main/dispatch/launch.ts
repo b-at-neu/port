@@ -117,6 +117,7 @@ export async function budgetGated(ctx: DispatchContext, pass: LaunchPass): Promi
       notes.push({ kind: 'held', number: candidate.number, line: result.line })
       continue
     }
+    ctx.telemetry.track('budget_gate_hit', { gate: 'ticket_budget' })
     const item = candidate.kind === 'pull-request' ? pass.items.find((i) => i.number === candidate.number) : undefined
     await escalateOverBudget(ctx, { entry, candidate, line: result.line, notes, viewer, item })
   }
