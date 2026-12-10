@@ -53,8 +53,7 @@ export function fixturePermissionSnapshots(now: Date): readonly HostedSessionSna
   const t = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * MINUTE).toISOString()
   const capabilities = { kind: 'ready', commands: [], agents: [], slashCommands: [] } as const
 
-  const [first] = [
-    {
+  const first: HostedSessionSnapshot = {
       sessionKey: PERMISSION_KEY,
       claudeSessionId: 'fixture-claude-2',
       repoId: WIDGETS_ID,
@@ -81,8 +80,7 @@ export function fixturePermissionSnapshots(now: Date): readonly HostedSessionSna
       recordedHandback: null,
       operatorJoinedAt: null,
       queuedSends: [],
-    },
-  ] satisfies HostedSessionSnapshot[]
+  }
 
   const editInput = {
     file_path: `${WORKTREE_WORKSPACE.folder}/src/lib/rounding.ts`,
@@ -95,7 +93,9 @@ export function fixturePermissionSnapshots(now: Date): readonly HostedSessionSna
     claudeSessionId: 'fixture-claude-3',
     workspace: WORKTREE_WORKSPACE,
     title: 'Round to a given precision',
-    pendingPermissions: [{ ...first.pendingPermissions[0], permissionId: 'fixture-permission-edit', toolName: 'Edit', input: editInput }],
+    pendingPermissions: [
+      { permissionId: 'fixture-permission-edit', toolName: 'Edit', input: editInput, title: null, displayName: null, description: null, decisionReason: null, blockedPath: null, protectedPath: null, agentId: null, requestedAt: t(0), sessionGrant: null, interaction: null },
+    ],
   }
   return [first, edit]
 }
