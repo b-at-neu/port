@@ -103,6 +103,12 @@ A native cockpit, built on your own `claude` install and your own account — po
 
 Installers are unsigned and attached to every [GitHub release](https://github.com/b-at-neu/port/releases/latest). Full install steps, building your own, and development: [apps/desktop/README.md](apps/desktop/README.md). An installed app checks for a newer release at every launch. **Update** installs it in place on Windows and Linux AppImage, and downloads and opens the installer on macOS and `.deb`. See [apps/desktop/README.md](apps/desktop/README.md#updates).
 
+## Privacy and terms
+
+The desktop app sends anonymous usage data, which you can turn off in Settings. See [docs/PRIVACY.md](docs/PRIVACY.md).
+
+Port is used under the MIT licence and [docs/TERMS.md](docs/TERMS.md).
+
 ## Skills
 
 | Skill | What it does |
