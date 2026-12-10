@@ -10,6 +10,7 @@ import { IconButton } from '@/renderer/components/icon-button'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { exactTime, formatAgoSince } from '@/renderer/lib/time'
+import { bumpBranchName } from '@/utils/release/format'
 import type { useListSelection } from '@/renderer/app/list-selection'
 import type { ReleaseGroupView, ReleaseInfo, ReleaseRunRequest, ReleaseRunResult, ReleaseStatus } from '@/types/release'
 import type { ActionToast } from '@/types/toast'
@@ -21,6 +22,7 @@ import {
   LATEST_TAG,
   NO_RELEASES,
   OPENED_TOAST,
+  bumpOutcomeCopy,
   OPENING_PENDING,
   OPEN_BUMP_PR,
   OPEN_ON_GITHUB,
@@ -51,9 +53,9 @@ export function releaseKey(repoId: RepoId, tag: string): string {
   return `${repoId}:${tag}`
 }
 
-function releaseToast(version: string, result: ReleaseRunResult): ActionToast {
+function releaseToast(version: string, integration: string, result: ReleaseRunResult): ActionToast {
   const plain = { description: null, action: null, cancel: null } as const
-  if (result.kind === 'opened') return { ...plain, tone: 'success', title: OPENED_TOAST }
+  if (result.kind === 'opened') return { ...plain, tone: 'success', title: OPENED_TOAST, description: bumpOutcomeCopy(result.bump, bumpBranchName(version), integration, version) }
   if (result.kind === 'published') return { ...plain, tone: 'success', title: publishedToast(version), action: { label: OPEN_RELEASE_ACTION, onClick: () => window.open(result.url, '_blank', 'noreferrer') } }
   return { ...plain, tone: 'error', title: runProblemCopy(result) }
 }
@@ -99,7 +101,6 @@ function Upcoming({ status, now, pending, onCut, onRun }: UpcomingProps) {
     case 'off':
     case 'single-branch':
     case 'misconfigured':
-    case 'needs-terminal':
       return <p className="px-4 py-2 text-small text-muted-foreground">{mutedLine(phase.kind)}</p>
     case 'nothing-to-release':
       return <EmptyState icon={Tag} message={noMergedPrsCopy(status.integration, status.sinceTag)} className="px-4" />
@@ -141,7 +142,7 @@ function Upcoming({ status, now, pending, onCut, onRun }: UpcomingProps) {
         </Waiting>
       )
     case 'ready-to-publish':
-      return <PublishCard key={phase.version} status={status} version={phase.version} pending={pending} onPublish={(notes) => onRun({ step: 'publish', version: phase.version, notes })} />
+      return <PublishCard key={phase.version} status={status} version={phase.version} tagged={phase.tagged} pending={pending} onPublish={(notes) => onRun({ step: 'publish', version: phase.version, notes })} />
     case 'abandoned':
       return (
         <div className="px-4 py-2">
@@ -191,7 +192,7 @@ export function ReleaseGroup({ group, now, rowProps }: ReleaseGroupProps) {
     toast: {
       id: (input) => `release:${input.repoId}`,
       pending: (input) => (input.step === 'open' ? OPENING_PENDING : publishingPending(input.version)),
-      result: (output, input) => releaseToast(input.version, output),
+      result: (output, input) => releaseToast(input.version, group.status.integration, output),
     },
     invalidates: ['release.status'],
   })

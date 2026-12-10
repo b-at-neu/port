@@ -59,7 +59,7 @@ describe('cutting a release', () => {
     const status = await callAction(app.ctx, 'release.status', { repoId: 'repo-a' as never })
     expect(status).toMatchObject({ ok: true, status: { phase: { kind: 'idle' }, currentVersion: '0.2.0', entries: [{ number: 12 }] } })
 
-    expect(await callAction(app.ctx, 'release.run', { repoId: 'repo-a' as never, step: 'open', version: '0.3.0' })).toEqual({ kind: 'opened' })
+    expect(await callAction(app.ctx, 'release.run', { repoId: 'repo-a' as never, step: 'open', version: '0.3.0' })).toEqual({ kind: 'opened', bump: null })
     expect(app.github.created).toHaveLength(1)
     expect(app.github.created[0]).toMatchObject({ kind: 'pull-request', base: 'main', head: 'dev', title: releasePrTitle('0.3.0'), assignee: 'octo' })
     expect(app.github.created[0]).toHaveProperty('body', expect.stringContaining('Add dark mode') as string)

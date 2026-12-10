@@ -10,7 +10,7 @@ import type { CommandResult } from '@/types/platform'
 import type { BranchHead, ReleaseAuditAction, ReleaseAuditEntry, ReleaseWriteContext, ReleaseWriteResult, VersionFileWrite } from '@/types/release'
 import { bumpBranchName, bumpSubject, releasePrTitle, releaseTag } from '@/utils/release/format'
 
-async function record(ctx: GitHubWriteContext, request: ReleaseWriteContext, action: ReleaseAuditAction, call: readonly string[] | null, outcome: ReleaseWriteResult): Promise<ReleaseWriteResult> {
+async function record<Outcome extends ReleaseWriteResult>(ctx: GitHubWriteContext, request: ReleaseWriteContext, action: ReleaseAuditAction, call: readonly string[] | null, outcome: Outcome): Promise<Outcome> {
   const entry: ReleaseAuditEntry = {
     at: ctx.clock.now().toISOString(),
     repo: request.repo,
@@ -74,9 +74,17 @@ function bumpGit(request: ReleaseWriteContext, trace: { last: readonly string[] 
   }
 }
 
-type BumpStep = { readonly ok: true; readonly sha: string } | { readonly ok: false; readonly stderr: string }
+type BumpStep = { readonly ok: true; readonly sha: string } | { readonly ok: false; readonly stderr: string; readonly race?: true }
 
-async function buildBump(request: ReleaseWriteContext, params: { readonly head: BranchHead; readonly files: readonly VersionFileWrite[]; readonly integration: string }, indexPath: string, git: ReturnType<typeof bumpGit>): Promise<BumpStep> {
+interface BumpParams {
+  readonly head: BranchHead
+  readonly files: readonly VersionFileWrite[]
+  readonly integration: string
+  /** The tip of the leftover branch being replaced; `null` when none should exist. */
+  readonly replace: string | null
+}
+
+async function buildBump(request: ReleaseWriteContext, params: BumpParams, indexPath: string, git: ReturnType<typeof bumpGit>): Promise<BumpStep> {
   const branch = bumpBranchName(request.version)
   const fetched = await git({ args: ['fetch', '--no-tags', 'origin', `refs/heads/${params.integration}`] })
   if (!fetched.ok) return { ok: false, stderr: fetched.detail }
@@ -84,7 +92,8 @@ async function buildBump(request: ReleaseWriteContext, params: { readonly head: 
   if (!known.ok) return { ok: false, stderr: `origin in ${request.root} doesn't have ${params.head.oid} — check that this clone's origin is ${request.repo}.` }
   const existing = await git({ args: ['ls-remote', '--heads', 'origin', `refs/heads/${branch}`] })
   if (!existing.ok) return { ok: false, stderr: existing.detail }
-  if (existing.stdout.trim() !== '') return { ok: false, stderr: `${branch} already exists on origin. Delete it, or cut this release with /port:release.` }
+  const remoteTip = existing.stdout.trim().split(/\s+/)[0] ?? ''
+  if (remoteTip !== (params.replace ?? '')) return { ok: false, stderr: `${branch} changed on origin while this release was being cut.`, race: true }
 
   const env = { ...process.env, GIT_INDEX_FILE: indexPath }
   const read = await git({ args: ['read-tree', params.head.tree], env })
@@ -108,20 +117,24 @@ async function buildBump(request: ReleaseWriteContext, params: { readonly head: 
   if (!header.ok) return { ok: false, stderr: header.detail }
   if (!/^gpgsig(-sha256)? /m.test(header.stdout.split(/\r?\n\r?\n/)[0] ?? '')) return { ok: false, stderr: signingFailure('git produced a commit with no signature.') }
 
-  const pushed = await git({ args: ['push', 'origin', `${sha}:refs/heads/${branch}`] })
+  const lease = params.replace === null ? [] : [`--force-with-lease=refs/heads/${branch}:${params.replace}`]
+  const pushed = await git({ args: ['push', ...lease, 'origin', `${sha}:refs/heads/${branch}`] })
   return pushed.ok ? { ok: true, sha } : { ok: false, stderr: pushed.detail }
 }
 
+export type BumpBranchResult = ReleaseWriteResult | { readonly ok: false; readonly stderr: string; readonly race: true }
+
 /**
  * Builds the bump commit in the registered clone under a throwaway index, signs it with the operator's own git config and
- * pushes it to a new `bump/v<version>`. The checkout, its index and its HEAD are never touched, and an unsigned commit is never pushed.
+ * pushes it to `bump/v<version>` — a new branch, or over `replace` with a lease. The checkout, its index and its HEAD are never touched, and an unsigned commit is never pushed.
  */
-export async function createBumpBranch(ctx: GitHubWriteContext, request: ReleaseWriteContext, params: { readonly head: BranchHead; readonly files: readonly VersionFileWrite[]; readonly integration: string }): Promise<ReleaseWriteResult> {
+export async function createBumpBranch(ctx: GitHubWriteContext, request: ReleaseWriteContext, params: BumpParams): Promise<BumpBranchResult> {
   const trace: { last: readonly string[] | null } = { last: null }
   const indexPath = pathOps.join(request.scratchDir, `release-index-${randomUUID()}`)
   try {
     const built = await buildBump(request, params, indexPath, bumpGit(request, trace))
-    return record(ctx, request, 'release-bump', trace.last, built.ok ? { ok: true, stdout: built.sha } : { ok: false, stderr: built.stderr })
+    const outcome: BumpBranchResult = built.ok ? { ok: true, stdout: built.sha } : built.race === true ? { ok: false, stderr: built.stderr, race: true } : { ok: false, stderr: built.stderr }
+    return await record(ctx, request, 'release-bump', trace.last, outcome)
   } finally {
     await removeFile(indexPath)
     await removeFile(`${indexPath}.lock`)
@@ -147,12 +160,12 @@ export function openReleasePr(ctx: GitHubWriteContext, request: ReleaseWriteCont
   return createPr(ctx, request, { base: params.production, head: params.integration, title: releasePrTitle(request.version), body: params.body, assignee: params.assignee })
 }
 
-/** Creates the release and its tag at `target`; `gh release create` is the only thing that ever makes the tag. */
-export async function publishRelease(ctx: GitHubWriteContext, request: ReleaseWriteContext, params: { readonly target: string; readonly notes: string }): Promise<ReleaseWriteResult> {
+/** Creates the release and its tag at `target`, or on a tag that already exists with `verifyTag`, which never makes a tag. */
+export async function publishRelease(ctx: GitHubWriteContext, request: ReleaseWriteContext, params: { readonly target: string | null; readonly notes: string }): Promise<ReleaseWriteResult> {
   const tag = releaseTag(request.version)
   let argv: readonly string[] | null = null
   const { result } = await withScratch(request, 'notes', params.notes, (path) => {
-    argv = ['release', 'create', tag, '--repo', request.repo, '--target', params.target, '--title', tag, '--notes-file', path, '--latest']
+    argv = ['release', 'create', tag, '--repo', request.repo, ...(params.target === null ? ['--verify-tag'] : ['--target', params.target]), '--title', tag, '--notes-file', path, '--latest']
     return run(ctx, argv)
   })
   return record(ctx, request, 'release-publish', argv, result)
