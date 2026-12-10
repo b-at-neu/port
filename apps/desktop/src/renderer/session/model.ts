@@ -107,7 +107,7 @@ interface ComposerState {
   readonly placeholder: string
 }
 
-const COMPOSER_PLACEHOLDERS = { question: COMPOSER_QUESTION_PLACEHOLDER, plan: COMPOSER_PLAN_PLACEHOLDER, documents: COMPOSER_DOCUMENTS_PLACEHOLDER, proposal: COMPOSER_PROPOSAL_PLACEHOLDER, plugins: COMPOSER_CARD_PLACEHOLDER, 'plugin-install': COMPOSER_CARD_PLACEHOLDER, skill: COMPOSER_CARD_PLACEHOLDER, 'wrap-up': COMPOSER_CARD_PLACEHOLDER } as const
+const COMPOSER_PLACEHOLDERS = { question: COMPOSER_QUESTION_PLACEHOLDER, plan: COMPOSER_PLAN_PLACEHOLDER, documents: COMPOSER_DOCUMENTS_PLACEHOLDER, reading: COMPOSER_CARD_PLACEHOLDER, build: COMPOSER_CARD_PLACEHOLDER, proposal: COMPOSER_PROPOSAL_PLACEHOLDER, plugins: COMPOSER_CARD_PLACEHOLDER, 'plugin-install': COMPOSER_CARD_PLACEHOLDER, skill: COMPOSER_CARD_PLACEHOLDER, 'wrap-up': COMPOSER_CARD_PLACEHOLDER } as const
 
 /** `sessionGone` disables the composer whatever the phase says, since nothing tells the phase machine the session died. */
 export function composerState(phase: SessionPhase, sessionGone: boolean, interaction: PendingInteraction | null): ComposerState {

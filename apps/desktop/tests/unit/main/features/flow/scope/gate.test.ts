@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createScopeGate } from '@/main/features/flow/scope/gate'
 import type { ScopeGate, ScopeOp } from '@/main/features/flow/scope/gate'
+import type { BuildInput } from '@/utils/scope/steps'
 import { epicProposal, oneTicket } from '../../../../../fixtures/scope/proposal'
 
 const keys = {
@@ -25,6 +26,70 @@ function create(gate: ScopeGate, refs: readonly string[]): void {
     gate.record(op, { ok: true, number: 100 + index })
   })
 }
+
+const major: BuildInput = { major: true, why: 'Touches the data model.', components: [{ name: 'Gate', role: 'Orders steps.' }], dataFlow: 'Card to gate.', tradeOffs: [{ choice: 'In memory', because: 'Simple.' }] }
+const minor: BuildInput = { major: false, why: 'A one-line fix.' }
+
+describe('scope gate steps', () => {
+  const settled = (steps: readonly ('reading' | 'major' | 'minor' | 'overruled')[]): ScopeGate => {
+    const gate = createScopeGate(keys)
+    if (steps.includes('reading')) gate.confirmReading()
+    if (steps.includes('major')) gate.settleBuild(major, false)
+    if (steps.includes('minor')) gate.settleBuild(minor, false)
+    if (steps.includes('overruled')) gate.settleBuild(major, true)
+    return gate
+  }
+
+  it.each([
+    ['nothing settled', [], 'Confirm the reading first', 'Confirm the reading first'],
+    ['only the reading', ['reading'], null, 'Settle the build step first'],
+    ['a skipped build', ['reading', 'minor'], null, null],
+    ['an approved build', ['reading', 'major'], null, null],
+  ] as const)('refuses build then tickets with %s', (_name, steps, build, tickets) => {
+    const gate = settled(steps)
+    const expected = (message: string | null): unknown => (message === null ? null : expect.stringContaining(message) as unknown)
+    expect(gate.stepRefusal('build')).toEqual(expected(build))
+    expect(gate.stepRefusal('tickets')).toEqual(expected(tickets))
+  })
+
+  it.each([
+    ['approves a major build', major, false, { outcome: 'approved', note: null }],
+    ['skips a build that is not major with its reason', minor, false, { outcome: 'skipped', note: 'A one-line fix.' }],
+    ['skips a major build the operator overruled', major, true, { outcome: 'skipped', note: 'The operator ruled it not major.' }],
+  ])('%s', (_name, input, overruled, expected) => {
+    const gate = createScopeGate(keys)
+    gate.settleBuild(input, overruled)
+    expect(gate.stepResult('build')).toMatchObject({ step: 'build', ...expected })
+  })
+
+  it('keeps the build step settled when the reading is confirmed again', () => {
+    const gate = settled(['reading', 'major'])
+    gate.confirmReading()
+    expect(gate.stepRefusal('tickets')).toBeNull()
+  })
+
+  it.each([
+    ['an approved build', false, true],
+    ['an overruled build', true, false],
+  ])('writes the build section into the epic only for %s', (_name, overruled, carries) => {
+    const gate = createScopeGate(keys)
+    gate.settleBuild(major, overruled)
+    gate.approve(epicProposal())
+    const epic = gate.check({ kind: 'create', ref: 'T1' })
+    expect(epic.ok && epic.granted.body.includes('## Build proposal')).toBe(carries)
+    create(gate, ['T1'])
+    const child = gate.check({ kind: 'create', ref: 'T2' })
+    expect(child.ok && child.granted.body.includes('## Build proposal')).toBe(false)
+  })
+
+  it('writes the build section into a one-ticket proposal', () => {
+    const gate = createScopeGate(keys)
+    gate.settleBuild(major, false)
+    gate.approve(oneTicket())
+    const check = gate.check({ kind: 'create', ref: 'T1' })
+    expect(check.ok && check.granted.body.includes('## Build proposal')).toBe(true)
+  })
+})
 
 describe('scope gate', () => {
   it('refuses every write before approval', () => {

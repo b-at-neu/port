@@ -5,7 +5,8 @@ import type { HostedQueryFn } from '@/main/platform/sdk'
 import type { SessionWorkspace } from '@/types/workspace'
 import type { SessionReader } from '@/types/sessions'
 import type { RepoId } from '@/utils/repos'
-import type { PicksAnswerResult, PlanAnswerResult, PlanDecision, ProposalAnswerResult, ProposalDecision, QuestionAnswerResult, SessionControls, SetControlsResult } from '@/utils/hosting/controls'
+import type { CardDecision } from '@/utils/flow/cards'
+import type { CardAnswerResult, PicksAnswerResult, PlanAnswerResult, PlanDecision, QuestionAnswerResult, SessionControls, SetControlsResult } from '@/utils/hosting/controls'
 import type { HostingPersistence } from '@/types/hosting-persistence'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { SessionQueueResult } from '@/types/send-queue'
@@ -279,10 +280,10 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     return handle.answerPlan(permissionId, decision)
   }
 
-  function answerProposal(sessionKey: SessionKey, permissionId: string, decision: ProposalDecision): ProposalAnswerResult {
+  function answerCard(sessionKey: SessionKey, permissionId: string, decision: CardDecision): CardAnswerResult {
     const handle = handles.get(sessionKey)
     if (!handle) return { ok: false, kind: 'unknown-session' }
-    return handle.answerProposal(permissionId, decision)
+    return handle.answerCard(permissionId, decision)
   }
 
   function answerPicks(sessionKey: SessionKey, permissionId: string, picked: readonly string[]): PicksAnswerResult {
@@ -369,7 +370,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     answerQuestion,
     answerPlan,
     answerPicks,
-    answerProposal,
+    answerCard,
     dismiss,
     snapshotOf: (sessionKey) => handles.get(sessionKey)?.snapshot() ?? null,
     cwdOf: (sessionKey) => handles.get(sessionKey)?.cwd ?? null,

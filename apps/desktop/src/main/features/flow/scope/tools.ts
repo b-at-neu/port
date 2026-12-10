@@ -3,7 +3,6 @@ import { z } from 'zod'
 import type { AppContext } from '@/main/app/context'
 import { createScopeGate, type GateOutcome, type Granted, type ScopeOp } from '@/main/features/flow/scope/gate'
 import { repoRefOf } from '@/main/pipeline/board/issue-half'
-import { PROPOSE_TOOL } from '@/main/sessions/hosting/flow-policy'
 import type { ToolResult } from '@/main/sessions/hosting/artifact-tool'
 import { blockShape, linkShape, trackerWriteTools } from '@/main/sessions/hosting/tracker-tools'
 import { readShape, searchShape, trackerReadTools, type ReadInput, type SearchInput } from '@/main/sessions/hosting/tracker-read-tools'
@@ -12,6 +11,7 @@ import type { FlowTool, FlowToolset } from '@/types/flow'
 import type { TicketWriteResult, TicketWriteTarget } from '@/types/ticket-writes'
 import { parseTicketKey, ticketKey } from '@/utils/tickets/key'
 import { proposalShape } from '@/utils/scope/proposal'
+import { SCOPE_CARD_TOOLS, buildShape, readingShape, type StepResult } from '@/utils/scope/steps'
 
 const text = (value: string, isError = false): ToolResult => ({ content: [{ type: 'text', text: value }], ...(isError ? { isError: true } : {}) })
 
@@ -81,12 +81,22 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     handler: (args) => handler(args as z.infer<z.ZodObject<S>>),
   })
 
+  const stepText = (step: StepResult['step']): ToolResult => text(JSON.stringify(gate.stepResult(step)))
+
   const tools: FlowTool[] = [
     tool('search_tickets', "Searches this repository's tickets, open and closed. Each result says whether port has already taken the ticket up.", searchShape, (args) => reads.search(args as SearchInput)),
     tool('read_ticket', 'Reads one ticket in any state, with its comments, parent, children and blockers.', readShape, (args) => reads.read(args as ReadInput)),
     {
-      ...tool(PROPOSE_TOOL, 'Asks the operator to approve the tickets you plan to write. Call it before any write. It returns only if the operator approved; otherwise you get their feedback.', proposalShape, () => Promise.resolve(text('Approved. Create the tickets now.'))),
-      pause: true,
+      ...tool(SCOPE_CARD_TOOLS.reading, 'Shows the operator your reading of the idea to confirm. Call it first. It returns only if the operator confirmed; otherwise you get their correction.', readingShape, () => Promise.resolve(stepText('reading'))),
+      card: { kind: 'reading' },
+    },
+    {
+      ...tool(SCOPE_CARD_TOOLS.build, 'Asks the operator to approve your build proposal, or to agree to skip it when the scope is not major. It returns only if the operator settled the step; otherwise you get their feedback.', buildShape, () => Promise.resolve(stepText('build'))),
+      card: { kind: 'build', ready: () => gate.stepRefusal('build') },
+    },
+    {
+      ...tool(SCOPE_CARD_TOOLS.tickets, 'Asks the operator to approve the tickets you plan to write. Call it before any write. It returns only if the operator approved; otherwise you get their feedback.', proposalShape, () => Promise.resolve(stepText('tickets'))),
+      card: { kind: 'proposal', ready: () => gate.stepRefusal('tickets') },
     },
     tool('create_ticket', 'Creates one approved ticket by its ref (T1, T2, …) and returns its key. Create the epic first.', { ref: z.string().min(1) }, (args) =>
       gated({ kind: 'create', ref: args.ref }, (granted) => writers.create(granted)),
@@ -103,5 +113,12 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     tool('report_tickets', 'Ends the session: returns the summary of what was created, updated and linked. Always call it last, also after a stop.', {}, () => Promise.resolve(text(JSON.stringify(gate.summary(entry.id))))),
   ]
 
-  return { tools, onApproved: (proposal) => gate.approve(proposal) }
+  return {
+    tools,
+    onApproved: ({ card, overruled }) => {
+      if (card.kind === 'reading') gate.confirmReading()
+      else if (card.kind === 'build') gate.settleBuild(card.input, overruled)
+      else gate.approve(card.input)
+    },
+  }
 }

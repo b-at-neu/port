@@ -34,7 +34,7 @@ import { analyzeStartAction } from '@/main/features/analyze/actions/start'
 import { analyzeStatusAction } from '@/main/features/analyze/actions/status'
 import { flowStart } from '@/main/features/flow/actions/start'
 import { flowAvailability } from '@/main/features/flow/actions/availability'
-import { sessionProposalAnswer } from '@/main/features/session/actions/proposal-answer'
+import { sessionCardAnswer } from '@/main/features/session/actions/card-answer'
 import { sessionSend } from '@/main/features/session/actions/send'
 import { sessionInterrupt } from '@/main/features/session/actions/interrupt'
 import { sessionClose } from '@/main/features/session/actions/close'
@@ -156,7 +156,7 @@ export const actions = [
   sessionControlsSet,
   sessionQuestionAnswer,
   sessionPlanAnswer,
-  sessionProposalAnswer,
+  sessionCardAnswer,
   sessionPicksAnswer,
   sessionFiles,
   sessionChanges,

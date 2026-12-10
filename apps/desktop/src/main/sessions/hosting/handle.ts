@@ -32,7 +32,7 @@ import { createControlsTracker } from '@/main/sessions/hosting/controls'
 
 import { createPermissionBroker } from '@/main/sessions/hosting/permissions'
 import { stagePolicy } from '@/main/sessions/hosting/stage-policy'
-import { flowPolicy } from '@/main/sessions/hosting/flow-policy'
+import { flowPolicy, flowToolName, type FlowCardTool } from '@/main/sessions/hosting/flow-policy'
 import { createHookDenialTracker } from '@/main/sessions/hosting/hook-denials'
 import { createSendQueue } from '@/main/sessions/hosting/send-queue'
 import { createSessionProjector } from '@/main/sessions/hosting/project'
@@ -117,14 +117,17 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
   const input = createHostedInput()
   const controls = createControlsTracker({ defaults: params.defaults, onChange: () => emitStatus() })
   // Created before buildSessionOptions so an un-preapproved tool call routes through canUseTool, not a silent auto-deny.
-  const pauseToolNames = params.flow === null ? [] : params.flow.tools.filter((tool) => tool.pause === true).map((tool) => tool.name)
+  const pauseToolNames = params.flow === null ? [] : params.flow.tools.filter((tool) => tool.pause === true || tool.card !== undefined).map((tool) => tool.name)
+  const cards: Record<string, FlowCardTool> = {}
+  for (const tool of params.flow?.tools ?? []) if (tool.card !== undefined) cards[flowToolName(tool.name)] = tool.card
   const flowDecide =
-    params.flow === null ? null : flowPolicy({ cwd: params.cwd, writePaths: params.flow.writePaths, ...(params.flow.fenceHint !== undefined ? { fenceHint: params.flow.fenceHint } : {}), toolNames: params.flow.tools.map((tool) => tool.name), ...(params.flow.builtInTools !== undefined ? { builtInTools: params.flow.builtInTools } : {}), pauseToolNames, pathOps })
+    params.flow === null ? null : flowPolicy({ cwd: params.cwd, writePaths: params.flow.writePaths, ...(params.flow.fenceHint !== undefined ? { fenceHint: params.flow.fenceHint } : {}), toolNames: params.flow.tools.map((tool) => tool.name), ...(params.flow.builtInTools !== undefined ? { builtInTools: params.flow.builtInTools } : {}), pauseToolNames, cards, pathOps })
   const broker = createPermissionBroker({
     now: params.now,
     onChange: () => emitStatus(),
     onPlanApproved: (mode) => controls.adoptApprovedMode(mode),
-    onProposalApproved: (proposal) => params.flow?.onApproved?.(proposal),
+    onCardApproved: (approval) => params.flow?.onApproved?.(approval),
+    cards,
     ...(params.stage !== null ? { policy: stagePolicy({ cwd: params.cwd, sessionRequiredPaths: params.stage.sessionRequiredPaths, editAllow: params.stage.editAllow, pathOps }), onDeny: params.stage.onDeny } : flowDecide !== null ? { policy: flowDecide } : {}),
   })
   // Cleared when a new user turn enters the SDK input, so a block recorded last turn never classifies the next one.
@@ -461,8 +464,8 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     answerPlan(permissionId, decision) {
       return broker.answerPlan(permissionId, decision)
     },
-    answerProposal(permissionId, decision) {
-      return broker.answerProposal(permissionId, decision)
+    answerCard(permissionId, decision) {
+      return broker.answerCard(permissionId, decision)
     },
     answerPicks(permissionId, picked) {
       return broker.answerPicks(permissionId, picked)

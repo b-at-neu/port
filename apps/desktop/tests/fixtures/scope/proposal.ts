@@ -1,7 +1,7 @@
 import type { ProposedTicket, TicketProposal } from '@/utils/scope/proposal'
 
 export function ticket(overrides: Partial<ProposedTicket> & Pick<ProposedTicket, 'ref'>): ProposedTicket {
-  return { epic: false, title: `Title ${overrides.ref}`, summary: 'Summary.', body: 'Body.\n\n## Size\n\n3 files, 100 lines.', size: '3 files, 100 lines', parent: null, blockedBy: [], ...overrides }
+  return { epic: false, title: `Title ${overrides.ref}`, summary: 'Summary.', body: 'Body.\n\n## Size\n\n3 files, 100 lines.', estimate: { files: 3, lines: 100 }, parent: null, blockedBy: [], ...overrides }
 }
 
 export function oneTicket(overrides: Partial<TicketProposal> = {}): TicketProposal {
@@ -13,7 +13,7 @@ export function epicProposal(overrides: Partial<TicketProposal> = {}): TicketPro
   return {
     shape: 'epic',
     why: 'Too large for one pull request.',
-    tickets: [ticket({ ref: 'T1', epic: true, body: 'Epic body.' }), ticket({ ref: 'T2', parent: 'T1' }), ticket({ ref: 'T3', parent: 'T1', blockedBy: ['T2'] })],
+    tickets: [ticket({ ref: 'T1', epic: true, body: 'Epic body.', estimate: null }), ticket({ ref: 'T2', parent: 'T1' }), ticket({ ref: 'T3', parent: 'T1', blockedBy: ['T2'] })],
     existing: [],
     order: ['T2', 'T3'],
     ...overrides,

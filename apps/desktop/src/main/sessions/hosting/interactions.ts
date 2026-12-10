@@ -2,10 +2,10 @@
 // generic dialog, and builds the PermissionResults their answers send back.
 import { isRecord } from '@/utils/guards'
 import { pluginPick, recommendPluginsInput, skillProposal, wrapUpInput } from '@/utils/analyze/schemas'
-import { PROPOSE_TOOL, flowToolName } from '@/main/sessions/hosting/flow-policy'
+import { flowToolName, type FlowCardTool } from '@/main/sessions/hosting/flow-policy'
 import type { ProposedDocument } from '@/types/analyze'
-import type { AskQuestion, AskQuestionOption, PendingInteraction, ProposalDecision } from '@/utils/hosting/controls'
-import { ticketProposal } from '@/utils/scope/proposal'
+import type { AskQuestion, AskQuestionOption, PendingInteraction } from '@/utils/hosting/controls'
+import { parseCard, type CardDecision, type FlowCard } from '@/utils/flow/cards'
 import type { PermissionResult, PermissionUpdate } from '@/main/platform/sdk'
 
 function narrowOption(value: unknown): AskQuestionOption | null {
@@ -80,14 +80,15 @@ function narrowWrapUp(input: Readonly<Record<string, unknown>>): PendingInteract
 }
 
 // `toolName` is read verbatim from the SDK's own canUseTool call, never namespace-qualified, so a flow's own tool arrives as its `mcp__port_flow__` name.
-export function narrowInteraction(toolName: string, input: Readonly<Record<string, unknown>>): PendingInteraction | null {
+export function narrowInteraction(toolName: string, input: Readonly<Record<string, unknown>>, cards: Readonly<Record<string, FlowCardTool>> = {}): PendingInteraction | null {
+  const card = cards[toolName]
+  if (card !== undefined) {
+    const parsed = parseCard(card.kind, input)
+    return parsed.ok ? parsed.card : null
+  }
   if (toolName === 'AskUserQuestion') return narrowAskUserQuestion(input)
   if (toolName === 'ExitPlanMode') return narrowExitPlanMode(input)
   if (toolName === flowToolName('propose_documents')) return narrowProposeDocuments(input)
-  if (toolName === flowToolName(PROPOSE_TOOL)) {
-    const parsed = ticketProposal.safeParse(input)
-    return parsed.success ? { kind: 'proposal', proposal: parsed.data } : null
-  }
   if (toolName === flowToolName('recommend_plugins')) return narrowRecommendPlugins(input)
   if (toolName === flowToolName('install_plugin')) return narrowInstallPlugin(input)
   if (toolName === flowToolName('propose_skill')) return narrowProposeSkill(input)
@@ -95,12 +96,16 @@ export function narrowInteraction(toolName: string, input: Readonly<Record<strin
   return null
 }
 
-export function proposalDenyResult(decision: Exclude<ProposalDecision, { kind: 'create' }>, toolUseID: string): PermissionResult {
-  const message =
-    decision.kind === 'recut'
-      ? `The operator wants this as ${decision.shape === 'epic' ? 'an epic' : 'one ticket'}. Re-cut it and call propose_tickets again.`
-      : `The operator wants changes: ${decision.feedback}\nKeep working, then call propose_tickets again.`
-  return { behavior: 'deny', message, toolUseID }
+/** The message a card's non-approving decision sends back to the agent. */
+export function cardDenyResult(card: FlowCard, decision: Exclude<CardDecision, { kind: 'approve' }>, toolUseID: string): PermissionResult {
+  return { behavior: 'deny', message: cardDenyMessage(card, decision), toolUseID }
+}
+
+function cardDenyMessage(card: FlowCard, decision: Exclude<CardDecision, { kind: 'approve' }>): string {
+  if (decision.kind === 'recut') return `The operator wants this as ${decision.shape === 'epic' ? 'an epic' : 'one ticket'}. Re-cut it and call propose_tickets again.`
+  if (decision.kind === 'overrule') return 'The operator considers this major. Call propose_build again with major: true, and the components, data flow and trade-offs.'
+  if (card.kind === 'reading') return `The operator corrected your reading: ${decision.feedback}\nRevise it, then call confirm_reading again.`
+  return `The operator wants changes: ${decision.feedback}\nKeep working, then call ${card.kind === 'build' ? 'propose_build' : 'propose_tickets'} again.`
 }
 
 /** The wrap-up answer the tool handler reads back: the finding ids the operator picked. */

@@ -2,7 +2,7 @@
 // canUseTool calls narrowed away from the generic permission dialog.
 import type { PluginPick, ProposedDocument, RecommendPluginsInput, SkillProposal, WrapUpInput } from '@/types/analyze'
 import type { SessionKey, SessionPermissionMode } from '@/types/hosting'
-import type { TicketProposal } from '@/utils/scope/proposal'
+import type { FlowCard } from '@/utils/flow/cards'
 
 export const SESSION_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
@@ -42,7 +42,7 @@ export type PendingInteraction =
   | { readonly kind: 'question'; readonly questions: readonly AskQuestion[] }
   | { readonly kind: 'plan'; readonly plan: string | null }
   | { readonly kind: 'documents'; readonly documents: readonly ProposedDocument[]; readonly report: string }
-  | { readonly kind: 'proposal'; readonly proposal: TicketProposal }
+  | FlowCard
   | { readonly kind: 'plugins'; readonly input: RecommendPluginsInput }
   | { readonly kind: 'plugin-install'; readonly pick: PluginPick }
   | { readonly kind: 'skill'; readonly proposal: SkillProposal }
@@ -60,12 +60,7 @@ export type PlanDecision = { readonly kind: 'approve'; readonly mode: 'default' 
 
 export type PlanAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-plan' }
 
-export type ProposalDecision =
-  | { readonly kind: 'create' }
-  | { readonly kind: 'recut'; readonly shape: 'one-ticket' | 'epic' }
-  | { readonly kind: 'keep-editing'; readonly feedback: string }
-
-export type ProposalAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-proposal' }
+export type CardAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-card' | 'decision-not-allowed' }
 
 // `picks-mismatch` means a picked id names no finding of the pending wrap-up.
 export type PicksAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-wrap-up' | 'picks-mismatch' }

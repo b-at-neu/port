@@ -1,5 +1,6 @@
 // The write gate for a scope session: it holds the proposal the operator approved and lets a write through only if that proposal names it. Pure, and opened only from the broker's approval path, never from a tool the agent calls.
 import { isRef, type ScopeSummary, type TicketProposal } from '@/utils/scope/proposal'
+import { withBuildSection, type BuildInput, type StepResult } from '@/utils/scope/steps'
 
 export type ScopeOp =
   | { readonly kind: 'create'; readonly ref: string }
@@ -23,7 +24,20 @@ export interface GateKeys {
   readonly render: (number: number) => string
 }
 
+type Build = { readonly kind: 'approved'; readonly input: BuildInput } | { readonly kind: 'skipped'; readonly reason: string }
+
+const NEXT: Record<StepResult['step'], string> = {
+  reading: 'Ask what the reading left open, one question at a time, then call propose_build.',
+  build: 'Search the tracker, then call propose_tickets.',
+  tickets: 'Create the tickets now.',
+}
+
 export interface ScopeGate {
+  confirmReading(): void
+  settleBuild(input: BuildInput, overruled: boolean): void
+  /** The missing step's refusal, or `null` when the step may be called. */
+  stepRefusal(step: 'build' | 'tickets'): string | null
+  stepResult(step: StepResult['step']): StepResult
   approve(proposal: TicketProposal): void
   check<O extends ScopeOp>(op: O): GateCheck<O>
   record(op: ScopeOp, outcome: GateOutcome): void
@@ -34,6 +48,8 @@ const refuse = (message: string): GateCheck => ({ ok: false, message })
 
 export function createScopeGate(keys: GateKeys): ScopeGate {
   let proposal: TicketProposal | null = null
+  let readingConfirmed = false
+  let build: Build | null = null
   let stopped: string | null = null
   let linked = 0
   const created = new Map<string, number>()
@@ -77,7 +93,8 @@ export function createScopeGate(keys: GateKeys): ScopeGate {
         if (epic !== undefined && !ticket.epic && !created.has(epic.ref)) return refuse(`Create the epic ${epic.ref} before its sub-tickets.`)
         const waiting = ticket.blockedBy.find((by) => isRef(by) && !created.has(by))
         if (waiting !== undefined) return refuse(`Create ${waiting} before ${op.ref}, which is blocked by it.`)
-        return { ok: true, granted: { title: ticket.title, body: ticket.body } }
+        const body = build?.kind === 'approved' && (ticket.epic || proposal.shape === 'one-ticket') ? withBuildSection(ticket.body, build.input) : ticket.body
+        return { ok: true, granted: { title: ticket.title, body } }
       }
       case 'link':
         return checkPair('link', op.parent, op.child)
@@ -93,6 +110,25 @@ export function createScopeGate(keys: GateKeys): ScopeGate {
   }
 
   return {
+    confirmReading() {
+      readingConfirmed = true
+    },
+
+    settleBuild(input, overruled) {
+      build = !input.major || overruled ? { kind: 'skipped', reason: input.major ? 'The operator ruled it not major.' : input.why } : { kind: 'approved', input }
+    },
+
+    stepRefusal(step) {
+      if (!readingConfirmed) return 'Confirm the reading first: call confirm_reading and wait for the operator.'
+      if (step === 'tickets' && build === null) return 'Settle the build step first: call propose_build and wait for the operator to approve it or agree to skip it.'
+      return null
+    },
+
+    stepResult(step) {
+      if (step === 'build' && build?.kind === 'skipped') return { step, outcome: 'skipped', note: build.reason, next: NEXT[step] }
+      return { step, outcome: step === 'reading' ? 'confirmed' : 'approved', note: null, next: NEXT[step] }
+    },
+
     approve(next) {
       proposal = next
     },
