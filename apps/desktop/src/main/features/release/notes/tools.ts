@@ -57,7 +57,7 @@ export function releaseNotesTools(ctx: AppContext, entry: ReadyEntry): FlowTools
         name: 'propose_release_notes',
         description: "Shows the operator your draft notes and the guide's pre-publish checks. It returns only after the operator published the release; otherwise you get their feedback.",
         shape: releaseNotesShape,
-        card: { kind: 'release-notes', ready: gate.ready },
+        card: { kind: 'release-notes', ready: () => gate.ready() },
         handler: publish,
       },
     ],

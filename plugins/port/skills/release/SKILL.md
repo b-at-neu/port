@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, AskUserQuestion, ScheduleWakeup, Bash(git *), 
 
 ## Read the configuration first
 
-Read `.claude/port.config.json` for `repo` (`<repo>`), `branches.integration` (`<integration>`), `branches.production` (`<production>`), and the `release` block: `versionSource`, `versionFiles`, and `versionCommand`.
+Read `.claude/port.config.json` for `repo` (`<repo>`), `branches.integration` (`<integration>`), `branches.production` (`<production>`), and the `release` block: `versionSource`, `versionFiles`, and `versionCommand`. Also read `docs.release` (`<notes-guide>`): an optional repository-relative path to the repository's own release instructions, `null` or absent when the repository has none.
 
 Then run the version gate, `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check`, and follow `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Config version".
 
@@ -238,15 +238,17 @@ You cannot finish until the human merges. Poll on a schedule rather than blockin
 
 ## Phase B — publish the release and tag
 
-Runs once the production branch is at `<version>`. These notes are **shorter than the release pull request's**: single plain-language bullets, **only what a user would care about**. Exclude all behind-the-scenes work — dependency bumps, pipeline, tooling, CI, docs, refactors, chores. No ticket numbers.
+Runs once the production branch is at `<version>`. When `<notes-guide>` is set, **Read it before step 3**: its rules for the notes' content, sections and tone replace the built-in ones below, and the "shorter", "bullets only" and fixed-last-bullet rules apply only when it is `null`. A guide path that cannot be read → stop and report; never fall back silently.
+
+When `<notes-guide>` is `null`, these notes are **shorter than the release pull request's**: single plain-language bullets, **only what a user would care about**. Exclude all behind-the-scenes work — dependency bumps, pipeline, tooling, CI, docs, refactors, chores. No ticket numbers.
 
 1. **Confirm state.** `gh release view v<version>` must not exist. If the production branch is not at `<version>` yet, go back to the wait — **never publish early.**
 2. **Find the previous release** for the range: `gh release list --repo <repo> --limit 1 --json tagName --jq '.[0].tagName'`.
    - **A previous release exists** → the range is `<prev-tag>..origin/<production>`, unchanged.
    - **No previous release** — this is the first release, so full history of `origin/<production>` is not the fallback here either: read the merged release pull request's own body instead — `gh pr view <release-pr-number> --repo <repo> --json body` — and distil the user-facing bullets from the changelog already there. It is the same set of changes, already computed in "Gather merged work" and already reviewed by the operator at merge. Full history of `origin/<production>` remains the last-resort fallback only if that body cannot be read.
 3. **Gather user-facing changes.** With a previous release, the same extraction as before with `origin/<production>` in place of the integration branch. With none, distil from the release pull request body per the previous step. **Keep only user-visible features and fixes.** When unsure whether a change is user-relevant, **leave it out** — these notes are for users, not maintainers.
-4. **Draft the notes** to `.temp/release-notes.md` — bullets only, each short and in plain language. **The last bullet is always exactly `- Minor enhancements and bug fixes`.** No heading; the release title is the version. If nothing is user-facing, that single bullet stands alone.
-5. **Get approval — required before creating anything.** Present the drafted notes verbatim and apply any edits, re-showing them. **Do not run `gh release create` until the human explicitly approves.**
+4. **Draft the notes** to `.temp/release-notes.md`. With `<notes-guide>` set, follow it exactly. Otherwise: bullets only, each short and in plain language. **The last bullet is always exactly `- Minor enhancements and bug fixes`.** No heading; the release title is the version. If nothing is user-facing, that single bullet stands alone.
+5. **Get approval — required before creating anything.** Present the drafted notes verbatim, together with the guide's pre-publish checks when `<notes-guide>` is set, and apply any edits, re-showing them. The human confirms every check before `gh release create`. **Do not run `gh release create` until the human explicitly approves.**
 6. **Create the release and tag**, which creates `v<version>` at the production branch's head:
 
    ```bash

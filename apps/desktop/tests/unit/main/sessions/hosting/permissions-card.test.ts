@@ -15,7 +15,10 @@ const reading = { idea: 'Pin sessions.', purpose: 'Find them fast.', affected: '
 const majorBuild = { major: true, why: 'Data model.', components: [{ name: 'Store', role: 'Holds pins.' }], dataFlow: 'Menu to store.', tradeOffs: [{ choice: 'Local', because: 'Simple.' }] }
 const minorBuild = { major: false, why: 'One line.' }
 
-const cards: Record<string, FlowCardTool> = { [READING]: { kind: 'reading' }, [BUILD]: { kind: 'build' }, [PROPOSE]: { kind: 'proposal' } }
+const NOTES = flowToolName('propose_release_notes')
+const draft = { notes: '- draft', checks: ['Versions match'] }
+
+const cards: Record<string, FlowCardTool> = { [READING]: { kind: 'reading' }, [BUILD]: { kind: 'build' }, [PROPOSE]: { kind: 'proposal' }, [NOTES]: { kind: 'release-notes' } }
 
 function setup() {
   const onCardApproved = vi.fn()
@@ -70,6 +73,31 @@ describe('answerCard', () => {
     void ask(tool, input)
     expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', decision)).toEqual({ ok: false, kind: 'decision-not-allowed' })
     expect(broker.pending()).toHaveLength(1)
+  })
+
+  it('allows a publish with the operator notes and opens the gate with them', async () => {
+    const { broker, ask, onCardApproved } = setup()
+    const result = ask(NOTES, draft)
+    expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', { kind: 'publish', notes: '- edited' })).toEqual({ ok: true })
+    await expect(result).resolves.toMatchObject({ behavior: 'allow', updatedInput: { notes: '- edited' } })
+    expect(onCardApproved).toHaveBeenCalledWith({ card: { kind: 'release-notes', input: { notes: '- edited', checks: ['Versions match'] } }, overruled: false })
+  })
+
+  it('denies keep editing on release notes, naming the tool', async () => {
+    const { broker, ask, onCardApproved } = setup()
+    const result = ask(NOTES, draft)
+    expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', { kind: 'keep-editing', feedback: 'Shorter.' })).toEqual({ ok: true })
+    await expect(result).resolves.toMatchObject({ behavior: 'deny', message: expect.stringContaining('propose_release_notes') as string })
+    expect(onCardApproved).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['approving release notes', NOTES, draft, { kind: 'approve' }],
+    ['publishing a proposal', PROPOSE, oneTicket(), { kind: 'publish', notes: 'x' }],
+  ] as const)('refuses %s as not allowed', (_name, tool, input, decision: CardDecision) => {
+    const { broker, ask } = setup()
+    void ask(tool, input)
+    expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', decision)).toEqual({ ok: false, kind: 'decision-not-allowed' })
   })
 
   it('reports an unknown id and a prompt that is not a card', () => {
@@ -131,12 +159,13 @@ describe('prepared cards', () => {
 describe('flowPolicy cards', () => {
   const settled = { build: null as string | null }
   const withCards: Record<string, FlowCardTool> = { ...cards, [BUILD]: { kind: 'build', ready: () => settled.build } }
-  const policy = flowPolicy({ cwd: '/work', writePaths: [], toolNames: ['confirm_reading', 'propose_build', 'propose_tickets'], pauseToolNames: ['confirm_reading', 'propose_build', 'propose_tickets'], cards: withCards, pathOps })
+  const policy = flowPolicy({ cwd: '/work', writePaths: [], toolNames: ['confirm_reading', 'propose_build', 'propose_tickets', 'propose_release_notes'], pauseToolNames: ['confirm_reading', 'propose_build', 'propose_tickets', 'propose_release_notes'], cards: withCards, pathOps })
 
   it.each([
     ['a reading', READING, reading],
     ['a build', BUILD, minorBuild],
     ['a proposal', PROPOSE, oneTicket()],
+    ['release notes', NOTES, draft],
   ])('asks when %s is valid', (_name, tool, input) => {
     expect(policy(tool, input)).toEqual({ kind: 'ask', protectedPath: null })
   })
@@ -145,6 +174,7 @@ describe('flowPolicy cards', () => {
     ['a reading without a purpose', READING, { ...reading, purpose: '' }, 'confirm_reading'],
     ['a major build without detail', BUILD, { major: true, why: 'Big.' }, 'propose_build'],
     ['an invalid proposal', PROPOSE, epicProposal({ order: ['T3', 'T2'] }), 'order'],
+    ['blank release notes', NOTES, { notes: '  ', checks: [] }, 'notes'],
   ])('denies %s with what is wrong', (_name, tool, input, mention) => {
     expect(policy(tool, input)).toMatchObject({ kind: 'deny', message: expect.stringContaining(mention) as string })
   })
