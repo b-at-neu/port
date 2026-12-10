@@ -2,6 +2,7 @@
 import type { AppContext } from '@/main/app/context'
 import { openModeOf, pickAsset } from '@/main/features/update/assets'
 import { pathOps } from '@/main/platform/paths'
+import { downloadFailureReason } from '@/utils/telemetry/funnel'
 import type { AvailableRelease, InstallTarget, ReleaseAsset, UpdateDownloader, UpdateDownloadState } from '@/types/update'
 
 export interface UpdateDownloaderParams {
@@ -14,13 +15,14 @@ export interface UpdateDownloaderParams {
 type Ready = Extract<UpdateDownloadState, { kind: 'ready' }>
 
 /** Holds one state; every failure becomes a `failed` value, so `start` never rejects. */
-export function createUpdateDownloader(ctx: Pick<AppContext, 'updates' | 'clock'>, params: UpdateDownloaderParams): UpdateDownloader {
+export function createUpdateDownloader(ctx: Pick<AppContext, 'updates' | 'clock' | 'telemetry'>, params: UpdateDownloaderParams): UpdateDownloader {
   const { release: currentRelease, target, repo } = params
   let state: UpdateDownloadState = { kind: 'idle' }
   let inFlight: Promise<UpdateDownloadState> | null = null
 
   function fail(release: AvailableRelease, assetName: string, reason: 'interrupted' | 'incomplete' | 'unavailable', detail: string): UpdateDownloadState {
     console.warn('[update] download failed', reason)
+    ctx.telemetry.track('update_failed', { phase: 'download', reason: downloadFailureReason(reason) })
     return { kind: 'failed', version: release.version, notesUrl: release.notesUrl, assetName, reason, detail, failedAt: ctx.clock.now().toISOString() }
   }
 
@@ -50,6 +52,7 @@ export function createUpdateDownloader(ctx: Pick<AppContext, 'updates' | 'clock'
       if (asset.size > 0 && result.receivedBytes !== asset.size) {
         return fail(release, asset.name, 'incomplete', `received ${result.receivedBytes} of ${asset.size} bytes`)
       }
+      ctx.telemetry.track('update_downloaded', { to_version: release.version })
       const handed = await handOff(installTarget, result.path)
       return { kind: 'ready', ...base, path: result.path, package: installTarget.package, ...handed, finishedAt: ctx.clock.now().toISOString() }
     } catch (error) {
@@ -64,6 +67,7 @@ export function createUpdateDownloader(ctx: Pick<AppContext, 'updates' | 'clock'
     if (state.kind === 'ready' && state.version === release.version) return Promise.resolve(state)
     const asset = target === null ? null : pickAsset(release, target, repo)
     if (target === null || asset === null) {
+      ctx.telemetry.track('update_failed', { phase: 'download', reason: 'no_asset' })
       state = { kind: 'no-asset', version: release.version, notesUrl: release.notesUrl, target }
       return Promise.resolve(state)
     }

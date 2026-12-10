@@ -11,6 +11,8 @@ import { resolveDisplayVocabulary } from '@/utils/labels/display'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { callAction, createTestContext } from '../../../../support/context'
 import { readyEntry } from '../../../../support/repo-config'
+import { recordingTelemetry } from '../../../../support/telemetry'
+import { recordLaunch } from '@/main/features/telemetry/launch'
 
 const ID = 'repo-a' as RepoId
 const NAMES = resolveDisplayVocabulary({}).labels.map((label) => label.name)
@@ -136,6 +138,27 @@ describe('adoptRepository', () => {
     expect(result).toMatchObject({ kind: 'refused' })
     expect(result.kind === 'refused' && result.reason).toContain(mention)
     expect(wrote(s)).toBe(false)
+  })
+
+  it('records the funnel in order: first launch, preflights, then the adoption', async () => {
+    const s = scenario()
+    const telemetry = recordingTelemetry()
+    const ctx = createTestContext({
+      repositories: [unmanaged],
+      telemetry,
+      platform: { ...s.platform, env: { LINEAR_API_KEY: 'key' }, run: () => Promise.resolve({ ok: true as const, stdout: '', stderr: '' }) },
+    })
+    await recordLaunch(ctx)
+    await callAction(ctx, 'gh.status')
+    expect(await callAction(ctx, 'repos.adopt', { repoId: ID, form })).toMatchObject({ kind: 'proposed' })
+
+    expect(telemetry.sent.filter((sent) => sent.event !== 'feature_used').map((sent) => [sent.event, sent.props['check'] ?? sent.props['tracker'] ?? null])).toEqual([
+      ['first_launch', null],
+      ['app_launched', null],
+      ['preflight_finished', 'git'],
+      ['preflight_finished', 'gh'],
+      ['repository_adopted', 'github'],
+    ])
   })
 
   it('refuses a repository port already manages', async () => {

@@ -63,6 +63,8 @@ import { loadInstallId } from '@/main/features/telemetry/install-id'
 import { createTelemetry } from '@/main/features/telemetry/service'
 import { createUsageSnapshot } from '@/main/features/telemetry/snapshot'
 import { deviceProperties } from '@/utils/telemetry/device'
+import { createFunnel, type Funnel } from '@/main/features/telemetry/funnel'
+import { recordLaunch } from '@/main/features/telemetry/launch'
 
 export type AppContext = Platform & {
   /** The app's bundled stage-prompts directory; flow prompts live under `flows/`. */
@@ -76,6 +78,7 @@ export type AppContext = Platform & {
   readonly linearSetup: LinearSetupGate
   readonly telemetry: Telemetry
   readonly errorReports: ErrorReporter
+  readonly funnel: Funnel
   readonly stores: {
     readonly runStates: RunStateStore
     readonly sessionIndex: SessionIndex
@@ -181,6 +184,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     linearSetup,
     telemetry,
     errorReports,
+    funnel: createFunnel(telemetry),
     stores,
     get live() {
       if (live === null) throw new Error('ctx.live read during construction')
@@ -228,7 +232,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     },
   })
 
-  const update = createUpdate(platform, restart)
+  const update = createUpdate({ ...platform, telemetry }, restart)
 
   live = {
     watcher,
@@ -249,6 +253,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   }
 
   void update.service.check('startup')
+  void recordLaunch(ctx)
 
   return ctx
 }

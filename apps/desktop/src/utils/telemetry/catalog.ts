@@ -137,7 +137,7 @@ export const CATALOG = {
   update_installed: event('updates', ['adoption'], { to_version: toVersion }),
   update_failed: event('updates', ['health'], {
     phase: oneOf(['check', 'download', 'install']),
-    reason: oneOfOrOther(['network', 'signature', 'disk_space', 'permission', 'not_found', 'timeout']),
+    reason: oneOfOrOther(['network', 'signature', 'disk_space', 'permission', 'not_found', 'timeout', 'rate_limited', 'malformed', 'incomplete', 'no_asset']),
   }),
   repository_adopted: event('adoption', ['adoption'], { tracker: oneOf(['github', 'linear']) }),
   preflight_finished: event('adoption', ['adoption'], {

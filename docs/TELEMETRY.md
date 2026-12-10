@@ -122,7 +122,7 @@ Fires when any agent session ends. Dashboard: usage.
 
 ### `app_launched`
 
-Fires on every app start. Dashboard: adoption.
+Fires on every app start. `previous_app_version` is `null` unless the version changed since the last launch. Dashboard: adoption.
 
 | Property | Type | Values |
 | --- | --- | --- |
@@ -168,7 +168,7 @@ Fires when an update finishes downloading. Dashboard: adoption.
 
 ### `update_installed`
 
-Fires when an update is applied. Dashboard: adoption.
+Fires on the first launch of a newer version than the last one seen. Dashboard: adoption.
 
 | Property | Type | Values |
 | --- | --- | --- |
@@ -181,7 +181,7 @@ Fires when the update flow fails. Dashboard: health.
 | Property | Type | Values |
 | --- | --- | --- |
 | `phase` | enum | `check`, `download`, `install` |
-| `reason` | enum or other | `network`, `signature`, `disk_space`, `permission`, `not_found`, `timeout` |
+| `reason` | enum or other | `network`, `signature`, `disk_space`, `permission`, `not_found`, `timeout`, `rate_limited`, `malformed`, `incomplete`, `no_asset` |
 
 ## adoption
 
@@ -195,7 +195,7 @@ Fires when a repository is adopted. Dashboard: adoption.
 
 ### `preflight_finished`
 
-Fires when a setup preflight check completes. Dashboard: adoption.
+Fires once per launch per check, and again when its result changes. The `plugin` check is not emitted yet. Dashboard: adoption.
 
 | Property | Type | Values |
 | --- | --- | --- |
@@ -205,7 +205,7 @@ Fires when a setup preflight check completes. Dashboard: adoption.
 
 ### `plugin_installed`
 
-Fires when the plugin install or update finishes. Dashboard: adoption.
+Fires when the plugin install or update finishes. Nothing emits it yet. Dashboard: adoption.
 
 | Property | Type | Values |
 | --- | --- | --- |

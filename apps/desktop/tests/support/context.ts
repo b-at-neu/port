@@ -35,6 +35,7 @@ import type { ActionInput, ActionName, ActionOutput } from '@/types/ipc'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { createFakePlatform, type FakePlatform } from './fake-platform'
+import { createFunnel } from '@/main/features/telemetry/funnel'
 import { recordingTelemetry } from './telemetry'
 import type { ErrorReporter, Telemetry } from '@/types/telemetry'
 import { createErrorReporter } from '@/main/features/telemetry/errors'
@@ -141,6 +142,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     linearSetup: options.linearSetup ?? createLinearSetupGate(platform),
     telemetry,
     errorReports: options.errorReports ?? createErrorReporter({ telemetry, clock: platform.clock }),
+    funnel: createFunnel(telemetry),
     stores: unscriptedGroup('stores', stores),
     live: unscriptedGroup('live', options.live ?? {}),
   }

@@ -22,6 +22,7 @@ import { chromeSandboxPath, needsNoSandbox } from '@/main/app/shell/sandbox'
 import type { RunStore } from '@/types/stage'
 import type { Telemetry } from '@/types/telemetry'
 import { installMainErrorReporting } from '@/main/features/telemetry/errors'
+import { DURATION_BUCKETS, bucketOf } from '@/utils/telemetry/properties'
 
 // A hung registry write must never block quitting.
 const MARK_ALL_QUIT_TIMEOUT_MS = 2_000
@@ -212,6 +213,7 @@ if (fixture.kind === 'invalid') {
       if (quitGuard.intercept(() => event.preventDefault())) return
       if (tornDown) return
       tornDown = true
+      telemetry?.track('app_quit', { uptime: bucketOf(DURATION_BUCKETS, process.uptime()) })
       shutdownDispatch?.()
       watcher?.stop()
       marked = runs !== null ? withTimeout(runs.quitAll(), MARK_ALL_QUIT_TIMEOUT_MS) : Promise.resolve()

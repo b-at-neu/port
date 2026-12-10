@@ -16,7 +16,7 @@ import type { AdoptAuditEntry } from '@/types/writes'
 import { ADOPT_BRANCH, isSafeRef, type AdoptForm } from '@/utils/adoption'
 import type { RepoId } from '@/utils/repos'
 
-type AdoptContext = Pick<AppContext, 'repos' | 'git' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'linearSetup' | 'secrets' | 'env' | 'linearHttp'>
+type AdoptContext = Pick<AppContext, 'repos' | 'git' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'linearSetup' | 'secrets' | 'env' | 'linearHttp' | 'telemetry'>
 
 type Built = Extract<AdoptionFiles, { ok: true }>
 
@@ -136,5 +136,6 @@ export async function adoptRepository(ctx: AdoptContext, input: { readonly repoI
     failure: result.kind === 'failed' ? result.message : null,
   }
   await appendAudit(ctx.paths.userData, audit)
+  if (result.kind === 'proposed') ctx.telemetry.track('repository_adopted', { tracker: form.tracker })
   return result
 }
