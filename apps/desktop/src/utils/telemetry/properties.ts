@@ -54,9 +54,10 @@ export function installId() {
   return register(z.uuid(), 'id')
 }
 
-export function bucketOf(buckets: readonly Bucket[], n: number): string {
-  const hit = buckets.find((b) => b.max >= n)
-  return (hit ?? buckets[buckets.length - 1]).label
+export function bucketOf(buckets: readonly [Bucket, ...Bucket[]], n: number): string {
+  const [first, ...rest] = buckets
+  const last = rest.at(-1) ?? first
+  return (buckets.find((b) => b.max >= n) ?? last).label
 }
 
 export const COUNT_BUCKETS = [
