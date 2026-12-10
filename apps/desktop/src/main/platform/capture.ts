@@ -19,16 +19,15 @@ function hardenPartition(): void {
 }
 
 function loaded(window: BrowserWindow, signal: AbortSignal): Promise<string | null> {
+  const bounded = AbortSignal.any([signal, AbortSignal.timeout(LOAD_TIMEOUT_MS)])
   return new Promise((resolve) => {
     const { webContents } = window
     const done = (failure: string | null): void => {
-      clearTimeout(timer)
-      signal.removeEventListener('abort', onAbort)
+      bounded.removeEventListener('abort', onAbort)
       resolve(failure)
     }
-    const onAbort = (): void => done('the capture was cancelled')
-    const timer = setTimeout(() => done('the page did not finish loading'), LOAD_TIMEOUT_MS)
-    signal.addEventListener('abort', onAbort, { once: true })
+    const onAbort = (): void => done(signal.aborted ? 'the capture was cancelled' : 'the page did not finish loading')
+    bounded.addEventListener('abort', onAbort, { once: true })
     webContents.once('did-finish-load', () => done(null))
     webContents.once('did-fail-load', (_event, _code, description) => done(description))
   })

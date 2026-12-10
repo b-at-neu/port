@@ -24,6 +24,7 @@
     "src/types/**/*",
     "src/utils/**/*",
     "tests/scenarios/**/*",
+    "tests/unit/bin/**/*",
     "tests/unit/eslint/**/*",
     "tests/unit/main/**/*",
     "tests/unit/preload/**/*",
