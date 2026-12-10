@@ -61,7 +61,6 @@ export interface ReleaseConfig {
   readonly versionSource: ReleaseVersionSource
   readonly versionFiles: readonly string[]
   readonly versionCommand: string | null
-  readonly postPublishHook: string | null
 }
 
 export type ReleaseConfigRead = { readonly ok: true; readonly config: ReleaseConfig } | { readonly ok: false; readonly message: string }
@@ -142,7 +141,6 @@ export interface ReleaseStatus {
   readonly truncatedNote: string | null
   readonly releases: readonly ReleaseInfo[]
   readonly productionHead: string | null
-  readonly postPublishHook: string | null
   readonly readAt: string
 }
 
@@ -164,17 +162,11 @@ export type ReleaseRunRequest =
   | { readonly repoId: RepoId; readonly step: 'open'; readonly version: string }
   | { readonly repoId: RepoId; readonly step: 'publish'; readonly version: string; readonly notes: string }
 
-export type HookOutcome =
-  | { readonly kind: 'skipped' }
-  | { readonly kind: 'ok'; readonly stdout: string }
-  | { readonly kind: 'failed'; readonly exitCode: number | null; readonly stderr: string }
-  | { readonly kind: 'unrunnable'; readonly message: string }
-
 export type ReleaseRefusal = 'state-changed' | 'invalid-version' | 'tag-exists' | 'unsupported'
 
 export type ReleaseRunResult =
   | { readonly kind: 'opened' }
-  | { readonly kind: 'published'; readonly url: string; readonly hook: HookOutcome }
+  | { readonly kind: 'published'; readonly url: string }
   | { readonly kind: 'refused'; readonly reason: ReleaseRefusal; readonly message: string }
   | { readonly kind: 'failed'; readonly step: 'bump' | 'bump-pr' | 'release-pr' | 'publish'; readonly stderr: string }
 

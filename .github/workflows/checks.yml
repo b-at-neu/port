@@ -5,15 +5,11 @@
 # a malformed component is absent from Claude Code's inventory rather than
 # reported, so nothing else would notice.
 #
-# `pull_request` only — no `push` (#275). A push to dev/main re-ran this whole
+# `pull_request` only — no `push`. A push to dev/main re-ran this whole
 # workflow under the same run-static-checks (<os>) names the release pull
 # request's own pull_request-triggered run already produced for the same
-# commit, and the two disagreed on the release-corridor check for the
-# entirely mechanical reason that a push run checks out dev/main as a real
-# branch while a pull_request run checks out a detached merge ref. Every
-# `run-static-checks (<os>)` name now has exactly one result per head SHA.
-# The corridor's own network-aware verdict moved to release-corridor.yml,
-# push-only, which is the one authoritative reader of that question.
+# commit. Every `run-static-checks (<os>)` name has exactly one result per
+# head SHA.
 
 name: Checks
 

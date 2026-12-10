@@ -104,7 +104,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const userData = app.getPath('userData')
   const platform = createPlatform({
     paths: { userData, temp: app.getPath('temp'), logs: app.getPath('logs') },
-    info: () => ({ app: app.getVersion(), electron: process.versions.electron, node: process.versions.node, chromium: process.versions.chrome, commit: __PORT_BUILD_COMMIT__ }),
+    info: () => ({ app: app.getVersion(), electron: process.versions.electron, node: process.versions.node, chromium: process.versions.chrome, commit: __PORT_BUILD_COMMIT__, releaseBuild: __PORT_RELEASE_BUILD__ }),
     dialogs: { chooseDirectory, chooseFolder, chooseSavePath },
     notify: nativeNotify,
     cipher: electronCipher,

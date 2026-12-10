@@ -14,10 +14,10 @@ function VersionLines() {
   const query = useIpcQuery('app.info')
   if (query.status === 'pending') return <Skeleton className="h-4 w-40" />
   if (query.status === 'error') return <p className="font-mono text-small text-muted-foreground">{VERSION_UNAVAILABLE}</p>
-  const { app, commit, electron, chromium, node } = query.data
+  const { app, commit, releaseBuild, electron, chromium, node } = query.data
   return (
     <>
-      <p className="font-mono text-small text-foreground">{versionLine(formatAppVersion(app, commit))}</p>
+      <p className="font-mono text-small text-foreground">{versionLine(formatAppVersion(app, commit, releaseBuild))}</p>
       <p className="font-mono text-small text-muted-foreground">{runtimeVersionsLine(electron, chromium, node)}</p>
     </>
   )

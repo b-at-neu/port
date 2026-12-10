@@ -23,7 +23,7 @@ import type { Obj } from '@/main/github/json'
 import { readMergedPrs } from '@/main/github/release-prs'
 import { BUMP_BRANCH_DIR, versionOfBumpBranch } from '@/utils/release/format'
 import { resolvePhase } from '@/main/github/release-phase'
-import { normalizeVersion, parseVersion, stripPrerelease } from '@/utils/release/version'
+import { normalizeVersion, stableVersion } from '@/utils/release/version'
 import { isSafeRef } from '@/utils/adoption'
 
 function failure(message: string, readAt: string): ReleaseRead {
@@ -118,7 +118,6 @@ function guardStatus(params: FetchReleaseStatusParams, phase: ReleasePhase, read
     truncatedNote: null,
     releases: [],
     productionHead: null,
-    postPublishHook: params.config.postPublishHook,
     readAt,
   }
   return { ok: true, status, integrationHead: null, viewer: null }
@@ -201,8 +200,7 @@ export async function fetchReleaseStatus(ctx: GitHubReadContext, params: FetchRe
   const resolved = phase.kind === 'idle' && entries.length === 0 ? resolvePhase({ ...input, gatherEmpty: true }) : phase
 
   const latestTag = releases.map((release) => normalizeVersion(release.tagName)).find((version) => version !== null) ?? null
-  const fallback = input.integrationVersion === null ? null : stripPrerelease(input.integrationVersion)
-  const currentVersion = latestTag ?? (parseVersion(fallback ?? '') === null ? null : fallback)
+  const currentVersion = latestTag ?? stableVersion(input.integrationVersion)
 
   const status: ReleaseStatus = {
     phase: resolved,
@@ -215,15 +213,15 @@ export async function fetchReleaseStatus(ctx: GitHubReadContext, params: FetchRe
     truncatedNote: note,
     releases,
     productionHead: headOf(repository.productionHead)?.oid ?? null,
-    postPublishHook: config.postPublishHook,
     readAt,
   }
   const viewer = (body.errors ?? []).some((error) => error.path?.[0] === 'viewer') ? null : str(obj(body.data?.viewer)?.login)
   return { ok: true, status, integrationHead, viewer: viewer === '' ? null : viewer }
 }
 
-/** One version file's text at a commit, read raw — never from the operator's checkout. */
-export async function readFileAtRef(ctx: GitHubReadContext, params: { readonly repo: GitHubRepoRef; readonly path: string; readonly ref: string }): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly message: string }> {
+/** One version file's text at a commit, read raw — never from the operator's checkout. `missing` is a 404, so an absent optional file is told apart from an unreadable one. */
+export async function readFileAtRef(ctx: GitHubReadContext, params: { readonly repo: GitHubRepoRef; readonly path: string; readonly ref: string }): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly message: string; readonly missing: boolean }> {
   const result = await ctx.githubHttp(restRequest(`repos/${params.repo.owner}/${params.repo.name}/contents/${params.path}?ref=${params.ref}`, RAW_ACCEPT))
-  return result.ok ? { ok: true, text: result.body } : { ok: false, message: describeHttp(result) }
+  if (result.ok) return { ok: true, text: result.body }
+  return { ok: false, message: describeHttp(result), missing: 'status' in result && result.status === 404 }
 }

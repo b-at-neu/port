@@ -7,8 +7,8 @@ import type { ParsedVersion } from '@/utils/release/version'
 
 /** Holds one state; fails toward showing nothing, so every failure becomes an `error` value. `repo` is the `owner/name` whose releases are read. */
 export function createUpdateService(ctx: Pick<AppContext, 'info' | 'updates' | 'githubPublic' | 'clock'>, { repo }: { readonly repo: string }): UpdateService {
-  const version = ctx.info().app
-  const gate = checkGate({ isPackaged: ctx.updates.isPackaged, version })
+  const { app: version, releaseBuild } = ctx.info()
+  const gate = checkGate({ isPackaged: ctx.updates.isPackaged, releaseBuild, version })
   const [owner = '', name = ''] = repo.split('/')
   let state: UpdateState = gate.ok ? { kind: 'idle', current: version } : { kind: 'disabled', reason: gate.reason, current: version }
   let inFlight: Promise<UpdateState> | null = null

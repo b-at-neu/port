@@ -36,8 +36,7 @@
   "release": {
     "versionSource": "package",
     "versionFiles": ["plugins/port/.claude-plugin/plugin.json", "apps/desktop/package.json"],
-    "versionCommand": null,
-    "postPublishHook": "node scripts/dev-window.ts"
+    "versionCommand": null
   },
   "reviewCycleCap": 5,
   "concurrency": {
@@ -60,8 +59,6 @@
     "Bash(node plugins/port/tools/budget.mjs *)",
     "Bash(node plugins/port/tools/tracker.mjs *)",
     "Bash(node scripts/port-tick.ts *)",
-    "Bash(pnpm screenshots)",
-    "Bash(node scripts/dev-window.ts)",
-    "Bash(node scripts/dev-window.ts *)"
+    "Bash(pnpm screenshots)"
   ]
 }

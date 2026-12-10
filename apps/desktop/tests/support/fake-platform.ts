@@ -218,7 +218,7 @@ export function createFakePlatform(): FakePlatform {
     secrets: createSecretStore({ fs, file: '/test/userData/secrets.json', cipher: fakeCipher() }),
     clock,
     paths: { userData: '/test/userData', temp: '/test/temp', logs: '/test/logs' },
-    info: () => ({ app: '0.0.0-test', electron: '0', node: '0', chromium: '0', commit: null }),
+    info: () => ({ app: '0.0.0-test', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }),
     dialogs: {
       chooseDirectory: () => unscripted('dialogs.chooseDirectory', []),
       chooseFolder: () => unscripted('dialogs.chooseFolder', []),

@@ -7,7 +7,12 @@
   "plugins": [
     {
       "name": "port",
-      "source": "./plugins/port",
+      "source": {
+        "source": "git-subdir",
+        "url": "b-at-neu/port",
+        "path": "plugins/port",
+        "ref": "v1.6.3"
+      },
       "description": "A GitHub-driven agent pipeline — plan, implement, review, revise — installable into any repository."
     }
   ]

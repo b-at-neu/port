@@ -158,7 +158,7 @@ if (fixture.kind === 'invalid') {
     }
 
     void sandboxConfigured.then(() => app.whenReady()).then(async () => {
-      app.setAboutPanelOptions({ applicationName: 'port', applicationVersion: formatAppVersion(app.getVersion(), __PORT_BUILD_COMMIT__), credits: [ABOUT_POWERED_BY, ABOUT_NOTICE].join('\n') })
+      app.setAboutPanelOptions({ applicationName: 'port', applicationVersion: formatAppVersion(app.getVersion(), __PORT_BUILD_COMMIT__, __PORT_RELEASE_BUILD__), credits: [ABOUT_POWERED_BY, ABOUT_NOTICE].join('\n') })
 
       const dockIconPath = devDockIconPath({ platform: process.platform, isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath })
       if (presentation.activationPolicy !== 'accessory' && dockIconPath !== null && (await pathExists(dockIconPath))) {

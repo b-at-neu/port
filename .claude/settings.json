@@ -39,9 +39,7 @@
       "Bash(node plugins/port/tools/worktrees.mjs *)",
       "Bash(node plugins/port/tools/budget.mjs *)",
       "Bash(node plugins/port/tools/tracker.mjs *)",
-      "Bash(node scripts/port-tick.ts *)",
-      "Bash(node scripts/dev-window.ts)",
-      "Bash(node scripts/dev-window.ts *)"
+      "Bash(node scripts/port-tick.ts *)"
     ],
     "deny": [
       "Bash(gh pr merge *)",

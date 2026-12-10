@@ -10,5 +10,8 @@ declare const __PORT_PACKAGED_FIXTURES__: boolean
 // Compiled in by electron.vite.config.mts's buildCommit(); null when git was unavailable at build time.
 declare const __PORT_BUILD_COMMIT__: string | null
 
+// Compiled in by electron.vite.config.mts's releaseBuild(): `true` only for a clean tree at the `v<version>` tag, `false` otherwise.
+declare const __PORT_RELEASE_BUILD__: boolean
+
 // Compiled in by electron.vite.config.mts from the root .claude/port.config.json `repo`: the `owner/name` whose releases the update check reads.
 declare const __PORT_RELEASE_REPO__: string

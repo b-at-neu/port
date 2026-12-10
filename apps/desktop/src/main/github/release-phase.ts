@@ -1,7 +1,7 @@
 // Pure phase resolution — the order mirrors the release skill's "Resolve the version" and "State detection".
 import type { PhaseInput, PullLink, ReleasePhase, ReleasePrInput } from '@/types/release'
 import { releaseTag, versionOfBumpBranch, versionOfReleaseTitle } from '@/utils/release/format'
-import { normalizeVersion, parseVersion, stripPrerelease } from '@/utils/release/version'
+import { normalizeVersion, stableVersion } from '@/utils/release/version'
 
 function linkOf(pr: ReleasePrInput): PullLink {
   return { number: pr.number, url: pr.url }
@@ -20,12 +20,6 @@ function titleVersion(pr: ReleasePrInput): string | null {
   return raw === null ? null : normalizeVersion(raw)
 }
 
-function cleanVersion(text: string | null): string | null {
-  if (text === null) return null
-  const parsed = parseVersion(text)
-  return parsed !== null && parsed.prerelease === null ? normalizeVersion(text) : null
-}
-
 /** The first matching case wins, so a half-finished release resumes from wherever it stopped. */
 export function resolvePhase(input: PhaseInput): ReleasePhase {
   const guard = guardOf(input)
@@ -39,8 +33,7 @@ export function resolvePhase(input: PhaseInput): ReleasePhase {
   }
 
   if (input.openReleasePr !== null) {
-    const fallback = input.integrationVersion === null ? null : stripPrerelease(input.integrationVersion)
-    return { kind: 'waiting-merge', version: titleVersion(input.openReleasePr) ?? fallback, releasePr: linkOf(input.openReleasePr) }
+    return { kind: 'waiting-merge', version: titleVersion(input.openReleasePr) ?? stableVersion(input.integrationVersion), releasePr: linkOf(input.openReleasePr) }
   }
 
   const closed = input.lastClosedReleasePr
@@ -48,7 +41,7 @@ export function resolvePhase(input: PhaseInput): ReleasePhase {
   if (closed !== null && closed.merged && closedVersion !== null && !input.publishedTags.has(releaseTag(closedVersion))) {
     return { kind: 'ready-to-publish', version: closedVersion }
   }
-  const productionVersion = input.versionSource === 'package' ? cleanVersion(input.productionVersion) : null
+  const productionVersion = input.versionSource === 'package' ? stableVersion(input.productionVersion) : null
   if (productionVersion !== null && !input.publishedTags.has(releaseTag(productionVersion))) {
     return { kind: 'ready-to-publish', version: productionVersion }
   }
@@ -58,8 +51,8 @@ export function resolvePhase(input: PhaseInput): ReleasePhase {
   }
 
   if (input.versionSource === 'package') {
-    const integration = cleanVersion(input.integrationVersion)
-    if (integration !== null && integration !== cleanVersion(input.productionVersion)) return { kind: 'bumped', version: integration }
+    const integration = stableVersion(input.integrationVersion)
+    if (integration !== null && integration !== stableVersion(input.productionVersion)) return { kind: 'bumped', version: integration }
   }
 
   return { kind: input.gatherEmpty ? 'nothing-to-release' : 'idle' }

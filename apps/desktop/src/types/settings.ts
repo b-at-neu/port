@@ -9,6 +9,7 @@ export interface AppInfo {
   node: string
   chromium: string
   commit: string | null
+  releaseBuild: boolean
 }
 
 /** Both default to on, so a lost file never silences a real wait. */

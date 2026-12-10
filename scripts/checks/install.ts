@@ -135,9 +135,14 @@ export default async function ({ expect, fail, ok }: Reporter) {
         expect(!(!rootEntry || devEntry.name !== rootEntry.name), 'install-dev-marketplace', `${devManifestRel}'s plugin entry name must match ${rootManifestRel}'s`);
         expect(!(!rootEntry || devEntry.description !== rootEntry.description), 'install-dev-marketplace', `${devManifestRel}'s plugin entry description must match ${rootManifestRel}'s`);
 
-        const devResolved = resolve(root, 'plugins', devEntry.source ?? '');
-        const rootResolved = resolve(root, rootEntry?.source ?? '');
-        expect(!(devResolved !== rootResolved), 'install-dev-marketplace', `${devManifestRel}'s plugin source ('${devEntry.source}', resolved from plugins/) must resolve to the same directory as ${rootManifestRel}'s ('${rootEntry?.source}', resolved from the repository root)`);
+        const rootSourcePath = rootEntry?.source?.path;
+        if (typeof rootSourcePath !== 'string') {
+          fail('install-dev-marketplace', `${rootManifestRel}'s plugin source must be an object with a string 'path', got ${JSON.stringify(rootEntry?.source)}`);
+        } else {
+          const devResolved = resolve(root, 'plugins', devEntry.source ?? '');
+          const rootResolved = resolve(root, rootSourcePath);
+          expect(!(devResolved !== rootResolved), 'install-dev-marketplace', `${devManifestRel}'s plugin source ('${devEntry.source}', resolved from plugins/) must resolve to the same directory as ${rootManifestRel}'s ('${rootSourcePath}', resolved from the repository root)`);
+        }
 
         // devName is read off the manifest, never typed as a literal, so a later rename never needs this check rewritten.
         const devName: string = dev.name;

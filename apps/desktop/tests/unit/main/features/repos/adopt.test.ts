@@ -81,7 +81,7 @@ function scenario(world: World = {}) {
     return Promise.resolve({ ok: true as const, stdout: 'https://github.com/o/n/pull/7\n', stderr: '' })
   }
 
-  const platform = { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: '1.6.4', electron: '0', node: '0', chromium: '0', commit: null }) }
+  const platform = { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: '1.6.4', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
   return { platform, argvs, treePaths, dir }
 }
 

@@ -1,5 +1,5 @@
 // Every string on the Releases screen.
-import type { HookOutcome, PullLink, ReleaseRunResult, ReleaseStatus, VersionOption } from '@/types/release'
+import type { PullLink, ReleaseRunResult, ReleaseStatus, VersionOption } from '@/types/release'
 
 export const RELEASES_TITLE = 'Releases'
 export const NO_REPOSITORIES = 'Register a repository to see its releases.'
@@ -91,9 +91,8 @@ export function publishDialogTitle(version: string): string {
   return `Publish v${version}?`
 }
 
-export function publishDialogBody(version: string, production: string, oid: string, hook: string | null): string {
-  const tagged = `This tags ${oid} on ${production} as v${version} and publishes a GitHub release with these notes.`
-  return hook === null ? tagged : `${tagged} Then it runs ${hook}.`
+export function publishDialogBody(version: string, production: string, oid: string): string {
+  return `This tags ${oid} on ${production} as v${version} and publishes a GitHub release with these notes.`
 }
 
 export const OPENING_PENDING = 'Opening the release PR…'
@@ -123,13 +122,6 @@ const MUTED_LINES = {
 
 export function mutedLine(kind: keyof typeof MUTED_LINES): string {
   return MUTED_LINES[kind]
-}
-
-/** Names the hook failure and how to recover; a publish never rolls back, so the line starts from "published". */
-export function hookFailureCopy(version: string, hook: Exclude<HookOutcome, { kind: 'skipped' } | { kind: 'ok' }>, command: string | null): string {
-  const run = command === null ? 'the hook' : command
-  if (hook.kind === 'unrunnable') return `v${version} is published. The post-publish hook couldn't run (${hook.message}), so run ${run} yourself.`
-  return `v${version} is published. The post-publish hook failed (${hook.exitCode === null ? 'no exit code' : `exit ${String(hook.exitCode)}`}), so run ${run} yourself.`
 }
 
 const STEP_LABELS = { bump: 'push the bump commit', 'bump-pr': 'open the bump PR', 'release-pr': 'open the release PR', publish: 'publish the release' } as const

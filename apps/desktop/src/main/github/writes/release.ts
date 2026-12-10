@@ -157,8 +157,3 @@ export async function publishRelease(ctx: GitHubWriteContext, request: ReleaseWr
   })
   return record(ctx, request, 'release-publish', argv, result)
 }
-
-/** The hook's own audit line — written by the channel, since the hook runs outside this directory. */
-export function recordHook(ctx: GitHubWriteContext, request: ReleaseWriteContext, call: readonly string[] | null, outcome: ReleaseWriteResult): Promise<ReleaseWriteResult> {
-  return record(ctx, request, 'release-hook', call, outcome)
-}
