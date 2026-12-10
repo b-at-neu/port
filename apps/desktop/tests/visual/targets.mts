@@ -71,6 +71,7 @@ export const SCENARIO_LANDING: Readonly<Record<NonDefaultScenario, string | null
   'update-restart-pending': null,
   'update-restarting': null,
   attention: null,
+  'first-run': null,
 }
 
 // The permission dialog is app-wide — its one fixture session is served only
@@ -133,6 +134,7 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
     target: { hash: '#/settings/repositories/fixture-acme-sprockets', container: '#app', ready: '[data-slot="upgrade-card"]' },
     variant: { name: 'confirm', click: 'button:has-text("Upgrade to 1.6")', ready: '[data-slot="alert-dialog-content"]' },
   },
+  { name: 'telemetry-notice', scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: '[data-slot="telemetry-notice"]' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
   { name: 'session-usage-reached', scenario: 'attention', target: { hash: '#/session?key=fixture-session-streaming', container: '#app', ready: '[data-slot="usage-meter"][data-status="rejected"]' } },
 ]

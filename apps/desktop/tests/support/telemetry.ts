@@ -30,5 +30,6 @@ export function recordingTelemetry(): Telemetry & { readonly sent: SentEvent[] }
     device: FIXED_DEVICE,
     identity: () => Promise.resolve(FIXED_INSTALL_ID),
   })
+  service.setConsent(true)
   return Object.assign(service, { sent })
 }

@@ -8,9 +8,13 @@ const CURRENT_VERSION = 1
 
 const installIdSchema = z.strictObject({ version: z.literal(CURRENT_VERSION), installId: z.uuid() }).nullable()
 
-export async function loadInstallId(ctx: Pick<AppContext, 'fs' | 'paths'>, newId: () => string): Promise<string | null> {
+function installIdStore(ctx: Pick<AppContext, 'fs' | 'paths'>) {
   const file = pathOps.join(ctx.paths.userData, 'install-id.json')
-  const store = createJsonStore({ file, version: CURRENT_VERSION, schema: installIdSchema, initial: null, unreadable: 'read-only', fs: ctx.fs })
+  return createJsonStore({ file, version: CURRENT_VERSION, schema: installIdSchema, initial: null, unreadable: 'read-only', fs: ctx.fs })
+}
+
+export async function loadInstallId(ctx: Pick<AppContext, 'fs' | 'paths'>, newId: () => string): Promise<string | null> {
+  const store = installIdStore(ctx)
   await store.load()
   if (store.status().kind === 'unreadable') return null
   const stored = store.value()
@@ -18,4 +22,12 @@ export async function loadInstallId(ctx: Pick<AppContext, 'fs' | 'paths'>, newId
   const installId = newId()
   const written = await store.write({ version: CURRENT_VERSION, installId })
   return written.ok ? installId : null
+}
+
+/** The stored ID, or `null` when there is none or it is unreadable. Never writes. */
+export async function peekInstallId(ctx: Pick<AppContext, 'fs' | 'paths'>): Promise<string | null> {
+  const store = installIdStore(ctx)
+  await store.load()
+  if (store.status().kind === 'unreadable') return null
+  return store.value()?.installId ?? null
 }

@@ -77,7 +77,7 @@ Indefinitely, unless you ask for deletion.
 
 ## Turning it off
 
-Open Settings and switch off the telemetry toggle. Sending stops immediately. Development and test builds never send anything.
+Open Settings → General → Usage data and switch off "Send anonymous usage data". The first-run notice offers the same choice. Sending stops immediately. Development and test builds never send anything.
 
 ## Deleting your data
 

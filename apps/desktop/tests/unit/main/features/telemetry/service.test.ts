@@ -26,6 +26,7 @@ describe('createTelemetry', () => {
   it('sends a valid event with every common property once the identity resolves', async () => {
     const { sink, captured } = recordingSink()
     const telemetry = createTelemetry({ sink, device: FIXED_DEVICE, identity })
+    telemetry.setConsent(true)
     expect(telemetry.track('stage_started', { stage: 'impl', review_cycle: 0 })).toBe(true)
     await telemetry.shutdown()
     expect(captured).toHaveLength(1)
@@ -68,6 +69,7 @@ describe('createTelemetry', () => {
   it('sends nothing when the identity is unavailable', async () => {
     const { sink, captured } = recordingSink()
     const telemetry = createTelemetry({ sink, device: FIXED_DEVICE, identity: () => Promise.resolve(null) })
+    telemetry.setConsent(true)
     telemetry.track('first_launch', {})
     await telemetry.shutdown()
     telemetry.track('first_launch', {})
@@ -93,9 +95,63 @@ describe('createTelemetry', () => {
       shutdown: () => Promise.reject(new Error('boom')),
     }
     const telemetry = createTelemetry({ sink, device: FIXED_DEVICE, identity })
+    telemetry.setConsent(true)
     expect(telemetry.track('first_launch', {})).toBe(true)
     await telemetry.shutdown()
     expect(telemetry.track('first_launch', {})).toBe(false)
+  })
+})
+
+describe('consent', () => {
+  const event = { stage: 'impl', review_cycle: 0 } as const
+
+  it('queues before any choice without resolving an identity', async () => {
+    const { sink, captured } = recordingSink()
+    const load = vi.fn(identity)
+    const telemetry = createTelemetry({ sink, device: FIXED_DEVICE, identity: load })
+    expect(telemetry.track('stage_started', event)).toBe(true)
+    await telemetry.shutdown()
+    expect(captured).toEqual([])
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('sends a queued event once when consent turns on', async () => {
+    const { sink, captured } = recordingSink()
+    const telemetry = createTelemetry({ sink, device: FIXED_DEVICE, identity })
+    telemetry.track('stage_started', event)
+    telemetry.setConsent(true)
+    await telemetry.shutdown()
+    expect(captured).toHaveLength(1)
+  })
+
+  it('drops what was queued before an off, even after turning back on', async () => {
+    const { sink, captured } = recordingSink()
+    const telemetry = createTelemetry({ sink, device: FIXED_DEVICE, identity })
+    telemetry.track('stage_started', event)
+    telemetry.setConsent(false)
+    telemetry.setConsent(true)
+    await telemetry.shutdown()
+    expect(captured).toEqual([])
+  })
+
+  it('accepts and drops events once turned off', async () => {
+    const { sink, captured } = recordingSink()
+    const telemetry = createTelemetry({ sink, device: FIXED_DEVICE, identity })
+    telemetry.setConsent(true)
+    telemetry.setConsent(false)
+    expect(telemetry.track('stage_started', event)).toBe(true)
+    await telemetry.shutdown()
+    expect(captured).toEqual([])
+  })
+
+  it('never creates install-id.json while off', async () => {
+    const platform = createFakePlatform()
+    const { sink } = recordingSink()
+    const telemetry = createTelemetry({ sink, device: FIXED_DEVICE, identity: () => loadInstallId(platform, () => FIXED_INSTALL_ID) })
+    telemetry.setConsent(false)
+    telemetry.track('stage_started', event)
+    await telemetry.shutdown()
+    expect(await platform.fs.exists(FILE)).toBe(false)
   })
 })
 

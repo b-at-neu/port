@@ -2,6 +2,7 @@
 import { Outlet } from '@tanstack/react-router'
 import { Sidebar } from '@/renderer/app/sidebar'
 import { HeldGate } from '@/renderer/app/held-gate'
+import { TelemetryNotice } from '@/renderer/app/telemetry-notice'
 import { CommandPalette } from '@/renderer/app/palette'
 import { Toaster } from '@/renderer/components/ui/sonner'
 import { GateDialog } from '@/renderer/actions/gate/dialog'
@@ -23,6 +24,7 @@ export function ShellLayout() {
       <DecisionDialog />
       <PermissionDialog />
       <NewSessionDialog />
+      <TelemetryNotice />
       <Toaster />
     </>
   )

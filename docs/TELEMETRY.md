@@ -20,6 +20,14 @@ The single source of truth for what Port may send. The machine-readable copy is 
 - **Quit:** the queue is flushed on quit, capped at 2 s, so a dead network never holds the app open.
 - **Invalid events:** an event that fails validation is dropped, never sent.
 
+## Consent
+
+- **Default and storage:** consent is on by default and stored in `telemetry-consent.json`. Until that file loads it is pending: events queue and nothing is sent.
+- **Off:** turning it off drops every queued event and stops sending at once, with no restart. The client is built with `flushAt: 1`, so it holds no batch. Only a request already in flight still completes.
+- **Unreadable file:** an unreadable or newer-version file means off, with no notice. The next choice overwrites it.
+- **Install ID:** `install-id.json` is not created until consent is on.
+- **Notice:** the first-run notice shows once, only on a build that can send. Any explicit choice, from the notice or from Settings → General, ends it.
+
 ## errors
 
 ### `app_error`
