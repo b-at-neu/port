@@ -13,7 +13,8 @@
   },
   "docs": {
     "engineering": ".claude/docs/ENGINEERING.md",
-    "design": ".claude/docs/DESIGN.md"
+    "design": ".claude/docs/DESIGN.md",
+    "release": "docs/RELEASING.md"
   },
   "models": {
     "plan": "opus",

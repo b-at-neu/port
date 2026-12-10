@@ -17,6 +17,7 @@ import type { ActionToast } from '@/types/toast'
 import type { RepoId } from '@/utils/repos'
 import { CutDialog } from '@/renderer/pages/releases/cut-dialog'
 import { MergedPrs } from '@/renderer/pages/releases/merged-prs'
+import { GuidedPublish } from '@/renderer/pages/releases/guided-publish'
 import { PublishCard } from '@/renderer/pages/releases/publish-card'
 import {
   LATEST_TAG,
@@ -88,6 +89,7 @@ function Waiting({ copy, children }: { readonly copy: string; readonly children?
 }
 
 interface UpcomingProps {
+  readonly repoId: RepoId
   readonly status: ReleaseStatus
   readonly now: Date
   readonly pending: boolean
@@ -95,7 +97,7 @@ interface UpcomingProps {
   readonly onRun: (request: RunStep) => void
 }
 
-function Upcoming({ status, now, pending, onCut, onRun }: UpcomingProps) {
+function Upcoming({ repoId, status, now, pending, onCut, onRun }: UpcomingProps) {
   const phase = status.phase
   switch (phase.kind) {
     case 'off':
@@ -141,8 +143,10 @@ function Upcoming({ status, now, pending, onCut, onRun }: UpcomingProps) {
           <PrLink href={phase.releasePr.url} label={OPEN_PR} />
         </Waiting>
       )
-    case 'ready-to-publish':
-      return <PublishCard key={phase.version} status={status} version={phase.version} tagged={phase.tagged} pending={pending} onPublish={(notes) => onRun({ step: 'publish', version: phase.version, notes })} />
+    case 'ready-to-publish': {
+      const plain = <PublishCard key={phase.version} status={status} version={phase.version} tagged={phase.tagged} pending={pending} onPublish={(notes) => onRun({ step: 'publish', version: phase.version, notes })} />
+      return status.notesGuide === null ? plain : <GuidedPublish key={phase.version} repoId={repoId} status={status} version={phase.version} notesGuide={status.notesGuide} fallback={plain} />
+    }
     case 'abandoned':
       return (
         <div className="px-4 py-2">
@@ -199,7 +203,7 @@ export function ReleaseGroup({ group, now, rowProps }: ReleaseGroupProps) {
 
   return (
     <div>
-      <Upcoming status={group.status} now={now} pending={run.pending} onCut={() => setCutting(true)} onRun={(request) => void run.perform({ repoId: group.repoId, ...request })} />
+      <Upcoming repoId={group.repoId} status={group.status} now={now} pending={run.pending} onCut={() => setCutting(true)} onRun={(request) => void run.perform({ repoId: group.repoId, ...request })} />
       <p className="px-4 pt-3 text-meta font-medium text-muted-foreground">{PREVIOUS_RELEASES}</p>
       {group.status.releases.length === 0 ? (
         <EmptyState icon={Tag} message={NO_RELEASES} data-slot="releases-empty" className="px-4" />

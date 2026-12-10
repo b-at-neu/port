@@ -8,6 +8,9 @@
     "production": "main"
   },
   "commands": {},
+  "docs": {
+    "release": null
+  },
   "modules": {
     "approvalGate": false,
     "release": true,

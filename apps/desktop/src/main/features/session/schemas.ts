@@ -67,6 +67,7 @@ export const planDecision = z.discriminatedUnion('kind', [
 
 export const cardDecision = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('approve') }),
+  z.object({ kind: z.literal('publish'), notes: z.string().trim().min(1).max(20_000) }),
   z.object({ kind: z.literal('recut'), shape: z.enum(['one-ticket', 'epic']) }),
   z.object({ kind: z.literal('keep-editing'), feedback: z.string().min(1).max(2000) }),
   z.object({ kind: z.literal('overrule') }),

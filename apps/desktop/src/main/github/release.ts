@@ -128,6 +128,7 @@ function guardStatus(params: FetchReleaseStatusParams, phase: ReleasePhase, read
     truncatedNote: null,
     releases: [],
     productionHead: null,
+    notesGuide: params.config.notesGuide,
     readAt,
   }
   return { ok: true, status, integrationHead: null, viewer: null }
@@ -227,6 +228,7 @@ export async function fetchReleaseStatus(ctx: GitHubReadContext, params: FetchRe
     truncatedNote: note,
     releases,
     productionHead: headOf(repository.productionHead)?.oid ?? null,
+    notesGuide: config.notesGuide,
     readAt,
   }
   const viewer = (body.errors ?? []).some((error) => error.path?.[0] === 'viewer') ? null : str(obj(body.data?.viewer)?.login)

@@ -19,6 +19,13 @@ function isViolated(violated: ReadonlySet<string>, path: string): boolean {
   return [...violated].some((candidate) => candidate === path || candidate.startsWith(`${path}/`) || candidate === '/release')
 }
 
+function notesGuideOf(value: unknown, violated: ReadonlySet<string>): string | null {
+  const docs = typeof value === 'object' && value !== null ? (value as { docs?: unknown }).docs : undefined
+  const guide = typeof docs === 'object' && docs !== null ? (docs as { release?: unknown }).release : undefined
+  if ([...violated].some((path) => path === '/docs' || path.startsWith('/docs/release'))) return null
+  return typeof guide === 'string' && guide.trim() !== '' ? guide : null
+}
+
 function pick<T>(raw: unknown, path: string, violated: ReadonlySet<string>, fallback: T): T {
   return isViolated(violated, path) || raw === undefined ? fallback : (raw as T)
 }
@@ -44,6 +51,7 @@ export async function readReleaseConfig(read: RefReader): Promise<ReleaseConfigR
       versionSource: source === 'package' ? 'package' : 'tags',
       versionFiles: pick(block.versionFiles, '/release/versionFiles', violated, defaults.versionFiles),
       versionCommand: pick(block.versionCommand, '/release/versionCommand', violated, defaults.versionCommand),
+      notesGuide: notesGuideOf(value, violated),
     },
   }
 }

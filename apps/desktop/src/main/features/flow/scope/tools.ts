@@ -158,7 +158,7 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
       if (card.kind === 'reading') gate.confirmReading()
       else if (card.kind === 'build') gate.settleBuild(card.input, overruled)
       else if (card.kind === 'mockups') gate.approveMockups(card.input)
-      else startPublish(card.input)
+      else if (card.kind === 'proposal') startPublish(card.input)
     },
   }
 }

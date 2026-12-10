@@ -91,6 +91,10 @@ const rest = {
         'Path to the design standards plan-agent, impl-agent, review-agent, and revise-agent read for interface work, with review treating it as a review dimension. Null means the repository has no interface, or not enough of one to document — the agents fall back to the plan and the surrounding code.',
         '.claude/docs/DESIGN.md',
       ),
+      release: nullableString(
+        "Path to the repository's release instructions: what the release notes contain, their sections and tone, and what to check before publishing. When set, the desktop app drafts the notes in a session that follows it, and `/port:release` follows it too. Null means the app offers the merged pull requests as a notes draft and `/port:release` uses its own rules.",
+        'docs/RELEASING.md',
+      ),
     })
     .meta({ description: 'Repository-authored documents the agents read. Null means the repository has none, and the agents fall back to the plan and the surrounding code.' }),
   models: z
