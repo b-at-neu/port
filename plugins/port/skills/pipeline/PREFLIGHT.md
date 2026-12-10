@@ -6,7 +6,7 @@ Read alongside `SKILL.md`, not a standalone component — moved byte-identical o
 
 Run once, before the first tick — never on a wakeup, never acted on beyond what each step says. A refused or stopped preflight schedules no wakeup (see Pacing). **Step 0 — resolve the root, once, before any Read.** `git rev-parse --show-toplevel`, bound to `<root>`. Non-zero exit → not a git repository at all: emit the "nothing carries it" **UX states** message below with `<branch>` rendered as "no git repository here" and stop. **Every Read and Write this skill performs resolves against `<root>`, never against the session's transcript or project directory** — `.temp/` and `.port/` paths are the one exception, touched only after `<root>` is established.
 
-**Step 1 — config.** Read `<root>/.claude/port.config.json`. Present and parses as JSON → run the version gate (`${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Config version"): `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check`, and stop on any non-zero exit with its message, then continue to step 2. Absent, or present but unparseable → treat a parse failure identically to absent, with the same hard-stop messages:
+**Step 1 — config.** Read `<root>/.claude/port.config.json`. Present and parses as JSON → run the version gate (`${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Config version"): `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check`, and act on its verdict as `${CLAUDE_PLUGIN_ROOT}/docs/CONFIG-VERSION.md` says, never on the exit code: stop on `NEWER`, `FAIL`, or a declined upgrade, offer the upgrade on `UPGRADE` / `UPGRADE-REQUIRED`, then continue to step 2. Absent, or present but unparseable → treat a parse failure identically to absent, with the same hard-stop messages:
 
 ```bash
 git rev-parse --abbrev-ref HEAD

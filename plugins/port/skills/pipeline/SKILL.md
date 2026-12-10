@@ -290,7 +290,8 @@ The gate applies **no special label** for a session-required plan; the marker is
 
 **Resolve `#N` per "## Numbering" first.** Once it names a pull request at `<labels.needsHuman>`, clear it one of two ways, never both named at once (the guard hook denies pairing a branch selector with a pull-request-number instruction):
 
-- **The operator named the ticket, and the pull request's `tickets[pr].branch` (or its `headRefName` carrying that leading `N-`) is known** — clear by branch: `gh pr edit "<branch>" --repo <repo> --remove-label "<labels.needsHuman>" --add-label "<labels.needsRevision>|<labels.readyForReview>"`.- **The operator named the pull request's own number** (or its branch has no leading `N-` to resolve a ticket from at all) — clear by number, exactly as before: `gh pr edit <pr> --repo <repo> --remove-label "<labels.needsHuman>" --add-label "…"`. Say so if a branch clear was not available: *"#<pr>'s pull request has no branch prefix I can resolve to a ticket, so `unblock #<pr>` (its own number) is the only route."*
+- **The operator named the ticket, and the pull request's `tickets[pr].branch` (or its `headRefName` carrying that leading `N-`) is known** — clear by branch: `gh pr edit "<branch>" --repo <repo> --remove-label "<labels.needsHuman>" --add-label "<labels.needsRevision>|<labels.readyForReview>"`.
+- **The operator named the pull request's own number** (or its branch has no leading `N-` to resolve a ticket from at all) — clear by number, exactly as before: `gh pr edit <pr> --repo <repo> --remove-label "<labels.needsHuman>" --add-label "…"`. Say so if a branch clear was not available: *"#<pr>'s pull request has no branch prefix I can resolve to a ticket, so `unblock #<pr>` (its own number) is the only route."*
 
 - **If a `gh pr edit … --remove-label "<labels.needsHuman>"` you tried is denied** — report it plainly, do not retry, do not rephrase it as a different command:
 
