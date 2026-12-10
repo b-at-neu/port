@@ -234,6 +234,28 @@ export function buildCall(major: boolean, why: string): string {
   return `Claude's call: ${major ? 'major' : 'not major'}. ${why}`
 }
 
+export const MOCKUPS_HEADING = 'Check the mockups'
+export const MOCKUPS_FEEDBACK_PLACEHOLDER = 'What should change?'
+export const MOCKUPS_KEEP_EDITING = 'Keep editing'
+export const MOCKUPS_APPROVE = 'Looks right'
+export const MOCKUPS_KEEP_EDITING_TIP = 'Write what should change first'
+
+export function mockupsCount(count: number): string {
+  return `${String(count)} ${count === 1 ? 'screen' : 'screens'}`
+}
+
+export function mockupCovers(refs: readonly string[]): string {
+  return `Covers ${refs.join(', ')}`
+}
+
+export function mockupShow(label: string): string {
+  return `Show ${label}`
+}
+
+export function proposalMockups(labels: readonly string[]): string {
+  return `Mockups: ${labels.join(', ')}`
+}
+
 export const COMPOSER_QUESTION_PLACEHOLDER = "Answer Claude's question above."
 export const COMPOSER_PLAN_PLACEHOLDER = 'Review the plan above.'
 export const COMPOSER_PROPOSAL_PLACEHOLDER = 'Answer the proposal above to continue'
@@ -252,6 +274,7 @@ const SIDEBAR_DOT_LABELS = {
   documents: 'Documents to review',
   reading: 'Reading to check',
   build: 'Build proposal to review',
+  mockups: 'Mockups to check',
   proposal: 'Tickets to approve',
   plugins: 'Plugins to review',
   'plugin-install': 'Plugin to install',

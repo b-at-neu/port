@@ -8,6 +8,7 @@ describe('ticketProposal', () => {
     ['an epic with ordered children', epicProposal()],
     ['a Size section that writes a thousand with a separator', oneTicket({ tickets: [ticket({ ref: 'T1', body: '## Size\n\nAbout 1,000 lines across 3 files.', estimate: { files: 3, lines: 1000 } })] })],
     ['an update of an existing ticket', oneTicket({ existing: [{ key: '#12', action: 'update', why: 'Same request.', title: 'New title' }] })],
+    ['a ui ticket naming its mockups', oneTicket({ tickets: [ticket({ ref: 'T1', ui: true, mockups: ['A'] })] })],
     ['an existing blocker', oneTicket({ existing: [{ key: 'ENG-4', action: 'block', why: 'Needed first.', blocks: ['T1'] }] })],
   ])('accepts %s', (_name, proposal) => {
     expect(ticketProposal.safeParse(proposal).success).toBe(true)
@@ -26,6 +27,10 @@ describe('ticketProposal', () => {
     ['an update with neither title nor body', oneTicket({ existing: [{ key: '#12', action: 'update', why: 'Same request.' }] })],
     ['a block entry without blocks', oneTicket({ existing: [{ key: '#12', action: 'block', why: 'Needed first.' }] })],
     ['a one-ticket proposal with two tickets', oneTicket({ tickets: [ticket({ ref: 'T1' }), ticket({ ref: 'T2' })], order: ['T1', 'T2'] })],
+    ['a ui ticket without mockups', oneTicket({ tickets: [ticket({ ref: 'T1', ui: true, mockups: [] })] })],
+    ['mockups on a ticket that is not ui', oneTicket({ tickets: [ticket({ ref: 'T1', ui: false, mockups: ['A'] })] })],
+    ['a ui epic', epicProposal({ tickets: [ticket({ ref: 'T1', epic: true, estimate: null, ui: true, mockups: ['A'] }), ticket({ ref: 'T2', parent: 'T1' }), ticket({ ref: 'T3', parent: 'T1', blockedBy: ['T2'] })] })],
+    ['a repeated mockup label on one ticket', oneTicket({ tickets: [ticket({ ref: 'T1', ui: true, mockups: ['A', 'A'] })] })],
   ])('rejects %s', (_name, proposal) => {
     expect(ticketProposal.safeParse(proposal).success).toBe(false)
   })

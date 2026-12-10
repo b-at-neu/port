@@ -4,7 +4,7 @@ import type { StagePolicyDecision } from '@/types/hosting'
 // an operator answer or by the SDK's own AbortSignal, never by a timer of its own.
 import { isRecord } from '@/utils/guards'
 import type { AskQuestion, CardAnswerResult, PicksAnswerResult, PendingInteraction, QuestionAnswerResult, PlanAnswerResult, PlanDecision } from '@/utils/hosting/controls'
-import { CARD_DECISIONS, CARD_KINDS, type CardDecision, type FlowCard } from '@/utils/flow/cards'
+import { CARD_DECISIONS, CARD_KINDS, validateCardInput, type CardDecision, type FlowCard } from '@/utils/flow/cards'
 import type { CardApproval } from '@/types/flow'
 import type { PendingPermission, PermissionDecision, SessionPermissionAnswerResult } from '@/types/hosting'
 import { narrowSessionGrant } from '@/main/sessions/hosting/grant'
@@ -95,38 +95,62 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
         return
       }
 
-      const grant = narrowSessionGrant(options.suggestions)
-      const protectedPath = decision?.kind === 'ask' ? decision.protectedPath : null
-      const entry: Entry = {
-        pending: {
-          permissionId,
-          toolName,
+      const open = (interaction: PendingInteraction | null): void => {
+        const grant = narrowSessionGrant(options.suggestions)
+        const protectedPath = decision?.kind === 'ask' ? decision.protectedPath : null
+        const entry: Entry = {
+          pending: {
+            permissionId,
+            toolName,
+            input,
+            title: options.title ?? null,
+            displayName: options.displayName ?? null,
+            description: options.description ?? null,
+            decisionReason: options.decisionReason ?? null,
+            blockedPath: options.blockedPath ?? null,
+            protectedPath,
+            agentId: options.agentID ?? null,
+            requestedAt: new Date(params.now()).toISOString(),
+            sessionGrant: protectedPath !== null ? null : (grant?.summary ?? null),
+            interaction,
+          },
+          toolUseID: options.toolUseID,
           input,
-          title: options.title ?? null,
-          displayName: options.displayName ?? null,
-          description: options.description ?? null,
-          decisionReason: options.decisionReason ?? null,
-          blockedPath: options.blockedPath ?? null,
-          protectedPath,
-          agentId: options.agentID ?? null,
-          requestedAt: new Date(params.now()).toISOString(),
-          sessionGrant: protectedPath !== null ? null : (grant?.summary ?? null),
-          interaction: narrowInteraction(toolName, input, params.cards),
-        },
-        toolUseID: options.toolUseID,
-        input,
-        grantUpdates: protectedPath !== null ? null : (grant?.updates ?? null),
-        resolve,
+          grantUpdates: protectedPath !== null ? null : (grant?.updates ?? null),
+          resolve,
+        }
+        entries.set(permissionId, entry)
+
+        options.signal.addEventListener(
+          'abort',
+          () => settle(permissionId, { behavior: 'deny', message: DEFAULT_DENY_MESSAGE, toolUseID: options.toolUseID }),
+          { once: true },
+        )
+
+        params.onChange()
       }
-      entries.set(permissionId, entry)
 
-      options.signal.addEventListener(
-        'abort',
-        () => settle(permissionId, { behavior: 'deny', message: DEFAULT_DENY_MESSAGE, toolUseID: options.toolUseID }),
-        { once: true },
+      const card = decision?.kind === 'ask' ? params.cards?.[toolName] : undefined
+      if (card?.prepare === undefined) {
+        open(narrowInteraction(toolName, input, params.cards))
+        return
+      }
+      const validated = validateCardInput(card.kind, input)
+      const prepared = validated.ok ? card.prepare(validated.input, options.signal) : Promise.resolve({ ok: false, message: validated.problems } as const)
+      const cancelled = (): void => resolve({ behavior: 'deny', message: DEFAULT_DENY_MESSAGE, toolUseID: options.toolUseID })
+      options.signal.addEventListener('abort', cancelled, { once: true })
+      void prepared.then(
+        (result) => {
+          options.signal.removeEventListener('abort', cancelled)
+          if (options.signal.aborted) cancelled()
+          else if (result.ok) open(result.card)
+          else resolve({ behavior: 'deny', message: result.message, toolUseID: options.toolUseID })
+        },
+        () => {
+          options.signal.removeEventListener('abort', cancelled)
+          cancelled()
+        },
       )
-
-      params.onChange()
     })
 
   function answer(permissionId: string, decision: PermissionDecision, message: string | null): SessionPermissionAnswerResult {

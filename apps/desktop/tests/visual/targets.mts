@@ -222,6 +222,7 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'reading', hash: '#/session?key=fixture-session-reading', ready: '[data-slot="reading-card"]' },
       { name: 'build-major', hash: '#/session?key=fixture-session-build-major', ready: '[data-slot="build-card"]' },
       { name: 'build-skip', hash: '#/session?key=fixture-session-build-skip', ready: '[data-slot="build-card"]' },
+      { name: 'mockups', hash: '#/session?key=fixture-session-mockups', ready: '[data-slot="mockup-card"]' },
       { name: 'proposal', hash: '#/session?key=fixture-session-proposal', ready: '[data-slot="proposal-card"]' },
       { name: 'new-session', click: '[data-slot="session-empty"] button', ready: '[data-slot="new-session-dialog"]' },
       { name: 'activity', hash: '#/session?key=fixture-stage-impl-38&pane=activity', ready: '[data-slot="activity-todos"]' },

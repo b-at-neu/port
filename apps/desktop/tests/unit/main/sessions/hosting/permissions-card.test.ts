@@ -3,6 +3,7 @@ import { createPermissionBroker } from '@/main/sessions/hosting/permissions'
 import { flowPolicy, flowToolName, type FlowCardTool } from '@/main/sessions/hosting/flow-policy'
 import { pathOps } from '@/main/platform/paths'
 import type { PermissionResult } from '@/main/platform/sdk'
+import type { PreparedCard } from '@/types/flow'
 import type { CardDecision } from '@/utils/flow/cards'
 import { epicProposal, oneTicket } from '../../../../fixtures/scope/proposal'
 
@@ -76,6 +77,54 @@ describe('answerCard', () => {
     expect(broker.answerCard('missing', { kind: 'approve' })).toEqual({ ok: false, kind: 'unknown-permission' })
     void broker.canUseTool('AskUserQuestion', { questions: [] }, { signal: new AbortController().signal, toolUseID: 't2', requestId: 'r2' })
     expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', { kind: 'approve' })).toEqual({ ok: false, kind: 'not-a-card' })
+  })
+})
+
+describe('prepared cards', () => {
+  const MOCKUPS = flowToolName('show_mockups')
+  const html = { mockups: [{ label: 'A', html: '<p>a</p>', refs: [] }] }
+  const ask = (): { kind: 'ask'; protectedPath: null } => ({ kind: 'ask', protectedPath: null })
+  const set = { setId: 's1', mockups: [{ label: 'A', refs: [], file: 's1-1.png', image: 'data:image/png;base64,AA==' }] }
+
+  function prepared(prepare: (input: unknown, signal: AbortSignal) => Promise<PreparedCard>) {
+    const onCardApproved = vi.fn()
+    const broker = createPermissionBroker({ now: () => 0, onChange: () => undefined, onCardApproved, policy: ask, cards: { [MOCKUPS]: { kind: 'mockups', prepare } } })
+    const controller = new AbortController()
+    const result = broker.canUseTool(MOCKUPS, html, { signal: controller.signal, toolUseID: 't1', requestId: 'r1' })
+    return { broker, result, controller, onCardApproved }
+  }
+
+  it('opens the prepared card, not the raw input, and approves it', async () => {
+    const { broker, result, onCardApproved } = prepared(() => Promise.resolve({ ok: true, card: { kind: 'mockups', input: set } }))
+    await vi.waitFor(() => expect(broker.pending()).toHaveLength(1))
+    expect(broker.pending()[0]?.interaction).toEqual({ kind: 'mockups', input: set })
+    expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', { kind: 'approve' })).toEqual({ ok: true })
+    await expect(result).resolves.toMatchObject({ behavior: 'allow' })
+    expect(onCardApproved).toHaveBeenCalledWith({ card: { kind: 'mockups', input: set }, overruled: false })
+  })
+
+  it.each([
+    ['a failed preparation', () => Promise.resolve({ ok: false, message: 'Capture failed.' } as const), 'Capture failed.'],
+    ['a rejected preparation', () => Promise.reject(new Error('boom')), ''],
+  ])('denies without opening a card on %s', async (_name, prepare, message) => {
+    const { broker, result } = prepared(prepare)
+    await expect(result).resolves.toMatchObject({ behavior: 'deny', message: expect.stringContaining(message) as string })
+    expect(broker.pending()).toHaveLength(0)
+  })
+
+  it('denies without opening a card when the call is aborted while preparing', async () => {
+    const { broker, result, controller } = prepared(() => new Promise<PreparedCard>(() => undefined))
+    controller.abort()
+    await expect(result).resolves.toMatchObject({ behavior: 'deny' })
+    expect(broker.pending()).toHaveLength(0)
+  })
+
+  it('denies input that does not validate before preparing', async () => {
+    const prepare = vi.fn()
+    const broker = createPermissionBroker({ now: () => 0, onChange: () => undefined, onCardApproved: vi.fn(), policy: ask, cards: { [MOCKUPS]: { kind: 'mockups', prepare } } })
+    const result = await broker.canUseTool(MOCKUPS, { mockups: [] }, { signal: new AbortController().signal, toolUseID: 't1', requestId: 'r1' })
+    expect(result).toMatchObject({ behavior: 'deny' })
+    expect(prepare).not.toHaveBeenCalled()
   })
 })
 

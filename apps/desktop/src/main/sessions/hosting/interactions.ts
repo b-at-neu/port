@@ -105,6 +105,7 @@ function cardDenyMessage(card: FlowCard, decision: Exclude<CardDecision, { kind:
   if (decision.kind === 'recut') return `The operator wants this as ${decision.shape === 'epic' ? 'an epic' : 'one ticket'}. Re-cut it and call propose_tickets again.`
   if (decision.kind === 'overrule') return 'The operator considers this major. Call propose_build again with major: true, and the components, data flow and trade-offs.'
   if (card.kind === 'reading') return `The operator corrected your reading: ${decision.feedback}\nRevise it, then call confirm_reading again.`
+  if (card.kind === 'mockups') return `The operator wants changes to the mockups: ${decision.feedback}\nRevise them, then call show_mockups again.`
   return `The operator wants changes: ${decision.feedback}\nKeep working, then call ${card.kind === 'build' ? 'propose_build' : 'propose_tickets'} again.`
 }
 

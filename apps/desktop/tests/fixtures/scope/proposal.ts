@@ -1,7 +1,7 @@
 import type { ProposedTicket, TicketProposal } from '@/utils/scope/proposal'
 
 export function ticket(overrides: Partial<ProposedTicket> & Pick<ProposedTicket, 'ref'>): ProposedTicket {
-  return { epic: false, title: `Title ${overrides.ref}`, summary: 'Summary.', body: 'Body.\n\n## Size\n\n3 files, 100 lines.', estimate: { files: 3, lines: 100 }, parent: null, blockedBy: [], ...overrides }
+  return { epic: false, title: `Title ${overrides.ref}`, summary: 'Summary.', body: 'Body.\n\n## Size\n\n3 files, 100 lines.', estimate: { files: 3, lines: 100 }, parent: null, blockedBy: [], ui: false, mockups: [], ...overrides }
 }
 
 export function oneTicket(overrides: Partial<TicketProposal> = {}): TicketProposal {

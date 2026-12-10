@@ -1,0 +1,67 @@
+// Renders an untrusted HTML fragment to a PNG in a hidden window. The fragment never runs script and never reaches the network: JavaScript is off, every request but the `data:` document is cancelled, a CSP forbids the rest, and navigation and new windows are denied.
+import { BrowserWindow, session } from 'electron'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { allowCaptureRequest, mockupDocument } from '@/main/platform/capture-document'
+import type { MockupCaptureRequest, MockupCaptureResult, PlatformCapture } from '@/types/platform'
+
+const PARTITION = 'mockup-capture'
+const LOAD_TIMEOUT_MS = 10_000
+
+let hardened = false
+
+function hardenPartition(): void {
+  if (hardened) return
+  hardened = true
+  const partition = session.fromPartition(PARTITION)
+  partition.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !allowCaptureRequest(details.url) }))
+  partition.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
+}
+
+function loaded(window: BrowserWindow, signal: AbortSignal): Promise<string | null> {
+  return new Promise((resolve) => {
+    const { webContents } = window
+    const done = (failure: string | null): void => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+      resolve(failure)
+    }
+    const onAbort = (): void => done('the capture was cancelled')
+    const timer = setTimeout(() => done('the page did not finish loading'), LOAD_TIMEOUT_MS)
+    signal.addEventListener('abort', onAbort, { once: true })
+    webContents.once('did-finish-load', () => done(null))
+    webContents.once('did-fail-load', (_event, _code, description) => done(description))
+  })
+}
+
+async function capture(css: string, request: MockupCaptureRequest, signal: AbortSignal): Promise<MockupCaptureResult> {
+  if (signal.aborted) return { ok: false, message: 'the capture was cancelled' }
+  hardenPartition()
+  const window = new BrowserWindow({
+    show: false,
+    width: request.width,
+    height: request.height,
+    useContentSize: true,
+    webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, images: true, partition: PARTITION },
+  })
+  try {
+    window.webContents.on('will-navigate', (event) => event.preventDefault())
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    const finished = loaded(window, signal)
+    void window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(mockupDocument(request.html, css, request.theme))}`).catch(() => undefined)
+    const failure = await finished
+    if (failure !== null) return { ok: false, message: failure }
+    const png = (await window.webContents.capturePage()).toPNG()
+    await mkdir(dirname(request.file), { recursive: true })
+    await writeFile(request.file, png)
+    return { ok: true, dataUrl: `data:image/png;base64,${png.toString('base64')}` }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+  } finally {
+    window.destroy()
+  }
+}
+
+export function createMockupCapture(css: string): PlatformCapture {
+  return { mockup: (request, signal) => capture(css, request, signal) }
+}

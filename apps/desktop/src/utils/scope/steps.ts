@@ -43,14 +43,14 @@ export const buildInput = buildObject.superRefine((value, ctx) => {
 
 export type BuildInput = z.infer<typeof buildInput>
 
-export const SCOPE_CARD_TOOLS = { reading: 'confirm_reading', build: 'propose_build', tickets: 'propose_tickets' } as const
+export const SCOPE_CARD_TOOLS = { reading: 'confirm_reading', build: 'propose_build', mockups: 'show_mockups', tickets: 'propose_tickets' } as const
 
 const FLOW_PREFIX = 'mcp__port_flow__'
 
 export const SCOPE_CARD_TOOL_NAMES: readonly string[] = Object.values(SCOPE_CARD_TOOLS).map((name) => `${FLOW_PREFIX}${name}`)
 
 export const stepResult = z.object({
-  step: z.enum(['reading', 'build', 'tickets']),
+  step: z.enum(['reading', 'build', 'mockups', 'tickets']),
   outcome: z.enum(['confirmed', 'approved', 'skipped']),
   note: z.string().nullable(),
   next: z.string(),

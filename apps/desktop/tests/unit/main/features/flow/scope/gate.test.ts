@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createScopeGate } from '@/main/features/flow/scope/gate'
 import type { ScopeGate, ScopeOp } from '@/main/features/flow/scope/gate'
+import type { MockupEntry } from '@/utils/scope/mockups'
 import type { BuildInput } from '@/utils/scope/steps'
-import { epicProposal, oneTicket } from '../../../../../fixtures/scope/proposal'
+import { epicProposal, oneTicket, ticket } from '../../../../../fixtures/scope/proposal'
 
 const keys = {
   parse: (text: string): number | null => {
@@ -88,6 +89,59 @@ describe('scope gate steps', () => {
     gate.approve(oneTicket())
     const check = gate.check({ kind: 'create', ref: 'T1' })
     expect(check.ok && check.granted.body.includes('## Build proposal')).toBe(true)
+  })
+})
+
+describe('scope gate mockups', () => {
+  const shot = (label: string): MockupEntry => ({ label, refs: [], file: `${label}.png`, image: 'data:image/png;base64,AA==' })
+  const uiProposal = (mockups: string[]) => oneTicket({ tickets: [ticket({ ref: 'T1', ui: true, mockups })] })
+  const body = (gate: ScopeGate): string => {
+    const check = gate.check({ kind: 'create', ref: 'T1' })
+    return check.ok ? check.granted.body : ''
+  }
+
+  it('refuses the mockups step until the build step is settled', () => {
+    const gate = createScopeGate(keys)
+    gate.confirmReading()
+    expect(gate.stepRefusal('mockups')).toContain('Settle the build step first')
+    gate.settleBuild(minor, false)
+    expect(gate.stepRefusal('mockups')).toBeNull()
+  })
+
+  it('refuses a proposal that names a mockup nobody approved', () => {
+    const gate = createScopeGate(keys)
+    expect(gate.mockupRefusal(uiProposal(['A']))).toContain('"A"')
+    gate.approveMockups({ setId: 's', mockups: [shot('A')] })
+    expect(gate.mockupRefusal(uiProposal(['A']))).toBeNull()
+  })
+
+  it('writes only the named mockups into a slice and every published one into the epic', () => {
+    const urls = [{ label: 'A', url: 'https://x.test/a.png' }, { label: 'B', url: 'https://x.test/b.png' }]
+    const slice = createScopeGate(keys)
+    slice.approve(uiProposal(['A']))
+    slice.recordPublished(urls)
+    expect(body(slice)).toContain('a.png')
+    expect(body(slice)).not.toContain('b.png')
+
+    const epic = createScopeGate(keys)
+    epic.approve(epicProposal())
+    epic.recordPublished(urls)
+    const check = epic.check({ kind: 'create', ref: 'T1' })
+    expect(check.ok && check.granted.body.includes('b.png')).toBe(true)
+  })
+
+  it('publishes nothing for a proposal that names no mockup', () => {
+    const gate = createScopeGate(keys)
+    gate.approveMockups({ setId: 's', mockups: [shot('A')] })
+    gate.approve(oneTicket())
+    expect(gate.mockupsToPublish()).toEqual([])
+  })
+
+  it('refuses every write after a halt', () => {
+    const gate = createScopeGate(keys)
+    gate.approve(oneTicket())
+    gate.halt('Publishing the mockups failed.')
+    expect(gate.check({ kind: 'create', ref: 'T1' }).ok).toBe(false)
   })
 })
 

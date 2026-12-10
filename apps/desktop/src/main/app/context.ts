@@ -27,6 +27,8 @@ import type { Tracker } from '@/types/tracker'
 import { createLinearSetupGate } from '@/main/linear/setup-gate'
 import { createPlatform, type Platform } from '@/main/platform'
 import { nativeNotify } from '@/main/platform/notify'
+import { createMockupCapture } from '@/main/platform/capture'
+import themeCss from '@/renderer/styles/theme.css?raw'
 import { electronCipher } from '@/main/platform/safe-storage'
 import { createRepos, type Repos } from '@/main/repos'
 import { createPipelineWatcher } from '@/main/pipeline/board/watcher'
@@ -62,6 +64,8 @@ import { deviceProperties } from '@/utils/telemetry/device'
 export type AppContext = Platform & {
   /** The app's bundled stage-prompts directory; flow prompts live under `flows/`. */
   readonly stagePrompts: string
+  /** The app's bundled `artifacts.mjs`, run by stage sessions and by scope's mockup publish. */
+  readonly artifactsScript: string
   /** The one broadcast to every renderer window. */
   readonly emit: <E extends EventName>(event: E, payload: EventMap[E]) => void
   readonly repos: Repos
@@ -113,6 +117,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     info: () => ({ app: app.getVersion(), electron: process.versions.electron, node: process.versions.node, chromium: process.versions.chrome, commit: __PORT_BUILD_COMMIT__, releaseBuild: __PORT_RELEASE_BUILD__ }),
     dialogs: { chooseDirectory, chooseFolder, chooseSavePath },
     notify: nativeNotify,
+    capture: createMockupCapture(themeCss),
     cipher: electronCipher,
     updates: {
       isPackaged: app.isPackaged,
@@ -161,6 +166,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const ctx: AppContext = {
     ...platform,
     stagePrompts: stageBundleRoot(bundleInput),
+    artifactsScript: bundledArtifactsScript(bundleInput),
     emit,
     repos,
     tracker,
@@ -193,7 +199,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
   const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch() }
-  const stageLauncher = createStageLauncher(ctx, ctx.stagePrompts, bundledArtifactsScript(bundleInput))
+  const stageLauncher = createStageLauncher(ctx, ctx.stagePrompts, ctx.artifactsScript)
   const dispatcher = createDispatcher(ctx)
   const autoPlanner = createAutoPlanner(ctx)
   const stageSweeper = createInterruptedSweeper(ctx)

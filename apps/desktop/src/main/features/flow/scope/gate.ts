@@ -1,6 +1,7 @@
 // The write gate for a scope session: it holds the proposal the operator approved and lets a write through only if that proposal names it. Pure, and opened only from the broker's approval path, never from a tool the agent calls.
 import { isRef, type ScopeSummary, type TicketProposal } from '@/utils/scope/proposal'
 import { withBuildSection, type BuildInput, type StepResult } from '@/utils/scope/steps'
+import { mergeApproved, mockupLabelRefusal, withMockupsSection, type MockupEntry, type MockupSet, type PublishedMockup } from '@/utils/scope/mockups'
 
 export type ScopeOp =
   | { readonly kind: 'create'; readonly ref: string }
@@ -28,7 +29,8 @@ type Build = { readonly kind: 'approved'; readonly input: BuildInput } | { reado
 
 const NEXT: Record<StepResult['step'], string> = {
   reading: 'Ask what the reading left open, one question at a time, then call propose_build.',
-  build: 'Search the tracker, then call propose_tickets.',
+  build: 'If the change has a UI, call show_mockups. Otherwise search the tracker, then call propose_tickets.',
+  mockups: 'Search the tracker, then call propose_tickets. Mark each UI ticket ui: true and name its mockups.',
   tickets: 'Create the tickets now.',
 }
 
@@ -36,9 +38,17 @@ export interface ScopeGate {
   confirmReading(): void
   settleBuild(input: BuildInput, overruled: boolean): void
   /** The missing step's refusal, or `null` when the step may be called. */
-  stepRefusal(step: 'build' | 'tickets'): string | null
+  stepRefusal(step: 'build' | 'mockups' | 'tickets'): string | null
   stepResult(step: StepResult['step']): StepResult
   approve(proposal: TicketProposal): void
+  approveMockups(set: MockupSet): void
+  /** Why the proposal names a mockup the operator never approved, or `null`. */
+  mockupRefusal(proposal: TicketProposal): string | null
+  /** What the approved proposal needs published: every approved mockup for an epic, otherwise the labels its UI tickets name; empty when nothing is needed. */
+  mockupsToPublish(): readonly MockupEntry[]
+  recordPublished(published: readonly PublishedMockup[]): void
+  /** Stops every later write, as a failed write does. */
+  halt(reason: string): void
   check<O extends ScopeOp>(op: O): GateCheck<O>
   record(op: ScopeOp, outcome: GateOutcome): void
   summary(repoId: string): ScopeSummary
@@ -50,6 +60,8 @@ export function createScopeGate(keys: GateKeys): ScopeGate {
   let proposal: TicketProposal | null = null
   let readingConfirmed = false
   let build: Build | null = null
+  let approvedMockups: readonly MockupEntry[] = []
+  let published: ReadonlyMap<string, string> = new Map()
   let stopped: string | null = null
   let linked = 0
   const created = new Map<string, number>()
@@ -93,8 +105,13 @@ export function createScopeGate(keys: GateKeys): ScopeGate {
         if (epic !== undefined && !ticket.epic && !created.has(epic.ref)) return refuse(`Create the epic ${epic.ref} before its sub-tickets.`)
         const waiting = ticket.blockedBy.find((by) => isRef(by) && !created.has(by))
         if (waiting !== undefined) return refuse(`Create ${waiting} before ${op.ref}, which is blocked by it.`)
-        const body = build?.kind === 'approved' && (ticket.epic || proposal.shape === 'one-ticket') ? withBuildSection(ticket.body, build.input) : ticket.body
-        return { ok: true, granted: { title: ticket.title, body } }
+        const withBuild = build?.kind === 'approved' && (ticket.epic || proposal.shape === 'one-ticket') ? withBuildSection(ticket.body, build.input) : ticket.body
+        const labels = ticket.epic ? [...published.keys()] : ticket.mockups
+        const shown = labels.flatMap((name) => {
+          const url = published.get(name)
+          return url === undefined ? [] : [{ label: name, url }]
+        })
+        return { ok: true, granted: { title: ticket.title, body: withMockupsSection(withBuild, shown) } }
       }
       case 'link':
         return checkPair('link', op.parent, op.child)
@@ -120,17 +137,39 @@ export function createScopeGate(keys: GateKeys): ScopeGate {
 
     stepRefusal(step) {
       if (!readingConfirmed) return 'Confirm the reading first: call confirm_reading and wait for the operator.'
-      if (step === 'tickets' && build === null) return 'Settle the build step first: call propose_build and wait for the operator to approve it or agree to skip it.'
+      if (step !== 'build' && build === null) return 'Settle the build step first: call propose_build and wait for the operator to approve it or agree to skip it.'
       return null
     },
 
     stepResult(step) {
       if (step === 'build' && build?.kind === 'skipped') return { step, outcome: 'skipped', note: build.reason, next: NEXT[step] }
-      return { step, outcome: step === 'reading' ? 'confirmed' : 'approved', note: null, next: NEXT[step] }
+      const note = step === 'mockups' ? `${String(approvedMockups.length)} screens` : null
+      return { step, outcome: step === 'reading' ? 'confirmed' : 'approved', note, next: NEXT[step] }
     },
 
     approve(next) {
       proposal = next
+    },
+
+    approveMockups(set) {
+      approvedMockups = mergeApproved(approvedMockups, set)
+    },
+
+    mockupRefusal: (next) => mockupLabelRefusal(next, approvedMockups),
+
+    mockupsToPublish() {
+      if (proposal === null) return []
+      if (proposal.tickets.some((ticket) => ticket.epic)) return approvedMockups
+      const named = new Set(proposal.tickets.flatMap((ticket) => ticket.mockups))
+      return approvedMockups.filter((entry) => named.has(entry.label))
+    },
+
+    recordPublished(urls) {
+      published = new Map(urls.map((entry) => [entry.label, entry.url]))
+    },
+
+    halt(reason) {
+      stopped ??= reason
     },
 
     // The cast is the one place the op's kind is tied to the shape it is granted: `check` returns exactly `Granted<typeof op>`.

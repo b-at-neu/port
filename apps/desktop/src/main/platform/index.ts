@@ -25,7 +25,7 @@ import { pathOps } from '@/main/platform/paths'
 import { which } from '@/main/platform/which'
 import type { LinearTransport, SecretCipher, SecretStore } from '@/types/linear'
 import type { AppInfo } from '@/types/settings'
-import type { Clock, CommandRunner, ConditionalTransport, DirectorySizeResult, GhRunner, GitHubTransport, GitRunner, NativeNotify, PlatformDialogs, PlatformFs, PlatformPaths, PlatformUpdates, WhichEnv, WhichResult } from '@/types/platform'
+import type { Clock, CommandRunner, ConditionalTransport, DirectorySizeResult, GhRunner, GitHubTransport, GitRunner, NativeNotify, PlatformCapture, PlatformDialogs, PlatformFs, PlatformPaths, PlatformUpdates, WhichEnv, WhichResult } from '@/types/platform'
 import type { InstallTargetInput } from '@/types/update'
 
 /** Every host adapter, bound once; an action reaches I/O only through these. */
@@ -46,6 +46,7 @@ export interface Platform {
   readonly info: () => AppInfo
   readonly dialogs: PlatformDialogs
   readonly notify: NativeNotify
+  readonly capture: PlatformCapture
   readonly which: (command: string) => Promise<WhichResult>
   readonly env: WhichEnv
   readonly claudeHome: string
@@ -54,7 +55,7 @@ export interface Platform {
 }
 
 /** The Electron-bound facts, passed in by the composition root so this file imports no `electron`. */
-export type PlatformHost = Pick<Platform, 'paths' | 'info' | 'dialogs' | 'notify' | 'updates'> & { readonly cipher: SecretCipher }
+export type PlatformHost = Pick<Platform, 'paths' | 'info' | 'dialogs' | 'notify' | 'capture' | 'updates'> & { readonly cipher: SecretCipher }
 
 /** The one place `CLAUDE_CONFIG_DIR` is read. */
 export function claudeHomeDir(): string {
@@ -86,6 +87,9 @@ export function headlessHost(paths: PlatformPaths): PlatformHost {
     notify: {
       focused: () => unavailable('notify.focused'),
       show: () => unavailable('notify.show'),
+    },
+    capture: {
+      mockup: () => unavailable('capture.mockup'),
     },
     updates: {
       get isPackaged(): boolean {
