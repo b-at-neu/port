@@ -112,6 +112,8 @@ function flowWaitingCopy(item: Extract<NeedsYouItem, { readonly kind: 'flow-wait
       return `${item.flowLabel} wants you to check its reading`
     case 'build':
       return `${item.flowLabel} has a build proposal for you to review`
+    case 'mockups':
+      return 'Check the mockups'
     case 'proposal':
       return `${item.flowLabel} has tickets for you to approve`
     case 'plugins':

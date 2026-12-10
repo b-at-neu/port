@@ -7,9 +7,16 @@ export const READING_KEY = 'fixture-session-reading' as SessionKey
 export const BUILD_MAJOR_KEY = 'fixture-session-build-major' as SessionKey
 export const BUILD_SKIP_KEY = 'fixture-session-build-skip' as SessionKey
 export const PROPOSAL_KEY = 'fixture-session-proposal' as SessionKey
+export const MOCKUPS_KEY = 'fixture-session-mockups' as SessionKey
+
+/** A flat placeholder screen as a data URL, so the fixture needs no captured file. */
+function screen(label: string, colour: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><rect width="480" height="300" fill="${colour}"/><text x="240" y="155" font-size="24" text-anchor="middle" fill="#ffffff">${label}</text></svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
 
 function ticket(overrides: Partial<ProposedTicket> & Pick<ProposedTicket, 'ref'>): ProposedTicket {
-  return { epic: false, title: `Title ${overrides.ref}`, summary: 'Summary.', body: 'Body.\n\n## Size\n\n3 files, 100 lines.', estimate: { files: 3, lines: 100 }, parent: null, blockedBy: [], ...overrides }
+  return { epic: false, title: `Title ${overrides.ref}`, summary: 'Summary.', body: 'Body.\n\n## Size\n\n3 files, 100 lines.', estimate: { files: 3, lines: 100 }, parent: null, blockedBy: [], ui: false, mockups: [], ...overrides }
 }
 
 const PROPOSAL: TicketProposal = {
@@ -63,6 +70,22 @@ const CARDS: readonly { readonly key: SessionKey; readonly title: string; readon
     title: 'Scope invoice label build',
     toolName: 'mcp__port_flow__propose_build',
     interaction: { kind: 'build', input: { major: false, why: 'A copy change in one existing component.' } },
+  },
+  {
+    key: MOCKUPS_KEY,
+    title: 'Scope invoice export mockups',
+    toolName: 'mcp__port_flow__show_mockups',
+    interaction: {
+      kind: 'mockups',
+      input: {
+        setId: 'fixture1',
+        mockups: [
+          { label: 'Export button', refs: ['T3'], file: 'fixture1-1.png', image: screen('Export button', '#3b82f6') },
+          { label: 'Month picker', refs: ['T2', 'T3'], file: 'fixture1-2.png', image: screen('Month picker', '#10b981') },
+          { label: 'Empty month', refs: [], file: 'fixture1-3.png', image: screen('Empty month', '#f59e0b') },
+        ],
+      },
+    },
   },
   {
     key: PROPOSAL_KEY,

@@ -715,20 +715,31 @@ function runScreenshots(argv) {
   const bad = manifestViolation(manifest, (rel) => existsSync(join(root, rel)));
   if (bad) die(bad);
 
-  const run = (bin, args) => {
-    try {
-      return { ok: true, out: execFileSync(bin, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }) };
-    } catch (e) {
-      if (e.code === 'ENOENT') die(`\`${bin}\` is not on PATH.`);
-      return { ok: false, err: String(e.stderr ?? '').trim().split('\n')[0] || `exited ${e.status}` };
-    }
-  };
   const head7 = run('git', ['rev-parse', '--short=7', 'HEAD']);
   if (!head7.ok) die(`git rev-parse HEAD — ${head7.err}`);
 
   const scratch = join(root, '.temp');
   mkdirSync(scratch, { recursive: true });
-  const bodyFile = join(scratch, `screenshots-request-${issue}.json`);
+  const base = `issue-${issue}/${head7.out.trim()}`;
+  const files = manifest.map((e) => ({ abs: join(root, e.file), path: `${base}/${e.file.replace(/\\/g, '/').split('/').pop()}` }));
+  const commitSha = publishFiles({ repo, files, scratch, message: `#${issue} screenshots for ${head7.out.trim()}` });
+  writeFileSync(out, renderScreenshots(manifest, files.map((f) => screenshotUrl(repo, commitSha, f.path))));
+  console.log(`ok    ${manifest.length} screenshot(s) published at ${commitSha.slice(0, 7)} on ${SCREENSHOT_BRANCH}`);
+  process.exit(0);
+}
+
+const run = (bin, args) => {
+  try {
+    return { ok: true, out: execFileSync(bin, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }) };
+  } catch (e) {
+    if (e.code === 'ENOENT') die(`\`${bin}\` is not on PATH.`);
+    return { ok: false, err: String(e.stderr ?? '').trim().split('\n')[0] || `exited ${e.status}` };
+  }
+};
+
+/** Uploads each file as a blob, commits them to the screenshots branch and returns the commit sha. `files` is `[{ abs, path }]`. */
+function publishFiles({ repo, files, scratch, message }) {
+  const bodyFile = join(scratch, 'publish-request.json');
   const api = (method, path, body) => {
     const args = ['api', '-X', method, `repos/${repo}/${path}`];
     if (body) {
@@ -740,44 +751,72 @@ function runScreenshots(argv) {
   };
   const must = (r, what) => (r.ok ? r.json : die(`${what} — ${r.err}`));
 
-  const base = `issue-${issue}/${head7.out.trim()}`;
-  const paths = manifest.map((e) => `${base}/${e.file.replace(/\\/g, '/').split('/').pop()}`);
-  const blobs = manifest.map((e) => must(
-    api('POST', 'git/blobs', { content: readFileSync(join(root, e.file)).toString('base64'), encoding: 'base64' }),
-    `upload of ${e.file}`,
+  const blobs = files.map((f) => must(
+    api('POST', 'git/blobs', { content: readFileSync(f.abs).toString('base64'), encoding: 'base64' }),
+    `upload of ${f.path}`,
   ).sha);
 
   for (let attempt = 1; attempt <= MAX_PUBLISH_ATTEMPTS; attempt++) {
     const ref = api('GET', `git/ref/heads/${SCREENSHOT_BRANCH}`);
     if (!ref.ok && !/404|Not Found/i.test(ref.err)) die(`reading ${SCREENSHOT_BRANCH} — ${ref.err}`);
     const tip = ref.ok ? ref.json.object.sha : null;
-    const tree = { tree: paths.map((path, i) => ({ path, mode: '100644', type: 'blob', sha: blobs[i] })) };
+    const tree = { tree: files.map((f, i) => ({ path: f.path, mode: '100644', type: 'blob', sha: blobs[i] })) };
     if (tip) tree.base_tree = must(api('GET', `git/commits/${tip}`), `reading commit ${tip}`).tree.sha;
     const treeSha = must(api('POST', 'git/trees', tree), 'creating tree').sha;
-    const commitSha = must(api('POST', 'git/commits', {
-      message: `#${issue} screenshots for ${head7.out.trim()}`,
-      tree: treeSha,
-      parents: tip ? [tip] : [],
-    }), 'creating commit').sha;
+    const commitSha = must(api('POST', 'git/commits', { message, tree: treeSha, parents: tip ? [tip] : [] }), 'creating commit').sha;
     const moved = tip
       ? api('PATCH', `git/refs/heads/${SCREENSHOT_BRANCH}`, { sha: commitSha, force: false })
       : api('POST', 'git/refs', { ref: `refs/heads/${SCREENSHOT_BRANCH}`, sha: commitSha });
-    if (moved.ok) {
-      writeFileSync(out, renderScreenshots(manifest, paths.map((p) => screenshotUrl(repo, commitSha, p))));
-      console.log(`ok    ${manifest.length} screenshot(s) published at ${commitSha.slice(0, 7)} on ${SCREENSHOT_BRANCH}`);
-      process.exit(0);
-    }
+    if (moved.ok) return commitSha;
     if (!/409|422/.test(moved.err)) die(`updating ${SCREENSHOT_BRANCH} — ${moved.err}`);
   }
-  die(`${SCREENSHOT_BRANCH} kept moving under concurrent writers — gave up after ${MAX_PUBLISH_ATTEMPTS} attempts`);
+  return die(`${SCREENSHOT_BRANCH} kept moving under concurrent writers — gave up after ${MAX_PUBLISH_ATTEMPTS} attempts`);
+}
+
+// --- mockups <manifest.json> --dir <dir> --key <scope-xxxxxxxx> --out <file.json> -
+export const MOCKUP_KEY = /^scope-[a-z0-9]{8}$/;
+
+function runMockups(argv) {
+  const usage = 'usage: node artifacts.mjs mockups <manifest.json> --dir <dir> --key <scope-xxxxxxxx> --out <file.json>';
+  const manifestFile = argv[0];
+  if (!manifestFile) die(`mockups needs a manifest. ${usage}`);
+  const given = {};
+  for (let i = 1; i < argv.length; i++) {
+    if (['--dir', '--key', '--out'].includes(argv[i])) given[argv[i].slice(2)] = argv[++i];
+    else die(`unrecognized argument '${argv[i]}'. ${usage}`);
+  }
+  const { dir, key, out } = given;
+  if (!dir || !out) die(`--dir and --out need a value. ${usage}`);
+  if (!MOCKUP_KEY.test(key ?? '')) die(`--key must look like scope-a1b2c3d4. ${usage}`);
+
+  const root = findRoot(process.cwd());
+  if (!root) die('.claude/port.config.json was not found in this or any parent directory — this repository is not port-managed.');
+  const repo = JSON.parse(readFileSync(join(root, '.claude/port.config.json'), 'utf8')).repo;
+  if (!repo) die('.claude/port.config.json declares no `repo`.');
+
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  } catch (e) {
+    die(`could not read manifest ${manifestFile}: ${e.message}`);
+  }
+  const bad = manifestViolation(manifest, (rel) => existsSync(join(dir, rel)));
+  if (bad) die(bad);
+
+  const files = manifest.map((e) => ({ abs: join(dir, e.file), path: `scope/${key}/${e.file.replace(/\\/g, '/').split('/').pop()}` }));
+  const commitSha = publishFiles({ repo, files, scratch: dir, message: `scope mockups ${key}` });
+  writeFileSync(out, JSON.stringify(manifest.map((e, i) => ({ label: e.label, url: screenshotUrl(repo, commitSha, files[i].path) }))));
+  console.log(`ok    ${manifest.length} mockup(s) published at ${commitSha.slice(0, 7)} on ${SCREENSHOT_BRANCH}`);
+  process.exit(0);
 }
 
 function main() {
-  const usage = 'usage: node artifacts.mjs check <kind> <file> [--issue N] [--cycle N]\n       node artifacts.mjs audit [<pr>...] [--limit <n>]\n       node artifacts.mjs screenshots <manifest.json> --issue N --out <file.md>';
+  const usage = 'usage: node artifacts.mjs check <kind> <file> [--issue N] [--cycle N]\n       node artifacts.mjs audit [<pr>...] [--limit <n>]\n       node artifacts.mjs screenshots <manifest.json> --issue N --out <file.md>\n       node artifacts.mjs mockups <manifest.json> --dir <dir> --key <scope-xxxxxxxx> --out <file.json>';
   const [mode, ...rest] = process.argv.slice(2);
   if (mode === 'check') return runCheck(rest);
   if (mode === 'audit') return runAudit(rest);
   if (mode === 'screenshots') return runScreenshots(rest);
+  if (mode === 'mockups') return runMockups(rest);
   die(`unrecognized mode ${JSON.stringify(mode)}. ${usage}`);
 }
 

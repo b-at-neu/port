@@ -19,7 +19,7 @@ interface Calls {
 }
 
 /** A tracker whose creates number 100, 101, … and whose other writes succeed, unless `results` overrides the nth create. */
-function setup(createResults: readonly TicketWriteResult[] = []): { readonly toolset: FlowToolset; readonly calls: Calls; readonly run: (name: string, args: Record<string, unknown>) => Promise<{ text: string; isError: boolean }> } {
+function setup(createResults: readonly TicketWriteResult[] = [], extra: Record<string, unknown> = {}): { readonly toolset: FlowToolset; readonly calls: Calls; readonly run: (name: string, args: Record<string, unknown>) => Promise<{ text: string; isError: boolean }> } {
   let created = 0
   const ok = (number: number): TicketWriteResult => ({ ok: true, number, url: null })
   const calls: Calls = {
@@ -28,7 +28,7 @@ function setup(createResults: readonly TicketWriteResult[] = []): { readonly too
     addBlockedBy: vi.fn(() => Promise.resolve(ok(0))),
     updateTicket: vi.fn(() => Promise.resolve(ok(12))),
   }
-  const ctx = { tracker: calls, paths: { userData: '/data', temp: '/tmp' }, stores: { pipelineState: { ticket: () => null } } } as unknown as AppContext
+  const ctx = { tracker: calls, paths: { userData: '/data', temp: '/tmp' }, stores: { pipelineState: { ticket: () => null } }, artifactsScript: '/app/artifacts.mjs', ...extra } as unknown as AppContext
   const toolset = scopeTools(ctx, ENTRY)
   const run = async (name: string, args: Record<string, unknown>) => {
     const tool = toolset.tools.find((candidate) => candidate.name === name)
@@ -49,10 +49,85 @@ const approveProposal = (toolset: FlowToolset, input: TicketProposal): void => {
   approve(toolset, { kind: 'proposal', input })
 }
 
+describe('scope tools mockups', () => {
+  const fragments = { mockups: [{ label: 'Export button', html: '<button>Export</button>', refs: ['T1'] }, { label: 'Month picker', html: '<select></select>', refs: [] }] }
+  const uiProposal = (): TicketProposal => oneTicket({ tickets: [{ ...oneTicket().tickets[0], ref: 'T1', ui: true, mockups: ['Export button'] } as TicketProposal['tickets'][number]] })
+  const png = { ok: true, dataUrl: 'data:image/png;base64,AA==' } as const
+  const controls = (publish: unknown = { ok: true, stdout: '', stderr: '' }) => ({
+    capture: { mockup: vi.fn(() => Promise.resolve(png)) },
+    run: vi.fn(() => Promise.resolve(publish)),
+    fs: {
+      writeJsonAtomic: vi.fn(() => Promise.resolve({ ok: true, value: undefined })),
+      readJson: vi.fn(() => Promise.resolve({ ok: true, value: [{ label: 'Export button', url: 'https://example.test/a.png' }] })),
+    },
+  })
+  const prepare = (toolset: FlowToolset, input: unknown) => toolset.tools.find((tool) => tool.name === 'show_mockups')?.card?.prepare?.(input, new AbortController().signal)
+  const settle = (toolset: FlowToolset): void => {
+    approve(toolset, { kind: 'reading', input: reading })
+    approve(toolset, { kind: 'build', input: minorBuild })
+  }
+
+  it('captures every fragment into a card and refuses the step before the build is settled', async () => {
+    const extra = controls()
+    const { toolset } = setup([], extra)
+    expect(toolset.tools.find((tool) => tool.name === 'show_mockups')?.card?.ready?.(fragments)).toContain('confirm_reading')
+    const result = await prepare(toolset, fragments)
+    expect(result).toMatchObject({ ok: true, card: { kind: 'mockups', input: { mockups: [{ label: 'Export button', refs: ['T1'] }, { label: 'Month picker' }] } } })
+    expect(extra.capture.mockup).toHaveBeenCalledTimes(2)
+  })
+
+  it('names the fragment whose capture failed and returns no card', async () => {
+    const extra = controls()
+    extra.capture.mockup = vi.fn(() => Promise.resolve({ ok: false, message: 'did not load' } as never))
+    const { toolset } = setup([], extra)
+    expect(await prepare(toolset, fragments)).toMatchObject({ ok: false, message: expect.stringContaining('Export button') as string })
+  })
+
+  it('publishes approved mockups once and puts them in the ticket body', async () => {
+    const extra = controls()
+    const { toolset, calls, run } = setup([], extra)
+    settle(toolset)
+    const result = await prepare(toolset, fragments)
+    if (result?.ok !== true) throw new Error('capture failed')
+    approve(toolset, result.card)
+    approve(toolset, { kind: 'proposal', input: uiProposal() })
+    expect((await run('create_ticket', { ref: 'T1' })).isError).toBe(false)
+    expect(extra.run).toHaveBeenCalledTimes(1)
+    expect(calls.createTicket.mock.calls[0]?.[0]).toMatchObject({ body: expect.stringContaining('https://example.test/a.png') as string })
+  })
+
+  it('stops every write when publishing fails', async () => {
+    const extra = controls({ ok: false, kind: 'nonzero', code: 1, stdout: '', stderr: 'no push access' })
+    const { toolset, calls, run } = setup([], extra)
+    settle(toolset)
+    const result = await prepare(toolset, fragments)
+    if (result?.ok !== true) throw new Error('capture failed')
+    approve(toolset, result.card)
+    approve(toolset, { kind: 'proposal', input: uiProposal() })
+    expect((await run('create_ticket', { ref: 'T1' })).isError).toBe(true)
+    expect(calls.createTicket).not.toHaveBeenCalled()
+    expect(parseScopeSummary((await run('report_tickets', {})).text)?.stopped?.reason).toContain('no push access')
+  })
+
+  it('never publishes for a proposal that names no mockup', async () => {
+    const extra = controls()
+    const { toolset, run } = setup([], extra)
+    approveProposal(toolset, oneTicket())
+    await run('create_ticket', { ref: 'T1' })
+    expect(extra.run).not.toHaveBeenCalled()
+  })
+
+  it('refuses a proposal naming a mockup the operator never approved', () => {
+    const { toolset } = setup()
+    settle(toolset)
+    expect(toolset.tools.find((tool) => tool.name === 'propose_tickets')?.card?.ready?.(uiProposal())).toContain('Export button')
+  })
+})
+
 describe('scope tools', () => {
   it('walks reading, build and proposal in order and refuses writes until the proposal is approved', async () => {
     const { toolset, calls, run } = setup()
-    const ready = (name: string): string | null => toolset.tools.find((tool) => tool.name === name)?.card?.ready?.() ?? null
+    const ready = (name: string): string | null => toolset.tools.find((tool) => tool.name === name)?.card?.ready?.(oneTicket()) ?? null
     expect(ready('propose_build')).toContain('confirm_reading')
     approve(toolset, { kind: 'reading', input: reading })
     expect(ready('propose_build')).toBeNull()

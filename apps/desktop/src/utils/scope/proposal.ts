@@ -42,6 +42,8 @@ const newTicket = z.object({
   estimate: estimate.nullable(),
   parent: ref.nullable(),
   blockedBy: z.array(z.union([ref, ticketKeyText])).max(20),
+  ui: z.boolean(),
+  mockups: z.array(z.string().min(1).max(60)).max(12),
 })
 
 const existingTicket = z.object({
@@ -86,6 +88,10 @@ export const ticketProposal = proposalObject
       if (isRef(text) && !known.has(text)) issue(`${name} names ${text}, which is not a ticket in this proposal.`)
     }
     for (const ticket of value.tickets) {
+      if (ticket.epic && ticket.ui) issue(`${ticket.ref} is the epic and is never ui: it gets every approved mockup.`)
+      if (ticket.ui && ticket.mockups.length === 0) issue(`${ticket.ref} is ui: true and needs at least one approved mockup in mockups.`)
+      if (!ticket.ui && ticket.mockups.length > 0) issue(`${ticket.ref} is not ui, so its mockups must be empty.`)
+      if (new Set(ticket.mockups).size !== ticket.mockups.length) issue(`${ticket.ref} lists a mockup twice.`)
       if (ticket.parent !== null) mustExist(`${ticket.ref} parent`, ticket.parent)
       for (const dependency of ticket.blockedBy) mustExist(`${ticket.ref} blockedBy`, dependency)
       if (ticket.epic) {

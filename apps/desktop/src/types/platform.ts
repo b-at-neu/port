@@ -212,6 +212,22 @@ export interface NativeNotify {
   readonly show: (notice: { readonly title: string; readonly body: string }, onClick: () => void) => void
 }
 
+/** One mockup to render: `file` is where the PNG is written, `html` is an untrusted fragment. */
+export interface MockupCaptureRequest {
+  readonly html: string
+  readonly theme: 'light' | 'dark'
+  readonly width: number
+  readonly height: number
+  readonly file: string
+}
+
+export type MockupCaptureResult = { readonly ok: true; readonly dataUrl: string } | { readonly ok: false; readonly message: string }
+
+export interface PlatformCapture {
+  /** Renders the fragment in a sandboxed window with no script and no network, writes the PNG to `request.file` and returns it as a data URL. Never throws. */
+  readonly mockup: (request: MockupCaptureRequest, signal: AbortSignal) => Promise<MockupCaptureResult>
+}
+
 /** The three GitHub transports one client carries; the host's reads GitHub, the E2E build's reads the fake. */
 export interface GitHubClient {
   readonly request: GitHubTransport

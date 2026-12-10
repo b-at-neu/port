@@ -2,8 +2,9 @@
 import type { z } from 'zod'
 import { buildInput, readingInput, type BuildInput, type ReadingInput } from '@/utils/scope/steps'
 import { ticketProposal, type TicketProposal } from '@/utils/scope/proposal'
+import { showMockupsInput, type MockupSet } from '@/utils/scope/mockups'
 
-export const CARD_KINDS = ['reading', 'build', 'proposal'] as const
+export const CARD_KINDS = ['reading', 'build', 'proposal', 'mockups'] as const
 
 export type CardKind = (typeof CARD_KINDS)[number]
 
@@ -11,6 +12,7 @@ export type FlowCard =
   | { readonly kind: 'reading'; readonly input: ReadingInput }
   | { readonly kind: 'build'; readonly input: BuildInput }
   | { readonly kind: 'proposal'; readonly input: TicketProposal }
+  | { readonly kind: 'mockups'; readonly input: MockupSet }
 
 export type CardDecision =
   | { readonly kind: 'approve' }
@@ -22,6 +24,15 @@ export const CARD_DECISIONS: Readonly<Record<CardKind, readonly CardDecision['ki
   reading: ['approve', 'keep-editing'],
   build: ['approve', 'keep-editing', 'overrule'],
   proposal: ['approve', 'keep-editing', 'recut'],
+  mockups: ['approve', 'keep-editing'],
+}
+
+/** What the agent sends for each kind. For `mockups` it is the HTML to capture, not the card the operator sees. */
+export const CARD_INPUTS: Readonly<Record<CardKind, z.ZodType>> = {
+  reading: readingInput,
+  build: buildInput,
+  proposal: ticketProposal,
+  mockups: showMockupsInput,
 }
 
 export type ParsedCard = { readonly ok: true; readonly card: FlowCard } | { readonly ok: false; readonly problems: string }
@@ -31,19 +42,25 @@ export function inputProblems(error: z.ZodError): string {
   return error.issues.map((entry) => (entry.path.length > 0 ? `${entry.path.join('.')}: ${entry.message}` : entry.message)).join('; ')
 }
 
+export type ValidatedInput = { readonly ok: true; readonly input: unknown } | { readonly ok: false; readonly problems: string }
+
+export function validateCardInput(kind: CardKind, input: unknown): ValidatedInput {
+  const parsed = CARD_INPUTS[kind].safeParse(input)
+  return parsed.success ? { ok: true, input: parsed.data } : { ok: false, problems: inputProblems(parsed.error) }
+}
+
+/** The card for a kind whose raw input is the card itself; `mockups` is built by capture, never parsed. */
 export function parseCard(kind: CardKind, input: unknown): ParsedCard {
+  const validated = validateCardInput(kind, input)
+  if (!validated.ok) return validated
   switch (kind) {
-    case 'reading': {
-      const parsed = readingInput.safeParse(input)
-      return parsed.success ? { ok: true, card: { kind, input: parsed.data } } : { ok: false, problems: inputProblems(parsed.error) }
-    }
-    case 'build': {
-      const parsed = buildInput.safeParse(input)
-      return parsed.success ? { ok: true, card: { kind, input: parsed.data } } : { ok: false, problems: inputProblems(parsed.error) }
-    }
-    case 'proposal': {
-      const parsed = ticketProposal.safeParse(input)
-      return parsed.success ? { ok: true, card: { kind, input: parsed.data } } : { ok: false, problems: inputProblems(parsed.error) }
-    }
+    case 'reading':
+      return { ok: true, card: { kind, input: validated.input as ReadingInput } }
+    case 'build':
+      return { ok: true, card: { kind, input: validated.input as BuildInput } }
+    case 'proposal':
+      return { ok: true, card: { kind, input: validated.input as TicketProposal } }
+    case 'mockups':
+      return { ok: false, problems: 'mockups are captured before they are shown' }
   }
 }

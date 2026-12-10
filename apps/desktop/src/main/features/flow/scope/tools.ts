@@ -8,11 +8,14 @@ import type { ToolResult } from '@/main/sessions/hosting/artifact-tool'
 import { blockShape, linkShape, trackerWriteTools } from '@/main/sessions/hosting/tracker-tools'
 import { readShape, searchShape, trackerReadTools, type ReadInput, type SearchInput } from '@/main/sessions/hosting/tracker-read-tools'
 import type { ReadyEntry } from '@/types/actions'
-import type { FlowTool, FlowToolset } from '@/types/flow'
+import type { FlowTool, FlowToolset, PreparedCard } from '@/types/flow'
 import type { TicketWriteResult, TicketWriteTarget } from '@/types/ticket-writes'
 import { parseTicketKey, ticketKey } from '@/utils/tickets/key'
-import { proposalShape } from '@/utils/scope/proposal'
+import { proposalShape, type TicketProposal } from '@/utils/scope/proposal'
+import { showMockupsShape, type MockupEntry, type ShowMockupsInput } from '@/utils/scope/mockups'
 import { SCOPE_CARD_TOOLS, buildShape, readingShape, type StepResult } from '@/utils/scope/steps'
+import { publishMockups } from '@/main/features/flow/scope/publish'
+import { pathOps } from '@/main/platform/paths'
 
 const text = (value: string, isError = false): ToolResult => ({ content: [{ type: 'text', text: value }], ...(isError ? { isError: true } : {}) })
 
@@ -65,8 +68,37 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     isTracked: (number) => ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number }) !== null,
   })
 
+  const runKey = `scope-${globalThis.crypto.randomUUID().slice(0, 8)}`
+  const mockupDir = pathOps.join(ctx.paths.temp, 'port-mockups', runKey)
+  let publishing: Promise<void> | null = null
+
+  /** Approving the proposal starts the publish; every gated write waits for it, and a failure stops them like a failed write. */
+  function startPublish(proposal: TicketProposal): void {
+    gate.approve(proposal)
+    const entries = gate.mockupsToPublish()
+    if (entries.length === 0) return
+    publishing = publishMockups(ctx, { cwd: entry.path, dir: mockupDir, key: runKey, entries }).then((result) => {
+      if (result.ok) gate.recordPublished(result.urls)
+      else gate.halt(`Publishing the mockups failed: ${result.reason}`)
+    })
+  }
+
+  async function captureMockups(input: unknown, signal: AbortSignal): Promise<PreparedCard> {
+    const setId = globalThis.crypto.randomUUID().slice(0, 8)
+    const captured: MockupEntry[] = []
+    for (const [index, mockup] of (input as ShowMockupsInput).mockups.entries()) {
+      const file = `${setId}-${String(index + 1)}.png`
+      const request = { html: mockup.html, theme: mockup.theme ?? 'light', width: mockup.width ?? 1_200, height: mockup.height ?? 800, file: pathOps.join(mockupDir, file) }
+      const result = await ctx.capture.mockup(request, signal)
+      if (!result.ok) return { ok: false, message: `Capture failed for "${mockup.label}": ${result.message}. Fix the fragment and call show_mockups again.` }
+      captured.push({ label: mockup.label, refs: mockup.refs, file, image: result.dataUrl })
+    }
+    return { ok: true, card: { kind: 'mockups', input: { setId, mockups: captured } } }
+  }
+
   /** Runs one gated write and tells the gate how it went, so a failure halts every later write. */
   async function gated<O extends ScopeOp>(op: O, run: (granted: Granted<O>) => Promise<ToolResult>): Promise<ToolResult> {
+    if (publishing !== null) await publishing
     const checked = gate.check(op)
     if (!checked.ok) return text(checked.message, true)
     seen.result = null
@@ -98,8 +130,12 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
       card: { kind: 'build', ready: () => gate.stepRefusal('build') },
     },
     {
+      ...tool(SCOPE_CARD_TOOLS.mockups, 'Draws mockups of the UI change as static HTML fragments, captures them and shows them to the operator. Call it only for a UI change. A new call replaces the pending set. It returns only if the operator approved; otherwise you get their feedback.', showMockupsShape, () => Promise.resolve(stepText('mockups'))),
+      card: { kind: 'mockups', ready: () => gate.stepRefusal('mockups'), prepare: captureMockups },
+    },
+    {
       ...tool(SCOPE_CARD_TOOLS.tickets, 'Asks the operator to approve the tickets you plan to write. Call it before any write. It returns only if the operator approved; otherwise you get their feedback.', proposalShape, () => Promise.resolve(stepText('tickets'))),
-      card: { kind: 'proposal', ready: () => gate.stepRefusal('tickets') },
+      card: { kind: 'proposal', ready: (input) => gate.stepRefusal('tickets') ?? gate.mockupRefusal(input as TicketProposal) },
     },
     tool('create_ticket', 'Creates one approved ticket by its ref (T1, T2, …) and returns its key. Create the epic first.', { ref: z.string().min(1) }, (args) =>
       gated({ kind: 'create', ref: args.ref }, (granted) => writers.create(granted)),
@@ -121,7 +157,8 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     onApproved: ({ card, overruled }) => {
       if (card.kind === 'reading') gate.confirmReading()
       else if (card.kind === 'build') gate.settleBuild(card.input, overruled)
-      else gate.approve(card.input)
+      else if (card.kind === 'mockups') gate.approveMockups(card.input)
+      else startPublish(card.input)
     },
   }
 }

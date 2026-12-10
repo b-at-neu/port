@@ -22,6 +22,7 @@ import {
   PROPOSAL_SIZE_FLAG_TIP,
   cardAnswerFailed,
   proposalBlockedBy,
+  proposalMockups,
   proposalEstimate,
   proposalExistingLine,
 } from '@/renderer/session/copy'
@@ -47,6 +48,7 @@ function NewTicketRow({ ticket }: { readonly ticket: ProposedTicket }) {
         {ticket.epic ? <span className="rounded-full border border-border px-2 text-meta">{PROPOSAL_EPIC_TAG}</span> : null}
       </div>
       <p className="text-small text-foreground-secondary">{ticket.summary}</p>
+      {ticket.ui ? <p className="text-small text-foreground-secondary">{proposalMockups(ticket.mockups)}</p> : null}
       {ticket.estimate === null ? null : (
         <div className="flex items-center gap-2">
           <p className="text-meta tabular-nums text-foreground-secondary">{proposalEstimate(ticket.estimate)}</p>

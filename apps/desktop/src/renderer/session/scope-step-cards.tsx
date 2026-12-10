@@ -17,6 +17,11 @@ import {
   BUILD_OVERRULE_MAJOR,
   BUILD_OVERRULE_SKIP,
   BUILD_TRADE_OFFS,
+  MOCKUPS_APPROVE,
+  MOCKUPS_FEEDBACK_PLACEHOLDER,
+  MOCKUPS_HEADING,
+  MOCKUPS_KEEP_EDITING,
+  MOCKUPS_KEEP_EDITING_TIP,
   PROPOSAL_SENDING,
   READING_AFFECTED,
   READING_APPROVE,
@@ -28,8 +33,12 @@ import {
   READING_UNCLEAR,
   buildCall,
   cardAnswerFailed,
+  mockupCovers,
+  mockupShow,
+  mockupsCount,
 } from '@/renderer/session/copy'
 import type { CardDecision } from '@/utils/flow/cards'
+import type { MockupSet } from '@/utils/scope/mockups'
 import type { BuildInput, ReadingInput } from '@/utils/scope/steps'
 
 interface StepCardProps {
@@ -38,12 +47,13 @@ interface StepCardProps {
   readonly onDecide: (decision: CardDecision) => void
 }
 
-function CardShell({ slot, heading, children }: { readonly slot: string; readonly heading: string; readonly children: ReactNode }) {
+function CardShell({ slot, heading, aside, children }: { readonly slot: string; readonly heading: string; readonly aside?: string; readonly children: ReactNode }) {
   return (
     <div data-slot={slot} className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
       <div className="flex items-center gap-2">
         <PhaseDot tone={NEEDS_YOU_TONE} className="size-2" />
         <h3 className="text-body font-semibold">{heading}</h3>
+        {aside === undefined ? null : <span className="text-small text-foreground-secondary">{aside}</span>}
       </div>
       {children}
     </div>
@@ -115,6 +125,51 @@ export function ReadingCard({ input, sending, error, onDecide }: StepCardProps &
             </Button>
             <Button size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
               {READING_APPROVE}
+            </Button>
+          </>
+        )}
+      </FeedbackFooter>
+    </CardShell>
+  )
+}
+
+export function MockupCard({ input, sending, error, onDecide }: StepCardProps & { readonly input: MockupSet }) {
+  const [selected, setSelected] = useState(0)
+  const shown = input.mockups[selected] ?? input.mockups[0]
+  if (shown === undefined) return null
+  return (
+    <CardShell slot="mockup-card" heading={MOCKUPS_HEADING} aside={mockupsCount(input.mockups.length)}>
+      <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
+        <img src={shown.image} alt={shown.label} className="w-full max-w-[680px] rounded-lg border border-border" />
+        <div className="flex flex-col gap-0.5">
+          <span className="text-body font-medium">{shown.label}</span>
+          {shown.refs.length > 0 ? <span className="text-small text-foreground-secondary">{mockupCovers(shown.refs)}</span> : null}
+        </div>
+        {input.mockups.length > 1 ? (
+          <div className="flex flex-wrap gap-2">
+            {input.mockups.map((mockup, index) => (
+              <button
+                key={mockup.label}
+                type="button"
+                aria-pressed={index === selected}
+                aria-label={mockupShow(mockup.label)}
+                onClick={() => setSelected(index)}
+                className="w-16 overflow-hidden rounded-md border border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-ring"
+              >
+                <img src={mockup.image} alt="" className="w-full" />
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <FeedbackFooter sending={sending} error={error} placeholder={MOCKUPS_FEEDBACK_PLACEHOLDER}>
+        {(feedback) => (
+          <>
+            <Button variant="outline" size="small" disabled={feedback === '' || sending} title={feedback === '' ? MOCKUPS_KEEP_EDITING_TIP : undefined} onClick={() => onDecide({ kind: 'keep-editing', feedback })}>
+              {sending ? PROPOSAL_SENDING : MOCKUPS_KEEP_EDITING}
+            </Button>
+            <Button size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
+              {MOCKUPS_APPROVE}
             </Button>
           </>
         )}

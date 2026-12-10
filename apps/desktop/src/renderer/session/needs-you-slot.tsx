@@ -8,7 +8,7 @@ import { QuestionCard } from '@/renderer/session/question-card'
 import { PlanCard } from '@/renderer/session/plan-card'
 import { DocumentsCard } from '@/renderer/session/documents-card'
 import { ProposalCard } from '@/renderer/session/proposal-card'
-import { BuildCard, ReadingCard } from '@/renderer/session/scope-step-cards'
+import { BuildCard, MockupCard, ReadingCard } from '@/renderer/session/scope-step-cards'
 import { PluginInstallCard, PluginsCard } from '@/renderer/session/plugin-cards'
 import { SkillCard } from '@/renderer/session/skill-card'
 import { WrapUpCard } from '@/renderer/session/wrap-up-card'
@@ -99,6 +99,9 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
   }
   if (interaction.kind === 'build') {
     return <BuildCard key={permission.permissionId} input={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
+  }
+  if (interaction.kind === 'mockups') {
+    return <MockupCard key={permission.permissionId} input={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
   }
   if (interaction.kind === 'proposal') {
     return <ProposalCard key={permission.permissionId} proposal={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />

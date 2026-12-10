@@ -14,6 +14,14 @@ export interface FlowToolResult {
   readonly isError?: boolean
 }
 
+export type PreparedCard = { readonly ok: true; readonly card: FlowCard } | { readonly ok: false; readonly message: string }
+
+export interface FlowCardSpec {
+  readonly kind: CardKind
+  readonly ready?: (input: unknown) => string | null
+  readonly prepare?: (input: unknown, signal: AbortSignal) => Promise<PreparedCard>
+}
+
 /** One in-process tool a flow declares; it is served to the session as `mcp__port_flow__<name>`. */
 export interface FlowTool {
   readonly name: string
@@ -21,8 +29,8 @@ export interface FlowTool {
   readonly shape: ZodRawShape
   /** True when a call waits for the operator: the broker turns it into a pending interaction and the handler runs only once it is allowed. */
   readonly pause?: boolean
-  /** Declares the call a card: the broker validates its input against the kind's schema and `ready` may refuse it before the operator is asked. Implies a pause. */
-  readonly card?: { readonly kind: CardKind; readonly ready?: () => string | null }
+  /** Declares the call a card: the broker validates its input against the kind's schema and `ready` may refuse it, with the validated input, before the operator is asked. `prepare` turns that input into the card when the card is not the input itself. Implies a pause. */
+  readonly card?: FlowCardSpec
   readonly handler: (args: Record<string, unknown>) => Promise<FlowToolResult>
 }
 

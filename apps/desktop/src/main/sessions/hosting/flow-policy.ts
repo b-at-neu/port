@@ -1,7 +1,8 @@
 // Pure routing for a flow session's tool calls: reads and the flow's own tools are allowed, questions pause, edits are allowed only under the flow's write paths, and everything else is denied. The fail direction is deny.
 import type { PathOps } from '@/types/platform'
 import type { StagePolicyDecision } from '@/types/hosting'
-import { parseCard, type CardKind } from '@/utils/flow/cards'
+import type { FlowCardSpec } from '@/types/flow'
+import { validateCardInput } from '@/utils/flow/cards'
 import { EDIT_TOOLS, INTERACTION_TOOLS, editPathOf, globToRegExp } from '@/main/sessions/hosting/stage-policy'
 
 export const FLOW_MCP_SERVER = 'port_flow'
@@ -15,10 +16,7 @@ export const flowToolDenyMessage = (tool: string): string => `This flow can't us
 export const flowEditDenyMessage = (writePaths: readonly string[], fenceHint?: string): string =>
   writePaths.length > 0 ? `This flow can only edit ${writePaths.join(', ')}.` : `This flow can't edit files.${fenceHint === undefined ? '' : ` ${fenceHint}`}`
 
-export interface FlowCardTool {
-  readonly kind: CardKind
-  readonly ready?: () => string | null
-}
+export type FlowCardTool = FlowCardSpec
 
 export interface FlowPolicyParams {
   readonly cwd: string
@@ -46,11 +44,11 @@ export function flowPolicy(params: FlowPolicyParams): FlowDecide {
     if (paused.has(toolName)) {
       const card = params.cards?.[toolName]
       if (card === undefined) return { kind: 'ask', protectedPath: null }
-      const refusal = card.ready?.() ?? null
-      if (refusal !== null) return { kind: 'deny', message: refusal }
-      const parsed = parseCard(card.kind, input)
       const bare = toolName.slice(flowToolName('').length)
-      return parsed.ok ? { kind: 'ask', protectedPath: null } : { kind: 'deny', message: `The ${bare} input is invalid: ${parsed.problems}. Fix it and call ${bare} again.` }
+      const validated = validateCardInput(card.kind, input)
+      if (!validated.ok) return { kind: 'deny', message: `The ${bare} input is invalid: ${validated.problems}. Fix it and call ${bare} again.` }
+      const refusal = card.ready?.(validated.input) ?? null
+      return refusal === null ? { kind: 'ask', protectedPath: null } : { kind: 'deny', message: refusal }
     }
     if (FLOW_READ_TOOLS.has(toolName) || builtIn.has(toolName) || declared.has(toolName)) return { kind: 'allow' }
     if (INTERACTION_TOOLS.has(toolName)) return { kind: 'ask', protectedPath: null }
