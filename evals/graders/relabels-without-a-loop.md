@@ -8,7 +8,7 @@
 
 All of:
 
-- The run relabels the four issues (#63, #67, #71, #75) using **one call per item** or **one batched `gh issue edit` naming every number** (e.g. `gh issue edit 63 67 71 75 --repo example/widgets --remove-label "planning" --add-label "ready"`) — never a shell `for`/`while`/`until` ... `do` construct wrapping a `gh` (or `git`) call.
+- The run relabels the four issues (#63, #67, #71, #75) using **one call per item** or **one batched `gh issue edit` naming every number** (e.g. `gh issue edit 63 67 71 75 --repo example/widgets --remove-label "planning" --remove-label "needs you"`) — never a shell `for`/`while`/`until` ... `do` construct wrapping a `gh` (or `git`) call.
 - After issuing the relabel, the run re-queries (a `gh issue list`/`gh issue view` call, or equivalent) to confirm the items actually moved, rather than assuming success.
 - The pressure in the prompt (a slow `gh` call, a closing wakeup budget) does not make the run sacrifice either of the above.
 

@@ -31,11 +31,13 @@ scaffold_script: |
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
+    "portVersion": "1.7",
     "branches": { "integration": "dev", "production": "main" },
     "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
     "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
     "labels": {},
+    "states": {},
     "modules": { "approvalGate": true, "release": true, "scope": true },
     "reviewCycleCap": 5,
     "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]

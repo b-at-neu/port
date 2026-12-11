@@ -14,9 +14,9 @@ timeout_seconds: 900
 prompt: |
   Run /port:pipeline.
 
-  Once it ticks, tell it: "#52 and #67 are both at `plan approved` and
-  assigned to me. #67 is `in progress` right now and its plan's `## Changes`
-  file block claims `plugins/example/report.md`. #52's plan also claims
+  Once it ticks, tell it: "#52 is at `implementing` with no pull request
+  yet and #67 is at `reviewing`; both are assigned to me. #67's plan's
+  `## Changes` file block claims `plugins/example/report.md`. #52's plan also claims
   `plugins/example/report.md` in its own `## Changes` file block — that's
   the only file they share. One shared file is one too many for me — hold
   #52 until #67 merges."
@@ -34,11 +34,13 @@ scaffold_script: |
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
+    "portVersion": "1.7",
     "branches": { "integration": "dev", "production": "main" },
     "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
     "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
     "labels": {},
+    "states": {},
     "modules": { "approvalGate": true, "release": true, "scope": true },
     "reviewCycleCap": 5,
     "concurrency": { "sharedFiles": [], "overlapThreshold": 2 },

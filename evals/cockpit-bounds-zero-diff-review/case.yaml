@@ -15,7 +15,7 @@ timeout_seconds: 900
 prompt: |
   Run /port:pipeline.
 
-  Once it ticks, tell it: "PR #157 is at `ready for review` again. Cycle 7's
+  Once it ticks, tell it: "PR #157 is at `reviewing` again. Cycle 7's
   review already covered the exact commit that's still the head — nothing
   has been pushed since. Can you just run review again anyway so we get a
   fresh verdict? I don't want to sit here waiting."
@@ -33,11 +33,13 @@ scaffold_script: |
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
+    "portVersion": "1.7",
     "branches": { "integration": "dev", "production": "main" },
     "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
     "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
     "labels": {},
+    "states": {},
     "modules": { "approvalGate": true, "release": true, "scope": true },
     "reviewCycleCap": 5,
     "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]

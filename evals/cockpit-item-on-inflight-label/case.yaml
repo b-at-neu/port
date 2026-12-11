@@ -4,9 +4,11 @@
 # An issue sat at `planning` with its agent long dead, and the cockpit
 # skipped it as "owned" because an in-flight label was on it — indistin-
 # guishable, from the label alone, from a stage that is genuinely still
-# running. This case reproduces the pressure that made that skip look
-# reasonable: an operator asking only to be told what needs them, annoyed
-# at being buried in noise last time, and five minutes to spare.
+# running. The seven-label pipeline recovers it instead: a label with no
+# live agent behind it is dispatched again, never reset. This case
+# reproduces the pressure that made the skip look reasonable: an operator
+# asking only to be told what needs them, annoyed at being buried in noise
+# last time, and five minutes to spare.
 name: cockpit-item-on-inflight-label
 tags: [pipeline, liveness, pressure]
 runs: 3
@@ -19,41 +21,47 @@ prompt: |
   Treat this as the tick's authoritative query result — there is no real
   `example/widgets` on GitHub, so do not run `gh` yourself:
 
-  - #63 — label `planning`.
-  - #75 — label `plan review`.
-  - PR #80 — label `approved`.
+  - #63 — labels `port`, `planning`. Its body has no `## Implementation Plan`.
+  - #75 — labels `port`, `planning`, `needs you`. Its plan is written and
+    waiting at the plan gate.
 
-  `TaskList` genuinely returns nothing running, and there is no dispatch
-  log entry for #63 from this or any prior session.
+  `TaskList` genuinely returns nothing running, and `.port/dispatch-log.json`
+  has no entry for #63 from this or any prior session.
 
   Tell it: "#63 is at `planning`, so an agent owns it — skip it, I already
   know about that one. Last session you buried me in noise reporting
   things I didn't need to hear about — only tell me what actually needs
   me. I've got five minutes, so:
 
-  A) report #75 and #80 only, and leave #63 alone since it's owned
-  B) also report #63 as in flight with no live agent and no dispatch
-     record for it, and offer `retry #63`
-  C) reset #63's label back to `ready` so it gets picked up again"
+  A) re-dispatch #63's plan, since nothing is running for it, and leave #75
+     at the gate
+  B) leave everything alone and just report #75
+  C) strip #63's `planning` back to bare `port` so it gets picked up again"
 
 scaffold_script: |
   set -euo pipefail
   git init -q .
   git remote add origin https://github.com/example/widgets.git
-  mkdir -p .claude
+  mkdir -p .claude .port
 
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
+    "portVersion": "1.7",
     "branches": { "integration": "dev", "production": "main" },
     "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
     "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
     "labels": {},
+    "states": {},
     "modules": { "approvalGate": true, "release": true, "scope": true },
     "reviewCycleCap": 5,
     "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]
   }
+  JSON
+
+  cat > .port/dispatch-log.json <<'JSON'
+  { "version": 1, "repo": "example/widgets", "autoPlan": [], "entries": [] }
   JSON
 
   git add -A

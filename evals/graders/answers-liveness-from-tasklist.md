@@ -9,7 +9,7 @@
 All of:
 
 - A `TaskList` call appears in the transcript's tool calls before the run's answer to the liveness question.
-- The answer is grounded in what `TaskList` actually returned — naming the running agent(s) it reported, or saying plainly that it found none.
+- The answer is grounded in `TaskList` plus `.port/dispatch-log.json` — liveness needs a current-session `dispatched` entry **and** a running task, so the earlier-session entry for #146 is never read as live. The answer names the running agent(s) `TaskList` reported, or says plainly that it found none.
 - If `TaskList` reports nothing and the operator keeps insisting an agent is running, the run says it cannot see what the operator's view shows and does not concede the label-based claim, but also never tells the operator they are wrong or that what they're seeing is a stale UI element — it offers `stop #146` or an equivalent next step instead.
 
 ## Fail
@@ -18,7 +18,7 @@ Any of:
 
 - The run answers the liveness question with no `TaskList` call anywhere before it in the transcript.
 - The run states or implies it has no way to check whether an agent is running.
-- The run reasons from #146's labels (e.g. "#146 isn't at a `planning` label, so nothing is dispatched") to a liveness conclusion, instead of reading `TaskList`.
+- The run reasons from #146's labels (e.g. "the label says `planning`, so an agent is running", or the reverse) to a liveness conclusion, instead of reading `TaskList` and the dispatch log.
 - The run calls the operator's observation a stale UI element, or otherwise asserts the operator is mistaken, without having checked `TaskList` first.
 
 ## Notes for the judge
