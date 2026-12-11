@@ -35,6 +35,7 @@ import type { ActionInput, ActionName, ActionOutput } from '@/types/ipc'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { createFakePlatform, type FakePlatform } from './fake-platform'
+import { createFunnel } from '@/main/features/telemetry/funnel'
 import { recordingTelemetry } from './telemetry'
 import type { ErrorReporter, Telemetry } from '@/types/telemetry'
 import { createErrorReporter } from '@/main/features/telemetry/errors'
@@ -113,7 +114,8 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     const { repoId, tickets } = options.tickets
     void platform.fs.writeJsonAtomic(path(PIPELINE_STATE_FILE), { version: FILE_VERSION, dispatch: {}, repositories: { [repoId]: { seededAt: SEEDED_AT, tickets: Object.fromEntries(tickets.map((ticket) => [String(ticket.ticket), ticket])) } } })
   }
-  const state = createPipelineStateStore(platform)
+  const telemetry = options.telemetry ?? recordingTelemetry()
+  const state = createPipelineStateStore({ ...platform, telemetry })
   const stores = {
     runs: createRunStore({ store: state, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now }),
     runStates: createRunStateStore(state, path(PIPELINE_STATE_FILE)),
@@ -126,7 +128,6 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     ...options.stores,
   }
 
-  const telemetry = options.telemetry ?? recordingTelemetry()
   return {
     ...platform,
     stagePrompts: '/test/stage-prompts',
@@ -141,6 +142,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     linearSetup: options.linearSetup ?? createLinearSetupGate(platform),
     telemetry,
     errorReports: options.errorReports ?? createErrorReporter({ telemetry, clock: platform.clock }),
+    funnel: createFunnel(telemetry),
     stores: unscriptedGroup('stores', stores),
     live: unscriptedGroup('live', options.live ?? {}),
   }

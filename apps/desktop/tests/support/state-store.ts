@@ -4,6 +4,7 @@ import { createRunStore } from '@/main/pipeline/state/run-store'
 import { createPipelineStateStore } from '@/main/pipeline/state/store'
 import type { Platform } from '@/main/platform'
 import type { FileResult, PlatformFs } from '@/types/platform'
+import type { Telemetry } from '@/types/telemetry'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId } from '@/utils/repos'
 import { createFakeClock, createFakeFs } from './fake-platform'
@@ -16,6 +17,7 @@ interface MemoryStoreOptions {
   readonly persistFails?: boolean
   /** The instant the store's clock reads; defaults to `AT`. */
   readonly at?: string
+  readonly telemetry?: Pick<Telemetry, 'track'>
 }
 
 export const USER_DATA = pathOps.toNative('/data')
@@ -24,9 +26,9 @@ export const USER_DATA = pathOps.toNative('/data')
 export const STATE_PATH = pathOps.join(USER_DATA, 'pipeline-state.json')
 
 /** A platform whose file reads, writes and removals are the three given members; everything else is the in-memory fs. */
-export function storeCtx(fs: Pick<PlatformFs, 'readJson' | 'writeJsonAtomic' | 'remove'>, at: string = AT): Pick<Platform, 'fs' | 'clock' | 'paths'> {
+export function storeCtx(fs: Pick<PlatformFs, 'readJson' | 'writeJsonAtomic' | 'remove'>, at: string = AT, telemetry: Pick<Telemetry, 'track'> = { track: () => true }): Pick<Platform, 'fs' | 'clock' | 'paths'> & { readonly telemetry: Pick<Telemetry, 'track'> } {
   const clock = createFakeClock(at)
-  return { paths: { userData: USER_DATA, temp: pathOps.join(USER_DATA, 'tmp'), logs: pathOps.join(USER_DATA, 'logs') }, clock, fs: { ...createFakeFs(clock), ...fs } }
+  return { telemetry, paths: { userData: USER_DATA, temp: pathOps.join(USER_DATA, 'tmp'), logs: pathOps.join(USER_DATA, 'logs') }, clock, fs: { ...createFakeFs(clock), ...fs } }
 }
 
 /** The real pipeline state store over an in-memory file, seeded with `tickets` for `repoId`. */
@@ -48,6 +50,7 @@ export function memoryStore(repoId: RepoId, options: MemoryStoreOptions) {
         remove: () => Promise.resolve({ ok: true, value: undefined }),
       },
       options.at,
+      options.telemetry,
     ),
   )
   return { store, writes }

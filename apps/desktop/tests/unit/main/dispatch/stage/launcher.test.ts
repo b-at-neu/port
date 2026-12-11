@@ -90,7 +90,7 @@ describe('stage launcher — an operator close', () => {
     await vi.waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1))
     const outcome = recordOutcome.mock.calls[0]?.[2] as StageOutcome
     expect(outcome).toMatchObject({ kind: 'interrupted', detail: 'closed', worktree: 'kept' })
-    expect(interrupt).toHaveBeenCalledWith(REPO, 'run-1', expect.objectContaining({ reason: 'error', detail: 'closed' }))
+    expect(interrupt).toHaveBeenCalledWith(REPO, 'run-1', expect.objectContaining({ reason: 'stopped', detail: 'closed' }))
   })
 })
 

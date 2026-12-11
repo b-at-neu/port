@@ -4,9 +4,10 @@ import { checkGate, classifyUpdate, selectLatestRelease } from '@/main/features/
 
 import type { UpdateService, UpdateState, UpdateTrigger } from '@/types/update'
 import type { ParsedVersion } from '@/utils/release/version'
+import { checkFailureReason } from '@/utils/telemetry/funnel'
 
 /** Holds one state; fails toward showing nothing, so every failure becomes an `error` value. `repo` is the `owner/name` whose releases are read. */
-export function createUpdateService(ctx: Pick<AppContext, 'info' | 'updates' | 'githubPublic' | 'clock'>, { repo }: { readonly repo: string }): UpdateService {
+export function createUpdateService(ctx: Pick<AppContext, 'info' | 'updates' | 'githubPublic' | 'clock' | 'telemetry'>, { repo }: { readonly repo: string }): UpdateService {
   const { app: version, releaseBuild } = ctx.info()
   const gate = checkGate({ isPackaged: ctx.updates.isPackaged, releaseBuild, version })
   const [owner = '', name = ''] = repo.split('/')
@@ -36,7 +37,10 @@ export function createUpdateService(ctx: Pick<AppContext, 'info' | 'updates' | '
     check: (trigger) => {
       if (!gate.ok) return Promise.resolve(state)
       if (inFlight !== null) return inFlight
+      ctx.telemetry.track('update_checked', { trigger })
       const pending = run(gate.current, trigger).then((next) => {
+        if (next.kind === 'available') ctx.telemetry.track('update_available', { to_version: next.release.version })
+        else if (next.kind === 'error') ctx.telemetry.track('update_failed', { phase: 'check', reason: checkFailureReason(next.reason) })
         state = next
         inFlight = null
         return next

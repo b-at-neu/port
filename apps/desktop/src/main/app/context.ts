@@ -63,6 +63,8 @@ import { loadInstallId } from '@/main/features/telemetry/install-id'
 import { createTelemetry } from '@/main/features/telemetry/service'
 import { createUsageSnapshot } from '@/main/features/telemetry/snapshot'
 import { deviceProperties } from '@/utils/telemetry/device'
+import { createFunnel, type Funnel } from '@/main/features/telemetry/funnel'
+import { recordLaunch } from '@/main/features/telemetry/launch'
 
 export type AppContext = Platform & {
   /** The app's bundled stage-prompts directory; flow prompts live under `flows/`. */
@@ -76,6 +78,7 @@ export type AppContext = Platform & {
   readonly linearSetup: LinearSetupGate
   readonly telemetry: Telemetry
   readonly errorReports: ErrorReporter
+  readonly funnel: Funnel
   readonly stores: {
     readonly runStates: RunStateStore
     readonly sessionIndex: SessionIndex
@@ -136,8 +139,15 @@ export function createAppContext(restart: RestartSeams): AppContext {
   })
   const repos = createRepos(platform)
   const linearSetup = createLinearSetupGate(platform)
+  // Built first: both stores report from the one place each transition commits.
+  const telemetry = createTelemetry({
+    sink: createPosthogSink(__PORT_TELEMETRY_KEY__),
+    device: deviceProperties({ appVersion: app.getVersion(), platform: process.platform, systemVersion: process.getSystemVersion(), arch: process.arch, electronVersion: process.versions.electron, releaseBuild: __PORT_RELEASE_BUILD__ }),
+    identity: () => loadInstallId(platform, () => globalThis.crypto.randomUUID()),
+  })
+  const errorReports = createErrorReporter({ telemetry, clock: platform.clock })
   // Loading it once at boot marks every run a lost process left open `crash`.
-  const pipelineState = createPipelineStateStore(platform)
+  const pipelineState = createPipelineStateStore({ ...platform, telemetry })
   const tracker = createRoutedTracker(platform, {
     github: createGithubTracker(platform),
     linear: createLinearTracker({ ...platform, linearSetup, githubViewer: createViewerReader(platform) }),
@@ -161,12 +171,6 @@ export function createAppContext(restart: RestartSeams): AppContext {
 
   // `live` is assigned once every service exists; a read before then is a construction-order bug.
   let live: AppContext['live'] | null = null
-  const telemetry = createTelemetry({
-    sink: createPosthogSink(__PORT_TELEMETRY_KEY__),
-    device: deviceProperties({ appVersion: app.getVersion(), platform: process.platform, systemVersion: process.getSystemVersion(), arch: process.arch, electronVersion: process.versions.electron, releaseBuild: __PORT_RELEASE_BUILD__ }),
-    identity: () => loadInstallId(platform, () => globalThis.crypto.randomUUID()),
-  })
-  const errorReports = createErrorReporter({ telemetry, clock: platform.clock })
   const telemetryConsent = createTelemetryConsent(platform, telemetry)
   const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent }
   const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
@@ -180,6 +184,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     linearSetup,
     telemetry,
     errorReports,
+    funnel: createFunnel(telemetry),
     stores,
     get live() {
       if (live === null) throw new Error('ctx.live read during construction')
@@ -204,6 +209,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     },
     onEntries: (delta) => emit('session.entries', delta),
     sessionEnv: (cwd) => linearSessionEnv(platform, cwd),
+    telemetry,
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
   const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch() }
@@ -226,7 +232,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     },
   })
 
-  const update = createUpdate(platform, restart)
+  const update = createUpdate({ ...platform, telemetry }, restart)
 
   live = {
     watcher,
@@ -247,6 +253,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   }
 
   void update.service.check('startup')
+  void recordLaunch(ctx)
 
   return ctx
 }

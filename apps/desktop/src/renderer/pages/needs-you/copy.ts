@@ -153,6 +153,8 @@ function interruptedCopy(item: Extract<NeedsYouItem, { readonly kind: 'stage-int
       return `${phase} ${label} stopped because its pull request merged`
     case 'no-handback':
       return `${phase} ${label} ended without a hand-back`
+    case 'stopped':
+      return `${phase} ${label} was stopped`
   }
 }
 

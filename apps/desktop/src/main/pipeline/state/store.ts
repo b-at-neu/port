@@ -6,12 +6,14 @@ import { dropRunDenials } from '@/main/pipeline/state/migrate-denials'
 import { migrateRuns, NO_RUN_FILES, type RunFiles } from '@/main/pipeline/state/migrate-runs'
 import { FILE_VERSION, emptyFile, parseFile, prune, recordMirror, seedFrom, ticketFor, trackedOf, viewOf, withTicket } from '@/main/pipeline/state/model'
 import { isOpen, recoverRuns, ticketOfRun } from '@/main/pipeline/runs'
+import { createRunTelemetry, type RunTransition } from '@/main/pipeline/run-telemetry'
 import { applyEvent } from '@/main/pipeline/transitions'
 import { pathOps } from '@/main/platform/paths'
 import type { Platform } from '@/main/platform'
 import type { DispatchEntry, PipelineStateFile, PipelineStateStore, RepoRecord, StoreApplyResult, UnsettledRun } from '@/types/pipeline-state'
 import type { FileResult } from '@/types/platform'
 import type { TicketEvent } from '@/types/stage-labels'
+import type { Telemetry } from '@/types/telemetry'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId } from '@/utils/repos'
 
@@ -30,8 +32,9 @@ function migrateFile(from: number, raw: unknown, files: RunFiles | undefined): u
   throw new Error(`no migration from pipeline state version ${String(from)}`)
 }
 
-export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'paths'>): PipelineStateStore {
+export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'paths'> & { readonly telemetry: Pick<Telemetry, 'track'> }): PipelineStateStore {
   const { fs } = ctx
+  const runTelemetry = createRunTelemetry(ctx.telemetry, () => ctx.clock.now().getTime())
   const params = {
     path: pathOps.join(ctx.paths.userData, PIPELINE_STATE_FILE),
     legacy: { dispatch: pathOps.join(ctx.paths.userData, LEGACY_FILES.dispatch), sessions: pathOps.join(ctx.paths.userData, LEGACY_FILES.sessions), denials: pathOps.join(ctx.paths.userData, LEGACY_FILES.denials) },
@@ -91,6 +94,13 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
     }
   }
 
+  /** Reports one run's committed transition; call it only once the write that holds `after` succeeded. */
+  function observeRun(before: Ticket | null, after: Ticket, runId: string, change: RunTransition['change']): void {
+    const run = after.runs.find((candidate) => candidate.id === runId)
+    if (run === undefined) return
+    runTelemetry.observe({ change, before: before?.runs.find((candidate) => candidate.id === runId) ?? null, after: run, reviewCycles: after.reviewCycles })
+  }
+
   /** Marks every run a lost process left open `crash`, in one write, and keeps the hand-backs that never reached their labels. */
   async function recover(): Promise<void> {
     const tickets = Object.values(file.repositories).flatMap((record) => Object.values(record.tickets))
@@ -99,18 +109,24 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
     if (changes.length === 0) return
     const at = params.now().toISOString()
     let next = file
+    const observed: Array<() => void> = []
     for (const { repo, ticket: number, runId, change } of changes) {
       const record = next.repositories[repo]
       const held = record?.tickets[String(number)]
       if (record === undefined || held === undefined) continue
       const result = applyEvent(held, { kind: 'run', runId, change }, { at, actor: null, repo, ref: { kind: 'issue', number } })
-      if (result.ok && result.changed) next = { ...next, repositories: { ...next.repositories, [repo]: withTicket(record, result.ticket) } }
+      if (result.ok && result.changed) {
+        next = { ...next, repositories: { ...next.repositories, [repo]: withTicket(record, result.ticket) } }
+        observed.push(() => observeRun(held, result.ticket, runId, change))
+      }
     }
     const written = await commit(next)
     if (!written.ok) {
       console.error(`[pipeline-state] could not write ${params.path}: ${written.message}`)
       file = next
+      return
     }
+    for (const observe of observed) observe()
   }
 
   async function load(): Promise<void> {
@@ -141,7 +157,10 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
     if (!result.ok) return result
     if (!result.changed) return { ok: true, ticket: result.ticket, changed: false }
     const written = await persist(repoId, withTicket(record, result.ticket))
-    return written.ok ? { ok: true, ticket: result.ticket, changed: true } : { ok: false, reason: 'persist-failed', message: written.message }
+    if (!written.ok) return { ok: false, reason: 'persist-failed', message: written.message }
+    if (event.kind === 'run-start') observeRun(existing, result.ticket, event.run.id, { kind: 'run-start' })
+    else if (event.kind === 'run') observeRun(existing, result.ticket, event.runId, event.change)
+    return { ok: true, ticket: result.ticket, changed: true }
   }
 
   return {
@@ -221,13 +240,18 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
         await ready
         const at = params.now().toISOString()
         let next = file
+        const observed: Array<() => void> = []
         for (const [repoId, record] of Object.entries(file.repositories)) {
           let current = record
           for (const held of Object.values(record.tickets)) {
             let ticket = held
             for (const run of held.runs.filter(isOpen)) {
+              const before = ticket
               const result = applyEvent(ticket, { kind: 'run', runId: run.id, change: { kind: 'quit' } }, { at, actor: null, repo: repoId as RepoId, ref: { kind: 'issue', number: held.ticket } })
-              if (result.ok) ticket = result.ticket
+              if (result.ok) {
+                ticket = result.ticket
+                observed.push(() => observeRun(before, result.ticket, run.id, { kind: 'quit' }))
+              }
             }
             if (ticket !== held) current = withTicket(current, ticket)
           }
@@ -235,7 +259,11 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
         }
         if (next === file) return
         const written = await commit(next)
-        if (!written.ok) console.error(`[pipeline-state] could not write ${params.path}: ${written.message}`)
+        if (!written.ok) {
+          console.error(`[pipeline-state] could not write ${params.path}: ${written.message}`)
+          return
+        }
+        for (const observe of observed) observe()
       }),
     takeReplays: (repoId) => {
       const found = replays.get(repoId) ?? []

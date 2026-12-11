@@ -296,6 +296,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     }
 
     let reason: InterruptedReason | undefined
+    if (atEnd && snapshot.end?.reason === 'closed' && outcome.kind === 'interrupted') reason = 'stopped'
     const step = missingHandbackStep({ outcome, phase: snapshot.phase, nudged: entry.nudged })
     if (step === 'wait') return
     if (step === 'nudge') {

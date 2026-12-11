@@ -22,6 +22,7 @@ import { chromeSandboxPath, needsNoSandbox } from '@/main/app/shell/sandbox'
 import type { RunStore } from '@/types/stage'
 import type { Telemetry } from '@/types/telemetry'
 import { installMainErrorReporting } from '@/main/features/telemetry/errors'
+import { DURATION_BUCKETS, bucketOf } from '@/utils/telemetry/properties'
 
 // A hung registry write must never block quitting.
 const MARK_ALL_QUIT_TIMEOUT_MS = 2_000
@@ -99,6 +100,8 @@ if (fixture.kind === 'invalid') {
     let telemetry: Telemetry | null = null
     let tornDown = false
     let flushed = false
+    // Resolves once the quit marking is written, so its `app_quit` events are tracked before the flush.
+    let marked: Promise<unknown> = Promise.resolve()
 
     // Intercepts `before-quit` and (off darwin) the main window's own `close` while any stage
     // session is still live, naming each one before the operator confirms.
@@ -210,9 +213,10 @@ if (fixture.kind === 'invalid') {
       if (quitGuard.intercept(() => event.preventDefault())) return
       if (tornDown) return
       tornDown = true
+      telemetry?.track('app_quit', { uptime: bucketOf(DURATION_BUCKETS, process.uptime()) })
       shutdownDispatch?.()
       watcher?.stop()
-      const marked = runs !== null ? withTimeout(runs.quitAll(), MARK_ALL_QUIT_TIMEOUT_MS) : Promise.resolve()
+      marked = runs !== null ? withTimeout(runs.quitAll(), MARK_ALL_QUIT_TIMEOUT_MS) : Promise.resolve()
       void marked.then(() => hostedStore?.closeAll())
     })
 
@@ -221,7 +225,8 @@ if (fixture.kind === 'invalid') {
       if (telemetry === null || !telemetry.enabled || flushed) return
       event.preventDefault()
       flushed = true
-      void withTimeout(telemetry.shutdown(), TELEMETRY_FLUSH_TIMEOUT_MS).then(() => app.quit())
+      const flushing = telemetry
+      void withTimeout(marked.then(() => flushing.shutdown()), TELEMETRY_FLUSH_TIMEOUT_MS).then(() => app.quit())
     })
   }
 }

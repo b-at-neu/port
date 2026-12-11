@@ -1,5 +1,6 @@
 // Updates in place through the native updater, and falls back to the downloader on any failure.
 import type { AppContext } from '@/main/app/context'
+import type { TrackProps } from '@/types/telemetry'
 import type { AvailableRelease, NativeUpdater, RestartSeams, UpdateDownloader, UpdateDownloadState } from '@/types/update'
 
 export interface InPlaceUpdaterParams {
@@ -11,7 +12,7 @@ export interface InPlaceUpdaterParams {
 /** A restart the app has not quit for within this long is treated as stuck and offered again. */
 const RESTART_TIMEOUT_MS = 120_000
 
-export function createInPlaceUpdater(ctx: Pick<AppContext, 'updates' | 'clock'>, params: InPlaceUpdaterParams): UpdateDownloader {
+export function createInPlaceUpdater(ctx: Pick<AppContext, 'updates' | 'clock' | 'telemetry'>, params: InPlaceUpdaterParams): UpdateDownloader {
   const { release: currentRelease, fallback, restart: restartSeams } = params
   let own: UpdateDownloadState = { kind: 'idle' }
   let fallbackVersion: string | null = null
@@ -25,7 +26,7 @@ export function createInPlaceUpdater(ctx: Pick<AppContext, 'updates' | 'clock'>,
       if (own.kind !== 'restarting') return
       const release = currentRelease()
       restartSeams.cancel()
-      if (release !== null) void fallBack(release, message)
+      if (release !== null) void fallBack(release, message, { phase: 'install', reason: 'other' })
     })
     nativeUpdater = created
     return created
@@ -42,8 +43,9 @@ export function createInPlaceUpdater(ctx: Pick<AppContext, 'updates' | 'clock'>,
     return currentRelease()?.version === fallbackVersion && fallbackVersion !== null ? fallback.state() : own
   }
 
-  function fallBack(release: AvailableRelease, reason: string): Promise<UpdateDownloadState> {
+  function fallBack(release: AvailableRelease, reason: string, failure: TrackProps<'update_failed'>): Promise<UpdateDownloadState> {
     console.warn('[update] in-place update failed, falling back', reason)
+    ctx.telemetry.track('update_failed', failure)
     fallbackVersion = release.version
     own = { kind: 'idle' }
     return fallback.start()
@@ -59,7 +61,7 @@ export function createInPlaceUpdater(ctx: Pick<AppContext, 'updates' | 'clock'>,
       native().install()
     } catch (error) {
       restartSeams.cancel()
-      return fallBack(release, error instanceof Error ? error.message : String(error))
+      return fallBack(release, error instanceof Error ? error.message : String(error), { phase: 'install', reason: 'other' })
     }
     return own
   }
@@ -68,15 +70,16 @@ export function createInPlaceUpdater(ctx: Pick<AppContext, 'updates' | 'clock'>,
     try {
       const updater = native()
       const info = await updater.check()
-      if (info === null || info.version !== release.version) return await fallBack(release, 'no matching update')
+      if (info === null || info.version !== release.version) return await fallBack(release, 'no matching update', { phase: 'download', reason: 'not_found' })
       const base = { ...downloading, assetName: info.fileName }
       own = base
       await updater.download((transferred, total) => {
         own = { ...base, receivedBytes: transferred, totalBytes: total }
       })
+      ctx.telemetry.track('update_downloaded', { to_version: release.version })
       return await restart(release)
     } catch (error) {
-      return fallBack(release, error instanceof Error ? error.message : String(error))
+      return fallBack(release, error instanceof Error ? error.message : String(error), { phase: 'download', reason: 'other' })
     }
   }
 
