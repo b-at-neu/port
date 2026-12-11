@@ -48,6 +48,7 @@ When `git rebase origin/<base>` hits conflicts, `revise-agent` is biased **towar
 
 This applies **unchanged in refresh mode**: a conflict is a real blocker and still escalates, while quota alone never does.
 
+0. **Squash first on conflict** — when the rebase pauses on a conflict and `git rev-list --count <upstream>..HEAD` is above 1, where `<upstream>` is the output of `git merge-base origin/<base> HEAD`: run `git rebase --abort`, then `git reset --soft <upstream>`, commit once with a file-based message (subject `#<issue-number> squash branch before rebase`, one `Squashed: <subject>` line per original commit, validated like every commit), and re-run the same rebase command. Every conflict now surfaces in one pause, so steps 1–5 classify, escalate or apply them all at once: decisions are keyed to hunks of the whole branch, not of one replayed commit.
 1. **Inspect** — `git diff --name-only --diff-filter=U` lists conflicted files. Read the conflict markers with Grep or Read.
 2. **Classify each conflict:**
 

@@ -248,9 +248,11 @@ export function applyEvent(ticket: Ticket | null, event: TicketEvent, ctx: Table
     return ticket.stackBaseOid === event.oid ? { ok: true, ticket, changed: false } : { ok: true, changed: true, ticket: { ...ticket, rev: ticket.rev + 1, stackBaseOid: event.oid } }
   }
   if (event.kind === 'restacked') {
-    const dropOid = event.dropOid === undefined ? ticket.stackDropOid : event.dropOid
-    if (ticket.stackedOn === event.stackedOn && ticket.stackDropOid === dropOid) return { ok: true, ticket, changed: false }
-    return commit(ticket, { ...ticket, stackedOn: event.stackedOn, stackDropOid: dropOid }, event, ctx)
+    const releasing = event.stackedOn === null && ticket.stackBaseOid !== null
+    const dropOid = releasing ? (event.dropOid ?? ticket.stackDropOid ?? ticket.stackBaseOid) : event.dropOid === undefined ? ticket.stackDropOid : event.dropOid
+    const baseOid = releasing ? null : ticket.stackBaseOid
+    if (ticket.stackedOn === event.stackedOn && ticket.stackDropOid === dropOid && ticket.stackBaseOid === baseOid) return { ok: true, ticket, changed: false }
+    return commit(ticket, { ...ticket, stackedOn: event.stackedOn, stackBaseOid: baseOid, stackDropOid: dropOid }, event, ctx)
   }
   const next = stageEventNext(ticket, event, ctx.at)
   if ('ok' in next) return next
