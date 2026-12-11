@@ -127,7 +127,6 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     ...options.stores,
   }
 
-  const telemetry = options.telemetry ?? recordingTelemetry()
   return {
     ...platform,
     stagePrompts: '/test/stage-prompts',
