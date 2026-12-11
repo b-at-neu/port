@@ -237,7 +237,7 @@ Fires when a budget gate holds work back. `ticket_budget` fires when a ticket is
 
 ### `feature_used`
 
-Fires when a router action runs. Dashboard: usage.
+Fires once when the operator runs a write action through the router, after it settles. Queries never fire, and neither do the mutations in `UNTRACKED_MUTATIONS` (`main/app/feature-usage.ts`). `ok` is false when the action threw, its input failed validation, or it replied `{ ok: false }`. Input values are never sent. Dashboard: usage.
 
 | Property | Type | Values |
 | --- | --- | --- |
@@ -247,8 +247,8 @@ Fires when a router action runs. Dashboard: usage.
 
 ### `screen_viewed`
 
-Fires when a screen is opened. Dashboard: usage.
+Fires when navigation lands on a different screen. A change only to search params does not fire. Dashboard: usage.
 
 | Property | Type | Values |
 | --- | --- | --- |
-| `screen` | enum | `transcript`, `settings`, `search`, `setup`, `history`, `releases`, `backlog`, `repositories`, `needs-you`, `board` |
+| `screen` | enum | `transcript`, `settings`, `search`, `setup`, `history`, `releases`, `backlog`, `repositories`, `needs-you`, `board`, `session` |

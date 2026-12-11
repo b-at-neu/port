@@ -133,7 +133,7 @@ export const TOOLS = [
 
 export const SCREENS = [
   'transcript', 'settings', 'search', 'setup', 'history', 'releases', 'backlog', 'repositories',
-  'needs-you', 'board',
+  'needs-you', 'board', 'session',
 ] as const
 
 export const ACTION_NAME = /^[a-z][a-zA-Z-]*\.[a-z][a-zA-Z-]*$/

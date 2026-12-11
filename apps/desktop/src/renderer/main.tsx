@@ -25,6 +25,8 @@ import { sessionKeyOf } from '@/renderer/app/session-key'
 import { shouldRedirectToSetup } from '@/renderer/pages/setup/launch-redirect'
 import { sharedSubscriptions } from '@/renderer/data/subscriptions'
 import { checkForUpdates } from '@/renderer/app/update/actions'
+import { createScreenTracker } from '@/renderer/app/screen-tracking'
+import { perform } from '@/renderer/data/perform'
 
 const app = document.querySelector<HTMLDivElement>('#app')
 
@@ -80,6 +82,10 @@ const actionDeps: KeyboardDeps = {
   currentListNavigator: () => currentListNavigator() ?? undefined,
 }
 
+const trackScreen = createScreenTracker((screen) => {
+  void perform({ name: 'telemetry.screenViewed', input: { screen }, toast: { result: () => null, unreachable: null } }, { client: queryClient })
+})
+
 installKeyboardMap(actionDeps)
 sharedSubscriptions().subscribe('app.command', (command) => runAppCommand(command, actionDeps))
 
@@ -87,6 +93,7 @@ async function boot(): Promise<void> {
   router.subscribe('onResolved', () => {
     const { pathname, search } = router.state.location
     trackLastRoute(pathname)
+    trackScreen(pathname)
     const repo: unknown = (search as Record<string, unknown>).repo
     if (isRepoScreenRoute(pathname) && typeof repo === 'string' && repo !== '') setLastRepo(repo)
   })
