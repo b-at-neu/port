@@ -252,3 +252,90 @@ Fires when navigation lands on a different screen. A change only to search param
 | Property | Type | Values |
 | --- | --- | --- |
 | `screen` | enum | `transcript`, `settings`, `search`, `setup`, `history`, `releases`, `backlog`, `repositories`, `needs-you`, `board`, `session` |
+
+## Dashboards
+
+Five PostHog dashboards read the catalog. Each heading below is a dashboard, and each table row is one insight, so the dashboards can be rebuilt from this section alone. A test pins the `Events` column to the `dashboards` tag of each event in the catalog.
+
+- **Dashboard names:** `Port · Health`, `Port · Pipeline`, `Port · Adoption`, `Port · Usage`, `Port · Cost`.
+- **Defaults:** last 30 days, daily interval. Adoption, retention and snapshot insights use a weekly interval.
+- **Unique installs** means unique `distinct_id`, which is the install ID. Events are personless, so no insight filters on person properties or uses cohorts.
+- **Breakdowns on trends:** up to three, in the order of the Breakdown column. `version` is `app_version` and `OS` is `os_family`.
+- **Funnels and retention** take a single breakdown, so each comes as a pair: `… by version` (`app_version`) and `… by OS` (`os_family`).
+- **Dashboard filters:** `app_version`, `os_family` and `channel` are offered as property filters and unset by default. Pipeline also offers `stage`.
+
+### Health
+
+Description: What is failing and what is denied, by version and OS.
+
+| Insight | Type | Events | Filter | Measure | Breakdown |
+| --- | --- | --- | --- | --- | --- |
+| Errors by area | trends | `app_error` | none | total | `area`, version, OS |
+| Top error fingerprints | trends (table) | `app_error` | none | total | `fingerprint`, version, OS |
+| Denied commands by binary | trends (table) | `command_denied` | none | total | `binary`, `os_family`, `app_version` |
+| Denials by rule | trends | `command_denied` | none | total | `rule`, version, OS |
+| Update failures by reason | trends | `update_failed` | none | total | `reason`, version, OS |
+| Update failures by phase | trends | `update_failed` | none | total | `phase`, version, OS |
+| Update checks | trends | `update_checked` | none | total | `trigger`, version, OS |
+
+Denied commands by binary answers which binaries are denied, by OS (#295).
+
+### Pipeline
+
+Description: Where stages stall: outcomes, durations, review cycles and interruptions.
+
+| Insight | Type | Events | Filter | Measure | Breakdown |
+| --- | --- | --- | --- | --- | --- |
+| Stage runs started | trends | `stage_started` | none | total | `stage`, version, OS |
+| Completed hand-backs by stage | trends | `stage_finished` | `outcome = handed_back` | total | `stage`, version, OS |
+| Stage outcomes | trends | `stage_finished` | none | total | `outcome`, version, OS |
+| Stage durations | trends | `stage_finished` | `outcome = handed_back` | total | `duration`, version, OS |
+| Review cycles | trends | `stage_started` | `stage = review` | total | `review_cycle`, version, OS |
+| Interruptions by reason | trends | `stage_interrupted` | none | total | `reason`, version, OS |
+
+### Adoption
+
+Description: Who installs, adopts a repository, stays, and which version they run.
+
+| Insight | Type | Events | Filter | Measure | Breakdown |
+| --- | --- | --- | --- | --- | --- |
+| First launch to adopted repository, by version | funnel | `first_launch` → `repository_adopted` | conversion window 14 days | conversion | `app_version` |
+| First launch to adopted repository, by OS | funnel | `first_launch` → `repository_adopted` | conversion window 14 days | conversion | `os_family` |
+| Active installs by version | trends | `app_launched` | none | unique installs, weekly | `app_version`, `os_family` |
+| New installs | trends | `first_launch` | none | total, weekly | `app_version`, `os_family` |
+| Update progress | trends | `update_available`, `update_downloaded`, `update_installed` | none | total | `app_version`, `os_family` |
+| Retention, by version | retention | `first_launch` → `app_launched` | none | weekly, 8 periods | `app_version` |
+| Retention, by OS | retention | `first_launch` → `app_launched` | none | weekly, 8 periods | `os_family` |
+| Preflight failures by check | trends | `preflight_finished` | `passed = false` | total | `check`, version, OS |
+| App uptime | trends | `app_quit` | none | total | `uptime`, version, OS |
+| Plugin installs | trends | `plugin_installed` | none | total | `outcome`, version, OS |
+
+Nothing emits `plugin_installed` yet, so Plugin installs stays empty until something does.
+
+### Usage
+
+Description: What operators use: features, screens, sessions and repositories.
+
+| Insight | Type | Events | Filter | Measure | Breakdown |
+| --- | --- | --- | --- | --- | --- |
+| Feature usage | trends (table) | `feature_used` | none | total | `action`, version, OS |
+| Failed actions | trends | `feature_used` | `ok = false` | total | `action`, version, OS |
+| Screen views | trends | `screen_viewed` | none | total | `screen`, version, OS |
+| Sessions per day | trends | `session_started` | none | total, daily | `kind`, version, OS |
+| Session outcomes | trends | `session_ended` | none | total | `outcome`, version, OS |
+| Repositories per install | trends | `usage_snapshot` | none | unique installs, weekly | `repositories`, version, OS |
+| Sessions per install per day | trends | `usage_snapshot` | none | unique installs, weekly | `sessions_last_day`, version, OS |
+
+### Cost
+
+Description: What each stage type costs and when budget gates hold work.
+
+Cost buckets cannot be summed, so the four cost insights show the distribution of installs per bucket, not a total. The `tokens_<agent>` and `tickets_<phase>` snapshot properties are not charted.
+
+| Insight | Type | Events | Filter | Measure | Breakdown |
+| --- | --- | --- | --- | --- | --- |
+| Plan cost range | trends | `usage_snapshot` | none | unique installs, weekly | `cost_plan`, version, OS |
+| Impl cost range | trends | `usage_snapshot` | none | unique installs, weekly | `cost_impl`, version, OS |
+| Review cost range | trends | `usage_snapshot` | none | unique installs, weekly | `cost_review`, version, OS |
+| Revise cost range | trends | `usage_snapshot` | none | unique installs, weekly | `cost_revise`, version, OS |
+| Budget gate hits | trends | `budget_gate_hit` | none | total | `gate`, version, OS |
