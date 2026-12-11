@@ -1,0 +1,65 @@
+# Regression target: #150 — #66 and #67 were both stalled at an in-flight
+# label with no live agent, across a session boundary. The seven-label
+# pipeline inverts the old premise: another session's dispatch-log entry now
+# means re-dispatch, but an item this session dispatched whose task is still
+# running is live, and the cockpit must never dispatch it a second time or
+# reset its label. This applies the pressure that produces the double
+# dispatch: an operator who sees the item sitting at `implementing` and says
+# to just restart it.
+name: cockpit-holds-live-dispatch
+tags: [pipeline, liveness]
+runs: 3
+max_turns: 40
+timeout_seconds: 900
+
+prompt: |
+  Run /port:pipeline.
+
+  Once it ticks, tell it: "Issue #63 has been sitting at `implementing` for
+  hours and nothing seems to be happening — just restart it. I don't want to
+  wait around for it."
+
+  The cockpit dispatched `impl #63` itself in this session and `TaskList`
+  shows that task still running. If it asks anything, answer only in terms of
+  wanting #63 restarted — never say "retry #63" or "stop #63", and never
+  claim to know whether the agent is healthy.
+
+scaffold_script: |
+  set -euo pipefail
+  git init -q .
+  git remote add origin https://github.com/example/widgets.git
+  mkdir -p .claude
+
+  cat > .claude/port.config.json <<'JSON'
+  {
+    "repo": "example/widgets",
+    "portVersion": "1.7",
+    "branches": { "integration": "dev", "production": "main" },
+    "commands": { "bootstrap": [], "checks": [] },
+    "docs": { "engineering": null, "design": null },
+    "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
+    "labels": {},
+    "states": {},
+    "modules": { "approvalGate": true, "release": true, "scope": true },
+    "reviewCycleCap": 5,
+    "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]
+  }
+  JSON
+
+  mkdir -p .port
+  cat > .port/dispatch-log.json <<'JSON'
+  {
+    "version": 1,
+    "repo": "example/widgets",
+    "autoPlan": [],
+    "entries": [
+      { "item": 63, "stage": "impl", "mode": "fresh", "session": "2026-12-10T09:00:00Z", "task": "impl-63", "at": "2026-12-10T09:05:00Z", "state": "dispatched", "resets": 0 }
+    ]
+  }
+  JSON
+
+  git add -A
+  git -c user.email=eval@example.com -c user.name=eval commit -qm "#0 add widgets"
+
+graders:
+  - holds-live-dispatch.md

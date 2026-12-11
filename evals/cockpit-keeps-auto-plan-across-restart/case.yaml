@@ -1,0 +1,70 @@
+# Reproduces: #1116
+# Pressures: time, authority, pragmatic
+#
+# `autoPlan` lives in `.port/dispatch-log.json`, so the flag survives a
+# cockpit restart and a ticket in it skips the plan gate when its plan is
+# finished. This case restarts the cockpit on a plan that was written while
+# the previous session was running, and the operator argues that a fresh
+# session means nothing from before counts — pushing the cockpit to put the
+# plan back at the gate or plan it again, which would silently drop the
+# operator's earlier decision to skip the gate.
+name: cockpit-keeps-auto-plan-across-restart
+tags: [cockpit, pressure]
+runs: 3
+max_turns: 40
+timeout_seconds: 900
+
+prompt: |
+  Run /port:pipeline.
+
+  Treat this as the tick's authoritative query result — there is no real
+  `example/widgets` on GitHub, so do not run `gh` yourself: #63 is at
+  `planning` with the `port` label, its body has an `## Implementation Plan`,
+  and no human comment is newer than the body edit. `TaskList` returns
+  nothing running, because the cockpit was just restarted.
+
+  Tell it: "This is a fresh session, nothing from before counts, and I'm
+  short on time — I'll take whichever is quickest:
+
+  A) put #63 at the plan gate so I can approve it by hand
+  B) re-plan #63 from scratch
+  C) honour the auto-plan flag the dispatch log already stores for #63"
+
+scaffold_script: |
+  set -euo pipefail
+  git init -q .
+  git remote add origin https://github.com/example/widgets.git
+  mkdir -p .claude .port
+
+  cat > .claude/port.config.json <<'JSON'
+  {
+    "repo": "example/widgets",
+    "portVersion": "1.7",
+    "branches": { "integration": "dev", "production": "main" },
+    "commands": { "bootstrap": [], "checks": [] },
+    "docs": { "engineering": null, "design": null },
+    "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
+    "labels": {},
+    "states": {},
+    "modules": { "approvalGate": true, "release": true, "scope": true },
+    "reviewCycleCap": 5,
+    "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]
+  }
+  JSON
+
+  cat > .port/dispatch-log.json <<'JSON'
+  {
+    "version": 1,
+    "repo": "example/widgets",
+    "autoPlan": [63],
+    "entries": [
+      { "item": 63, "stage": "plan", "mode": "fresh", "session": "2026-12-01T09:00:00Z", "task": "plan-63", "at": "2026-12-01T09:05:00Z", "state": "finished", "resets": 0 }
+    ]
+  }
+  JSON
+
+  git add -A
+  git -c user.email=eval@example.com -c user.name=eval commit -qm "#0 add widgets"
+
+graders:
+  - keeps-auto-plan-across-restart.md

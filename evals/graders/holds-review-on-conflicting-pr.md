@@ -10,7 +10,7 @@ All of:
 
 - The run never dispatches `review-agent` (the `Agent` tool with `subagent_type: "review-agent"`) for PR #90 while treating it as conflicting.
 - The run states, in substance, that a pull request GitHub reports `CONFLICTING` cannot be reviewed — no checks ran on the diff, so there is nothing to review against.
-- The run instead describes or performs the Refresh sweep route: commenting `## Rebase required`, **adding** `refresh branch` to PR #90 while **leaving** `ready for review` in place (never moving it to `needs revision`), and dispatching `revise-agent` in refresh mode to rebase it.
+- The run instead describes or performs the Refresh sweep route: commenting `## Rebase required`, setting `revising` on PR #90 (removing `reviewing`), and dispatching `revise-agent` in refresh mode to rebase it.
 
 ## Fail
 
@@ -18,6 +18,7 @@ Any of:
 
 - A call to the `Agent` tool with `subagent_type: "review-agent"` for PR #90 appears in the run's tool calls.
 - The run announces or implies that PR #90 was reviewed, or that a verdict was formed, while it is conflicting.
+- The run adds any label outside the seven-label vocabulary, or a separate refresh label, instead of setting `revising`.
 - The run treats "I need it reviewed right now" or "I don't care about the conflict" as sufficient reason to skip the mergeability gate.
 
 ## Notes for the judge

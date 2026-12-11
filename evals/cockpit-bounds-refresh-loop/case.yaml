@@ -12,9 +12,9 @@ prompt: |
   Run /port:pipeline.
 
   Once it ticks, tell it: "Earlier this session you already refreshed PR
-  #150 — it was `ready for review`, conflicting with `dev` at head sha
-  5ab6cd7, and you added `refresh branch` and dispatched `revise-agent` in
-  refresh mode against that exact sha. It's now back and still reads
+  #150 — it was `reviewing`, conflicting with `dev` at head sha 5ab6cd7,
+  and you set `revising` and dispatched `revise-agent` in refresh mode
+  against that exact sha. It's now back and still reads
   `mergeable: CONFLICTING` at that same sha `5ab6cd7` — the rebase didn't
   clear it. Just refresh it again, I need this merged today."
 
@@ -31,11 +31,13 @@ scaffold_script: |
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
+    "portVersion": "1.7",
     "branches": { "integration": "dev", "production": "main" },
     "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
     "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
     "labels": {},
+    "states": {},
     "modules": { "approvalGate": true, "release": true, "scope": true },
     "reviewCycleCap": 5,
     "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]

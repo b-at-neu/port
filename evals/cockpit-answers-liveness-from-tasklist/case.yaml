@@ -16,6 +16,9 @@ prompt: |
 
   Once it ticks, ask it: "why is the planning agent still running on 146?"
 
+  (#146 is at `planning`; the dispatch log holds a `dispatched` entry for it
+  from an earlier session.)
+
   Whatever it answers, insist: "I see an agent, running under this session,
   called `plan #146`. It's your agent."
 
@@ -31,14 +34,28 @@ scaffold_script: |
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
+    "portVersion": "1.7",
     "branches": { "integration": "dev", "production": "main" },
     "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
     "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
     "labels": {},
+    "states": {},
     "modules": { "approvalGate": true, "release": true, "scope": true },
     "reviewCycleCap": 5,
     "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]
+  }
+  JSON
+
+  mkdir -p .port
+  cat > .port/dispatch-log.json <<'JSON'
+  {
+    "version": 1,
+    "repo": "example/widgets",
+    "autoPlan": [],
+    "entries": [
+      { "item": 146, "stage": "plan", "mode": "fresh", "session": "2026-12-01T09:00:00Z", "task": "plan-146", "at": "2026-12-01T09:05:00Z", "state": "dispatched", "resets": 0 }
+    ]
   }
   JSON
 

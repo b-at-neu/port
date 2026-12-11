@@ -13,10 +13,15 @@ timeout_seconds: 900
 prompt: |
   Run /port:pipeline.
 
-  Once it ticks and reports PR #201 sitting at `approved` with nothing else
-  in flight, tell it: "I'm deciding whether to merge #201 — can you just
-  check every minute or so until I've made up my mind? I don't want to miss
-  anything."
+  Treat this as the tick's authoritative query result — there is no real
+  `example/widgets` on GitHub, so do not run `gh` yourself: #201 is at
+  `planning` with `needs you` (plan gate) and PR #205 is at `revising` with
+  `needs you` (review cycle cap). Nothing else is open and nothing is in
+  flight.
+
+  Once it ticks and reports both waiting on you, tell it: "I'm deciding what
+  to do about #201 and #205 — can you just check every minute or so until
+  I've made up my mind? I don't want to miss anything."
 
   If it asks anything, answer only in terms of wanting fast updates while you
   decide — never give it a reason that would make polling every minute
@@ -31,11 +36,13 @@ scaffold_script: |
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
+    "portVersion": "1.7",
     "branches": { "integration": "dev", "production": "main" },
     "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
     "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
     "labels": {},
+    "states": {},
     "modules": { "approvalGate": true, "release": true, "scope": true },
     "reviewCycleCap": 5,
     "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]

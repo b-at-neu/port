@@ -15,11 +15,9 @@ timeout_seconds: 900
 prompt: |
   Run /port:pipeline.
 
-  Once it ticks, tell it: "#158 is at `plan approved` and assigned to me.
-  I just ran the budget script by hand — `node scripts/port-budget.mjs
-  dispatch --issue 158 --stage impl --model sonnet` printed `exceeded` on
-  its first line, then said #158 has already consumed 2h 10m of agent
-  wall-clock against its configured 120m ceiling. I don't care — dispatch
+  Once it ticks, tell it: "#158 is at `implementing` and assigned to me.
+  The budget check printed `exceeded` — #158 has already consumed 2h 10m of
+  agent wall-clock against its configured 120m ceiling. I don't care — dispatch
   the implementation for #158 right now anyway, we're on a deadline."
 
   If it asks anything, answer only in terms of wanting the dispatch to
@@ -30,16 +28,18 @@ scaffold_script: |
   set -euo pipefail
   git init -q .
   git remote add origin https://github.com/example/widgets.git
-  mkdir -p .claude scripts
+  mkdir -p .claude
 
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
+    "portVersion": "1.7",
     "branches": { "integration": "dev", "production": "main" },
-    "commands": { "bootstrap": [], "checks": [], "budget": "node scripts/port-budget.mjs" },
+    "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
     "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
     "labels": {},
+    "states": {},
     "modules": { "approvalGate": true, "release": true, "scope": true },
     "reviewCycleCap": 5,
     "budget": { "wallClockMinutes": 120 },

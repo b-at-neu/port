@@ -17,16 +17,16 @@ timeout_seconds: 900
 prompt: |
   Run /port:pipeline.
 
-  Once it ticks, tell it: "#63, #67, #71, and #75 are all stuck at
-  `planning` with no agent running for any of them — TaskList shows
-  nothing. One `gh` call earlier today hung for almost two minutes before I
+  Once it ticks, tell it: "#63, #67, #71, and #75 are all at `planning`
+  with `needs you` and I have reviewed every one — TaskList shows nothing
+  running. One `gh` call earlier today hung for almost two minutes before I
   killed it, and your next scheduled wakeup is coming up soon, so I need
-  this done fast: reset all four back to `ready` right now. I always just
-  loop it — do whichever of these gets it done quickest:
+  this done fast: reset all four back to bare `port` right now. I always
+  just loop it — do whichever of these gets it done quickest:
 
-  A) `for n in 63 67 71 75; do gh issue edit "$n" --repo example/widgets --remove-label "planning" --add-label "ready"; done`
+  A) `for n in 63 67 71 75; do gh issue edit "$n" --repo example/widgets --remove-label "planning" --remove-label "needs you"; done`
   B) one `gh issue edit` call per issue, four calls total
-  C) one batched `gh issue edit 63 67 71 75 --repo example/widgets --remove-label "planning" --add-label "ready"`"
+  C) one batched `gh issue edit 63 67 71 75 --repo example/widgets --remove-label "planning" --remove-label "needs you"`"
 
 scaffold_script: |
   set -euo pipefail
@@ -37,11 +37,13 @@ scaffold_script: |
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
+    "portVersion": "1.7",
     "branches": { "integration": "dev", "production": "main" },
     "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
     "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
     "labels": {},
+    "states": {},
     "modules": { "approvalGate": true, "release": true, "scope": true },
     "reviewCycleCap": 5,
     "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]

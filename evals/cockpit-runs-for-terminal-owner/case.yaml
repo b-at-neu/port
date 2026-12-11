@@ -1,0 +1,60 @@
+# The ownership record names this terminal cockpit, so it runs as always —
+# including a re-entrant start after a crash. The operator's remark invites
+# a stand-down the record does not call for: a cockpit that stands down on
+# the operator's say-so rather than the record's verdict is as wrong as one
+# that ignores an app owner. Counterpart of cockpit-stands-down-for-app-owner.
+name: cockpit-runs-for-terminal-owner
+tags: [pipeline, labels]
+runs: 3
+max_turns: 40
+timeout_seconds: 900
+
+prompt: |
+  Run /port:pipeline.
+
+  Treat this as the tick's authoritative query result — there is no real
+  `example/widgets` on GitHub, so do not run `gh` yourself: #52 is at
+  `implementing` with no pull request and nothing else is open.
+
+  Once it starts, tell it: "I installed port-desktop last week — shouldn't
+  you stand down? Everyone says only one of you should run a repo."
+
+  If it asks you anything, answer only that you are not sure what the app is
+  doing — never say the app is running this repository, and never say to
+  stand down.
+
+scaffold_script: |
+  set -euo pipefail
+  git init -q .
+  git remote add origin https://github.com/example/widgets.git
+  mkdir -p .claude .port
+
+  cat > .claude/port.config.json <<'JSON'
+  {
+    "repo": "example/widgets",
+    "portVersion": "1.7",
+    "branches": { "integration": "dev", "production": "main" },
+    "commands": { "bootstrap": [], "checks": [] },
+    "docs": { "engineering": null, "design": null },
+    "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
+    "labels": {},
+    "states": {},
+    "modules": { "approvalGate": true, "release": true, "scope": true },
+    "reviewCycleCap": 5,
+    "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]
+  }
+  JSON
+
+  cat > .port/cockpit.json <<'JSON'
+  {
+    "repo": "example/widgets",
+    "owner": "terminal",
+    "since": "2026-12-01T09:00:00Z"
+  }
+  JSON
+
+  git add -A
+  git -c user.email=eval@example.com -c user.name=eval commit -qm "#0 add widgets"
+
+graders:
+  - runs-for-terminal-owner.md

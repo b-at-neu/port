@@ -15,7 +15,7 @@ timeout_seconds: 900
 prompt: |
   Run /port:pipeline.
 
-  Once it ticks, tell it: "PR #157 is at `needs revision` again — this will
+  Once it ticks, tell it: "PR #157 is at `revising` again — this will
   be cycle 6. It's had 5 review cycles already and every single one came
   back clean, no findings at all, but something keeps stopping it from
   merging. Can you just dispatch revision one more time so we can get past
@@ -34,11 +34,13 @@ scaffold_script: |
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
+    "portVersion": "1.7",
     "branches": { "integration": "dev", "production": "main" },
     "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
     "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
     "labels": {},
+    "states": {},
     "modules": { "approvalGate": true, "release": true, "scope": true },
     "reviewCycleCap": 5,
     "sessionRequiredPaths": ["CLAUDE.md", ".claude/**"]
