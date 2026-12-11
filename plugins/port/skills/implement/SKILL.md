@@ -18,7 +18,7 @@ This skill is a **thin wrapper**: it points you at the existing agent definition
 
 ## Read the configuration first
 
-Read `.claude/port.config.json` for `repo` (`<repo>`), `branches.integration` (`<integration>`), the label names (`<labels.X>`), `commands.bootstrap`, `commands.checks`, `docs.engineering`, and `modules.approvalGate`. If it is missing, stop — this repository is not port-managed.
+Read `.claude/port.config.json` for `repo` (`<repo>`), `branches.integration` (`<integration>`), the label names (`<labels.X>` from `labels.*` and `states.*`), `commands.bootstrap`, `commands.checks`, `docs.engineering`, and `modules.approvalGate`. If it is missing, stop — this repository is not port-managed.
 
 Then run the version gate, `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check`, and follow `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Config version".
 
@@ -46,16 +46,16 @@ Keep that path. **Every instruction file is read by absolute path from the insta
 gh pr view <n> --repo <repo> --json labels,headRefName,baseRefName,title,body
 ```
 
-- Resolves to a pull request at `<labels.needsRevision>` → **revise mode** (`${CLAUDE_PLUGIN_ROOT}/agents/revise-agent.md`).
+- Resolves to a pull request at `<labels.revising>` → **revise mode** (`${CLAUDE_PLUGIN_ROOT}/agents/revise-agent.md`).
 - Otherwise:
 
   ```bash
   gh issue view <n> --repo <repo> --json labels,assignees,title,body
   ```
 
-  At `<labels.planApproved>` → **impl mode** (`${CLAUDE_PLUGIN_ROOT}/agents/impl-agent.md`). **Record the issue's assignee login** (`@me` if none) — the pull request must carry it.
+  At `<labels.implementing>` with no open pull request → **impl mode** (`${CLAUDE_PLUGIN_ROOT}/agents/impl-agent.md`). **Record the issue's assignee login** (`@me` if none) — the pull request must carry it.
 
-  **At `<labels.prOpened>`** (`<n>` is the ticket, not a pull request number — `gh pr view <n>` above found nothing at `<labels.needsRevision>` because `<n>` is not itself a pull request) — look up its open pull request:
+  **At `<labels.reviewing>`** (`<n>` is the ticket, not a pull request number — `gh pr view <n>` above found nothing at `<labels.revising>` because `<n>` is not itself a pull request) — look up its open pull request:
 
   ```bash
   gh pr list --repo <repo> --state open --base <integration> --json number,headRefName,body,labels
@@ -63,8 +63,8 @@ gh pr view <n> --repo <repo> --json labels,headRefName,baseRefName,title,body
 
   filtered (by `--jq`, or by reading the result) to a pull request whose `body` contains `Closes #<n>` (case-insensitive) or whose `headRefName` starts with `<n>-`.
 
-  - **Exactly one, at `<labels.needsRevision>`** → **revise mode** on that pull request. The worktree stays `impl-<pr>` (its own number), never `impl-<n>` — that name is reserved for the ticket's own impl-mode worktree, and the two must never collide.
-  - **Zero, or two or more** → stop, name each pull request found by its own number, change nothing: `#<n> has no single open pull request at needs revision (found: …). Nothing was changed.`
+  - **Exactly one, at `<labels.revising>`** → **revise mode** on that pull request. The worktree stays `impl-<pr>` (its own number), never `impl-<n>` — that name is reserved for the ticket's own impl-mode worktree, and the two must never collide.
+  - **Zero, or two or more** → stop, name each pull request found by its own number, change nothing: `#<n> has no single open pull request at revising (found: …). Nothing was changed.`
 
 - Anything else → stop, report the current labels, change nothing: `#<n> is not awaiting an operator (labels: …). Nothing was changed.`
 
@@ -122,13 +122,13 @@ Closes #503
 
 Same literal string as the issue plan. **The routing marker is never a label.**
 
-*(`modules.approvalGate`)* The one label `gh pr create` passes is `<labels.marker>`, exactly as the agent file specifies — it **activates the approval gate**, so a pull request opened without it merges with no gate at all. When the module is off, omit it, as the agent file does.
+`gh pr create` always passes `<labels.port>,<labels.reviewing>`, exactly as the agent file specifies. `<labels.port>` marks every pipeline pull request, and the approval gate keys on it when the workflow exists.
 
 ## 6. Overrides
 
 **This is the whole list. Anything not here applies unchanged** — if an agent file gains a rule that only makes sense for a subagent, it belongs here.
 
-1. **`permissionMode: dontAsk` and "auto-denied silently"** — not your mode. The guard hook (`agent-guard.mjs`) only denies calls it identifies as coming from a dispatched subagent, and this is an operator session — none of its signals fire here, so your session prompts normally. The guard's **cockpit rules** (the loop and `needsHuman`-gate checks that fire for the cockpit's own session too) are also inert here, for the same reason the cockpit's own rails don't apply: an `impl-<n>` worktree is the exempt caller kind both rules check for first.
+1. **`permissionMode: dontAsk` and "auto-denied silently"** — not your mode. The guard hook (`agent-guard.mjs`) only denies calls it identifies as coming from a dispatched subagent, and this is an operator session — none of its signals fire here, so your session prompts normally. The guard's **cockpit rules** (the loop and `needsYou`-gate checks that fire for the cockpit's own session too) are also inert here, for the same reason the cockpit's own rails don't apply: an `impl-<n>` worktree is the exempt caller kind both rules check for first.
 2. **"Stop and emit `BLOCKED:`"** — pointless with a human present. Ask the operator directly and wait. Never emit a `BLOCKED:` sentinel, never guess.
 3. **"Never spawn subagents"** — not applicable.
 4. **The shell-discipline block** (`${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Operating rules (all stage agents)") — one command per call, no `cd`/`ENV=val` prefix, quoted cwd-relative paths — exists for the subagent's allowlist. Use whatever is clearest. **Still preferred:** the repository's declared `commands` over ad-hoc equivalents, and `git rm` for tracked deletions.
@@ -140,7 +140,7 @@ Same literal string as the issue plan. **The routing marker is never a label.**
 
 Per the agent file's own handoff step:
 
-- **impl** — issue `<labels.inProgress>` → `<labels.prOpened>`; pull request gets `<labels.readyForReview>`.
-- **revise** — pull request `<labels.revising>` → `<labels.readyForReview>`.
+- **impl** — issue `<labels.implementing>` → `<labels.reviewing>`; the pull request is created with `<labels.port>` and `<labels.reviewing>`.
+- **revise** — pull request, then issue, `<labels.revising>` → `<labels.reviewing>`.
 
 The cockpit picks up review on its next tick. Finish by telling the operator the pull request URL, the labels applied, and that `/port:worktree-clean` reclaims the worktree (`.claude/worktrees/impl-<n>` in impl mode, `.claude/worktrees/impl-<pr>` in revise mode) once it merges.

@@ -143,7 +143,7 @@ export function decide({
   matchers,
   sessionRequiredPaths,
   root,
-  needsHumanLabel,
+  needsYouLabel,
   operatorMessages,
   isCockpitSession,
   ownership,
@@ -167,16 +167,16 @@ export function decide({
     }
 
     // Gate rule — evaluated first so an unauthorised clear gets its own reason. <labels.approved>
-    // is a separate, never-denying rule (the approval arm, below): the hook can only audit it.
-    if (needsHumanLabel && !who.isOperatorWorktree) {
-      const gate = gateClearAttempt(command, needsHumanLabel);
+    // is a separate rule below: a subagent removal is denied, a cockpit removal is only audited.
+    if (needsYouLabel && !who.isOperatorWorktree) {
+      const gate = gateClearAttempt(command, needsYouLabel);
       if (gate.isAttempt) {
         if (who.isSubagent) {
           return {
             decision: 'deny',
             who,
             subject: command,
-            reason: `port: only an operator can clear the "${needsHumanLabel}" gate. Stop and emit BLOCKED: <what you needed>.`,
+            reason: `port: only an operator can clear the "${needsYouLabel}" gate. Stop and emit BLOCKED: <what you needed>.`,
           };
         }
         if (!gate.hasNumbers) {
@@ -185,7 +185,7 @@ export function decide({
             decision: 'deny',
             who,
             subject: command,
-            reason: `port: removing "${needsHumanLabel}" is denied — the command names no item number (no bare digit, no issues/pull URL), so it can't be checked against what the operator named. Re-run with the explicit number after the operator says so, e.g. gh pr edit <n> --remove-label "${needsHumanLabel}".`,
+            reason: `port: removing "${needsYouLabel}" is denied — the command names no item number (no bare digit, no issues/pull URL), so it can't be checked against what the operator named. Re-run with the explicit number after the operator says so, e.g. gh pr edit <n> --remove-label "${needsYouLabel}".`,
           };
         }
         const named = operatorNamed(gate.numbers, operatorMessages ?? null);
@@ -195,7 +195,7 @@ export function decide({
             decision: 'deny',
             who,
             subject: command,
-            reason: `port: removing "${needsHumanLabel}" from #${gate.numbers.join(', #')} is denied — no operator message in the last 5 turns names that item. The gate clears only when the operator says so: ask them, and run this after they do (unblock #${n}).`,
+            reason: `port: removing "${needsYouLabel}" from #${gate.numbers.join(', #')} is denied — no operator message in the last 5 turns names that item. The gate clears only when the operator says so: ask them, and run this after they do (unblock #${n}).`,
           };
         }
         // named === true, or null (unverifiable transcript) — allow, logged as the audit record.
@@ -234,12 +234,22 @@ export function decide({
         who,
         subject: command,
         reason:
-          'port: a gh/git call inside a shell loop is denied — one iteration lands and the rest die with the turn (#120). Batch issues in one call: gh issue edit 63 67 71 --repo <repo> --remove-label "planning" --add-label "ready". gh pr edit takes one number, so one call per pull request — then re-query to confirm every item moved.',
+          'port: a gh/git call inside a shell loop is denied — one iteration lands and the rest die with the turn (#120). Batch issues in one call: gh issue edit 63 67 71 --repo <repo> --add-label "planning". gh pr edit takes one number, so one call per pull request — then re-query to confirm every item moved.',
       };
     }
 
-    // Approval arm — audit-only route off <labels.approved>. Never denies: it only adds a
-    // 'gate-clear' log line on top of whatever the allowlist decides below.
+    // Approval rule — a stage agent never removes <labels.approved>; only the cockpit withdraws it.
+    if (approvedLabel && who.isSubagent && !who.isOperatorWorktree && gateClearAttempt(command, approvedLabel).isAttempt) {
+      return {
+        decision: 'deny',
+        who,
+        subject: command,
+        reason: `port: a stage agent never removes "${approvedLabel}" — only the cockpit withdraws approval or an operator says revise #N. Stop and report.`,
+      };
+    }
+
+    // Approval arm — audit-only route off <labels.approved> for the cockpit. Never denies: it only
+    // adds a 'gate-clear' log line on top of whatever the allowlist decides below.
     if (approvedLabel && !who.isSubagent && !who.isOperatorWorktree) {
       const approval = gateClearAttempt(command, approvedLabel);
       if (approval.isAttempt && approval.hasNumbers && operatorNamed(approval.numbers, operatorMessages ?? null) === true) {

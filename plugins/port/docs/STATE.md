@@ -47,4 +47,4 @@ Seeding is label-derived, and four of the old names (`planning`, `reviewing`, `r
 
 ## The terminal cockpit runs on the labels
 
-`/port:pipeline` and `/port:implement` are label-driven and GitHub-only. They run the seven labels in `PIPELINE.md` → "Label lifecycle", and they refuse an app-only repository. The labels are the cockpit's record. The only other state is `.port/dispatch-log.json`, which carries each ticket's `autoPlan` flag and which dispatches belong to the current session.
+`/port:pipeline` and `/port:implement` are label-driven and GitHub-only. They run the seven labels in `PIPELINE.md` → "Label lifecycle", and they stand down when the cockpit's ownership record at `.port/cockpit.json` says the app owns the repository. The labels are the cockpit's record. The only other state is `.port/dispatch-log.json`, which carries each ticket's `autoPlan` flag and which dispatches belong to the current session.

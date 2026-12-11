@@ -52,16 +52,16 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
   }
 
   // --- Label-cas carve-outs agree with data/labels.json: every marker-role label must be
-  // named, and the sanctioned co-presence pair is exactly refreshBranch/refreshing. ---
+  // named, and the gate label is named too. ---
   if (canonicalBlock !== null) {
     const canonical = canonicalBlock;
-    const markerKeys = readJson('plugins/port/data/labels.legacy.json')
+    const markerKeys = readJson('plugins/port/data/labels.json')
       .labels.filter((l: any) => l.role === 'marker')
       .map((l: any) => l.key);
     for (const key of markerKeys) {
       expect(canonical.includes(`<labels.${key}>`), 'label-protocol', `label-cas block does not name marker label '<labels.${key}>', which data/labels.json declares role: "marker"`);
     }
-    expect(!(!canonical.includes('<labels.refreshBranch>') || !canonical.includes('<labels.refreshing>')), 'label-protocol', 'label-cas block does not name the sanctioned co-presence pair <labels.refreshBranch>/<labels.refreshing>');
+    expect(canonical.includes('<labels.needsYou>'), 'label-protocol', 'label-cas block does not name <labels.needsYou>');
 
     // The failure-direction phrase is present literally, not paraphrased, so a reverting edit fails here rather than in a live pipeline run.
     expect(canonical.includes('fails closed on the write and open on the report'), 'label-protocol', 'label-cas block is missing the literal phrase "fails closed on the write and open on the report"');
@@ -112,22 +112,15 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     expect(text.includes('git ls-remote --heads origin'), 'label-protocol', `${rel} does not name the same 'git ls-remote --heads origin' resume-branch lookup impl-agent.md's Pre-flight uses — the dispatched and operator routes have drifted apart`);
   }
 
-  // --- The surviving trigger is now stripped at refresh entry, not at escalation. ---
+  // --- Refresh mode must always end at `reviewing`, or with `needs you` added. ---
   {
     const rel = 'plugins/port/agents/revise-agent.md';
     const text = readFileSync(join(root, rel), 'utf8');
-    expect(text.includes('a pre-#494 leftover'), 'label-protocol', `${rel}'s Refresh mode swap does not strip a leftover <labels.readyForReview>/<labels.needsRevision> at entry (#225, #494)`);
-  }
-
-  // --- Refresh mode must always exit with exactly one trigger label, never none. ---
-  {
-    const rel = 'plugins/port/agents/revise-agent.md';
-    const text = readFileSync(join(root, rel), 'utf8');
-    expect(text.includes('Refresh mode never exits leaving the pull request without a trigger label (#494).'), 'label-protocol', `${rel} is missing the literal regression sentence for #494`);
+    expect(text.includes('Refresh mode always exits at `<labels.reviewing>` or with `<labels.needsYou>` added.'), 'label-protocol', `${rel} is missing the literal refresh-exit sentence`);
   }
   {
     const rel = 'plugins/port/agents/review-agent.md';
     const text = readFileSync(join(root, rel), 'utf8');
-    expect(!text.includes('<labels.readyForReview>,<labels.refreshBranch>'), 'label-protocol', `${rel}'s mergeability exit still pairs <labels.readyForReview> with <labels.refreshBranch> — #494 narrows the add to <labels.refreshBranch> alone`);
+    expect(!text.includes('<labels.refreshBranch>'), 'label-protocol', `${rel} still names <labels.refreshBranch>, which the seven-label vocabulary does not have`);
   }
 }

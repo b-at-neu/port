@@ -7,25 +7,14 @@ import { join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // --- Label vocabulary --------------------------------------------------------
-// Mirrors data/labels.legacy.json (key, default name, module); layer 1 asserts the two agree.
+// Mirrors data/labels.json (key, default name, module); layer 1 asserts the two agree.
 export const LABELS = {
-  marker: { name: 'claude', module: 'core' },
-  autoPlan: { name: 'auto plan', module: 'core' },
-  ready: { name: 'ready', module: 'core' },
-  planChangesRequested: { name: 'plan changes requested', module: 'core' },
-  planApproved: { name: 'plan approved', module: 'core' },
-  readyForReview: { name: 'ready for review', module: 'core' },
-  needsRevision: { name: 'needs revision', module: 'core' },
-  refreshBranch: { name: 'refresh branch', module: 'core' },
+  port: { name: 'port', module: 'core' },
+  needsYou: { name: 'needs you', module: 'core' },
   planning: { name: 'planning', module: 'core' },
-  inProgress: { name: 'in progress', module: 'core' },
+  implementing: { name: 'implementing', module: 'core' },
   reviewing: { name: 'reviewing', module: 'core' },
   revising: { name: 'revising', module: 'core' },
-  refreshing: { name: 'refreshing', module: 'core' },
-  planReview: { name: 'plan review', module: 'core' },
-  blocked: { name: 'blocked', module: 'core' },
-  needsHuman: { name: 'needs human', module: 'core' },
-  prOpened: { name: 'pr opened', module: 'core' },
   approved: { name: 'approved', module: 'core' },
 };
 
@@ -77,22 +66,14 @@ export const OPERATOR_ONLY_STEP = /^\s*[-*]\s*\[[ xX]\]\s*\*\*operator-only\*\*/
 // slot-plus-form, never a substring search — see PIPELINE.md → "Detection".
 const SESSION_MARKER = /^>\s*\*\*SESSION REQUIRED:\*\*\s+\S/;
 
-/** Pull request stage labels; legality is pair-wise, checked by
- *  `stageViolation` below, not by this list alone. */
-export const PR_STAGE_KEYS = ['readyForReview', 'reviewing', 'needsRevision', 'revising', 'approved', 'needsHuman'];
-/** The refresh pair — sanctioned beside a stage label, never twice over. */
-export const PR_REFRESH_KEYS = ['refreshBranch', 'refreshing'];
-/** Issue-side stage labels, the counterpart to `PR_STAGE_KEYS`. No refresh pair on this
- *  surface: the refresh labels only ever apply to a pull request. */
-export const ISSUE_STAGE_KEYS = ['ready', 'planChangesRequested', 'planApproved', 'planning', 'inProgress', 'planReview', 'blocked', 'prOpened'];
-const IN_FLIGHT_KEYS = ['planning', 'inProgress', 'reviewing', 'revising', 'refreshing'];
-const TRIGGER_KEYS = ['ready', 'planChangesRequested', 'planApproved', 'readyForReview', 'needsRevision', 'refreshBranch'];
+/** The five state labels; an item carries at most one, beside the marker and `needs you`. */
+export const STATE_KEYS = ['planning', 'implementing', 'reviewing', 'revising', 'approved'];
+export const IN_FLIGHT_KEYS = ['planning', 'implementing', 'reviewing', 'revising'];
 
-/** Pair-wise stage legality: at most one stage label, beside at most one refresh label.
- *  `null` means legal; both arguments are already-resolved label names. */
-export function stageViolation(stages, refresh) {
-  if (stages.length > 1) return `carries ${stages.length} stage labels at once: ${stages.join(', ')}`;
-  if (refresh.length > 1) return `carries both refresh labels at once: ${refresh.join(', ')}`;
+/** State legality: at most one state label. `null` means legal; the argument holds
+ *  already-resolved label names. */
+export function stageViolation(stages) {
+  if (stages.length > 1) return `carries ${stages.length} state labels at once: ${stages.join(', ')}`;
   return null;
 }
 
@@ -407,13 +388,14 @@ function runAudit(argv) {
     if (!d) die(`no label is defined for key '${key}'.`);
     return d;
   };
-  const label = (key) => cfg.labels?.[key] ?? def(key).name;
+  // `port` and `needsYou` are configured under `labels`, the five states under `states`.
+  const label = (key) => (STATE_KEYS.includes(key) ? cfg.states?.[key] : cfg.labels?.[key]) ?? def(key).name;
   const labelEnabled = (key) => {
     const { module } = def(key);
     return module === 'core' || cfg.modules?.[module] === true;
   };
 
-  const marker = label('marker');
+  const marker = label('port');
 
   function gh(args) {
     try {
@@ -539,11 +521,12 @@ function runAudit(argv) {
 
     // --- Labels ---
     const present = (ns, keys) => keys.filter((k) => labelEnabled(k) && ns.includes(label(k))).map(label);
-    const violation = stageViolation(present(names, PR_STAGE_KEYS), present(names, PR_REFRESH_KEYS));
+    const violation = stageViolation(present(names, STATE_KEYS));
     if (violation) auditFail(at('labels'), violation);
     else auditOk();
     if (pr.state === 'MERGED') {
-      const unfinished = [...new Set([...present(names, IN_FLIGHT_KEYS), ...present(names, TRIGGER_KEYS)])];
+      // `approved` on a merged pull request is fine; an in-flight state or `needs you` is not.
+      const unfinished = present(names, [...IN_FLIGHT_KEYS, 'needsYou']);
       if (unfinished.length > 0) auditFail(at('labels'), `merged but still labelled ${unfinished.join(', ')} — a merged pull request is terminal`);
       else auditOk();
     }
@@ -561,7 +544,7 @@ function runAudit(argv) {
       const issue = ghJson(['issue', 'view', String(issueNo), '--repo', repo, '--json', 'body,labels']);
       const issueBody = issue.body ?? '';
       const issueNames = issue.labels.map((l) => l.name);
-      const issueViolation = stageViolation(present(issueNames, ISSUE_STAGE_KEYS), []);
+      const issueViolation = stageViolation(present(issueNames, STATE_KEYS));
       if (issueViolation) auditFail(at(`labels (issue #${issueNo})`), issueViolation);
       else auditOk();
       if (!/^## Implementation Plan\s*$/m.test(issueBody)) {
@@ -632,7 +615,7 @@ function runAudit(argv) {
         for (const it of items) {
           const hours = Math.floor((Date.now() - Date.parse(it.updatedAt)) / 3_600_000);
           if (hours >= PARKED_HOURS) {
-            note(`parked: ${noun} #${it.number} has sat in '${name}' for ${hours}h — re-apply its trigger label if no agent is running`);
+            note(`parked: ${noun} #${it.number} has sat in '${name}' for ${hours}h — say retry #${it.number} if no agent is running`);
           }
         }
       }

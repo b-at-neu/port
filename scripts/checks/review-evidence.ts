@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { root, walk, relOf, readJson, pipelineSkillText, pipelineDocsText } from '#lib/files.ts';
+import { root, walk, relOf, pipelineSkillText, pipelineDocsText } from '#lib/files.ts';
 import type { Reporter } from '#lib/report.ts';
 
 export default async function ({ expect, fail, ok }: Reporter) {
@@ -65,7 +65,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   }
 
   // --- Mergeability — no review dispatched against a diff CI never validated: a verdict must
-  // never form against `mergeable: CONFLICTING`. A conflicting pull request is refreshed, never sent to needs-revision, so this pins '<labels.refreshBranch>' at the mergeability exit. ---
+  // never form against `mergeable: CONFLICTING`. A conflicting pull request is refreshed, so this pins '<labels.revising>' at the mergeability exit. ---
   {
     const reviewRel = 'plugins/port/agents/review-agent.md';
     const reviewText = readFileSync(join(root, reviewRel), 'utf8');
@@ -76,7 +76,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
 
     expect(reviewText.includes('no verdict is formed on a pull request that cannot be merged'), 'mergeability', `${reviewRel} is missing the literal phrase 'no verdict is formed on a pull request that cannot be merged'`);
 
-    expect(reviewText.includes('<labels.refreshBranch>'), 'mergeability', `${reviewRel} never routes its mergeability exit to '<labels.refreshBranch>'`);
+    expect(reviewText.includes('`<labels.reviewing>` → `<labels.revising>`'), 'mergeability', `${reviewRel} never routes its mergeability exit to '<labels.revising>'`);
 
     const pipelineRel = 'plugins/port/docs/PIPELINE.md';
     for (const [rel, text] of [[reviewRel, reviewText], [pipelineRel, readFileSync(join(root, pipelineRel), 'utf8')]]) {
@@ -90,12 +90,6 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // --- Refresh is the bounded route for a stale branch: the same-SHA guard, the per-tick and
   // per-pull-request caps, and the review-cycle exemption must stay documented, not merely implemented. ---
   {
-    const labels = readJson('plugins/port/data/labels.legacy.json');
-    for (const key of ['refreshBranch', 'refreshing']) {
-      const entry = labels.labels.find((l: any) => l.key === key);
-      expect(!(!entry || entry.module !== 'core'), 'refresh-bounded', `labels.json's '${key}' entry must be module 'core', got ${JSON.stringify(entry?.module)}`);
-    }
-
     const pipelineRel = 'plugins/port/docs/PIPELINE.md';
     const skillRel = 'plugins/port/skills/pipeline/*.md';
     const pipelineText = readFileSync(join(root, pipelineRel), 'utf8');

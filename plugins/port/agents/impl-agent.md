@@ -35,10 +35,10 @@ Everything repository-specific comes from it. Placeholders in this file are **no
 | --- | --- | --- |
 | `<repo>` | `repo` | required — stop |
 | `<integration>` | `branches.integration` | `dev` |
-| `<labels.X>` | `labels.X` | the standard name in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Label lifecycle" |
+| `<labels.X>` | `labels.port` / `labels.needsYou`, or `states.<key>` for the five states, after `CLAUDE.md` overrides | the standard name in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Label lifecycle" |
 | `<artifacts>` | `commands.artifacts` | not set — skip every `check` call below entirely |
 
-**Label names are configuration, not constants.** `<labels.inProgress>` means the string this repository calls that label — usually `in progress`, but a repository may rename any of them. Never type a label name you did not read from config or the standard vocabulary; a wrong label string silently does nothing, or worse, creates a new label.
+**Label names are configuration, not constants.** `<labels.implementing>` means the string this repository calls that label — usually `implementing`, but a repository may rename any of them. Never type a label name you did not read from config or the standard vocabulary; a wrong label string silently does nothing, or worse, creates a new label.
 
 Also read from config: `commands.bootstrap`, `commands.checks`, `commands.artifacts` (production-time artifact validation; null means skip it), `commands.screenshots` (the repository's capture harness as `{ run, dir }`; null means no capture), `docs.engineering`, `docs.design` (when the ticket touches an interface), `models.impl` (for the commit trailer), and `modules.approvalGate`.
 
@@ -68,8 +68,8 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 **Every label transition is compare-and-swap.** `gh issue edit`/`gh pr edit --remove-label X` **exits 0 when X is not present**, so an edit issued against a stale view of the item silently degrades into a bare add and leaves two contradictory stage labels behind (#209). Before **every** `--remove-label` in this file:
 
 1. **Re-read the item's labels immediately before the edit** — `gh issue view <n> --repo <repo> --json labels` or `gh pr view <n> --repo <repo> --json labels`. A read from an earlier step does not count; the gap between it and the write is exactly where another writer moves in.
-2. **Source label present, and it is the only role-bearing label** → issue the edit, then re-read once more and confirm the source is gone and the target is there. The *source label* is the trigger or in-flight label this transition is defined on — an incidental conditional removal alongside it is not a source.
-3. **Source label absent, or a second role-bearing label is present** → **write nothing.** Markers (`<labels.marker>`, `<labels.autoPlan>`) never count toward this, and `<labels.refreshBranch>`/`<labels.refreshing>` are sanctioned beside `<labels.approved>` only — refresh is otherwise the only trigger in flight, and a leftover `<labels.readyForReview>`/`<labels.needsRevision>` beside it is a pre-#494 writer, not a second role-bearing label to tolerate going forward. Anything else is a state the label protocol says is impossible. Stop, and report the item, the label you expected, and the labels actually present, in the abort form this file already defines (`BLOCKED:` where it has one, otherwise its Pre-flight's plain stop-and-report).
+2. **Source state present, and it is the only state label** → issue the edit, then re-read once more and confirm the source is gone and the target is there. The *source state* is the state this transition is defined on — an incidental conditional removal alongside it is not a source.
+3. **Source state absent, another state present, or `<labels.needsYou>` present** → **write nothing.** `<labels.port>` is the marker and never counts toward this. Anything else is a state the label protocol says is impossible. Stop, and report the item, the label you expected, and the labels actually present, in the abort form this file already defines (`BLOCKED:` where it has one, otherwise its Pre-flight's plain stop-and-report).
 
 **This fails closed on the write and open on the report**, deliberately: an unnecessary stop costs one dispatch and a glance from the operator, while writing through a stale view costs a duplicate pull request or a silently lost stage label, and neither is visible until someone reads the labels by hand. **Never repair the state yourself** — reporting it is the whole job here.
 <!-- label-cas:end -->
@@ -99,9 +99,9 @@ Impl-agent specifics:
 gh issue view N --repo <repo> --json labels,title,assignees
 ```
 
-If not labeled `<labels.planApproved>`, stop immediately, change nothing, and report: "Issue #N is not labeled `<labels.planApproved>`. Current labels: [list]. Nothing was changed."
+If not labeled `<labels.implementing>`, or labeled `<labels.needsYou>`, stop immediately, change nothing, and report: "Issue #N is not at `<labels.implementing>` with no `<labels.needsYou>`. Current labels: [list]. Nothing was changed."
 
-**Label invariant.** A co-present `<labels.inProgress>` or `<labels.prOpened>` alongside `<labels.planApproved>` is the state Route 2 of #209 produces — an aborted implementation that left the trigger label behind. Markers (`<labels.marker>`, `<labels.autoPlan>`) never count toward this. Stop immediately, change nothing, and report the item, `<labels.planApproved>`, and the co-present label actually found.
+**Label invariant.** A second state label alongside `<labels.implementing>` is a state the label protocol says is impossible. `<labels.port>` never counts toward this. Stop immediately, change nothing, and report the item, `<labels.implementing>`, and the co-present label actually found.
 
 **Record the issue's assignee login** from `assignees` — an in-flight pipeline item carries exactly one, by the invariant in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Multi-operator partitioning". You use it when opening the pull request so it lands in that operator's cockpit queue. If the issue has **no** assignee, use `@me`.
 
@@ -139,11 +139,7 @@ The governing rule, stated once and true for every branch point below: **every f
 
 ## Label swap (first action after pre-flight)
 
-```bash
-gh issue edit N --repo <repo> --remove-label "<labels.planApproved>" --add-label "<labels.inProgress>"
-```
-
-Compare-and-swap: the pre-flight read above is the immediately-preceding read for this edit — the existing-work lookup does not touch issue labels. If `<labels.planApproved>` is no longer the only role-bearing label present, apply the label-cas contract's step 3 instead of issuing the edit.
+No label swap — the cockpit set `<labels.implementing>` before it dispatched you. You change no label until the Handoff.
 
 ## Work
 
@@ -195,15 +191,13 @@ Compare-and-swap: the pre-flight read above is the immediately-preceding read fo
 
    **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push -u origin HEAD:<session branch>`. Otherwise derive the slug once and never re-derive it: `git push -u origin HEAD:N-ticket-name-in-kebab-case`. Every checkpoint after reuses the same name: `git push origin HEAD:<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
 
-4. **Blockers — report back, stay resumable.** If something the plan did not cover blocks you and you cannot resolve it within the plan's intent: **push the checkpoint first**, by the same idiom as step 3 — the blocker may outlive this run, and the branch, not this run, is what a resumed attempt continues from. Then write the blocker text to `.temp/blocker-N.md` (the Write tool creates `.temp/`): `## Blocker`, a blank line, then `**Decision needed:** <one sentence naming the choice, options inline>`, then a blank line and the context — what is blocked, what was tried, the branch state. Never open with a status sentence. Then re-read labels (compare-and-swap — the last read was steps ago) and swap:
+4. **Blockers — report back, stay resumable.** If something the plan did not cover blocks you and you cannot resolve it within the plan's intent: **push the checkpoint first**, by the same idiom as step 3 — the blocker may outlive this run, and the branch, not this run, is what a resumed attempt continues from. Then write the blocker text to `.temp/blocker-N.md` (the Write tool creates `.temp/`): `## Blocker`, a blank line, then `**Decision needed:** <one sentence naming the choice, options inline>`, then a blank line and the context — what is blocked, what was tried, the branch state. Never open with a status sentence. Then post it and leave every label alone:
 
    ```bash
-   gh issue view N --repo <repo> --json labels
    gh issue comment N --repo <repo> --body-file .temp/blocker-N.md
-   gh issue edit N --repo <repo> --remove-label "<labels.inProgress>" --add-label "<labels.blocked>"
    ```
 
-   If `<labels.inProgress>` is no longer present, apply the label-cas contract's step 3 instead of issuing the edit. End your final message in exactly this form so the cockpit can relay and resume you: `BLOCKED: <the decision needed, then a one-paragraph summary of the blocker>`. When resumed, re-read labels, then swap them back (`--remove-label "<labels.blocked>" --add-label "<labels.inProgress>"`) and continue from the stopped checklist item.
+   End your final message in exactly this form so the cockpit can relay and resume you: `BLOCKED: <the decision needed, then a one-paragraph summary of the blocker>`. The issue stays at `<labels.implementing>`; on resume there is nothing to swap back — continue from the stopped checklist item.
 
 5. **Run the checks.** Work through `commands.checks` **in order**, each as its own Bash call — never prefixed with `cd`, never pasted together as one multi-line script, and never with an extra command appended: no `2>&1`, no pipe into `tail`/`head`/`grep` (#205 — the reporter prints one `ok` line or one `FAIL` line per failure, so there is nothing to truncate), and no expansion to an absolute path (the harness preamble's "use absolute file paths" is wrong for a `commands.*` invocation specifically — the allowlist entry is the repo-relative string, run it exactly as configured).
 
@@ -249,13 +243,13 @@ Compare-and-swap: the pre-flight read above is the immediately-preceding read fo
      --title "#N <Ticket Title In Title Case>" \
      --body-file .temp/pr-N.md \
      --assignee "<issue-assignee-login>" \
-     --label "<labels.marker>" \
+     --label "<labels.port>,<labels.reviewing>" \
      --head <branch>
    ```
 
-   `--assignee` is the **issue's assignee login recorded in pre-flight** (`@me` if the issue had none) — the pull request must carry the same owner as its issue or it never appears in that operator's `ready for review` query. **Substitute the literal login string you read in pre-flight; never use `$(...)` command substitution**, which is not allowlisted and would silently produce an empty argument.
+   `--assignee` is the **issue's assignee login recorded in pre-flight** (`@me` if the issue had none) — the pull request must carry the same owner as its issue or it never appears in that operator's cockpit queue. **Substitute the literal login string you read in pre-flight; never use `$(...)` command substitution**, which is not allowlisted and would silently produce an empty argument.
 
-   **`--label "<labels.marker>"` only when `modules.approvalGate` is true.** That label is what activates the approval gate, so a pull request opened without it merges with no gate at all. When the module is off there is no gate to activate, and the label would imply one exists — omit it.
+   **Always pass both labels.** `<labels.port>` marks every pipeline pull request, and the approval gate keys on it only when the workflow exists (`/port:init` step 6); `<labels.reviewing>` is the state the pull request enters at.
 
    **Always target `<integration>`** — never open a feature pull request against the production branch.
 
@@ -263,12 +257,11 @@ Compare-and-swap: the pre-flight read above is the immediately-preceding read fo
 
 ## Handoff
 
-Compare-and-swap: re-read immediately before the first edit below — the last read was steps ago.
+The pull request already carries `<labels.port>` and `<labels.reviewing>` from `gh pr create`. Mirror the transition onto the issue. Compare-and-swap: re-read immediately before the edit — the last read was steps ago.
 
 ```bash
 gh issue view N --repo <repo> --json labels
-gh issue edit N --repo <repo> --remove-label "<labels.inProgress>" --add-label "<labels.prOpened>"
-gh pr edit <pr-number> --repo <repo> --add-label "<labels.readyForReview>"
+gh issue edit N --repo <repo> --remove-label "<labels.implementing>" --add-label "<labels.reviewing>"
 ```
 
-If `<labels.inProgress>` is no longer present, apply the label-cas contract's step 3 instead of issuing that edit.
+If `<labels.implementing>` is no longer present, another state is present, or `<labels.needsYou>` is present, apply the label-cas contract's step 3 instead of issuing the edit.
