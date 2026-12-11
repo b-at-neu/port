@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { CATALOG, EVENT_NAMES } from '@/utils/telemetry/catalog'
+import { CATALOG, DASHBOARDS, EVENT_NAMES, type EventName } from '@/utils/telemetry/catalog'
 import {
   COUNT_BUCKETS,
   DURATION_BUCKETS,
@@ -122,5 +122,33 @@ describe('telemetry catalog', () => {
     const doc = readFileSync(DOC, 'utf8')
     const documented = [...doc.matchAll(/^### `([a-z_]+)`$/gm)].map((m) => m[1])
     expect([...documented].sort()).toEqual([...EVENT_NAMES].sort())
+  })
+
+  it('docs/TELEMETRY.md dashboards match the catalog tags', () => {
+    const doc = readFileSync(DOC, 'utf8')
+    const section = doc.slice(doc.indexOf('\n## Dashboards\n'))
+    const headings = [...section.matchAll(/^### (.+)$/gm)].map((m) => m[1].toLowerCase())
+    expect([...headings].sort()).toEqual([...DASHBOARDS].sort())
+
+    const documented = new Set<string>()
+    for (const block of section.split(/^### /m).slice(1)) {
+      const dashboard = block.slice(0, block.indexOf('\n')).toLowerCase()
+      const rows = block.split('\n').filter((line) => line.startsWith('|'))
+      const header = rows[0].split('|').map((cell) => cell.trim())
+      const column = header.indexOf('Events')
+      expect(column).toBeGreaterThan(0)
+      for (const row of rows.slice(2)) {
+        const names = [...row.split('|')[column].matchAll(/`([a-z_]+)`/g)].map((m) => m[1])
+        expect(names.length).toBeGreaterThan(0)
+        for (const name of names) {
+          expect(EVENT_NAMES).toContain(name)
+          expect(CATALOG[name as EventName].dashboards).toContain(dashboard)
+          documented.add(`${name}:${dashboard}`)
+        }
+      }
+    }
+
+    const tagged = EVENT_NAMES.flatMap((name) => CATALOG[name].dashboards.map((d) => `${name}:${d}`))
+    expect([...documented].sort()).toEqual([...tagged].sort())
   })
 })
