@@ -151,7 +151,7 @@ The cockpit set `<labels.revising>` before it dispatched you, so there is no lab
 
    If the rebase **conflicts**, follow the protocol below. **Atomicity and preservation are separate properties**: abort the whole rebase on any ambiguity and never push a half-rebased branch — but the classification itself is deterministic and must not be discarded, since it is re-derived identically (and reapplied) on the next attempt.
 
-   **Rebase conflict protocol.** The canonical classification matrix and escalation format live in `${CLAUDE_PLUGIN_ROOT}/docs/RECOVERY.md` → "Rebase conflict protocol"; read it before classifying. **Bias toward resolving**: resolve when both sides are additive and no line's meaning changes; escalate when accepting one side would drop the other's logic.
+   **Rebase conflict protocol.** The canonical classification matrix and escalation format live in `${CLAUDE_PLUGIN_ROOT}/docs/RECOVERY.md` → "Rebase conflict protocol"; read it before classifying. **Bias toward resolving**: resolve when both sides are additive and no line's meaning changes; escalate when accepting one side would drop the other's logic. When the rebase conflicts and the branch has more than one commit, apply that protocol's **Squash first on conflict** step before classifying anything.
 
    - **a. Never-touch short-circuit (check first).** List conflicted files with `git diff --name-only --diff-filter=U`. If **any** matches a glob in `sessionRequiredPaths`, is a database migration, or is environment or build configuration, **skip classification entirely and escalate** (step e). These are correctness- or policy-critical and never safe to auto-merge, however trivial the diff looks.
    - **b. Inspect.** Otherwise use **Grep** (for `<<<<<<<`) to find the markers and **Read** to inspect both sides of every hunk. Never `cat`, `sed`, or shell redirection.
@@ -239,9 +239,10 @@ The label swap above is unchanged **regardless of whether this cycle produced a 
 
 ## Refresh mode
 
-Entered **instead of** the Work steps above when refresh mode applies (see Pre-flight): the pull request is at `<labels.revising>` and the newest pipeline comment is `## Rebase required`. The branch is stale — the job is to rebase it onto its base and force-push it, **no review reading, no bootstrap, no code edits, no new commits**. Freeing a preview-deployment slot by triggering a fresh redeploy is one reason a human might request this; a branch that has simply gone stale behind its base is another, and the automatic route below (mergeability read as `CONFLICTING`) is the common case.
+Entered **instead of** the Work steps above when refresh mode applies (see Pre-flight): the pull request is at `<labels.revising>` and the newest pipeline comment is `## Rebase required`. The branch is stale — the job is to rebase it onto its base and force-push it, **no review reading, no bootstrap, no code edits, no new commits beyond the squash step 0 of the Rebase conflict protocol makes**. Freeing a preview-deployment slot by triggering a fresh redeploy is one reason a human might request this; a branch that has simply gone stale behind its base is another, and the automatic route below (mergeability read as `CONFLICTING`) is the common case.
 
 1. **Pre-flight.** `gh pr view <pr-number> --repo <repo> --json labels,headRefName,baseRefName,headRefOid` — confirm `<labels.revising>` is present with no `<labels.needsYou>` and **record `headRefOid`**. If not, stop and report the labels; change nothing. Any second state label **is** a violation — stop and report it instead of continuing.
+1b. **Read the newest `### Rebase decisions`** block exactly as Work step 1b does, and apply them in step 3's protocol. Name every applied and every dropped decision in the final report, since a refresh writes no commit body. Any applied decision means the diff changed, so the exit stays at `<labels.reviewing>`.
 2. **Rebase.** Each as its own Bash call:
 
    ```bash

@@ -135,7 +135,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
 
    If the rebase **conflicts**, follow the protocol below. **Atomicity and preservation are separate properties**: abort the whole rebase on any ambiguity and never push a half-rebased branch — but the classification itself is deterministic and must not be discarded, since it is re-derived identically (and reapplied) on the next attempt.
 
-   **Rebase conflict protocol.** The canonical classification matrix and escalation format live in `${CLAUDE_PLUGIN_ROOT}/docs/RECOVERY.md` → "Rebase conflict protocol"; read it before classifying. **Bias toward resolving**: resolve when both sides are additive and no line's meaning changes; escalate when accepting one side would drop the other's logic.
+   **Rebase conflict protocol.** The canonical classification matrix and escalation format live in `${CLAUDE_PLUGIN_ROOT}/docs/RECOVERY.md` → "Rebase conflict protocol"; read it before classifying. **Bias toward resolving**: resolve when both sides are additive and no line's meaning changes; escalate when accepting one side would drop the other's logic. When the rebase conflicts and the branch has more than one commit, apply that protocol's **Squash first on conflict** step before classifying anything.
 
    - **a. Never-touch short-circuit (check first).** List conflicted files with `git diff --name-only --diff-filter=U`. If **any** matches a glob in `sessionRequiredPaths`, is a database migration, or is environment or build configuration, **skip classification entirely and escalate** (step e). These are correctness- or policy-critical and never safe to auto-merge, however trivial the diff looks.
    - **b. Inspect.** Otherwise use **Grep** (for `<<<<<<<`) to find the markers and **Read** to inspect both sides of every hunk. Never `cat`, `sed`, or shell redirection.
@@ -210,9 +210,10 @@ The hand-back is the same **regardless of whether this cycle produced a new comm
 
 ## Refresh mode
 
-Entered **instead of** the Work steps above when your prompt says "refresh mode". The branch is stale — the job is to rebase it onto its base and force-push it, **no review reading, no bootstrap, no code edits, no new commits**. Freeing a preview-deployment slot by triggering a fresh redeploy is one reason a human might request this; a branch that has simply gone stale behind its base is another, and the automatic route below (mergeability read as `CONFLICTING`) is the common case.
+Entered **instead of** the Work steps above when your prompt says "refresh mode". The branch is stale — the job is to rebase it onto its base and force-push it, **no review reading, no bootstrap, no code edits, no new commits beyond the squash step 0 of the Rebase conflict protocol makes**. Freeing a preview-deployment slot by triggering a fresh redeploy is one reason a human might request this; a branch that has simply gone stale behind its base is another, and the automatic route below (mergeability read as `CONFLICTING`) is the common case.
 
 1. **Pre-flight.** `gh pr view <pr-number> --repo <repo> --json headRefName,baseRefName,headRefOid` — **record `headRefOid`**. port has already moved the pull request's label; an approved pull request stays approved.
+1b. **Read the newest `### Rebase decisions`** block exactly as Work step 1b does, and apply them in step 3's protocol. Name every applied and every dropped decision in the final report, since a refresh writes no commit body. Any applied decision means the diff changed, so step 6's exit is `resolved`.
 2. **Rebase.** Each as its own Bash call:
 
    ```bash

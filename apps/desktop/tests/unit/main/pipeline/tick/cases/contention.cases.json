@@ -163,7 +163,7 @@
     },
     {
       "function": "gateCandidates",
-      "name": "two candidates that each contend only with one blocker both stack on it",
+      "name": "two candidates contend with one base, no epic: the first stacks and the second holds",
       "input": {
         "candidates": [
           { "item": 80, "paths": ["a.ts"] },
@@ -174,7 +174,22 @@
         "threshold": 1,
         "stacking": true
       },
-      "expected": { "dispatch": [{ "item": 80, "stackedOn": 60 }, { "item": 81, "stackedOn": 60 }], "held": [] }
+      "expected": { "dispatch": [{ "item": 80, "stackedOn": 60 }], "held": [{ "item": 81, "blockers": [60] }] }
+    },
+    {
+      "function": "gateCandidates",
+      "name": "base already has a stacked sibling, no epic",
+      "input": {
+        "candidates": [{ "item": 1144, "paths": ["docs/a.md", "docs/b.md"] }],
+        "occupiedSet": [
+          { "item": 1115, "label": "pr opened", "paths": ["docs/a.md", "docs/b.md"], "stackedOn": null, "stackable": true, "openPullRequest": true },
+          { "item": 1116, "label": "pr opened", "paths": ["src/c.ts"], "stackedOn": 1115, "stackable": true, "openPullRequest": true }
+        ],
+        "sharedFiles": [],
+        "threshold": 2,
+        "stacking": true
+      },
+      "expected": { "dispatch": [], "held": [{ "item": 1144, "blockers": [1115] }] }
     },
     {
       "function": "gateCandidates",

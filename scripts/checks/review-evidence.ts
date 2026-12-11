@@ -62,6 +62,16 @@ export default async function ({ expect, fail, ok }: Reporter) {
     for (const copy of ['plugins/port/docs/RECOVERY.md', 'plugins/port/agents/revise-agent.md']) {
       expect(readFileSync(join(root, copy), 'utf8').includes('never group several files into one decision'), 'rebase-protocol', `${copy} is missing the no-grouping rule 'never group several files into one decision'`);
     }
+
+    for (const copy of ['plugins/port/docs/RECOVERY.md', 'plugins/port/agents/revise-agent.md', 'apps/desktop/stage-prompts/docs/RECOVERY.md', 'apps/desktop/stage-prompts/agents/revise-agent.md']) {
+      expect(readFileSync(join(root, copy), 'utf8').includes('Squash first on conflict'), 'rebase-protocol', `${copy} is missing the squash step 'Squash first on conflict'`);
+    }
+
+    for (const copy of ['plugins/port/agents/revise-agent.md', 'apps/desktop/stage-prompts/agents/revise-agent.md']) {
+      const agent = readFileSync(join(root, copy), 'utf8');
+      const refresh = agent.slice(agent.indexOf('## Refresh mode'));
+      expect(refresh.includes('### Rebase decisions'), 'rebase-protocol', `${copy}'s Refresh mode never reads the recorded rebase decisions`);
+    }
   }
 
   // --- Mergeability — no review dispatched against a diff CI never validated: a verdict must

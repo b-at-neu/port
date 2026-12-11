@@ -26,6 +26,30 @@ describe('stackRefreshOf', () => {
     expect(stackRefreshOf(item)).toEqual(expected)
   })
 
+  describe('after a cleared escalation', () => {
+    const row = (action: string) => ({ at: '2026-01-01T00:00:00.000Z', action, actor: null, to: null, legacy: null })
+    const itemOf = (history: readonly string[], stackDropOid: string | null) =>
+      reconciledItem({
+        kind: 'pull-request',
+        number: 900,
+        headRefOid: 'head',
+        stackBase: { oid: 'new', status: 'DIVERGED' },
+        ticket: ticketAt('revise', queuedAt('changes-requested'), { stackedOn: 5, stackBaseOid: 'old', stackDropOid, history: history.map(row) }),
+      })
+
+    it('does not refresh a stale stack base while the unblock is the last row', () => {
+      expect(stackRefreshOf(itemOf(['unblock'], null))).toEqual({ kind: 'none' })
+    })
+
+    it('does not refresh a recorded drop while the unblock is the last row', () => {
+      expect(stackRefreshOf(itemOf(['unblock'], 'tip'))).toEqual({ kind: 'none' })
+    })
+
+    it('refreshes again once a later row exists', () => {
+      expect(stackRefreshOf(itemOf(['unblock', 'stage-claim-revise'], null))).toEqual({ kind: 'refresh', upstream: 'old' })
+    })
+  })
+
   it('ignores an issue and an untracked pull request', () => {
     const stackBase: StackBase = { oid: 'new', status: 'DIVERGED' }
     expect(stackRefreshOf(reconciledItem({ kind: 'issue', stackBase }))).toEqual({ kind: 'none' })
