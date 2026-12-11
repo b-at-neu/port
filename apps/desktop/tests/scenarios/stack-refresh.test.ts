@@ -17,7 +17,7 @@ describe('a two-layer stack whose bottom merges', () => {
     const store = rig.ctx.stores.pipelineState
 
     await finishPipelineState(rig.ctx, readyEntry(), { merged: [101], closed: [], closedPulls: [] }, '/tmp/port-scenario-audit')
-    expect(store.ticket(SCENARIO_REPO, upperRef)).toMatchObject({ stackedOn: null, stackBaseOid: 'lower-tip', stage: 'review' })
+    expect(store.ticket(SCENARIO_REPO, upperRef)).toMatchObject({ stackedOn: null, stackBaseOid: null, stackDropOid: 'lower-tip', stage: 'review' })
 
     const restacked = store.ticket(SCENARIO_REPO, upperRef)
     const item = reconciledItem({ kind: 'pull-request', number: 102, assignees: ['op'], headRefOid: 'upper-head', mergeable: 'MERGEABLE', stackBase: { oid: 'integration-tip', status: 'DIVERGED' }, ticket: restacked })
