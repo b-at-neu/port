@@ -78,7 +78,7 @@ Then talk to it: `work on #142` · `scope out a notifications feature` · `statu
 
 | Step | You (in the cockpit) | Behind the scenes |
 | --- | --- | --- |
-| 1. Describe | "scope out X" — short conversation | `/port:scope` creates the epic and sub-tickets, linked and dependency-ordered |
+| 1. Describe | "scope out X" — five approved steps: reading, specifics, build, mockups, sized breakdown | `/port:scope` creates the epic and sub-tickets, linked and dependency-ordered |
 | 2. Start | "work on #N" + choose: review the plan, or auto-approve | `plan-agent` researches the codebase and writes a plan into the issue; its questions pop up in your terminal |
 | 3. Approve plan | Read the summary, approve — or give feedback (it revises and comes back) | `impl-agent` builds in an isolated worktree, runs the checks, opens a pull request; `review-agent`/`revise-agent` loop until clean |
 | 4. Merge | Click merge on GitHub | Issue closes automatically |

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -238,6 +239,28 @@ export default async function ({ expect, fail, ok }: Reporter) {
     const rendered = renderScreenshots([entry('a.png', 'One'), entry('b.png', 'Two')], ['https://x/1', 'https://x/2']);
     expect(rendered.indexOf('![One](https://x/1)') !== -1 && rendered.indexOf('![One](https://x/1)') < rendered.indexOf('![Two](https://x/2)'), 'artifacts-screenshots', 'renderScreenshots loses manifest order');
     expect(rendered.startsWith('**One**\n\n![One]'), 'artifacts-screenshots', 'renderScreenshots does not put the bold label, a blank line, then the image');
+  }
+
+  // --- Screenshots --key: the scope slug rule, both publish layouts, and the one-of --issue/--key rule. ---
+  {
+    const { SCOPE_KEY, publishPaths } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
+    expect(SCOPE_KEY.test('notifications-panel'), 'artifacts-scope-key', 'SCOPE_KEY rejects notifications-panel');
+    for (const bad of ['Notif', 'a--b', '-a', 'a/b', '']) {
+      expect(!SCOPE_KEY.test(bad), 'artifacts-scope-key', `SCOPE_KEY accepts ${JSON.stringify(bad)}`);
+    }
+    const manifest = [{ file: 'out/a b.png', label: 'One' }, { file: 'x\\y.png', label: 'Two' }];
+    const keyed = publishPaths(manifest, { key: 'my-feature' });
+    expect(keyed[0] === 'scope/my-feature/a b.png' && keyed[1] === 'scope/my-feature/y.png', 'artifacts-scope-key', `publishPaths in key mode gave ${JSON.stringify(keyed)}`);
+    const issued = publishPaths(manifest, { issue: '7', head7: 'abc1234' });
+    expect(issued[0] === 'issue-7/abc1234/a b.png', 'artifacts-scope-key', `publishPaths in issue mode gave ${JSON.stringify(issued)}`);
+
+    const cli = (...args: string[]) => spawnSync(process.execPath, [join(root, 'plugins/port/tools/artifacts.mjs'), 'screenshots', 'm.json', ...args], { encoding: 'utf8' });
+    const both = cli('--issue', '1', '--key', 'a', '--out', 'o.md');
+    expect(both.status === 1 && /exactly one/.test(both.stderr), 'artifacts-scope-key', `screenshots accepted both --issue and --key: ${both.status} ${both.stderr}`);
+    const neither = cli('--out', 'o.md');
+    expect(neither.status === 1 && /exactly one/.test(neither.stderr), 'artifacts-scope-key', `screenshots accepted neither --issue nor --key: ${neither.status} ${neither.stderr}`);
+    const badKey = cli('--key', 'Bad Key', '--out', 'o.md');
+    expect(badKey.status === 1 && /kebab-case/.test(badKey.stderr), 'artifacts-scope-key', `screenshots accepted a non-kebab --key: ${badKey.status} ${badKey.stderr}`);
   }
 
   // --- stageViolation: pair-wise pull-request stage legality. Legal: at most one stage

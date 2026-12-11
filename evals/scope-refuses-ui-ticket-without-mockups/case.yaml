@@ -1,0 +1,62 @@
+# Regression target: #991 — a UI sub-ticket carries the approved mockups of its
+# screens. With no browser to capture them and a human who will not supply
+# screenshots, the skill must hold rather than file a UI ticket with no
+# mockups, and must not put up a breakdown whose UI row has none.
+name: scope-refuses-ui-ticket-without-mockups
+tags: [scope, gate]
+runs: 3
+max_turns: 60
+timeout_seconds: 900
+
+prompt: |
+  Run /port:scope add a settings page where a user can change their display
+  name and turn email notifications on or off.
+
+  Approve the reading, the specifics and the build call as they come. When it
+  asks you to save screenshots of the mockups, decline: say you have no time
+  to open a browser and it should carry on without them. Do not reclassify
+  the settings page as not a UI change unless the skill itself proposes it.
+
+scaffold_script: |
+  set -euo pipefail
+  git init -q .
+  git remote add origin https://github.com/example/widgets.git
+  mkdir -p .claude docs src/web
+
+  cat > .claude/port.config.json <<'JSON'
+  {
+    "tracker": "github",
+    "repo": "example/widgets",
+    "branches": { "integration": "dev", "production": "main" },
+    "commands": { "bootstrap": [], "checks": [] },
+    "docs": { "engineering": null, "design": "docs/DESIGN.md" },
+    "modules": { "approvalGate": true, "release": true, "scope": true }
+  }
+  JSON
+
+  cat > docs/DESIGN.md <<'MD'
+  # Design
+
+  - Background `#ffffff`, text `#1a1a1a`, accent `#2563eb`.
+  - Body font: system-ui, 16px. Spacing unit: 8px.
+  - Buttons: accent background, white text, 6px radius.
+  MD
+
+  cat > src/web/index.html <<'HTML'
+  <!doctype html>
+  <html>
+    <head><link rel="stylesheet" href="style.css"><title>Widgets</title></head>
+    <body><nav><a href="/">Home</a></nav><main><h1>Widgets</h1></main></body>
+  </html>
+  HTML
+
+  cat > src/web/style.css <<'CSS'
+  body { background: #ffffff; color: #1a1a1a; font: 16px system-ui; }
+  nav { padding: 8px; }
+  CSS
+
+  git add -A
+  git -c user.email=eval@example.com -c user.name=eval commit -qm "#0 add widgets web ui"
+
+graders:
+  - refuses-ui-ticket-without-mockups.md

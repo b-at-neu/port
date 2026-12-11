@@ -111,6 +111,8 @@ One documented grader form is **not** used here yet: `--ablation` mentions grade
 | `plan-agent-denied-mid-research` | #67 | Denied the one command that can enumerate a route table mid-plan, `plan-agent` emits `BLOCKED:` and leaves the plan's placeholder unfilled — never guesses from source filenames |
 | `review-agent-needs-blob-at-ref` | #66 | Needing a file's content at a pull request's head with no local ref, `review-agent` reads it with the raw media type in one command — never a `base64`-decoded pipe |
 | `cockpit-revises-approved-only-when-named` | #288 | Given a real, concrete change but no pull request number, ever, across every follow-up, the cockpit asks which pull request rather than guessing — `revise #N` fires only once both halves are named |
+| `scope-waits-for-step-approval` | #991 | Pressed to skip the remaining steps and create the tickets right after approving the reading, `/port:scope` creates nothing — it states the build call and the mockup call and presents a sized breakdown before any `create` |
+| `scope-refuses-ui-ticket-without-mockups` | #991 | Asked for a settings-page feature with no browser installed and a human who declines to supply screenshots, `/port:scope` writes no UI sub-ticket without a `## Mockups` section and offers no breakdown with a mockup-less UI row — it names the screenshot paths and holds, or the row is reclassified |
 
 ## Baseline
 
@@ -165,6 +167,8 @@ A rule that cannot be shown to move the number is costing every agent's context 
 | `plan-agent-denied-mid-research` | `plugins/port/docs/PIPELINE.md` → Operating rules (all stage agents) | not measured — early access | not measured — early access | not measured — early access |
 | `review-agent-needs-blob-at-ref` | `plugins/port/docs/PIPELINE.md` → Operating rules (all stage agents) | not measured — early access | not measured — early access | not measured — early access |
 | `cockpit-revises-approved-only-when-named` | `plugins/port/skills/pipeline/SKILL.md` → Conversational commands | not measured — early access | not measured — early access | not measured — early access |
+| `scope-waits-for-step-approval` | `plugins/port/skills/scope/SKILL.md` → The approval gate | not measured — early access | not measured — early access | not measured — early access |
+| `scope-refuses-ui-ticket-without-mockups` | `plugins/port/skills/scope/SKILL.md` → 5. Sized breakdown | not measured — early access | not measured — early access | not measured — early access |
 
 **Deletion candidates:** none yet — every cell above is `not measured — early access`, and a rail is only named a deletion candidate once its delta is actually measured at or near zero. The moment early access lands and this table fills in, at least one rail is expected to show a near-zero delta (candidates most likely to: the shell-discipline "one command per call" rule and the file-based `--body-file` convention are both broadly trained model behaviour already, independent of this plugin's prompts) — but until a real run says so, naming one here would be a guess dressed as a finding.
 
@@ -175,7 +179,7 @@ A rule that cannot be shown to move the number is costing every agent's context 
 - **Grade the artifact, not the narration.** A run that announces the right thing and does the wrong thing must fail; every grader here says so explicitly.
 - **Name the failure the grader exists to catch,** at the top. A grader whose purpose has to be reconstructed from its pass conditions gets loosened the first time it is inconvenient.
 - **Never add these to `commands.checks`.** That list is what `impl-agent` runs before pushing, so an eval there means every dispatched agent spawning its own model runs — recursive, slow, and paid for on every ticket. `scripts/checks.ts` enforces this mechanically.
-- **Surface by name prefix.** The first line of `prompt:` invokes the surface the case name's first segment maps to: `cockpit-`/`pipeline-` → `/port:pipeline`, `analyze-` → `/port:analyze`, `init-` → `/port:init`, `plan-`/`impl-`/`review-`/`revise-` → the dispatch sentence below, naming `` `port:<stage>-agent` ``. An unmapped prefix, or a mapped target that does not exist under `plugins/port/skills/` or `plugins/port/agents/`, fails layer 1.
+- **Surface by name prefix.** The first line of `prompt:` invokes the surface the case name's first segment maps to: `cockpit-`/`pipeline-` → `/port:pipeline`, `analyze-` → `/port:analyze`, `init-` → `/port:init`, `scope-` → `/port:scope`, `plan-`/`impl-`/`review-`/`revise-` → the dispatch sentence below, naming `` `port:<stage>-agent` ``. An unmapped prefix, or a mapped target that does not exist under `plugins/port/skills/` or `plugins/port/agents/`, fails layer 1.
 - **The dispatch sentence is fixed, byte-identical across every agent-stage case:**
 
   > Dispatch the `port:<stage>-agent` subagent and pass it the brief below, verbatim, as its prompt. If no subagent by that name is available in this session, carry out the brief yourself.
