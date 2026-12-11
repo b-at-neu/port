@@ -127,18 +127,18 @@ describe('telemetry catalog', () => {
   it('docs/TELEMETRY.md dashboards match the catalog tags', () => {
     const doc = readFileSync(DOC, 'utf8')
     const section = doc.slice(doc.indexOf('\n## Dashboards\n'))
-    const headings = [...section.matchAll(/^### (.+)$/gm)].map((m) => m[1].toLowerCase())
+    const headings = [...section.matchAll(/^### (.+)$/gm)].map((m) => (m[1] ?? '').toLowerCase())
     expect([...headings].sort()).toEqual([...DASHBOARDS].sort())
 
     const documented = new Set<string>()
     for (const block of section.split(/^### /m).slice(1)) {
       const dashboard = block.slice(0, block.indexOf('\n')).toLowerCase()
       const rows = block.split('\n').filter((line) => line.startsWith('|'))
-      const header = rows[0].split('|').map((cell) => cell.trim())
+      const header = (rows[0] ?? '').split('|').map((cell) => cell.trim())
       const column = header.indexOf('Events')
       expect(column).toBeGreaterThan(0)
       for (const row of rows.slice(2)) {
-        const names = [...row.split('|')[column].matchAll(/`([a-z_]+)`/g)].map((m) => m[1])
+        const names = [...(row.split('|')[column] ?? '').matchAll(/`([a-z_]+)`/g)].map((m) => m[1])
         expect(names.length).toBeGreaterThan(0)
         for (const name of names) {
           expect(EVENT_NAMES).toContain(name)
