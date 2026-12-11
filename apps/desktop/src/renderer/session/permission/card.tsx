@@ -9,7 +9,7 @@ import type { QueuedPermission } from '@/types/permission'
 import { AnswerButtons, useArmDelay } from '@/renderer/session/permission/answer-buttons'
 import { DenyReasonField, PermissionEditDiff, PermissionInputBlock, PermissionLeadLines, PermissionPrimary } from '@/renderer/session/permission/details'
 import { editDiffOf } from '@/renderer/session/permission/edit-diff'
-import { CARD_HIDE_INPUT, CARD_HIDE_REASON, CARD_SHOW_INPUT, CARD_SHOW_REASON, cardContextLine, formatInput, headingText, IPC_FAILURE_MESSAGE, primaryLine } from '@/renderer/session/permission/copy'
+import { CARD_HIDE_INPUT, CARD_HIDE_REASON, CARD_SHOW_INPUT, CARD_SHOW_REASON, cardContextLine, formatInput, headingText, IPC_FAILURE_MESSAGE, primaryLine, WHY_LABEL } from '@/renderer/session/permission/copy'
 
 interface PermissionCardProps {
   readonly item: QueuedPermission
@@ -34,6 +34,11 @@ export function PermissionCard({ item, total }: PermissionCardProps) {
           <h3 className="text-body font-semibold">{headingText(permission)}</h3>
         </div>
         {permission.protectedPath !== null ? <p className="font-mono text-small">{permission.protectedPath}</p> : null}
+        {permission.agentReason !== null ? (
+          <p data-slot="permission-reason" className="text-small">
+            <span className="font-medium">{WHY_LABEL}</span> {permission.agentReason}
+          </p>
+        ) : null}
         {context !== null ? <p className="text-small text-muted-foreground">{context}</p> : null}
       </div>
 

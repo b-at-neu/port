@@ -10,7 +10,7 @@ const NOW = new Date('2026-01-01T00:00:00Z')
 const REPO = 'repo-a' as RepoId
 
 function permission(id: string, requestedAt: string, overrides: Partial<PendingPermission> = {}): PendingPermission {
-  return { permissionId: id, toolName: 'Bash', input: { command: 'ls' }, title: null, displayName: null, description: null, decisionReason: null, blockedPath: null, protectedPath: null, agentId: null, requestedAt, sessionGrant: null, interaction: null, ...overrides }
+  return { permissionId: id, toolName: 'Bash', input: { command: 'ls' }, title: null, displayName: null, description: null, decisionReason: null, blockedPath: null, protectedPath: null, agentReason: null, agentId: null, requestedAt, sessionGrant: null, interaction: null, ...overrides }
 }
 
 function permissionItems(sessions: Parameters<typeof needsYouItems>[2]) {
@@ -59,5 +59,24 @@ describe('needsYouItems — session permissions', () => {
   it('is never reported as fresh, even when it is new', () => {
     const items = permissionItems([sessionSnapshot({ pendingPermissions: [permission('p', '2026-01-01T00:00:00Z')] })])
     expect(diffNeedsYou({}, items, new Set([REPO])).fresh).toEqual([])
+  })
+})
+
+function stagePermission(toolName: string, input: Record<string, unknown>): PendingPermission {
+  return { permissionId: 'p1', toolName, input, requestedAt: '2026-01-01T00:00:00Z', protectedPath: 'CLAUDE.md', agentReason: 'Because the plan says so.', interaction: null } as unknown as PendingPermission
+}
+
+function approvals(pending: PendingPermission) {
+  const session = stageSession({ repoId: REPO, stage: { agent: 'impl', number: 50, kind: 'issue' }, pendingPermissions: [pending] })
+  return needsYouItems(boardSnapshot([repositoryState([])]), NOW, [session]).filter((item) => item.kind === 'stage-approval')
+}
+
+describe('needsYouItems — stage approvals', () => {
+  it('carries the agent reason and the edit counts', () => {
+    expect(approvals(stagePermission('Edit', { old_string: 'a', new_string: 'a\nb' }))).toMatchObject([{ agentReason: 'Because the plan says so.', counts: { additions: 2, deletions: 1 } }])
+  })
+
+  it('has no counts for a notebook edit', () => {
+    expect(approvals(stagePermission('NotebookEdit', { notebook_path: 'n.ipynb' }))).toMatchObject([{ counts: null }])
   })
 })

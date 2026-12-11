@@ -24,8 +24,8 @@ interface CreatePermissionBrokerParams {
   /** The card tools by full tool name, so a call to one is narrowed to its card. */
   readonly cards?: Readonly<Record<string, FlowCardTool>>
   /** Set only for a stage session. Evaluated before the SDK's own suggestions: `deny` and `allow` resolve immediately and create no pending entry; `ask` creates the normal entry with `protectedPath` set, forcing `sessionGrant: null` so "allow for this session" is never offered on a protected edit. */
-  readonly policy?: (toolName: string, input: Readonly<Record<string, unknown>>) => StagePolicyDecision
-  /** Fired once per `policy`-denied call, never for a protected-path or interaction `ask` — `main/dispatch/stage/launcher.ts`'s own seam into the denial ledger. */
+  readonly policy?: (toolName: string, input: Readonly<Record<string, unknown>>, explained: (path: string) => boolean) => StagePolicyDecision
+  /** Fired once per `policy`-denied call, never for a protected-path or interaction `ask`, nor for an explain-first denial (`ledger: false`) —`main/dispatch/stage/launcher.ts`'s own seam into the denial ledger. */
   readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void
 }
 
@@ -46,6 +46,8 @@ interface PermissionBroker {
   answerCard(permissionId: string, decision: CardDecision): CardAnswerResult
   /** Opens a question entry for an in-process tool; never resolves `null` and never times out. */
   ask(params: { readonly toolName: string; readonly questions: readonly AskQuestion[]; readonly signal: AbortSignal | null }): Promise<AskOutcome>
+  /** Records why the agent wants to edit `path` (worktree-relative); the next protected edit pause of that path consumes it. */
+  explain(path: string, reason: string): void
   cancelAsks(): void
   cancelAll(): void
 }
@@ -61,6 +63,11 @@ interface Entry {
 
 export function createPermissionBroker(params: CreatePermissionBrokerParams): PermissionBroker {
   const entries = new Map<string, Entry>()
+  const reasons = new Map<string, string>()
+
+  function explain(path: string, reason: string): void {
+    reasons.set(path, reason)
+  }
 
   function pending(): readonly PendingPermission[] {
     return [...entries.values()].map((entry) => entry.pending).sort((a, b) => a.requestedAt.localeCompare(b.requestedAt))
@@ -83,9 +90,9 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
         return
       }
 
-      const decision = params.policy?.(toolName, input) ?? null
+      const decision = params.policy?.(toolName, input, (path) => reasons.has(path)) ?? null
       if (decision?.kind === 'deny') {
-        params.onDeny?.(toolName, input)
+        if (decision.ledger !== false) params.onDeny?.(toolName, input)
         resolve({ behavior: 'deny', message: decision.message, toolUseID: options.toolUseID })
         return
       }
@@ -98,6 +105,8 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
       const open = (interaction: PendingInteraction | null): void => {
         const grant = narrowSessionGrant(options.suggestions)
         const protectedPath = decision?.kind === 'ask' ? decision.protectedPath : null
+        const agentReason = protectedPath !== null ? (reasons.get(protectedPath) ?? null) : null
+        if (protectedPath !== null) reasons.delete(protectedPath)
         const entry: Entry = {
           pending: {
             permissionId,
@@ -109,6 +118,7 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
             decisionReason: options.decisionReason ?? null,
             blockedPath: options.blockedPath ?? null,
             protectedPath,
+            agentReason,
             agentId: options.agentID ?? null,
             requestedAt: new Date(params.now()).toISOString(),
             sessionGrant: protectedPath !== null ? null : (grant?.summary ?? null),
@@ -236,6 +246,7 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
           decisionReason: null,
           blockedPath: null,
           protectedPath: null,
+          agentReason: null,
           agentId: null,
           requestedAt: new Date(params.now()).toISOString(),
           sessionGrant: null,
@@ -278,10 +289,11 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
   }
 
   function cancelAll(): void {
+    reasons.clear()
     for (const [permissionId, entry] of [...entries]) {
       settle(permissionId, { behavior: 'deny', message: DEFAULT_DENY_MESSAGE, toolUseID: entry.toolUseID })
     }
   }
 
-  return { canUseTool, pending, answer, answerQuestion, answerPlan, answerPicks, answerCard, ask, cancelAsks, cancelAll }
+  return { canUseTool, pending, answer, answerQuestion, answerPlan, answerPicks, answerCard, ask, explain, cancelAsks, cancelAll }
 }

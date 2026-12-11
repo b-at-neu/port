@@ -216,6 +216,8 @@ export interface PendingPermission {
   readonly blockedPath: string | null
   /** Set only for a stage session's edit paused by `stagePolicy` as matching `sessionRequiredPaths` — the repo-relative path, for the dialog's protected-path lead line. */
   readonly protectedPath: string | null
+  /** Set only for a stage session's protected edit, from `explain_protected_edit`. Untrusted agent text, rendered as text only. */
+  readonly agentReason: string | null
   readonly agentId: string | null
   readonly requestedAt: string
   readonly sessionGrant: readonly SessionGrantItem[] | null
@@ -411,7 +413,7 @@ export interface MintedRestorable {
   readonly flow?: FlowTag
 }
 
-export type StagePolicyDecision = { readonly kind: 'ask'; readonly protectedPath: string | null } | { readonly kind: 'deny'; readonly message: string } | { readonly kind: 'allow' }
+export type StagePolicyDecision = { readonly kind: 'ask'; readonly protectedPath: string | null } | { readonly kind: 'deny'; readonly message: string; readonly ledger?: false } | { readonly kind: 'allow' }
 
 export interface HostedStore extends StoreQueue, StorePicks {
   start(params: StartSessionParams): Promise<SessionStartResult>

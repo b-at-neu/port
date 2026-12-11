@@ -1,11 +1,9 @@
 // The expanded body of a Needs you row, one branch per kind that has detail.
 import { useState } from 'react'
-import { Button } from '@/renderer/components/ui/button'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
-import { openSession } from '@/renderer/app/navigation'
 import { QuestionCard } from '@/renderer/session/question-card'
 import { QUESTION_SKIPPED_MESSAGE } from '@/renderer/session/copy'
-import { CLEANUP_FAILED_HELP, LAUNCH_FAILED_HELP, LAUNCH_FAILED_NO_DETAIL, OPEN_SESSION_LABEL, PROTECTED_PATH_HELP, SHARED_FILES_LABEL, usageLimitEntryLine } from '@/renderer/pages/needs-you/copy'
+import { CLEANUP_FAILED_HELP, LAUNCH_FAILED_HELP, LAUNCH_FAILED_NO_DETAIL, SHARED_FILES_LABEL, usageLimitEntryLine } from '@/renderer/pages/needs-you/copy'
 import { primaryLine } from '@/renderer/session/permission/copy'
 import type { NeedsYouItem } from '@/types/board'
 
@@ -85,21 +83,6 @@ export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
         <p className="font-mono">
           {item.permission.toolName}: {primaryLine(item.permission.toolName, item.permission.input, item.root)}
         </p>
-      </div>
-    )
-  }
-  if (item.kind === 'stage-approval') {
-    return (
-      <div className="flex items-start justify-between gap-3 border-t border-border px-4 py-2 text-meta text-muted-foreground">
-        <div>
-          <p className="font-mono">
-            {item.toolName}: {item.path}
-          </p>
-          <p>{PROTECTED_PATH_HELP}</p>
-        </div>
-        <Button variant="ghost" size="small" onClick={() => openSession(item.sessionKey)}>
-          {OPEN_SESSION_LABEL}
-        </Button>
       </div>
     )
   }

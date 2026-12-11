@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { SdkModule } from '@/main/platform/sdk'
 import { ASK_HUMAN_TOOL } from '@/main/sessions/hosting/ask-human-tool'
 import { CHECK_ARTIFACT_TOOL, type ToolResult } from '@/main/sessions/hosting/artifact-tool'
+import { EXPLAIN_PROTECTED_EDIT_TOOL } from '@/main/sessions/hosting/explain-tool'
 import type { StageMode } from '@/types/stage-labels'
 import { HANDBACK_TOKENS, handbackArgProblem } from '@/utils/stage/handback-tokens'
 
@@ -10,7 +11,7 @@ export const HANDBACK_TOOL = 'mcp__port__handback'
 export const REPORT_BLOCKED_TOOL = 'mcp__port__report_blocked'
 
 /** Every tool name the app's `port` server exposes — the exact names `stagePolicy` allows. */
-export const PORT_TOOLS: ReadonlySet<string> = new Set([CHECK_ARTIFACT_TOOL, ASK_HUMAN_TOOL, HANDBACK_TOOL, REPORT_BLOCKED_TOOL])
+export const PORT_TOOLS: ReadonlySet<string> = new Set([CHECK_ARTIFACT_TOOL, ASK_HUMAN_TOOL, EXPLAIN_PROTECTED_EDIT_TOOL, HANDBACK_TOOL, REPORT_BLOCKED_TOOL])
 
 /** What a handler records; the session wrapper adds the run and the time. */
 export type PendingRecord = { readonly kind: 'handback'; readonly token: string; readonly arg: string | null } | { readonly kind: 'blocked'; readonly reason: string; readonly command: string | null }

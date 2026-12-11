@@ -12,6 +12,7 @@ export const DENY_MESSAGE_MAXLENGTH = 2000
 export const INPUT_UNRENDERABLE_MESSAGE = "This request's input can't be displayed, so it can only be denied."
 export const IPC_FAILURE_MESSAGE = "Couldn't reach the main process — your answer wasn't sent. Try again."
 
+export const WHY_LABEL = 'Why:'
 export const DENY_LABEL = 'Deny'
 export const ALLOW_ONCE_LABEL = 'Allow once'
 export const ALLOW_SESSION_LABEL = 'Allow for this session'

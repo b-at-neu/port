@@ -104,6 +104,8 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'session-permission-edit', scenario: 'attention', target: { hash: '#/session?key=fixture-session-edit-permission', container: '#app', ready: '[data-slot="permission-card"] [data-slot="permission-diff"]' } },
   { name: 'needs-you-permission', scenario: 'attention', target: { hash: '#/needs-you?repo=fixture-acme-widgets', container: '#app', ready: 'section[aria-label="Permission requests"]' } },
   { name: 'needs-you-stalled', scenario: 'attention', target: { hash: '#/needs-you', container: '#app', ready: 'text=its agent stopped responding' } },
+  { name: 'session-permission-protected', scenario: 'attention', target: { hash: '#/session?key=fixture-session-protected-permission', container: '#app', ready: '[data-slot="permission-card"] [data-slot="permission-reason"]' } },
+  { name: 'needs-you-approval', scenario: 'attention', target: { hash: '#/needs-you', container: '#app', ready: 'section[aria-label="Edit approvals"]' } },
   { name: 'board-attention', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: 'text=Normalize currency rounding' } },
   { name: 'board-linear-setup', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: "text=isn't set up for port" } },
   { name: 'settings-repo-problem', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-legacy-site', container: '#app', ready: '[role="alert"]' } },

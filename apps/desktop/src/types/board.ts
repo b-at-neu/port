@@ -265,7 +265,7 @@ export type NeedsYouItem =
   | (NeedsYouItemBase & { readonly kind: 'held'; readonly held: TickHeld; readonly owner: DispatchOwner | null })
   | (NeedsYouItemBase & { readonly kind: 'stalled'; readonly claim: TickClaim })
   | (NeedsYouItemBase & { readonly kind: 'stage-question'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly questions: readonly AskQuestion[] })
-  | (NeedsYouItemBase & { readonly kind: 'stage-approval'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly agent: StageAgent; readonly toolName: string; readonly path: string })
+  | (NeedsYouItemBase & { readonly kind: 'stage-approval'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly agent: StageAgent; readonly toolName: string; readonly path: string; readonly agentReason: string | null; readonly counts: { readonly additions: number; readonly deletions: number } | null })
   /** One row per non-stage session, for its oldest plain permission; `waiting` counts that session's plain permissions and `root` is its worktree root (else folder). */
   | (NeedsYouItemBase & { readonly kind: 'session-permission'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly session: string; readonly permission: PendingPermission; readonly root: string; readonly waiting: number })
   /** `question` is the first question's text, `null` for a plan approval. */

@@ -21,7 +21,7 @@ import { dismissKeyOf } from '@/renderer/pages/needs-you/dismiss-key'
 import { DetailBody } from '@/renderer/pages/needs-you/detail-body'
 import { groupNeedsYou } from '@/renderer/pages/needs-you/groups'
 import { NeedsYouItem } from '@/renderer/pages/needs-you/item'
-import { actionFor, emptyStateOf, hasDetail, intentOf, staleForMs } from '@/renderer/pages/needs-you/model'
+import { actionFor, emptyStateOf, hasDetail, intentOf, rowExtrasOf, staleForMs } from '@/renderer/pages/needs-you/model'
 import { useNeedsYouActions } from '@/renderer/pages/needs-you/row-actions'
 import { needsYouPageOf } from '@/renderer/pages/needs-you/readiness'
 import { useDismissedNeedsYouItems, useNeedsYouItems, useNeedsYouReadiness } from '@/renderer/pages/needs-you/use-items'
@@ -164,6 +164,8 @@ export function NeedsYouScreen() {
                   expandable={hasDetail(item)}
                   expanded={expandedKey === key}
                   onToggleExpand={() => setExpandedKey((current) => (current === key ? null : key))}
+                  note={rowExtrasOf(item).note}
+                  counts={rowExtrasOf(item).counts}
                 >
                   <div data-keeps-selection>
                     <DetailBody item={item} />

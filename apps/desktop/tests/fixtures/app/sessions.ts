@@ -20,6 +20,7 @@ export const STAGE_PLAN_44_KEY = 'fixture-stage-plan-44' as SessionKey
 export const STREAMING_KEY = 'fixture-session-streaming' as SessionKey
 export const PERMISSION_KEY = 'fixture-session-permission' as SessionKey
 export const EDIT_PERMISSION_KEY = 'fixture-session-edit-permission' as SessionKey
+export const PROTECTED_PERMISSION_KEY = 'fixture-session-protected-permission' as SessionKey
 export const ENDED_KEY = 'fixture-session-ended' as SessionKey
 export const STARTING_KEY = 'fixture-session-starting' as SessionKey
 export const QUESTION_KEY = 'fixture-session-question' as SessionKey
@@ -65,7 +66,7 @@ export function fixturePermissionSnapshots(now: Date): readonly HostedSessionSna
       end: null,
       titled: null,
       pendingPermissions: [
-        { permissionId: 'fixture-permission-1', toolName: 'Bash', input: { command: 'pnpm remove left-pad' }, title: null, displayName: null, description: null, decisionReason: null, blockedPath: null, protectedPath: null, agentId: null, requestedAt: t(0), sessionGrant: null, interaction: null },
+        { permissionId: 'fixture-permission-1', toolName: 'Bash', input: { command: 'pnpm remove left-pad' }, title: null, displayName: null, description: null, decisionReason: null, blockedPath: null, protectedPath: null, agentReason: null, agentId: null, requestedAt: t(0), sessionGrant: null, interaction: null },
       ],
       capabilities,
       title: 'Remove an unused dependency',
@@ -94,7 +95,7 @@ export function fixturePermissionSnapshots(now: Date): readonly HostedSessionSna
     workspace: WORKTREE_WORKSPACE,
     title: 'Round to a given precision',
     pendingPermissions: [
-      { permissionId: 'fixture-permission-edit', toolName: 'Edit', input: editInput, title: null, displayName: null, description: null, decisionReason: null, blockedPath: null, protectedPath: null, agentId: null, requestedAt: t(0), sessionGrant: null, interaction: null },
+      { permissionId: 'fixture-permission-edit', toolName: 'Edit', input: editInput, title: null, displayName: null, description: null, decisionReason: null, blockedPath: null, protectedPath: null, agentReason: null, agentId: null, requestedAt: t(0), sessionGrant: null, interaction: null },
     ],
   }
   return [first, edit]
@@ -263,6 +264,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
           decisionReason: null,
           blockedPath: null,
           protectedPath: null,
+          agentReason: null,
           agentId: null,
           requestedAt: t(0),
           sessionGrant: null,
@@ -318,6 +320,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
           decisionReason: null,
           blockedPath: null,
           protectedPath: null,
+          agentReason: null,
           agentId: null,
           requestedAt: t(0),
           sessionGrant: null,
@@ -363,6 +366,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
           decisionReason: null,
           blockedPath: null,
           protectedPath: null,
+          agentReason: null,
           agentId: null,
           requestedAt: t(0),
           sessionGrant: null,
@@ -413,6 +417,33 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
               at: 1,
             },
             operatorJoinedAt: null,
+          } satisfies HostedSessionSnapshot,
+          {
+            ...stageImpl38,
+            sessionKey: PROTECTED_PERMISSION_KEY,
+            claudeSessionId: 'fixture-claude-protected',
+            title: '#50 add a command agents may run',
+            usage: null,
+            stage: { agent: 'impl', number: 50, kind: 'issue' },
+            operatorJoinedAt: null,
+            pendingPermissions: [
+              {
+                permissionId: 'fixture-permission-protected',
+                toolName: 'Edit',
+                input: { file_path: `${WORKTREE_WORKSPACE.folder}/CLAUDE.md`, old_string: '- Run checks before every commit.', new_string: '- Run checks before every commit.\n- Agents may run `pnpm screenshots`.' },
+                title: null,
+                displayName: null,
+                description: null,
+                decisionReason: null,
+                blockedPath: null,
+                protectedPath: 'CLAUDE.md',
+                agentReason: 'The plan adds the new check to the list of commands agents may run, and that list lives in CLAUDE.md.',
+                agentId: null,
+                requestedAt: t(0),
+                sessionGrant: null,
+                interaction: null,
+              },
+            ],
           } satisfies HostedSessionSnapshot,
         ]
       : []),

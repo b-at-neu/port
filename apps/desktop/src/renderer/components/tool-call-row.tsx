@@ -39,7 +39,7 @@ function ToolIcon({ name, className }: { readonly name: string; readonly classNa
   }
 }
 
-function EditCounts({ diff }: { readonly diff: FileDiff }) {
+export function EditCounts({ diff }: { readonly diff: Pick<FileDiff, 'additions' | 'deletions' | 'isNewFile'> }) {
   return (
     <span className="flex shrink-0 items-center gap-1.5 text-meta tabular-nums" aria-label={editCountsLabel(diff.additions, diff.deletions)}>
       {diff.isNewFile ? <span className="font-mono text-muted-foreground">{NEW_FILE}</span> : null}

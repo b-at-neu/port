@@ -5,7 +5,7 @@ import type { PendingPermission } from '@/types/hosting'
 import { sessionSnapshot } from '@/../tests/support/session-snapshot'
 
 function pending(permissionId: string, requestedAt: string, interaction: PendingPermission['interaction'] = null): PendingPermission {
-  return { permissionId, toolName: 'Bash', input: { command: 'ls' }, title: null, displayName: null, description: null, decisionReason: null, blockedPath: null, protectedPath: null, agentId: null, requestedAt, sessionGrant: null, interaction }
+  return { permissionId, toolName: 'Bash', input: { command: 'ls' }, title: null, displayName: null, description: null, decisionReason: null, blockedPath: null, protectedPath: null, agentReason: null, agentId: null, requestedAt, sessionGrant: null, interaction }
 }
 
 describe('needsYouOf', () => {

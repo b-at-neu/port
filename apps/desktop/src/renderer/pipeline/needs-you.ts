@@ -5,6 +5,7 @@ import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { InterruptedStage } from '@/types/stage'
 import type { RepoId } from '@/utils/repos'
 import type { TickHeld } from '@/types/tick'
+import { isRecord } from '@/utils/guards'
 import { isRunningSession } from '@/utils/stage/live'
 import { sessionTitle } from '@/utils/hosting/label'
 import { folderLabel } from '@/utils/workspace/label'
@@ -15,6 +16,21 @@ import { rowKey } from '@/renderer/pipeline/row-key'
 import { stageRunsAgent, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { needsYouKindOf, waitsOnYou as stagesWaitsOnYou } from '@/utils/pipeline/stages'
 import type { BoardItemRow, BoardSnapshot, NeedsYouItem } from '@/types/board'
+
+function lineCount(value: unknown): number {
+  return typeof value === 'string' && value.length > 0 ? value.replace(/\n$/, '').split('\n').length : 0
+}
+
+/** The `+N −N` of a paused edit, counted from its own input — `null` for a notebook edit or an input of an unexpected shape. */
+export function editCountsOf(toolName: string, input: Readonly<Record<string, unknown>>): { readonly additions: number; readonly deletions: number } | null {
+  if (toolName === 'Write') return { additions: lineCount(input.content), deletions: 0 }
+  if (toolName === 'Edit') return { additions: lineCount(input.new_string), deletions: lineCount(input.old_string) }
+  if (toolName === 'MultiEdit' && Array.isArray(input.edits)) {
+    const edits = input.edits.filter(isRecord)
+    return { additions: edits.reduce((sum, edit) => sum + lineCount(edit.new_string), 0), deletions: edits.reduce((sum, edit) => sum + lineCount(edit.old_string), 0) }
+  }
+  return null
+}
 
 /** A row is the operator's only when its stage is a gate and no auto-approval is about to clear it. */
 export function waitsOnYou(row: BoardItemRow): boolean {
@@ -122,6 +138,8 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
         agent: session.stage.agent,
         toolName: permission.toolName,
         path: permission.protectedPath,
+        agentReason: permission.agentReason,
+        counts: editCountsOf(permission.toolName, permission.input),
       })
     }
   }
