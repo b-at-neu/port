@@ -26,6 +26,7 @@ const permission: PendingPermission = {
   decisionReason: null,
   blockedPath: null,
   protectedPath: null,
+  agentReason: null,
   agentId: null,
   requestedAt: '2026-01-01T00:00:00Z',
   sessionGrant: null,

@@ -5,6 +5,7 @@ import { ChevronRight, X } from 'lucide-react'
 import { cn } from '@/renderer/lib/utils'
 import { Button } from '@/renderer/components/ui/button'
 import { IconButton } from '@/renderer/components/icon-button'
+import { EditCounts } from '@/renderer/components/tool-call-row'
 import { PhaseDot } from '@/renderer/components/phase-dot'
 import { NEEDS_YOU_TONE } from '@/renderer/pipeline/phase-model'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
@@ -28,6 +29,9 @@ interface NeedsYouItemProps {
   readonly expandable: boolean
   readonly expanded: boolean
   readonly onToggleExpand: () => void
+  /** A muted second line under the lead, e.g. an agent's reason. */
+  readonly note?: string | null
+  readonly counts?: { readonly additions: number; readonly deletions: number } | null
   readonly children?: ReactNode
 }
 
@@ -47,18 +51,30 @@ export function NeedsYouItem({
   expandable,
   expanded,
   onToggleExpand,
+  note,
+  counts,
   children,
 }: NeedsYouItemProps) {
   return (
     <div data-slot="needs-you-item" className="flex flex-col border-b border-border">
-      <div className="flex h-9 items-center gap-2 px-4 text-body">
+      <div className={cn('flex items-center gap-2 px-4 text-body', note ? 'min-h-9 py-1.5' : 'h-9')}>
         <PhaseDot tone={NEEDS_YOU_TONE} />
         {expandable ? (
           <button type="button" onClick={onToggleExpand} className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent" aria-label={expanded ? COLLAPSE_DETAILS_LABEL : EXPAND_DETAILS_LABEL}>
             <ChevronRight aria-hidden="true" className={cn('size-3.5 transition-transform', expanded && 'rotate-90')} />
           </button>
         ) : null}
-        <span className="min-w-0 flex-1 truncate text-foreground">{leadCopy}</span>
+        {note ? (
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-foreground">{leadCopy}</span>
+            <span className="truncate text-meta text-muted-foreground" title={note}>
+              {note}
+            </span>
+          </div>
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-foreground">{leadCopy}</span>
+        )}
+        {counts ? <EditCounts diff={{ ...counts, isNewFile: false }} /> : null}
         {repo !== null ? <span className="shrink-0 text-meta text-muted-foreground">{repo}</span> : null}
         {at !== null ? (
           <Tooltip>

@@ -39,9 +39,20 @@ export function editPathOf(toolName: string, input: Readonly<Record<string, unkn
   return typeof raw === 'string' && raw.length > 0 ? raw : null
 }
 
-/** `stagePolicy({ cwd, sessionRequiredPaths, editAllow, pathOps })` returns the one function a stage session's `canUseTool` consults first. The fail direction is deny — an unrecognized edit shape is never paused, since a pause stalls a slot until an operator notices, and a path outside `cwd` is never protected-ask, since the worktree is the stage's whole world. */
-export function stagePolicy(params: StagePolicyParams): (toolName: string, input: Readonly<Record<string, unknown>>) => StagePolicyDecision {
-  return (toolName, input) => {
+/** The worktree-relative posix path of `rawPath`, or `null` when it lies outside `cwd` — the one key shared by the policy and the explain tool. */
+export function worktreeRelPath(cwd: string, rawPath: string, pathOps: Pick<PathOps, 'contains' | 'resolveFrom' | 'toPosix'>): string | null {
+  const resolved = pathOps.resolveFrom(cwd, rawPath)
+  if (!pathOps.contains(cwd, resolved)) return null
+  return pathOps.toPosix(resolved).slice(pathOps.toPosix(cwd).length + 1)
+}
+
+export function explainFirstMessage(relPath: string): string {
+  return `This file is protected. Call \`explain_protected_edit\` with path \`${relPath}\` and one or two sentences on why this ticket needs the edit, then retry the same edit.`
+}
+
+/** `stagePolicy({ cwd, sessionRequiredPaths, editAllow, pathOps })` returns the one function a stage session's `canUseTool` consults first. The fail direction is deny — an unrecognized edit shape is never paused, since a pause stalls a slot until an operator notices, and a path outside `cwd` is never protected-ask, since the worktree is the stage's whole world. A protected edit with no recorded reason (`explained`) is denied with the explain-first message, outside the denial ledger. */
+export function stagePolicy(params: StagePolicyParams): (toolName: string, input: Readonly<Record<string, unknown>>, explained: (relPath: string) => boolean) => StagePolicyDecision {
+  return (toolName, input, explained) => {
     if (PORT_TOOLS.has(toolName)) return { kind: 'allow' }
 
     if (INTERACTION_TOOLS.has(toolName)) return { kind: 'ask', protectedPath: null }
@@ -49,14 +60,12 @@ export function stagePolicy(params: StagePolicyParams): (toolName: string, input
     if (EDIT_TOOLS.has(toolName)) {
       const rawPath = editPathOf(toolName, input)
       if (rawPath === null) return { kind: 'deny', message: STAGE_DENY_MESSAGE }
-      const resolved = params.pathOps.resolveFrom(params.cwd, rawPath)
-      if (!params.pathOps.contains(params.cwd, resolved)) return { kind: 'deny', message: STAGE_DENY_MESSAGE }
-      const relPath = params.pathOps.toPosix(resolved).slice(params.pathOps.toPosix(params.cwd).length + 1)
-      const matched = params.sessionRequiredPaths.some((glob) => globToRegExp(glob).test(relPath))
-      if (matched) return { kind: 'ask', protectedPath: relPath }
-      const allowlisted = params.editAllow.some((glob) => globToRegExp(glob).test(relPath))
-      if (allowlisted) return { kind: 'ask', protectedPath: relPath }
-      return { kind: 'deny', message: STAGE_DENY_MESSAGE }
+      const relPath = worktreeRelPath(params.cwd, rawPath, params.pathOps)
+      if (relPath === null) return { kind: 'deny', message: STAGE_DENY_MESSAGE }
+      const protectedEdit = params.sessionRequiredPaths.some((glob) => globToRegExp(glob).test(relPath)) || params.editAllow.some((glob) => globToRegExp(glob).test(relPath))
+      if (!protectedEdit) return { kind: 'deny', message: STAGE_DENY_MESSAGE }
+      if (!explained(relPath)) return { kind: 'deny', message: explainFirstMessage(relPath), ledger: false }
+      return { kind: 'ask', protectedPath: relPath }
     }
 
     return { kind: 'deny', message: STAGE_DENY_MESSAGE }

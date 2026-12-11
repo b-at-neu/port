@@ -149,7 +149,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
             editAllow,
             disabledPlugins,
             skills,
-            portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman }) => createPortServer(sdk, { artifact: { run: ctx.run, cwd, script: stageParams.artifactsScript, pathOps }, mode: stageParams.tag.stage === undefined ? stageParams.tag.agent : modeOfStage(stageParams.tag.agent, stageParams.tag.stage), record: hooks.record, ask: hooks.ask }),
+            portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman; readonly explain: (path: string, reason: string) => void }) => createPortServer(sdk, { artifact: { run: ctx.run, cwd, script: stageParams.artifactsScript, pathOps }, mode: stageParams.tag.stage === undefined ? stageParams.tag.agent : modeOfStage(stageParams.tag.agent, stageParams.tag.stage), record: hooks.record, ask: hooks.ask, explain: hooks.explain }),
           }
     const flow = flowParams === null ? null : { ...flowParams, mcpServer: createFlowServer(sdk, flowParams.tools) }
 

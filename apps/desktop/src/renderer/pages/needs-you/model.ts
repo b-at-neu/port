@@ -13,7 +13,6 @@ import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import { primaryLine } from '@/renderer/session/permission/copy'
 import {
   ACTION_LABELS,
-  APPROVAL_GONE_TOAST,
   DECISION_REFUSAL_COPY,
   NOT_RUNNING_REPO_REASON,
   NO_SESSION_ID_REASON,
@@ -22,8 +21,6 @@ import {
   REVISE_CYCLE_CAP_REASON,
   RESTART_CONFIRM_LABEL,
   UNREADABLE_STATE_REASON,
-  approvedEditToast,
-  deniedEditToast,
   forceDispatchedTitle,
   labelActionDoneTitle,
   labelActionFailedTitle,
@@ -49,7 +46,7 @@ import {
   refreshedToast,
 } from '@/renderer/pages/needs-you/copy'
 
-type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'approve' | 'resume' | 'resume-all' | 'force' | 'copy-path'
+type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'force' | 'copy-path'
 
 export interface NeedsYouAction {
   readonly label: string
@@ -135,7 +132,7 @@ export function actionFor(item: NeedsYouItem, now: Date = new Date()): NeedsYouA
     case 'session-permission':
       return { label: OPEN_SESSION_LABEL, kind: 'open', disabledReason: null }
     case 'stage-approval':
-      return { label: ACTION_LABELS.approve, kind: 'approve', disabledReason: null, secondaryLabel: ACTION_LABELS.deny }
+      return { label: ACTION_LABELS.review, kind: 'open', disabledReason: null }
     case 'stage-interrupted':
       return interruptedAction(item)
     case 'usage-limit':
@@ -155,7 +152,6 @@ export type NeedsYouIntent =
   | { readonly kind: 'review-plan'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
   | { readonly kind: 'decision'; readonly request: DecisionRequest }
   | { readonly kind: 'expand' }
-  | { readonly kind: 'approve'; readonly decision: 'allow-once' | 'deny'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly path: string }
   | { readonly kind: 'resume'; readonly id: string; readonly number: number }
   | { readonly kind: 'resume-all'; readonly entries: readonly InterruptedStage[] }
   | { readonly kind: 'restart'; readonly id: string }
@@ -185,6 +181,11 @@ function overrideIntent(item: NeedsYouItem): NeedsYouIntent | null {
   return { kind: 'override', input: { repoId: item.repoId, kind: item.matchedRow.item.kind, number: item.number, to, expected: ticketViewOfItem(item.matchedRow.item) } }
 }
 
+/** The second line and `+N −N` a row shows beside its lead — only an edit approval carries either. */
+export function rowExtrasOf(item: NeedsYouItem): { readonly note: string | null; readonly counts: { readonly additions: number; readonly deletions: number } | null } {
+  return item.kind === 'stage-approval' ? { note: item.agentReason, counts: item.counts } : { note: null, counts: null }
+}
+
 function shownNumberOf(item: NeedsYouItem): string {
   return String(item.ticket?.number ?? item.number)
 }
@@ -200,12 +201,10 @@ export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIn
     case 'grant':
       return decisionIntent(item, action.kind)
     case 'open':
-      if (item.kind === 'flow-waiting' || item.kind === 'session-permission') return { kind: 'session', sessionKey: item.sessionKey }
+      if (item.kind === 'flow-waiting' || item.kind === 'session-permission' || item.kind === 'stage-approval') return { kind: 'session', sessionKey: item.sessionKey }
       return item.url === null ? null : { kind: 'url', url: item.url }
     case 'answer':
       return { kind: 'expand' }
-    case 'approve':
-      return item.kind === 'stage-approval' ? { kind: 'approve', decision: 'allow-once', sessionKey: item.sessionKey, permissionId: item.permissionId, path: item.path } : null
     case 'resume':
       return item.kind === 'stage-interrupted' ? { kind: 'resume', id: item.interrupted.id, number: item.interrupted.number } : null
     case 'resume-all':
@@ -229,8 +228,6 @@ export function secondaryIntentOf(item: NeedsYouItem, now: Date = new Date()): N
   switch (item.kind) {
     case 'stage-interrupted':
       return action.kind === 'resume' ? { kind: 'restart', id: item.interrupted.id } : null
-    case 'stage-approval':
-      return { kind: 'approve', decision: 'deny', sessionKey: item.sessionKey, permissionId: item.permissionId, path: item.path }
     case 'held':
       return action.kind === 'grant' && item.url !== null ? { kind: 'url', url: item.url } : null
     case 'ready-to-merge':
@@ -246,7 +243,6 @@ export function hasDetail(item: NeedsYouItem): boolean {
       return item.held.reason === 'contended' && item.held.contention !== null
     case 'usage-limit':
     case 'stage-question':
-    case 'stage-approval':
     case 'dispatch-failed':
       return true
     case 'stage-interrupted':
@@ -347,11 +343,6 @@ export function overrideToastOf(shown: string, result: ItemOverrideResult, now: 
   const moved = moveResultOf(result)
   if (moved === 'moved') return toast('success', overrideRestartedTitle(shown))
   return toast(moved === 'label-stale' ? 'info' : 'error', actionResultCopy({ action: 'hold', number: Number(shown), currentStageName: null, result, now }))
-}
-
-export function approvalToastOf(decision: 'allow-once' | 'deny', path: string, result: { readonly ok: boolean }): ActionToast {
-  if (!result.ok) return toast('info', APPROVAL_GONE_TOAST)
-  return toast('success', decision === 'deny' ? deniedEditToast(path) : approvedEditToast(path))
 }
 
 export function restartConfirm(interrupted: InterruptedStage | undefined): ConfirmSpec {

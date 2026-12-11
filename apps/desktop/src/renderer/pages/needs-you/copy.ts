@@ -263,18 +263,6 @@ export function refreshedToast(count: number): string {
   return count === 0 ? 'Refreshed. Nothing needs you.' : `Refreshed. ${String(count)} item${count === 1 ? '' : 's'} need${count === 1 ? 's' : ''} you.`
 }
 
-export const PROTECTED_EDIT_DENY_MESSAGE = 'The operator denied this protected edit. Carry on without it, or call `report_blocked` naming the file.'
-
-export const APPROVAL_GONE_TOAST = 'That edit is no longer waiting — the session moved on.'
-
-export function approvedEditToast(path: string): string {
-  return `Approved the edit to ${path}.`
-}
-
-export function deniedEditToast(path: string): string {
-  return `Denied the edit to ${path}.`
-}
-
 export const NEEDS_YOU_TITLE = 'Needs you'
 
 export const REFRESH_LABEL = 'Refresh'
@@ -307,8 +295,6 @@ export function needsYouCountErrorCopy(reason: string): string {
 
 export const SHARED_FILES_LABEL = 'Shared files:'
 
-export const PROTECTED_PATH_HELP = 'This path is protected by sessionRequiredPaths. Approving lets this one edit through; port asks again for the next one.'
-
 export const OPEN_SESSION_LABEL = 'Open session'
 
 export const EXPAND_DETAILS_LABEL = 'Expand details'
@@ -331,8 +317,7 @@ export const ACTION_LABELS = {
   dispatchAnyway: 'Dispatch anyway',
   hold: 'Hold',
   answer: 'Answer',
-  approve: 'Approve edit',
-  deny: 'Deny',
+  review: 'Review',
   copyPath: 'Copy path',
   resume: 'Resume',
   resumeAll: 'Resume all',

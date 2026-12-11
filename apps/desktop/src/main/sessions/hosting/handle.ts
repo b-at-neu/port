@@ -82,7 +82,7 @@ interface CreateHostedHandleParams {
   /** Read before spawn and kept frozen on the handle for its whole life. */
   readonly history: SessionHistory
   /** Non-null only for a stage session: carried on the snapshot, drives `buildSessionOptions`'s stage branch, and builds the `stagePolicy` the permission broker consults first. */
-  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly runId: string; readonly portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman }) => McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void; readonly onAsk?: (questions: readonly AskQuestion[] | null) => void } | null
+  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly runId: string; readonly portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman; readonly explain: (path: string, reason: string) => void }) => McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void; readonly onAsk?: (questions: readonly AskQuestion[] | null) => void } | null
   /** Non-null only for a flow session: carried on the snapshot, and builds the `flowPolicy` the broker and the PreToolUse hook both enforce. `mcpServer` is `null` when the flow declares no tools. */
   readonly flow: (FlowLaunch & { readonly mcpServer: McpSdkServerConfigWithInstance | null }) | null
 }
@@ -150,6 +150,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
             recordedHandback = { ...record, runId: stageRunId, at: params.now() }
             emitStatus()
           },
+          explain: (path, reason) => broker.explain(path, reason),
           ask: (questions, signal) => {
             const outcome = broker.ask({ toolName: ASK_HUMAN_TOOL, questions, signal })
             reportAsking()

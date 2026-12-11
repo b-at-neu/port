@@ -17,7 +17,6 @@ import { openSession } from '@/renderer/app/navigation'
 import {
   FORCE_CONFIRM_LABEL,
   FORCE_DISPATCH_WARNING,
-  PROTECTED_EDIT_DENY_MESSAGE,
   copiedPathToast,
   copyPathFailedToast,
   forceDispatchLead,
@@ -28,7 +27,6 @@ import {
 import { dismissedKeys, visibleItems } from '@/renderer/pages/needs-you/dismissed'
 import { dismissKeyOf } from '@/renderer/pages/needs-you/dismiss-key'
 import {
-  approvalToastOf,
   findHeld,
   findInterrupted,
   forceDispatchToastOf,
@@ -121,16 +119,8 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
     invalidates: ['board.snapshot'],
   })
 
-  const answerEdit = useActionMutation('session.permissionAnswer')
   const resume = useActionMutation('stage.resume')
   const labelAction = useActionMutation('item.action')
-
-  async function approve(intent: Extract<NeedsYouIntent, { readonly kind: 'approve' }>): Promise<void> {
-    const { sessionKey, permissionId, decision, path } = intent
-    const result = await answerEdit.perform({ sessionKey, permissionId, decision, message: decision === 'deny' ? PROTECTED_EDIT_DENY_MESSAGE : null })
-    if (result !== 'unreachable') showActionToast('session.permissionAnswer', approvalToastOf(decision, path, result))
-    void refresh({ announce: false })
-  }
 
   async function resumeOne(id: string, number: number): Promise<void> {
     const result = await resume.perform({ id })
@@ -192,9 +182,6 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
         openDecision(intent.request)
         return
       case 'expand':
-        return
-      case 'approve':
-        void approve(intent)
         return
       case 'resume':
         void resumeOne(intent.id, intent.number)
