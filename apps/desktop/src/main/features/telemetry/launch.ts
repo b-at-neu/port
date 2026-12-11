@@ -16,13 +16,14 @@ export async function recordLaunch(ctx: LaunchContext): Promise<void> {
   const store = createJsonStore({ file: pathOps.join(ctx.paths.userData, 'app-launch.json'), version: CURRENT_VERSION, schema: launchSchema, initial: null, unreadable: 'reset', fs: ctx.fs })
   await store.load()
   const current = ctx.info().app
-  const stored = store.status().kind === 'unreadable' ? 'unreadable' : (store.value()?.lastVersion ?? null)
+  const unreadable = store.status().kind === 'unreadable'
+  const stored = unreadable ? null : (store.value()?.lastVersion ?? null)
   const hasRegistry = await ctx.fs.exists(pathOps.join(ctx.paths.userData, 'registry.json'))
-  for (const emitted of launchEvents({ stored, current, hasRegistry })) {
+  for (const emitted of launchEvents({ stored, unreadable, current, hasRegistry })) {
     if (emitted.event === 'first_launch') ctx.telemetry.track('first_launch', emitted.props)
     else if (emitted.event === 'app_launched') ctx.telemetry.track('app_launched', emitted.props)
     else ctx.telemetry.track('update_installed', emitted.props)
   }
-  if (stored !== current) await store.write({ version: CURRENT_VERSION, lastVersion: current })
+  if (unreadable || stored !== current) await store.write({ version: CURRENT_VERSION, lastVersion: current })
   ctx.funnel.preflight(gitPreflight(await ctx.run('git', ['--version'], { timeoutMs: GIT_PROBE_TIMEOUT_MS })))
 }

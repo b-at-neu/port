@@ -6,7 +6,7 @@ import { createInPlaceUpdater } from '@/main/features/update/in-place'
 import { createUpdateService } from '@/main/features/update/service'
 import type { RestartSeams, UpdateDownloader, UpdateService } from '@/types/update'
 
-export function createUpdate(ctx: Pick<AppContext, 'info' | 'updates' | 'githubPublic' | 'clock' | 'telemetry'>,restart: RestartSeams): { readonly service: UpdateService; readonly downloader: UpdateDownloader } {
+export function createUpdate(ctx: Pick<AppContext, 'info' | 'updates' | 'githubPublic' | 'clock' | 'telemetry'>, restart:RestartSeams): { readonly service: UpdateService; readonly downloader: UpdateDownloader } {
   const repo = __PORT_RELEASE_REPO__
   const service = createUpdateService(ctx, { repo })
   const release = () => {

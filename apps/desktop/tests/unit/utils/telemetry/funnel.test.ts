@@ -5,33 +5,37 @@ const names = (input: LaunchInput) => launchEvents(input).map((emitted) => emitt
 
 describe('launchEvents', () => {
   it('reports a fresh install as a first launch, then the launch', () => {
-    expect(launchEvents({ stored: null, current: '1.5.0', hasRegistry: false })).toEqual([
+    expect(launchEvents({ stored: null, unreadable: false, current: '1.5.0', hasRegistry: false })).toEqual([
       { event: 'first_launch', props: {} },
       { event: 'app_launched', props: { previous_app_version: null } },
     ])
   })
 
   it('does not call a missing file a first launch when a registry exists', () => {
-    expect(names({ stored: null, current: '1.5.0', hasRegistry: true })).toEqual(['app_launched'])
+    expect(names({ stored: null, unreadable: false, current: '1.5.0', hasRegistry: true })).toEqual(['app_launched'])
   })
 
   it('records the old and new version on an upgrade', () => {
-    expect(launchEvents({ stored: '1.4.0', current: '1.5.0', hasRegistry: true })).toEqual([
+    expect(launchEvents({ stored: '1.4.0', unreadable: false, current: '1.5.0', hasRegistry: true })).toEqual([
       { event: 'app_launched', props: { previous_app_version: '1.4.0' } },
       { event: 'update_installed', props: { to_version: '1.5.0' } },
     ])
   })
 
   it('logs a downgrade but not an install', () => {
-    expect(launchEvents({ stored: '1.6.0', current: '1.5.0', hasRegistry: true })).toEqual([{ event: 'app_launched', props: { previous_app_version: '1.6.0' } }])
+    expect(launchEvents({ stored: '1.6.0', unreadable: false, current: '1.5.0', hasRegistry: true })).toEqual([{ event: 'app_launched', props: { previous_app_version: '1.6.0' } }])
   })
 
   it.each([
-    ['the same version', '1.5.0'],
-    ['an unreadable file', 'unreadable' as const],
-    ['a stored value that is not semver', 'next'],
-  ])('sends no previous version for %s', (_name, stored) => {
-    expect(launchEvents({ stored, current: '1.5.0', hasRegistry: false })).toEqual([{ event: 'app_launched', props: { previous_app_version: null } }])
+    ['the same version', '1.5.0', false],
+    ['an unreadable file', '1.4.0', true],
+    ['a stored value that is not semver', 'next', false],
+  ])('sends no previous version for %s', (_name, stored, unreadable) => {
+    expect(launchEvents({ stored, unreadable, current: '1.5.0', hasRegistry: false })).toEqual([{ event: 'app_launched', props: { previous_app_version: null } }])
+  })
+
+  it('reports neither a first launch nor an upgrade for an unreadable file with no stored value', () => {
+    expect(names({ stored: null, unreadable: true, current: '1.5.0', hasRegistry: false })).toEqual(['app_launched'])
   })
 })
 

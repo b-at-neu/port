@@ -12,17 +12,18 @@ export type LaunchEvent =
   | { readonly event: 'app_launched'; readonly props: TrackProps<'app_launched'> }
   | { readonly event: 'update_installed'; readonly props: TrackProps<'update_installed'> }
 
-/** `stored` is the last version seen: `null` for a missing file, `'unreadable'` when the file could not be read. */
+/** `stored` is the last version seen, `null` when there is none; `unreadable` marks a file that could not be read, so `stored` says nothing. */
 export interface LaunchInput {
-  readonly stored: string | null | 'unreadable'
+  readonly stored: string | null
+  readonly unreadable: boolean
   readonly current: string
   readonly hasRegistry: boolean
 }
 
-export function launchEvents({ stored, current, hasRegistry }: LaunchInput): readonly LaunchEvent[] {
+export function launchEvents({ stored, unreadable, current, hasRegistry }: LaunchInput): readonly LaunchEvent[] {
   const events: LaunchEvent[] = []
-  if (stored === null && !hasRegistry) events.push({ event: 'first_launch', props: {} })
-  const previous = stored !== null && stored !== 'unreadable' && stored !== current && SEMVER.test(stored) ? stored : null
+  if (stored === null && !unreadable && !hasRegistry) events.push({ event: 'first_launch', props: {} })
+  const previous = stored !== null && !unreadable && stored !== current && SEMVER.test(stored) ? stored : null
   events.push({ event: 'app_launched', props: { previous_app_version: previous } })
   const from = previous === null ? null : parseVersion(previous)
   const to = parseVersion(current)
