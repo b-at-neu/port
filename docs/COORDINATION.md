@@ -70,14 +70,14 @@ Three rules govern every one of them: **abort, never resolve** · **show both re
 
 - **`precondition-failed`** (the write aborted):
 
-  > **#148 moved while you were deciding.** You approved a plan for an issue at `plan review`; GitHub has it at `plan approved`, read 2s ago. Nothing was written.
+  > **#148 moved while you were deciding.** You approved a plan for an issue at `planning` + `needs you`; GitHub has it at `implementing`, read 2s ago. Nothing was written.
   > **[Show me the current state]** · **[Dismiss]**
 
   Since #748 the observed side is the store's stage for the ticket, not GitHub's labels.
 
 - **`unattributed-transition`** (the poll saw a change this app did not make). The honest limit is stated in the copy itself, because GitHub's timeline attributes both writers to the same account:
 
-  > **#148 changed outside this app.** `plan review` → `plan approved`, seen at 14:07. This app's last write to #148 was 13:52. That it was not written here is all this can prove — GitHub records both writers as `@b-at-neu`.
+  > **#148 changed outside this app.** `planning` + `needs you` → `implementing`, seen at 14:07. This app's last write to #148 was 13:52. That it was not written here is all this can prove — GitHub records both writers as `@b-at-neu`.
 
 - **`dispatch-overtook-pause`** (the one residual race possible while ownership is absent, before either side has taken it):
 
@@ -106,7 +106,7 @@ Every direction below is chosen deliberately; neither side of any of them is a d
 
 ## Risks / notes
 
-**Why a prose rail is not enough, and the hook is.** Both guard rules here exist because the cockpit violated a prose rail under throughput pressure before — the shell loop (#120) and clearing its own `needsHuman` gate thirteen minutes after setting it (#138). `docs/ENGINEERING.md` §7 turns that into a rule: a rail is a checkable precondition, never "never do X". Ownership is therefore enforced twice — the cockpit reads it and stands down, and the hook denies it if the model does not. Only the second half is load-bearing.
+**Why a prose rail is not enough, and the hook is.** Both guard rules here exist because the cockpit violated a prose rail under throughput pressure before — the shell loop (#120) and clearing its own needs-you gate thirteen minutes after setting it (#138). `docs/ENGINEERING.md` §7 turns that into a rule: a rail is a checkable precondition, never "never do X". Ownership is therefore enforced twice — the cockpit reads it and stands down, and the hook denies it if the model does not. Only the second half is load-bearing.
 
 **The app's own click plus its audit entry authorises `unblock`/`revise` (#312).** The guard hook's gate rule authorises the cockpit's own `unblock #N` from the *calling Claude session's own transcript* (`recentOperatorMessages`) — the app has no transcript, so that rule never applies to it. Instead, the app writes these two labels from its main process through `gh`, never through a Claude tool call, so the guard hook never sees them at all; the operator's own click in the app, recorded in `writes.jsonl`, is the authorisation. The hook still guards every Claude session, including the app's own hosted dispatcher and operator sessions — this changes nothing about the hook, it only documents a write path the hook was never positioned to see.
 

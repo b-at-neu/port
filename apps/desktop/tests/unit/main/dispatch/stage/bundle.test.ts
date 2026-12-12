@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { bundledArtifactsScript, loadFlowDefinition, loadStageAgentDefinition } from '@/main/dispatch/stage/bundle'
+import { STAGE_PIPELINE_SECTIONS, extractSection } from '@/main/dispatch/stage/instructions'
 import { CHECK_ARTIFACT_TOOL } from '@/main/sessions/hosting/artifact-tool'
 import { ASK_HUMAN_TOOL } from '@/main/sessions/hosting/ask-human-tool'
 import { HANDBACK_TOOL, REPORT_BLOCKED_TOOL } from '@/main/sessions/hosting/handback-tools'
@@ -31,6 +32,12 @@ describe('the bundled stage prompts', () => {
   it.each(['plan', 'review'] as const)('lists the three hand-back tools in the %s agent', async (agent) => {
     const loaded = await loadStageAgentDefinition({ fs: { readText: readTextFile } } as never, { root, agent, prompt: 'p' })
     expect(loaded.ok && loaded.definition.tools).toEqual(expect.arrayContaining([HANDBACK_TOOL, REPORT_BLOCKED_TOOL, ASK_HUMAN_TOOL]))
+  })
+
+  it.each(STAGE_PIPELINE_SECTIONS)('injects a "%s" section of PIPELINE.md that names no retired label or command', async (title) => {
+    const section = extractSection(await readFile(join(root, 'docs', 'PIPELINE.md'), 'utf8'), title)
+    expect(section).not.toBeNull()
+    expect(section).not.toMatch(/needsHuman|needs human|needsRevision|refreshBranch|readyForReview|planApproved|commands\.(tick|budget|worktrees)/)
   })
 })
 
