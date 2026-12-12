@@ -1,7 +1,6 @@
 // The Backlog's New ticket entry point: the button, gated by the flow's availability, and the dialog that starts a Scope session.
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/renderer/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog'
 import { Textarea } from '@/renderer/components/ui/textarea'
@@ -20,7 +19,6 @@ import {
   NEW_TICKET_SUBJECT_MAX,
   NEW_TICKET_TITLE,
   newTicketDisabledCopy,
-  newTicketReusedToast,
   newTicketStartFailed,
 } from '@/renderer/pages/backlog/copy'
 import type { RepoId } from '@/utils/repos'
@@ -51,7 +49,6 @@ function NewTicketDialog({ repoId, repo, onClose }: NewTicketProps & { readonly 
     adoptSession(result.snapshot)
     onClose()
     openSession(result.snapshot.sessionKey)
-    if (result.reused) toast(newTicketReusedToast(repo))
   }
 
   return (

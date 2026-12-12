@@ -183,7 +183,9 @@ function overrideIntent(item: NeedsYouItem): NeedsYouIntent | null {
 
 /** The second line and `+N −N` a row shows beside its lead — only an edit approval carries either. */
 export function rowExtrasOf(item: NeedsYouItem): { readonly note: string | null; readonly counts: { readonly additions: number; readonly deletions: number } | null } {
-  return item.kind === 'stage-approval' ? { note: item.agentReason, counts: item.counts } : { note: null, counts: null }
+  if (item.kind === 'stage-approval') return { note: item.agentReason, counts: item.counts }
+  if (item.kind === 'flow-waiting') return { note: item.subject, counts: null }
+  return { note: null, counts: null }
 }
 
 function shownNumberOf(item: NeedsYouItem): string {

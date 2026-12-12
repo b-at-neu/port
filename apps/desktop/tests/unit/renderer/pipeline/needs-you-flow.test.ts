@@ -33,6 +33,15 @@ describe('needsYouItems — flow sessions', () => {
     expect(flowItems([session])).toMatchObject([{ permissionId: 'early' }])
   })
 
+  it('yields one item per scope session in one repository, each with its own subject', () => {
+    const first = sessionSnapshot({ sessionKey: 'hosted-1', repoId: 'repo-a' as RepoId, flow: { ...FLOW, subject: 'Add dark mode' }, pendingPermissions: [permission('p1', '2026-01-01T00:00:00Z', QUESTION)] })
+    const second = sessionSnapshot({ sessionKey: 'hosted-2', repoId: 'repo-a' as RepoId, flow: { ...FLOW, subject: 'Fix login redirect' }, pendingPermissions: [permission('p2', '2026-01-01T00:01:00Z', QUESTION)] })
+    expect(flowItems([first, second])).toMatchObject([
+      { sessionKey: 'hosted-1', subject: 'Add dark mode' },
+      { sessionKey: 'hosted-2', subject: 'Fix login redirect' },
+    ])
+  })
+
   it('has no question text for a plan approval, and says so in its copy', () => {
     const session = sessionSnapshot({ repoId: 'repo-a' as RepoId, flow: FLOW, pendingPermissions: [permission('p1', '2026-01-01T00:00:00Z', { kind: 'plan', plan: 'Do it' })] })
     const [item] = flowItems([session])

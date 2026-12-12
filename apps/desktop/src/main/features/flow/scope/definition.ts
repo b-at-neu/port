@@ -7,6 +7,7 @@ export const scopeDefinition: FlowDefinition = {
   name: 'scope',
   label: 'Scope',
   target: 'main',
+  concurrent: true,
   writePaths: [],
   tools: (ctx, run) => scopeTools(ctx, run.entry),
   available: async (ctx, entry) => {
