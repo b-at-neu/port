@@ -11,6 +11,7 @@ import legacyConfig from '../../../../fixtures/port-config/0.0.json'
 import { callAction, createTestContext } from '../../../../support/context'
 import { legacyLabelWorld, type LabelWorldOptions } from '../../../../support/legacy-labels'
 import { readyEntry } from '../../../../support/repo-config'
+import { APP_SEMVER, CODE_VERSION, majorAbove } from '../../../../support/versions'
 
 const ID = 'repo-a' as RepoId
 const SEVEN = resolveDisplayVocabulary({}).labels.map((label) => label.name)
@@ -29,7 +30,7 @@ const legacyFiles = (): Record<string, string> => ({
   'scripts/port-artifacts.mjs': '// artifacts\n',
 })
 
-const compatibility = (state: RepoCompatibility['state'], repoVersion: string): RepoCompatibility => ({ state, repoVersion: repoVersion as RepoCompatibility['repoVersion'], appVersion: '2.0' })
+const compatibility = (state: RepoCompatibility['state'], repoVersion: string): RepoCompatibility => ({ state, repoVersion: repoVersion as RepoCompatibility['repoVersion'], appVersion: CODE_VERSION })
 
 interface World extends LabelWorldOptions {
   files?: Record<string, string>
@@ -77,7 +78,7 @@ function scenario(world: World = {}) {
     return Promise.resolve(labels.write(argv))
   }
 
-  const platform = { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: '1.6.3', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
+  const platform = { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: APP_SEMVER, electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
   return { platform, state, argvs, trees, labels }
 }
 
@@ -114,7 +115,7 @@ describe('repos.upgrade', () => {
     expect(Object.keys(tree).sort()).toEqual([CONFIG, '.claude/settings.json', '.github/workflows/artifacts.yml', 'scripts/port-artifacts.mjs', 'scripts/port-budget.mjs', 'scripts/port-worktrees.mjs'].sort())
     expect(['scripts/port-artifacts.mjs', 'scripts/port-budget.mjs', 'scripts/port-worktrees.mjs'].map((path) => tree[path])).toEqual([null, null, null])
     const config = JSON.parse(tree[CONFIG] ?? '{}') as { portVersion: string; commands: Record<string, unknown> }
-    expect(config.portVersion).toBe('2.0')
+    expect(config.portVersion).toBe(CODE_VERSION)
     expect(Object.keys(config.commands)).not.toContain('budget')
     const settings = JSON.parse(tree['.claude/settings.json'] ?? '{}') as { permissions: { allow: string[] } }
     expect(settings.permissions.allow).not.toContain('Bash(node scripts/port-budget.mjs *)')
@@ -135,7 +136,7 @@ describe('repos.upgrade', () => {
     const s = scenario({ files: { [CONFIG]: JSON.stringify({ repo: 'o/a', portVersion: '1.7' }) } })
     expect(await upgrade(s, legacyEntry())).toMatchObject({ kind: 'proposed', number: 7 })
     expect(Object.keys(treeOf(s))).toEqual([CONFIG])
-    expect(JSON.parse(treeOf(s)[CONFIG] ?? '{}')).toMatchObject({ portVersion: '2.0' })
+    expect(JSON.parse(treeOf(s)[CONFIG] ?? '{}')).toMatchObject({ portVersion: CODE_VERSION })
   })
 
   it('skips the label step on a Linear repository and still opens the pull request', async () => {
@@ -150,8 +151,8 @@ describe('repos.upgrade', () => {
 
   it.each<[string, () => { entry: RepositoryEntry; files?: Record<string, string> }]>([
     ['a repository port does not manage', () => ({ entry: { id: ID, path: '/repo', displayName: 'repo', problem: { kind: 'not-port-managed', carriedBy: [], ref: 'origin/dev' }, diagnostics: [] } })],
-    ['a config newer than the app', () => ({ entry: readyEntry({ compatibility: compatibility('update-port', '2.9') }) })],
-    ['a config already current on the integration branch', () => ({ entry: legacyEntry(), files: { [CONFIG]: JSON.stringify({ repo: 'o/a', portVersion: '2.0' }) } })],
+    ['a config newer than the app', () => ({ entry: readyEntry({ compatibility: compatibility('update-port', majorAbove(CODE_VERSION)) }) })],
+    ['a config already current on the integration branch', () => ({ entry: legacyEntry(), files: { [CONFIG]: JSON.stringify({ repo: 'o/a', portVersion: CODE_VERSION }) } })],
   ])('refuses %s without writing', async (_name, build) => {
     const { entry, files } = build()
     const s = scenario(files === undefined ? {} : { files })
