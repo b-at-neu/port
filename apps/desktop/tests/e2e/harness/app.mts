@@ -58,7 +58,7 @@ async function waitForSeed(userDataDir: string, repositories: number, timeoutMs 
 /** The app's own `major.minor`, so a sandbox repository is never held as behind or ahead of it, but never below the legacy floor, which the app reads as Upgrade required. The app is launched on `APP_DIR` so `app.getVersion()` reads this same `package.json`. */
 function appPortVersion(): string {
   const { version } = createRequire(import.meta.url)('../../../package.json') as { version: string }
-  const [major, minor] = version.split('.').map(Number)
+  const [major = 0, minor = 0] = version.split('.').map(Number)
   return major < 2 ? '2.0' : `${major}.${minor}`
 }
 
