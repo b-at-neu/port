@@ -8,4 +8,12 @@
 - `UPGRADE-REQUIRED <repo> <plugin>` — the same question with **Upgrade** and **Stop**: the config is too old for the plugin to act on.
 - `FAIL <reason>` — no config, or it isn't valid JSON: stop and say so. `/port:init` is the one skill that proceeds on a missing config.
 
-The plugin runs `worktrees.mjs`, `budget.mjs`, `tracker.mjs` and `artifacts.mjs` from its own install folder, as `node "${CLAUDE_PLUGIN_ROOT}/tools/<tool>.mjs"`; no repository holds copies. `commands.worktrees`, `commands.budget`, `commands.tracker`, `commands.tick` and `commands.forensics` are retired, and the upgrade removes them along with their permission rules. `commands.artifacts` stays only for a repository's own CI workflow.
+## Migration
+
+There is one migration, from legacy to `2.0`, and the plugin and the app apply the same one. A config whose `portVersion` is below `2.0`, missing or mangled reads as `0.0` and gets it.
+
+The plugin runs `worktrees.mjs`, `budget.mjs`, `tracker.mjs` and `artifacts.mjs` from its own install folder, as `node "${CLAUDE_PLUGIN_ROOT}/tools/<tool>.mjs"`; no repository holds copies.
+
+- **Every source loses** `appOnly`, `release.postPublishHook`, and `commands.worktrees`, `commands.budget`, `commands.tracker`, `commands.tick` and `commands.forensics`, along with the permission rules that ran them.
+- **A config with no valid `portVersion`** (published-plugin era) also loses `commands.artifacts` and the three copied `scripts/port-*.mjs` files. `/port:init` §5.5 then moves its labels, config names and workflows.
+- **A stamped `1.x` config** (dev-era) keeps `commands.artifacts` and its scripts, so running the migration again changes only `portVersion`.

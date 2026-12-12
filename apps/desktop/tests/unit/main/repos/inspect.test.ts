@@ -4,7 +4,7 @@ import type { CommandResult } from '@/types/platform'
 import { inspectRepository as inspect, isDisqualifying } from '@/main/repos/inspect'
 import { appPortVersion } from '@/main/repos/config/version'
 import legacy from '../../../fixtures/port-config/0.0.json'
-import current from '../../../fixtures/port-config/1.6.json'
+import current from '../../../fixtures/port-config/2.0.json'
 import pkg from '../../../../package.json'
 
 const ROOT = '/work/demo'
@@ -111,21 +111,14 @@ describe('inspectRepository — compatibility', () => {
 
   it.each([
     ['0.0', legacy],
-    ['1.6', current],
+    ['2.0', current],
   ])('loads the frozen %s sample', async (version, sample) => {
-    const entry = await inspectRepository(ctxWith(sample), ROOT)
+    const entry = await inspect(ctxWith(sample), ROOT, '2.0')
     expect(entry).toMatchObject({ status: 'ready', compatibility: { repoVersion: version } })
     const violations = entry.diagnostics.filter((d) => d.kind === 'schema-violations')
-    // The 1.6 sample still carries `appOnly`, and the 0.0 one three retired commands, which 1.7 retired and its migration strips.
+    // The 0.0 sample carries three retired commands, which the 2.0 migration strips.
     const extra = { message: 'must NOT have additional properties' }
-    expect(violations).toEqual([
-      {
-        kind: 'schema-violations',
-        violations: version === '1.6' ? [{ ...extra, path: '(document root)' }] : [{ ...extra, path: '/commands' }, { ...extra, path: '/commands' }, { ...extra, path: '/commands' }],
-      },
-    ])
-    const state = entry.compatibility?.state
-    expect(state).not.toBe('update-port')
-    expect(state).toBe(version === '0.0' ? 'upgrade-required' : 'upgrade-available')
+    expect(violations).toEqual(version === '2.0' ? [] : [{ kind: 'schema-violations', violations: [{ ...extra, path: '/commands' }, { ...extra, path: '/commands' }, { ...extra, path: '/commands' }] }])
+    expect(entry.compatibility?.state).toBe(version === '0.0' ? 'upgrade-required' : 'ready')
   })
 })

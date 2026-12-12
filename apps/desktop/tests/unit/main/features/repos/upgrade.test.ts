@@ -29,7 +29,7 @@ const legacyFiles = (): Record<string, string> => ({
   'scripts/port-artifacts.mjs': '// artifacts\n',
 })
 
-const compatibility = (state: RepoCompatibility['state'], repoVersion: string): RepoCompatibility => ({ state, repoVersion: repoVersion as RepoCompatibility['repoVersion'], appVersion: '1.6' })
+const compatibility = (state: RepoCompatibility['state'], repoVersion: string): RepoCompatibility => ({ state, repoVersion: repoVersion as RepoCompatibility['repoVersion'], appVersion: '2.0' })
 
 interface World extends LabelWorldOptions {
   files?: Record<string, string>
@@ -77,7 +77,7 @@ function scenario(world: World = {}) {
     return Promise.resolve(labels.write(argv))
   }
 
-  const platform = { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: '1.6.4', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
+  const platform = { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: '2.0.0', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
   return { platform, state, argvs, trees, labels }
 }
 
@@ -114,7 +114,7 @@ describe('repos.upgrade', () => {
     expect(Object.keys(tree).sort()).toEqual([CONFIG, '.claude/settings.json', '.github/workflows/artifacts.yml', 'scripts/port-artifacts.mjs', 'scripts/port-budget.mjs', 'scripts/port-worktrees.mjs'].sort())
     expect(['scripts/port-artifacts.mjs', 'scripts/port-budget.mjs', 'scripts/port-worktrees.mjs'].map((path) => tree[path])).toEqual([null, null, null])
     const config = JSON.parse(tree[CONFIG] ?? '{}') as { portVersion: string; commands: Record<string, unknown> }
-    expect(config.portVersion).toBe('1.6')
+    expect(config.portVersion).toBe('2.0')
     expect(Object.keys(config.commands)).not.toContain('budget')
     const settings = JSON.parse(tree['.claude/settings.json'] ?? '{}') as { permissions: { allow: string[] } }
     expect(settings.permissions.allow).not.toContain('Bash(node scripts/port-budget.mjs *)')
@@ -131,12 +131,11 @@ describe('repos.upgrade', () => {
     expect(s.trees).toHaveLength(1)
   })
 
-  it('upgrades a same-major repository with one config file and no label read', async () => {
-    const s = scenario({ files: { [CONFIG]: JSON.stringify({ repo: 'o/a', portVersion: '1.5' }) } })
-    const entry = readyEntry({ compatibility: compatibility('upgrade-available', '1.5') })
-    expect(await upgrade(s, entry)).toMatchObject({ kind: 'proposed', labels: null })
+  it('upgrades a dev-era stamped repository with only its config edit', async () => {
+    const s = scenario({ files: { [CONFIG]: JSON.stringify({ repo: 'o/a', portVersion: '1.7' }) } })
+    expect(await upgrade(s, legacyEntry())).toMatchObject({ kind: 'proposed', number: 7 })
     expect(Object.keys(treeOf(s))).toEqual([CONFIG])
-    expect(s.state.graphql).toBe(0)
+    expect(JSON.parse(treeOf(s)[CONFIG] ?? '{}')).toMatchObject({ portVersion: '2.0' })
   })
 
   it('skips the label step on a Linear repository and still opens the pull request', async () => {
@@ -151,8 +150,8 @@ describe('repos.upgrade', () => {
 
   it.each<[string, () => { entry: RepositoryEntry; files?: Record<string, string> }]>([
     ['a repository port does not manage', () => ({ entry: { id: ID, path: '/repo', displayName: 'repo', problem: { kind: 'not-port-managed', carriedBy: [], ref: 'origin/dev' }, diagnostics: [] } })],
-    ['a config newer than the app', () => ({ entry: readyEntry({ compatibility: compatibility('update-port', '1.9') }) })],
-    ['a config already current on the integration branch', () => ({ entry: legacyEntry(), files: { [CONFIG]: JSON.stringify({ repo: 'o/a', portVersion: '1.6' }) } })],
+    ['a config newer than the app', () => ({ entry: readyEntry({ compatibility: compatibility('update-port', '2.9') }) })],
+    ['a config already current on the integration branch', () => ({ entry: legacyEntry(), files: { [CONFIG]: JSON.stringify({ repo: 'o/a', portVersion: '2.0' }) } })],
   ])('refuses %s without writing', async (_name, build) => {
     const { entry, files } = build()
     const s = scenario(files === undefined ? {} : { files })

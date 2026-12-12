@@ -63,7 +63,7 @@ function scriptedGitHub(rules: unknown[]): Platform['githubHttp'] {
 const unmanaged: RepositoryEntry = { id: ID, path: '/repo', displayName: 'repo', problem: { kind: 'not-port-managed', carriedBy: [], ref: 'origin/dev' }, diagnostics: [] }
 
 function inspect(entry: RepositoryEntry, platform: Partial<Platform>) {
-  const ctx = createTestContext({ repositories: [entry], platform: { info: () => ({ app: '1.6.4', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }), ...platform } })
+  const ctx = createTestContext({ repositories: [entry], platform: { info: () => ({ app: '2.0.0', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }), ...platform } })
   return callAction(ctx, 'repos.inspectAdoption', { repoId: ID })
 }
 
@@ -94,8 +94,8 @@ describe('inspectAdoption', () => {
   })
 
   it.each<[string, RepositoryEntry, unknown]>([
-    ['a ready entry at the app version', readyEntry({ compatibility: { state: 'ready', repoVersion: '1.6', appVersion: '1.6' } }), { kind: 'current' }],
-    ['a legacy entry', readyEntry({ compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '1.6' } }), { kind: 'behind', required: true, migrations: [{ version: '1.0', kind: 'breaking', summary: expect.any(String) as string }, { version: '1.6', kind: 'additive', summary: expect.any(String) as string }] }],
+    ['a ready entry at the app version', readyEntry({ compatibility: { state: 'ready', repoVersion: '2.0', appVersion: '2.0' } }), { kind: 'current' }],
+    ['a legacy entry', readyEntry({ compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '2.0' } }), { kind: 'behind', required: true, migrations: [{ version: '2.0', kind: 'breaking', summary: expect.any(String) as string }] }],
     [
       'a newer config the app cannot read',
       { ...unmanaged, problem: { kind: 'config-invalid', violations: [] }, compatibility: { state: 'update-port', repoVersion: '9.0', appVersion: '1.6' } },
