@@ -93,8 +93,8 @@ export function createUpdateDownloader(ctx: Pick<AppContext, 'updates' | 'clock'
     return pending
   }
 
-  async function open(reveal: boolean): Promise<UpdateDownloadState> {
-    if (state.kind !== 'ready' || target === null) return state
+  function open(reveal: boolean): Promise<UpdateDownloadState> {
+    if (state.kind !== 'ready' || target === null) return Promise.resolve(state)
     const { path } = state
     try {
       if (reveal) {
@@ -106,7 +106,7 @@ export function createUpdateDownloader(ctx: Pick<AppContext, 'updates' | 'clock'
     } catch (error) {
       console.warn('[update] open failed', error instanceof Error ? error.message : String(error))
     }
-    return state
+    return Promise.resolve(state)
   }
 
   return { state: () => state, start, open }
