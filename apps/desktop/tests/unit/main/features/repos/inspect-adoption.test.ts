@@ -5,6 +5,7 @@ import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { resolveDisplayVocabulary } from '@/utils/labels/display'
 import { callAction, createTestContext } from '../../../../support/context'
 import { readyEntry } from '../../../../support/repo-config'
+import { APP_SEMVER, CODE_VERSION, majorAbove } from '../../../../support/versions'
 
 const NAMES = resolveDisplayVocabulary({}).labels.map((label) => label.name)
 const ID = 'repo-a' as RepoId
@@ -63,7 +64,7 @@ function scriptedGitHub(rules: unknown[]): Platform['githubHttp'] {
 const unmanaged: RepositoryEntry = { id: ID, path: '/repo', displayName: 'repo', problem: { kind: 'not-port-managed', carriedBy: [], ref: 'origin/dev' }, diagnostics: [] }
 
 function inspect(entry: RepositoryEntry, platform: Partial<Platform>) {
-  const ctx = createTestContext({ repositories: [entry], platform: { info: () => ({ app: '1.6.3', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }), ...platform } })
+  const ctx = createTestContext({ repositories: [entry], platform: { info: () => ({ app: APP_SEMVER, electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }), ...platform } })
   return callAction(ctx, 'repos.inspectAdoption', { repoId: ID })
 }
 
@@ -94,11 +95,11 @@ describe('inspectAdoption', () => {
   })
 
   it.each<[string, RepositoryEntry, unknown]>([
-    ['a ready entry at the app version', readyEntry({ compatibility: { state: 'ready', repoVersion: '2.0', appVersion: '2.0' } }), { kind: 'current' }],
-    ['a legacy entry', readyEntry({ compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '2.0' } }), { kind: 'behind', required: true, migrations: [{ version: expect.stringMatching(/^(next|\d+\.\d+)$/) as string, kind: 'breaking', summary: expect.any(String) as string }] }],
+    ['a ready entry at the app version', readyEntry({ compatibility: { state: 'ready', repoVersion: CODE_VERSION, appVersion: CODE_VERSION } }), { kind: 'current' }],
+    ['a legacy entry', readyEntry({ compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: CODE_VERSION } }), { kind: 'behind', required: true, migrations: [{ version: expect.stringMatching(/^(next|\d+\.\d+)$/) as string, kind: 'breaking', summary: expect.any(String) as string }] }],
     [
       'a newer config the app cannot read',
-      { ...unmanaged, problem: { kind: 'config-invalid', violations: [] }, compatibility: { state: 'update-port', repoVersion: '9.0', appVersion: '1.6' } },
+      { ...unmanaged, problem: { kind: 'config-invalid', violations: [] }, compatibility: { state: 'update-port', repoVersion: majorAbove(CODE_VERSION), appVersion: CODE_VERSION } },
       { kind: 'ahead' },
     ],
   ])('classifies %s', async (_name, entry, status) => {

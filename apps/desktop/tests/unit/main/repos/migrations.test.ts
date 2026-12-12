@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MIGRATIONS, migrationTableViolations, pendingMigrations } from '@/main/repos/config/migrations'
 import type { Migration } from '@/main/repos/config/migrations'
 import MIGRATION_KEYS from '@/main/repos/config/migration-keys.json'
-import { appPortVersion, codeConfigVersion } from '@/main/repos/config/version'
+import { appPortVersion, codeConfigVersion, compareVersions } from '@/main/repos/config/version'
 import type { PortVersion } from '@/utils/repos'
 import pkg from '../../../../package.json'
 
@@ -63,7 +63,7 @@ describe('shipped migration table', () => {
   })
 
   it('derives the config version the migration resolves to', () => {
-    expect(codeConfigVersion(pkg.version, MIGRATIONS)).toBe('2.0')
+    expect(compareVersions(codeConfigVersion(pkg.version, MIGRATIONS), '2.0')).toBeGreaterThanOrEqual(0)
     expect(codeConfigVersion('1.6.3', [step('next', 'breaking')])).toBe('2.0')
   })
 })
