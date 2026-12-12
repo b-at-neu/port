@@ -21,9 +21,9 @@ const releaseOf = (tag: string, assets: readonly { name: string; size: number }[
 })
 const published = (...releases: unknown[]): GitHubHttpResult => ({ ok: true, status: 200, headers: {}, body: JSON.stringify(releases) })
 
-function updateRig(options: { readonly version?: string; readonly releaseBuild?: boolean; readonly feed: GitHubHttpResult; readonly download?: FileDownload }) {
+function updateRig(options: { readonly version?: string; readonly releaseBuild?: boolean; readonly feed: GitHubHttpResult; readonly download?: FileDownload; readonly open?: (path: string) => Promise<string> }) {
   const clock = createFakeClock()
-  const updates = fakeUpdates({ downloadsDir: () => '/downloads', download: options.download })
+  const updates = fakeUpdates({ downloadsDir: () => '/downloads', download: options.download, open: options.open })
   const telemetry = recordingTelemetry()
   const platform = { info: () => ({ app: options.version ?? '1.4.0', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: options.releaseBuild ?? true }), updates, githubPublic: () => Promise.resolve(options.feed), clock }
   const update = createUpdate({ ...platform, telemetry }, { confirm: () => Promise.resolve(true), cancel: () => undefined })
@@ -60,6 +60,27 @@ describe('updating the app', () => {
     await callAction(app.ctx, 'update.download')
 
     await callAction(app.ctx, 'update.open', { reveal: true })
+    expect(app.updates.revealed).toEqual([pathOps.join('/downloads', INSTALLER)])
+  })
+
+  it('is ready while the installer is still open in the app center', async () => {
+    const app = updateRig({ feed: published(releaseOf('v1.5.0', [{ name: INSTALLER, size: 900 }])), download: saved(900), open: () => new Promise(() => undefined) })
+    await callAction(app.ctx, 'update.check')
+
+    expect(await callAction(app.ctx, 'update.download')).toMatchObject({ kind: 'ready', opened: 'opened' })
+    expect(await callAction(app.ctx, 'update.downloadState')).toMatchObject({ kind: 'ready' })
+  })
+
+  it('reveals the installer and records the error when the open fails after the update is ready', async () => {
+    let settle: (error: string) => void = () => undefined
+    const open = () => new Promise<string>((resolve) => { settle = resolve })
+    const app = updateRig({ feed: published(releaseOf('v1.5.0', [{ name: INSTALLER, size: 900 }])), download: saved(900), open })
+    await callAction(app.ctx, 'update.check')
+    await callAction(app.ctx, 'update.download')
+
+    settle('no handler for .deb')
+    await Promise.resolve()
+    expect(await callAction(app.ctx, 'update.downloadState')).toMatchObject({ kind: 'ready', opened: 'revealed', openError: 'no handler for .deb' })
     expect(app.updates.revealed).toEqual([pathOps.join('/downloads', INSTALLER)])
   })
 
