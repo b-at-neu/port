@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MIGRATIONS, migrationTableViolations, pendingMigrations } from '@/main/repos/config/migrations'
 import type { Migration } from '@/main/repos/config/migrations'
+import MIGRATION_KEYS from '@/main/repos/config/migration-keys.json'
 import { appPortVersion, codeConfigVersion } from '@/main/repos/config/version'
 import type { PortVersion } from '@/utils/repos'
 import pkg from '../../../../package.json'
@@ -8,6 +9,12 @@ import pkg from '../../../../package.json'
 type Step = Pick<Migration, 'version' | 'kind'>
 
 const step = (version: Migration['version'], kind: Migration['kind'] = 'additive'): Step => ({ version, kind })
+
+describe('MIGRATION_KEYS', () => {
+  it("mirrors the migration table's version and kind", () => {
+    expect(MIGRATIONS.map(({ version, kind }) => ({ version, kind }))).toEqual(MIGRATION_KEYS)
+  })
+})
 
 describe('migrationTableViolations', () => {
   it.each<[string, readonly Step[], readonly string[]]>([
@@ -48,13 +55,15 @@ describe('shipped migration table', () => {
     expect(appPortVersion(pkg.version)).toMatch(/^\d+\.\d+$/)
   })
 
-  it('is the single breaking legacy migration, unreleased', () => {
+  it('is the single breaking legacy migration, keyed `next` until a release resolves it', () => {
     expect(MIGRATIONS).toHaveLength(1)
-    expect(MIGRATIONS[0]).toMatchObject({ version: 'next', kind: 'breaking' })
+    expect(MIGRATIONS[0]).toMatchObject({ kind: 'breaking' })
+    expect(MIGRATIONS[0]?.version).toMatch(/^(next|2\.0)$/)
     expect(migrationTableViolations(MIGRATIONS, appPortVersion(pkg.version))).toEqual([])
   })
 
-  it('derives the config version one major past the app', () => {
-    expect(codeConfigVersion('1.6.3', MIGRATIONS)).toBe('2.0')
+  it('derives the config version the migration resolves to', () => {
+    expect(codeConfigVersion(pkg.version, MIGRATIONS)).toBe('2.0')
+    expect(codeConfigVersion('1.6.3', [step('next', 'breaking')])).toBe('2.0')
   })
 })
