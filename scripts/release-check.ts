@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { root } from '#lib/files.ts';
 import { message } from '#lib/errors.ts';
 import type { MigrationKey } from '#lib/port-version.ts';
-import { MIGRATION_KEYS_JSON, MIGRATION_SOURCES, PIN, PIN_FILES, PLUGIN_TOOL, hasNextKey, readNextMarker, releaseViolations } from '#lib/port-version.ts';
+import { MIGRATION_KEYS_JSON, MIGRATION_SOURCES, PIN, PIN_FILES, hasNextKey, releaseViolations } from '#lib/port-version.ts';
 
 const read = (rel: string): string => readFileSync(join(root, rel), 'utf8');
 const pinsIn = (text: string): string[] => [...text.matchAll(new RegExp(PIN.source, 'g'))].map((m) => /"(\d+\.\d+)"$/.exec(m[0])![1]);
@@ -22,7 +22,7 @@ function main(): number {
     const pins = pinFiles.flatMap((rel) => pinsIn(read(rel)).map((value): [string, string] => [rel, value]));
     const keys: MigrationKey[] = JSON.parse(read(MIGRATION_KEYS_JSON));
     const sourcesWithNext = MIGRATION_SOURCES.filter((rel) => hasNextKey(read(rel), false));
-    const problems = releaseViolations({ manifests, pins, keys, marker: readNextMarker(read(PLUGIN_TOOL)), sourcesWithNext });
+    const problems = releaseViolations({ manifests, pins, keys, sourcesWithNext });
     for (const problem of problems) process.stderr.write(`FAIL  release-check: ${problem}\n`);
     if (problems.length === 0) process.stdout.write('ok    release-check: the release is resolved\n');
     return problems.length === 0 ? 0 : 1;

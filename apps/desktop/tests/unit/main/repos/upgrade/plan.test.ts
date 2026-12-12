@@ -45,7 +45,7 @@ describe('planUpgrade of the frozen 0.0 config', () => {
     expect(config.states).toEqual({ planning: 'in planning' })
     expect(validateConfig(config).violations).toEqual([])
     expect(Object.keys(config.commands as object)).toEqual(expect.not.arrayContaining(['tracker', 'tick', 'forensics']))
-    expect(probePortVersion(config, '2.0')).toBe('2.0')
+    expect(probePortVersion(config)).toBe('2.0')
   })
 
   it('is safe to run twice: the output, stamped 1.7, changes only portVersion', () => {
@@ -75,6 +75,36 @@ describe('planUpgrade of a dev-era stamped config', () => {
     expect(config.commands).toEqual({ ...current.commands, artifacts: 'node a.mjs' })
     expect(config.extraAllow).toEqual(['Bash(make *)'])
     expect((JSON.parse(rowFor(files, SETTINGS)?.content ?? '{}') as { permissions: { allow: string[] } }).permissions.allow).toEqual(['Bash(make *)'])
+  })
+})
+
+describe('planUpgrade with a future 3.0 entry', () => {
+  const stub = (version: '2.0' | '3.0'): Migration => ({
+    version,
+    kind: 'breaking',
+    summary: `stub ${version}`,
+    labels: false,
+    apply: (state) => ({ ok: true, state: { ...state, reasons: { ...state.reasons, [CONFIG_PATH]: [...(state.reasons[CONFIG_PATH] ?? []), version] } } }),
+  })
+  const table = [stub('2.0'), stub('3.0')]
+  const texts: Texts = { [CONFIG_PATH]: JSON.stringify(current) }
+
+  it('runs only the 3.0 entry for a 2.1 config', () => {
+    const planned = planUpgrade({ texts, facts, from: '2.1', to: '3.0', table })
+    expect(planned.ok ? planned.migrations.map((migration) => migration.version) : null).toEqual(['3.0'])
+  })
+
+  it('runs both entries for a 0.0 config', () => {
+    const planned = planUpgrade({ texts, facts, from: '0.0', to: '3.0', table })
+    expect(planned.ok ? planned.migrations.map((migration) => migration.version) : null).toEqual(['2.0', '3.0'])
+  })
+
+  it('changes only portVersion for a 2.0 config at code version 2.1 with no 2.1 entry', () => {
+    const planned = planUpgrade({ texts, facts, from: '2.0', to: '2.1', table: [stub('2.0')] })
+    if (!planned.ok) throw new Error(planned.reason)
+    expect(planned.migrations).toEqual([])
+    expect(planned.files.map((file) => file.path)).toEqual([CONFIG_PATH])
+    expect(configOf(planned.files)).toEqual({ ...current, portVersion: '2.1' })
   })
 })
 

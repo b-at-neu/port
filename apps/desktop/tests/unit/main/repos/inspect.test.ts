@@ -3,16 +3,15 @@ import type { Platform } from '@/main/platform'
 import type { CommandResult } from '@/types/platform'
 import { inspectRepository as inspect, isDisqualifying } from '@/main/repos/inspect'
 import { MIGRATIONS } from '@/main/repos/config/migrations'
-import { codeConfigVersion, legacyFloor } from '@/main/repos/config/version'
+import { codeConfigVersion } from '@/main/repos/config/version'
 import legacy from '../../../fixtures/port-config/0.0.json'
 import current from '../../../fixtures/port-config/2.0.json'
 import pkg from '../../../../package.json'
 
 const ROOT = '/work/demo'
 const APP = codeConfigVersion(pkg.version, MIGRATIONS)
-const FLOOR = legacyFloor(pkg.version, MIGRATIONS)
 
-const inspectRepository = (ctx: Pick<Platform, 'git' | 'fs'>, path: string) => inspect(ctx, path, APP, FLOOR)
+const inspectRepository = (ctx: Pick<Platform, 'git' | 'fs'>, path: string) => inspect(ctx, path, APP)
 
 function ctxWith(config: unknown): Pick<Platform, 'git' | 'fs'> {
   const git = (args: readonly string[]): Promise<CommandResult> => {

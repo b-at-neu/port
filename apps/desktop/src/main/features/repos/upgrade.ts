@@ -8,7 +8,7 @@ import { SETTINGS_PATH } from '@/main/repos/adopt/settings'
 import { APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH } from '@/main/repos/adopt/workflows'
 import { CONFIG_PATH } from '@/main/repos/config/paths'
 import { MIGRATIONS } from '@/main/repos/config/migrations'
-import { codeConfigVersion, compareVersions, legacyFloor, probePortVersion } from '@/main/repos/config/version'
+import { codeConfigVersion, compareVersions, probePortVersion } from '@/main/repos/config/version'
 import { RETIRED_SCRIPTS } from '@/main/repos/upgrade/legacy'
 import { CLAUDE_MD_PATH, labelRows, planUpgrade, type UpgradePlan } from '@/main/repos/upgrade/plan'
 import type { ReadyEntry } from '@/types/actions'
@@ -43,11 +43,11 @@ const refused = (message: string): Failure => ({ ok: false, kind: 'refused', mes
 
 const unreadable = (message: string): Failure => ({ ok: false, kind: 'unreadable', message })
 
-function versionOf(text: string | null, floor: PortVersion): PortVersion {
+function versionOf(text: string | null): PortVersion {
   try {
-    return probePortVersion(text === null ? null : JSON.parse(text), floor)
+    return probePortVersion(text === null ? null : JSON.parse(text))
   } catch {
-    return probePortVersion(null, floor)
+    return probePortVersion(null)
   }
 }
 
@@ -77,7 +77,7 @@ async function prepare(ctx: UpgradeContext, repoId: RepoId): Promise<{ readonly 
   if (!base.ok) return unreadable(`Couldn't read \`${integration}\`: ${base.message}.`)
 
   const to = codeConfigVersion(ctx.info().app, MIGRATIONS)
-  const from = versionOf(base.texts[CONFIG_PATH] ?? null, legacyFloor(ctx.info().app, MIGRATIONS))
+  const from = versionOf(base.texts[CONFIG_PATH] ?? null)
   if (compareVersions(from, to) >= 0) return refused(`\`${integration}\` already has port ${from}. Fetch, and port will pick it up.`)
 
   const tracker = entry.config.tracker === 'linear' ? 'linear' : 'github'

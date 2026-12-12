@@ -91,7 +91,7 @@ function checkRunsOf(value: unknown): readonly string[] {
   })
 }
 
-export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path: string, appVersion: PortVersion, floor: PortVersion): Promise<RepositoryEntry> {
+export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path: string, appVersion: PortVersion): Promise<RepositoryEntry> {
   const dirCheck = await ctx.fs.stat(path)
   if (!dirCheck.ok || dirCheck.value.kind !== 'directory') {
     return problemEntry(path, { kind: 'directory-missing' })
@@ -125,7 +125,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   }
 
   // Probed before the strict parse, so a newer config the schema rejects still reports `update-port`.
-  const repoVersion = probePortVersion(configValue, floor)
+  const repoVersion = probePortVersion(configValue)
   const compatibility: RepoCompatibility = { state: classifyCompatibility(repoVersion, appVersion), repoVersion, appVersion }
 
   const { violations } = validateConfig(configValue)
