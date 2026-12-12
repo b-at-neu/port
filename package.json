@@ -8,7 +8,6 @@
   },
   "imports": {
     "#lib/*": "./scripts/lib/*",
-    "#port-tick/*": "./scripts/port-tick/*",
     "#plugins/*": "./plugins/*",
     "#desktop/*": "./apps/desktop/*"
   },
@@ -24,6 +23,7 @@
     "test": "pnpm -r test"
   },
   "devDependencies": {
+    "@anthropic-ai/claude-code": "2.1.335",
     "@types/node": "^22.18.0",
     "typescript": "^6.0.3"
   }

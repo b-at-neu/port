@@ -52,7 +52,7 @@ function report(overrides: Partial<TickReport> = {}): TickReport {
 }
 
 function dispatchRow(overrides: Partial<RepoDispatchStatus> = {}): RepoDispatchStatus {
-  return { repoId: REPO, owner: 'app', state: { kind: 'idle' }, runState: 'dispatching', ownedSince: null, unreadableMessage: null, budget: null, observed: [], denials: [], interrupted: [], ...overrides }
+  return { repoId: REPO, owner: 'app', state: { kind: 'idle' }, runState: 'dispatching', ownedSince: null, unreadableMessage: null, budget: null, observed: [], interrupted: [], ...overrides }
 }
 
 const NONE: ReadonlySet<number> = new Set()

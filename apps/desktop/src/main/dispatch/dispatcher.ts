@@ -10,6 +10,7 @@ import type { StageOutcome } from '@/types/stage-session'
 import type { EndedStage } from '@/types/tick'
 import type { ItemRef } from '@/types/tracker'
 import { refKey } from '@/utils/pipeline/item-ref'
+import { holdOf } from '@/utils/repo-hold'
 import type { RepoId } from '@/utils/repos'
 import { isReadyEntry } from '@/main/repos'
 import { readOwnership, takeOwnership } from '@/main/repos/ownership'
@@ -88,12 +89,6 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
   function holdsSessionRequired(repoId: RepoId): boolean {
     return stateFor(repoId).owner !== 'app'
   }
-  function dismissDenial(repoId: RepoId, id: string): void {
-    void runs.dismissDenial(repoId, id).then(() => ctx.live.watcher.republish())
-  }
-  function clearDenialsFor(repoId: RepoId, rule: string): void {
-    void runs.clearRule(repoId, rule).then(() => ctx.live.watcher.republish())
-  }
 
   /** Ends the runs whose sessions are gone and records an operator joining one, so the loop reads what the hosted sessions say. */
   async function syncRuns(repoId: RepoId): Promise<void> {
@@ -137,13 +132,13 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
 
       const owner = ownerOf(ownership)
       const state = stateFor(entry.id)
-      state.ownedSince = ownership.kind === 'app' ? ownership.since : null
+      state.ownedSince = ownership.kind === 'app' || ownership.kind === 'terminal' ? ownership.since : null
       state.unreadableMessage = ownership.kind === 'unreadable' ? ownership.message : null
       await syncRuns(entry.id)
       const records = recordsOf(entry.id)
 
       const anyLive = records.some((r) => r.state === 'started')
-      if (entry.config.commands.budget !== null && (owner === 'app' || anyLive)) {
+      if (entry.config.budgetGate && (owner === 'app' || anyLive)) {
         if (!state.budgetReset) {
           const resetResult = await budgetReset(ctx, entry)
           if (resetResult.ok) {
@@ -178,11 +173,19 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
         return
       }
 
+      const cause = holdOf(entry)
+      if (cause !== null) {
+        report(entry.id, owner, { kind: 'held', cause }, runState)
+        return
+      }
+
+      const liveNumbers: ReadonlySet<number> = new Set([...records.filter((r) => r.state === 'started').map((r) => r.number), ...state.launching.values()])
+
       // The observation pass is independent of whatever dispatches below.
       const observable = observableFrom(tick, runState)
       if (observable.length > 0) {
         const repoState = snapshotRepoState(entry.id)
-        if (repoState !== undefined) await runObservationPass(ctx, entry, observable, repoState, state)
+        if (repoState !== undefined) await runObservationPass(ctx, entry, observable, repoState, state, liveNumbers)
       }
 
       const setup = await ctx.linearSetup.verdict(entry.config)
@@ -196,7 +199,6 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
       }
 
       const dispatchable = dispatchableFrom(tick, runState)
-      const liveNumbers = new Set(records.filter((r) => r.state === 'started').map((r) => r.number))
       const notAlreadyLive = dispatchable.filter((c) => !liveNumbers.has(c.number))
       const candidates = selectDispatches({ dispatchable: notAlreadyLive, recent: records, pendingNumbers: handoff.pendingNumbers(entry.id), now: ctx.clock.now() })
       if (candidates.length === 0) {
@@ -227,7 +229,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
       }
 
       const pass = { entry, survivors, resolvedByRef, unavailable, state, owner, runState, viewer, items: snapshotRepoState(entry.id)?.items ?? [] }
-      const gated = entry.config.commands.budget !== null ? await budgetGated(ctx, pass) : survivors
+      const gated = entry.config.budgetGate ? await budgetGated(ctx, pass) : survivors
       if (gated.length === 0) {
         report(entry.id, owner, activeOrIdle(recordsOf(entry.id)), runState)
         return
@@ -256,10 +258,10 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
   }
 
   function status(): readonly RepoDispatchStatus[] {
-    return statusOf(repoStates, (repoId) => runs.denials(repoId), (repoId) => runs.list(repoId))
+    return statusOf(repoStates, (repoId) => runs.list(repoId))
   }
   function liveStages(repoId: RepoId): readonly string[] {
-    return liveStagesOf(runs.records(repoId), prefixOf(repoId))
+    return liveStagesOf(runs.records(repoId), prefixOf(repoId), stateFor(repoId).launching.keys())
   }
   function prefixOf(repoId: RepoId): string {
     return repoPrefixes.get(repoId) ?? '#'
@@ -297,5 +299,5 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     stopped = true
   }
 
-  return { consider, status, stopFor, standDown, liveStages, stageLiveness, endedStages, liveStageSessions, shutdown, recordOutcome, recordResumedTurn, holdsSessionRequired, dismissDenial, clearDenialsFor }
+  return { consider, status, stopFor, standDown, liveStages, stageLiveness, endedStages, liveStageSessions, shutdown, recordOutcome, recordResumedTurn, holdsSessionRequired }
 }

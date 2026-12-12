@@ -9,6 +9,8 @@ import type { FixtureScenario } from '@/types/fixtures'
 export const WIDGETS_ID = 'fixture-acme-widgets' as RepoId
 export const LEGACY_SITE_ID = 'fixture-acme-legacy-site' as RepoId
 export const GADGETS_ID = 'fixture-acme-gadgets' as RepoId
+export const GIZMOS_ID = 'fixture-acme-gizmos' as RepoId
+export const SPROCKETS_ID = 'fixture-acme-sprockets' as RepoId
 
 const WIDGETS_VOCABULARY = resolveDisplayVocabulary({})
 
@@ -21,9 +23,9 @@ const WIDGETS_CONFIG: ResolvedRepoConfig = {
   modules: CONFIG_DEFAULTS.modules,
   reviewCycleCap: CONFIG_DEFAULTS.reviewCycleCap,
   ticketPrefix: CONFIG_DEFAULTS.ticketPrefix,
+  checks: ['node scripts/checks.ts', 'pnpm lint'],
   displayVocabulary: WIDGETS_VOCABULARY,
-  // A real commands.worktrees, not CONFIG_DEFAULTS' own null, so the Worktrees tab has an Inspect button.
-  commands: { ...CONFIG_DEFAULTS.commands, worktrees: 'node plugins/port/bin/worktrees.mjs' },
+  budgetGate: false,
   concurrency: CONFIG_DEFAULTS.concurrency,
   sessionRequiredPaths: CONFIG_DEFAULTS.sessionRequiredPaths,
   checkDispositions: {},
@@ -49,12 +51,14 @@ const GADGETS_CONFIG: ResolvedRepoConfig = {
   reviewCycleCap: CONFIG_DEFAULTS.reviewCycleCap,
   ticketPrefix: CONFIG_DEFAULTS.ticketPrefix,
   displayVocabulary: GADGETS_VOCABULARY,
-  commands: { ...CONFIG_DEFAULTS.commands, worktrees: 'node plugins/port/bin/worktrees.mjs' },
+  budgetGate: false,
   concurrency: CONFIG_DEFAULTS.concurrency,
   sessionRequiredPaths: CONFIG_DEFAULTS.sessionRequiredPaths,
   checkDispositions: {},
   overrides: [{ path: 'labels.needsYou', value: 'attention', reason: 'CLAUDE.md port-overrides', portDefault: defaultNameOf('needsYou'), source: 'CLAUDE.md' }],
 }
+
+const SPROCKETS_CONFIG: ResolvedRepoConfig = { ...WIDGETS_CONFIG, repo: 'acme/sprockets', name: 'sprockets' }
 
 export const FIXTURE_REPOSITORIES: readonly RepositoryEntry[] = [
   {
@@ -64,6 +68,7 @@ export const FIXTURE_REPOSITORIES: readonly RepositoryEntry[] = [
     status: 'ready',
     config: WIDGETS_CONFIG,
     diagnostics: [],
+    compatibility: { state: 'ready', repoVersion: '1.6', appVersion: '1.6' },
   },
   {
     id: LEGACY_SITE_ID,
@@ -82,10 +87,29 @@ export const FIXTURE_REPOSITORIES: readonly RepositoryEntry[] = [
     status: 'ready',
     config: GADGETS_CONFIG,
     diagnostics: [],
+    compatibility: { state: 'upgrade-available', repoVersion: '1.4', appVersion: '1.6' },
+  },
+  {
+    id: GIZMOS_ID,
+    path: '/home/you/src/gizmos',
+    displayName: 'acme/gizmos',
+    problem: { kind: 'not-port-managed', ref: 'origin/dev', carriedBy: [] },
+    diagnostics: [],
+  },
+  {
+    id: SPROCKETS_ID,
+    path: '/home/you/src/sprockets',
+    displayName: 'acme/sprockets',
+    status: 'ready',
+    config: SPROCKETS_CONFIG,
+    diagnostics: [],
+    compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '1.6' },
   },
 ]
 
-/** The not-ready `legacy-site` is a problem state, so only the scenarios that capture one carry it. */
+const PROBLEM_IDS: readonly RepoId[] = [LEGACY_SITE_ID, GIZMOS_ID, SPROCKETS_ID]
+
+/** The not-ready `legacy-site` and `gizmos`, and the held `sprockets`, are problem states, so only the scenarios that capture one carry them. */
 export function fixtureRepositoriesFor(scenario: FixtureScenario): readonly RepositoryEntry[] {
-  return scenario === 'attention' || scenario === 'failing' ? FIXTURE_REPOSITORIES : FIXTURE_REPOSITORIES.filter((repository) => repository.id !== LEGACY_SITE_ID)
+  return scenario === 'attention' || scenario === 'failing' ? FIXTURE_REPOSITORIES : FIXTURE_REPOSITORIES.filter((repository) => !PROBLEM_IDS.includes(repository.id))
 }

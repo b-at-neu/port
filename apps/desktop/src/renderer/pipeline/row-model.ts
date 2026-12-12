@@ -9,10 +9,10 @@ import type { DispatchRecord } from '@/types/dispatch'
 import type { AttachedAgent, AttachedSession } from '@/types/state'
 import type { PhaseTone } from '@/types/components'
 import { phaseTone } from '@/renderer/pipeline/phase-model'
-import { agentStageName, needsYouKindOf, stageNameOf } from '@/utils/pipeline/stages'
+import { dispatchedStageName, needsYouKindOf, stageNameOf } from '@/utils/pipeline/stages'
 import { mergeFirstLabel } from '@/renderer/pipeline/stack-copy'
 import type { ItemActionState, StageLinkTarget } from '@/types/board'
-import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISION_BUTTON_LABELS, decisionRefusalNote, OPEN_PR_LABEL, REVIEW_PLAN_LABEL, STATUS_WORDS } from '@/renderer/pipeline/copy'
+import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISION_BUTTON_LABELS, decisionRefusalNote, moveResultOf, OPEN_PR_LABEL, REVIEW_PLAN_LABEL, STATUS_WORDS } from '@/renderer/pipeline/copy'
 
 // `waitingOnYou` mirrors board/sections.ts's own waiting-on-you predicate, so a row's
 // section and its pulse can never disagree.
@@ -41,7 +41,7 @@ export function phaseLabelFor(row: BoardItemRow): string {
   if (status === 'interrupted' || status === 'stalled') return STATUS_WORDS[status]
   if (row.autoApproving) return AUTO_APPROVING_PHASE_LABEL
   if (row.stack !== null && row.stack.mergeOrder !== null) return mergeFirstLabel(row.stack)
-  if (row.liveStage !== null && isDispatchedRow(row)) return agentStageName(row.liveStage.agent)
+  if (row.liveStage !== null && isDispatchedRow(row)) return dispatchedStageName(row.view, row.liveStage.agent)
   return stageNameOf(row.view)
 }
 
@@ -70,7 +70,7 @@ export function agentSummaryOf(agents: readonly AttachedAgent[], sessions: reado
   const session = sessions.find((s) => s.role === 'implement')
   if (session) {
     const idleS = Math.round(session.idleMs / 1000)
-    return session.activity === 'active' ? `/port:implement session · active ${idleS}s ago` : '/port:implement session · idle'
+    return session.activity === 'active' ? `implementation session · active ${idleS}s ago` : 'implementation session · idle'
   }
   return null
 }
@@ -97,7 +97,7 @@ export function ownershipNoteFor(actions: Readonly<Record<OperatorAction, Action
 
 export function stopAttachedAgentNote(row: BoardItemRow): string | null {
   const agent = row.item.agents[0]
-  const name = agent !== undefined ? (agent.stage ?? agent.agentType) : (row.item.sessions.find((s) => s.role === 'implement') !== undefined ? '/port:implement session' : null)
+  const name = agent !== undefined ? (agent.stage ?? agent.agentType) : (row.item.sessions.find((s) => s.role === 'implement') !== undefined ? 'implementation session' : null)
   if (name === null) return null
   const n = String(row.ticket.ref.number)
   return `A ${name} is attached to #${n}. This app didn't dispatch it, so it can't stop it — stop it in the session that did, or run stop #${n} in the cockpit.`
@@ -112,7 +112,7 @@ export function actionNoteFor(row: BoardItemRow, state: ItemActionState | undefi
       result: state.result,
       now: new Date(),
     })
-    if (state.action === 'hold' && state.result.ok && state.result.outcome.kind === 'applied') {
+    if (state.action === 'hold' && moveResultOf(state.result) === 'moved') {
       const attached = stopAttachedAgentNote(row)
       return attached !== null ? `${base} ${attached}` : base
     }

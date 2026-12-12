@@ -99,6 +99,11 @@ describe('repairsOf — session shapes', () => {
     expect(repair([item({ ticket: blocked })], [ended()]).reports).toEqual([unlabelled('moved', ticketViewOf(blocked))])
   })
 
+  it('a revise-agent session that left a refresh ticket running reports a refused hand-back', () => {
+    const refresh = ticketAt('refresh', { kind: 'running', runId: 'run-1' }, { ticket: 52 })
+    expect(repair([item({ ticket: refresh })], [ended({ agent: 'revise' })]).reports).toEqual([{ ...unlabelled('moved', ticketViewOf(refresh)), agent: 'revise' }])
+  })
+
   it('a refused write reports nothing once the ticket has moved off the running stage', () => {
     expect(repair([item({ ticket: PLAN_REVIEW() })], [ended()]).reports).toEqual([])
   })

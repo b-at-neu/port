@@ -10,6 +10,8 @@ interface ConnectionOverviewView {
   readonly snapshot: BoardSnapshot | undefined
   readonly preflight: ReturnType<typeof useIpcQuery<'runtime.preflight'>>
   readonly gh: ReturnType<typeof useIpcQuery<'gh.status'>>
+  readonly board: ReturnType<typeof useIpcQuery<'board.snapshot'>>
+  readonly repos: ReturnType<typeof useIpcQuery<'repos.list'>>
 }
 
 export function useConnectionOverview(): ConnectionOverviewView {
@@ -23,5 +25,5 @@ export function useConnectionOverview(): ConnectionOverviewView {
   }
   const now = useNow()
   const lines = connectionOverview({ preflight, gh, snapshot: board.data, displayNames, now })
-  return { lines, snapshot: board.data, preflight, gh }
+  return { lines, snapshot: board.data, preflight, gh, board, repos }
 }

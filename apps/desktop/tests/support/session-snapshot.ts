@@ -24,8 +24,11 @@ export function sessionSnapshot(overrides: Partial<HostedSessionSnapshot> = {}):
     usage: null,
     backgroundTasks: [],
     stage: null,
+    flow: null,
     lastResult: null,
+    recordedHandback: null,
     operatorJoinedAt: null,
+    queuedSends: [],
     ...overrides,
   }
 }
@@ -38,6 +41,7 @@ interface StageSessionOptions {
   readonly startedAt?: string
   readonly lastResult?: HostedSessionSnapshot['lastResult']
   readonly pendingPermissions?: HostedSessionSnapshot['pendingPermissions']
+  readonly recordedHandback?: HostedSessionSnapshot['recordedHandback']
 }
 
 /** A hosted session running the given pipeline stage. */
@@ -51,5 +55,6 @@ export function stageSession(options: StageSessionOptions): HostedSessionSnapsho
     pendingPermissions: options.pendingPermissions ?? [],
     stage: options.stage,
     lastResult: options.lastResult ?? null,
+    recordedHandback: options.recordedHandback ?? null,
   })
 }

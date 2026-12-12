@@ -1,5 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json",
+  "portVersion": "2.0",
   "tracker": "github",
   "repo": "b-at-neu/port",
   "branches": {
@@ -9,16 +10,13 @@
   "commands": {
     "bootstrap": ["pnpm install"],
     "checks": [{ "run": "node scripts/checks.ts", "fix": null }],
-    "artifacts": "node plugins/port/bin/artifacts.mjs",
-    "screenshots": { "run": "pnpm screenshots", "dir": "apps/desktop/out/screenshots" },
-    "worktrees": "node plugins/port/bin/worktrees.mjs",
-    "budget": "node plugins/port/bin/budget.mjs",
-    "tracker": "node plugins/port/bin/tracker.mjs",
-    "tick": "node scripts/port-tick.ts"
+    "artifacts": "node plugins/port/tools/artifacts.mjs",
+    "screenshots": { "run": "pnpm screenshots", "dir": "apps/desktop/out/screenshots" }
   },
   "docs": {
     "engineering": "docs/ENGINEERING.md",
-    "design": "docs/DESIGN.md"
+    "design": "docs/DESIGN.md",
+    "release": "docs/RELEASING.md"
   },
   "models": {
     "plan": "opus",
@@ -27,7 +25,6 @@
     "revise": "sonnet"
   },
   "labels": {},
-  "appOnly": true,
   "modules": {
     "approvalGate": true,
     "release": true,
@@ -36,8 +33,7 @@
   "release": {
     "versionSource": "package",
     "versionFiles": ["plugins/port/.claude-plugin/plugin.json", "apps/desktop/package.json"],
-    "versionCommand": null,
-    "postPublishHook": "node scripts/dev-window.ts"
+    "versionCommand": "node scripts/bump-version.ts {{version}}"
   },
   "reviewCycleCap": 5,
   "concurrency": {
@@ -55,13 +51,7 @@
   "extraAllow": [
     "Bash(node scripts/checks.ts)",
     "Bash(node scripts/checks.ts *)",
-    "Bash(node plugins/port/bin/artifacts.mjs *)",
-    "Bash(node plugins/port/bin/worktrees.mjs *)",
-    "Bash(node plugins/port/bin/budget.mjs *)",
-    "Bash(node plugins/port/bin/tracker.mjs *)",
-    "Bash(node scripts/port-tick.ts *)",
-    "Bash(pnpm screenshots)",
-    "Bash(node scripts/dev-window.ts)",
-    "Bash(node scripts/dev-window.ts *)"
+    "Bash(node plugins/port/tools/artifacts.mjs *)",
+    "Bash(pnpm screenshots)"
   ]
 }

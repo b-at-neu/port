@@ -84,6 +84,10 @@ export interface CreateSessionWorktreeParams {
   readonly root: string
   /** Injectable so a collision-retry path is exercised deterministically in tests. */
   readonly random?: () => string
+  /** A caller-named branch, created in a path derived from it; a collision fails rather than retries. */
+  readonly branch?: string
+  /** The ref the new branch starts from; the root's `HEAD` when absent. */
+  readonly base?: string
 }
 
 export type CreateSessionWorktreeResult = { readonly ok: true; readonly path: string; readonly branch: string; readonly baseSha: string } | { readonly ok: false; readonly message: string }

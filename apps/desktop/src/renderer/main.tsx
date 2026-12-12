@@ -10,6 +10,7 @@ import { bindRepoScopeQueryClient } from '@/renderer/app/repo-scope'
 import type { RepoId } from '@/utils/repos'
 import { createQueryClient, ipcQueryOptions } from '@/renderer/data/query'
 import { connectQueryCache } from '@/renderer/data/subscriptions'
+import { connectErrorReporting, reportRendererError } from '@/renderer/data/error-report'
 import { connectItemActionPruning } from '@/renderer/pages/board/screen'
 import { connectNeedsYouNotifications } from '@/renderer/pages/needs-you/notify'
 import { connectPermissionTitle } from '@/renderer/session/permission/title'
@@ -18,16 +19,19 @@ import { initSidebarCollapsed, openNewSessionDialog, openPalette, setRenaming, t
 import { isRepoScreenRoute, restoreHashOf, setLastRepo, shellPrefs, setSidebarCollapsed, trackLastRoute } from '@/renderer/app/prefs'
 import { installKeyboardMap, runAppCommand } from '@/renderer/app/keyboard'
 import type { KeyboardDeps } from '@/types/shell'
-import { liveSessionKeys, selectSession, setSessionsQueryClient } from '@/renderer/session/actions'
+import { isStageSession, liveSessionKeys, selectSession, setSessionsQueryClient } from '@/renderer/session/actions'
 import { currentListNavigator } from '@/renderer/app/list-navigator'
 import { sessionKeyOf } from '@/renderer/app/session-key'
 import { shouldRedirectToSetup } from '@/renderer/pages/setup/launch-redirect'
 import { sharedSubscriptions } from '@/renderer/data/subscriptions'
 import { checkForUpdates } from '@/renderer/app/update/actions'
+import { createScreenTracker } from '@/renderer/app/screen-tracking'
+import { perform } from '@/renderer/data/perform'
 
 const app = document.querySelector<HTMLDivElement>('#app')
 
-// Boot order: theme, query client, push-cache wiring, React mount, keyboard map.
+// Boot order: error reporting, theme, query client, push-cache wiring, React mount, keyboard map.
+connectErrorReporting(window)
 themeStore().apply()
 const queryClient = createQueryClient()
 connectQueryCache(queryClient)
@@ -38,7 +42,17 @@ setSessionsQueryClient(queryClient)
 bindRepoScopeQueryClient(queryClient)
 initSidebarCollapsed(shellPrefs().sidebarCollapsed)
 if (app) {
-  createRoot(app).render(
+  // Supplying these replaces React's `reportError`, so a render error does not also reach the window listener.
+  createRoot(app, {
+    onCaughtError: (error, info) => {
+      console.error(error, info.componentStack)
+      reportRendererError('error_boundary', error)
+    },
+    onUncaughtError: (error, info) => {
+      console.error(error, info.componentStack)
+      reportRendererError('error_boundary', error)
+    },
+  }).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
@@ -60,13 +74,17 @@ const actionDeps: KeyboardDeps = {
   toggleSidebar: () => setSidebarCollapsed(toggleSidebarCollapsed()),
   startRename: () => {
     const key = sessionKeyOf(router.state.location)
-    if (key === null) return
+    if (key === null || isStageSession(key)) return
     if (shellPrefs().sidebarCollapsed) setSidebarCollapsed(toggleSidebarCollapsed())
     setRenaming(key)
   },
   checkForUpdates: () => void checkForUpdates(queryClient),
   currentListNavigator: () => currentListNavigator() ?? undefined,
 }
+
+const trackScreen = createScreenTracker((screen) => {
+  void perform({ name: 'telemetry.screenViewed', input: { screen }, toast: { result: () => null, unreachable: null } }, { client: queryClient })
+})
 
 installKeyboardMap(actionDeps)
 sharedSubscriptions().subscribe('app.command', (command) => runAppCommand(command, actionDeps))
@@ -75,6 +93,7 @@ async function boot(): Promise<void> {
   router.subscribe('onResolved', () => {
     const { pathname, search } = router.state.location
     trackLastRoute(pathname)
+    trackScreen(pathname)
     const repo: unknown = (search as Record<string, unknown>).repo
     if (isRepoScreenRoute(pathname) && typeof repo === 'string' && repo !== '') setLastRepo(repo)
   })

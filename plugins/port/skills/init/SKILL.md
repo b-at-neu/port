@@ -2,7 +2,7 @@
 name: init
 description: Install the port agent pipeline into this repository — detect its toolchain, choose which subsystems to enable, write port.config.json, merge the permission lists into .claude/settings.json, create the label vocabulary, optionally install the CI merge gate, and offer to generate engineering standards from the codebase. Idempotent; nothing is written without confirmation. Manual only. Usage: /port:init
 disable-model-invocation: true
-allowed-tools: Read, Write, Edit, Glob, Grep, AskUserQuestion, Bash(gh label *) Bash(gh issue list *) Bash(gh issue edit *) Bash(gh pr list *) Bash(gh pr edit *) Bash(gh api repos/*) Bash(gh repo view *) Bash(git branch *) Bash(git remote *) Bash(git rev-parse *) Bash(node --version) Bash(claude plugin marketplace remove *) Bash(claude plugin marketplace add *) Bash(claude plugin install *)
+allowed-tools: Read, Write, Edit, Glob, Grep, AskUserQuestion, Bash(node *) Bash(gh label *) Bash(gh issue list *) Bash(gh issue edit *) Bash(gh pr list *) Bash(gh pr edit *) Bash(gh api repos/*) Bash(gh repo view *) Bash(git branch *) Bash(git remote *) Bash(git rev-parse *) Bash(node --version) Bash(claude plugin marketplace remove *) Bash(claude plugin marketplace add *) Bash(claude plugin install *)
 ---
 
 # Initialize a repository for the port pipeline
@@ -29,17 +29,18 @@ Stop if this is not a git repository, or has no GitHub remote.
 
 **If a `port.config.json` exists at the repository root instead**, it predates the move into `.claude/`. Migrate it with `git mv port.config.json .claude/port.config.json` so history follows the file, say that you did, and continue into the **verify-only** pass below from the migrated config. Nothing reads the root location any more, so leaving it there would silently break every agent.
 
-**If `.claude/port.config.json` already exists, this repository is already configured — run verify-only.** Read-only, writes nothing, and stops unless the operator chooses otherwise. Report five facts:
+**If `.claude/port.config.json` already exists, this repository is already configured — run verify-only.** Read-only, writes nothing, and stops unless the operator chooses otherwise. First run `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check` and report its line. Then report five facts:
 
 - **The committed marketplace entry** — `.claude/settings.json`'s `extraKnownMarketplaces.port`: present, `source.ref` set, `autoUpdate: true`.
 - **The committed `ref` against the newest release** — resolve the newest published tag with step 4's own `gh api repos/b-at-neu/port/releases/latest --jq .tag_name` and its fallback rules, and compare it to the committed `ref`.
 - **This machine against the committed pin** — §9.5's machine facts, read-only; nothing is written from here.
 - **Label colours** — how many pipeline labels still carry a colour listed in their `previousColors`, read once with `gh label list --json name,color --limit 200`, with each label's name resolved from config. A label on any other colour is the repository's own and is not counted.
-- **The label vocabulary** — `appOnly` in the config. `true` reports "Labels: app (7)". Otherwise report "Labels: old set (17). Migrating moves this repository to the 7 app labels and makes it app-only — the terminal cockpit stops working here."
+- **The label vocabulary** — the keys under `labels` in the config. Only `port` and `needsYou` (or none) reports "Labels: app (7)". Any other key reports "Labels: old set (17). Migrating moves this repository to the 7 app labels."
 
 Then ask one `AskUserQuestion` (header `Already configured`):
 
 - **Stop here** *(recommended unless the machine drifted)* — ends the run; nothing is written.
+- **Upgrade** *(offered only when `check` printed `UPGRADE` or `UPGRADE-REQUIRED`; recommended whenever offered)* — runs `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" upgrade`, which removes retired keys and their permission rules, deletes the copied scripts of a published-plugin config, and sets `portVersion`, and relays its `REMOVED` and `DELETED` lines. When `check` printed `UPGRADE-REQUIRED 0.0 …`, then runs §5.5. A `NEWER` verdict stops the run before this question, with the copy in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Config version".
 - **Fix this machine only** *(offered only when the machine disagrees with the committed pin and that pin is `main` or a `v<semver>` tag; recommended whenever offered)* — runs §9.5 against the committed ref and writes nothing in the repository.
 - **Recolour labels** *(offered only when the label-colour count is above zero)* — runs only step 5's recolour branch against the labels on GitHub and writes nothing in the repository.
 - **Migrate to the new labels** *(offered only on an old-set repository)* — runs §5.5 and stops.
@@ -83,7 +84,15 @@ The answers decide which of the remaining steps run at all.
 
 ## 3. Write `.claude/port.config.json`
 
-From `${CLAUDE_PLUGIN_ROOT}/templates/port.config.json`, filled in with the detected values and the module choices, written to `.claude/port.config.json`. Show it in full and confirm before writing.
+The plugin writes the same config the desktop app writes: `portVersion`, `tracker`, `repo`, `ticketPrefix` (Linear only), `branches`, `commands.bootstrap`/`checks` when there are any, `modules`, and `labels`/`states` only where an answer overrides a default name. The same answers produce the same file in either product. Nothing else is written here: no `docs`, `models` or other defaults — step 9 sets `docs.*` later.
+
+Write the answers to `.temp/port-answers.json` with the Write tool — `tracker`, `repo`, `ticketPrefix`, `integration`, `production` (null for one branch), `bootstrap`, `checks`, `modules`, and `labels`/`states` only for overrides. Show the operator the answers and confirm, then run:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" write --answers .temp/port-answers.json
+```
+
+It prints `WROTE .claude/port.config.json`, or `FAIL <reason>` and writes nothing. Relay a `FAIL` and stop. `${CLAUDE_PLUGIN_ROOT}/templates/port.config.json` is what it writes for the default answers.
 
 **First, check the path is not ignored:**
 
@@ -95,7 +104,7 @@ If it is ignored, **stop and explain** rather than writing it. The config has to
 
 Set `docs.engineering` to a path only if that file **exists and says something real**; the same condition applies to `docs.design`. Leave either null otherwise — pointing it at an empty skeleton makes review cite a document with no content. Step 9 offers to fill both in properly, and sets each field itself if the operator accepts.
 
-**Validation is mandatory, not conditional. Never write a config that does not validate.** Check it against the schema at the `$schema` URL the config template carries, with a validator if one is available; if none is, walk the schema by hand and confirm every field's type and shape. A config that fails validation is a config every consumer misreads.
+**Never write a config that does not validate.** `config.mjs write` enforces the `repo` pattern, the Linear team key and the branch coherence rules below, and refuses otherwise. A config that fails validation is a config every consumer misreads.
 
 **Three coherence rules, all hard stops:**
 
@@ -188,8 +197,7 @@ You write the config and the allowlist in the same run, so you are the only thin
 
 A command matches only if it **starts with an allowlisted binary**. `Bash(npm *)` does not cover `npx` — they are different binaries, and this exact pair has already shipped a repository whose every check prompted on every run. In `default` mode the operator approves them forever; for a dispatched agent the guard hook **denies** them outright, so the agent can never reach a green check and never pushes.
 
-**Every allow entry you add for a `commands.*` command carries a trailing ` *`, never the bare form (#205).** The trailing wildcard matches both the bare command and the command with any suffix; the bare form matches only itself. This has already shipped wrong once: `Bash(node <check-script>)` with no wildcard matched the configured check and nothing else, so every `2>&1 | tail -N` an agent appended to limit output was denied outright. §7, §7.5 and §7.7 below are instances of this same rule — they already write `Bash(node scripts/port-artifacts.mjs *)` and `Bash(node scripts/port-worktrees.mjs *)` with the wildcard.
-
+**Every allow entry you add for a `commands.*` command carries a trailing ` *`, never the bare form (#205).** The trailing wildcard matches both the bare command and the command with any suffix; the bare form matches only itself. This has already shipped wrong once: `Bash(node <check-script>)` with no wildcard matched the configured check and nothing else, so every `2>&1 | tail -N` an agent appended to limit output was denied outright. 
 **An unmatched command is a hard stop**, resolved one of two ways:
 
 - **Pick a command that is already covered** — usually the repository's own script, which is the better answer anyway.
@@ -228,9 +236,9 @@ Read the existing colours **once**, up front: `gh label list --json name,color -
 
 Moves a repository from the old 17-label set to the seven in `${CLAUDE_PLUGIN_ROOT}/data/labels.json`, in place. The old set is in `${CLAUDE_PLUGIN_ROOT}/data/labels.legacy.json`, frozen for this step. It never removes a label from an item, and it deletes no old label until every item is verified. A run that stops before the delete leaves the old labels in place with the successors added, and re-running is safe because adds are idempotent.
 
-1. **Precondition.** Run `git rev-parse --path-format=absolute --git-common-dir` and Read `.agents/cockpit.json` from that directory's parent. `owner` must be `"app"` and `repo` must match the config's. Otherwise stop and write nothing: "Migrating needs the port app to own `<repo>` first, so no ticket loses its stage. Open it in the app, let it finish one poll, then run `/port:init` again." The app must already hold every ticket's stage, because the seven labels cannot be seeded back into 17 stages.
+1. **Precondition: old labels exist.** Read the repository's labels with `gh label list --json name --limit 200`. If none of the old names resolved in step 2 is present, report "No old labels to migrate." and go straight to step 10. The plugin's labels are its own record, so no ownership file is read.
 2. **Resolve names.** The old names are the old defaults with the config's `labels` and the `CLAUDE.md` overrides applied. An old override carries over only to its one-to-one successor: `marker` to `labels.port`, `needsHuman` to `labels.needsYou`, `inProgress` to `states.implementing`, and `planning`, `reviewing`, `revising`, `approved` to the `states` key of the same name. Every other override is dropped, and the report names each one.
-3. **Show the plan and confirm once** with `AskUserQuestion` (header `Migrate labels`): the renames, each old label's open-item count, the deletions, and the config and `CLAUDE.md` edits. Nothing is written before the answer.
+3. **Show the plan and confirm once** with `AskUserQuestion` (header `Migrate labels`): the renames, each old label's open-item count, the deletions, and the config and `CLAUDE.md` edits. Add the line "`auto plan` is removed from #a, #b. Approve their plans by hand after the migration." when any open item carries it. Nothing is written before the answer.
 4. **Rename** with `gh label edit "<old>" --name "<new>"` for each one-to-one pair whose old name exists and whose new name does not, so every attachment follows the label. The pairs are the old marker to `port`, `in progress` to `implementing`, and `needs human` to `needs you`. If the new name already exists, treat the pair as an add in step 6.
 5. **Create** whichever of the seven are still missing, by step 5's own `gh label create` form.
 6. **Add successors** to every open issue and pull request, never removing a label:
@@ -245,15 +253,16 @@ Moves a repository from the old 17-label set to the seven in `${CLAUDE_PLUGIN_RO
    | `needs revision`, `revising`, `refresh branch`, `refreshing` | `revising` |
    | `needs human` | `needs you` |
    | `approved` | `approved` |
-   | `auto plan`, `pr opened` | none: the app's store holds auto plan, and the pull request's own state is mirrored onto its issue |
+   | `auto plan` | none: items lose it, and the report lists them so you can approve their plans by hand |
+   | `pr opened` | none: the pull request's own state is shown on its issue |
 
-   Read each old label's open items with `gh issue list --label "<old>" --state open --json number --limit 500` and the `gh pr list` equivalent. Write one `gh issue edit <numbers> --add-label "<successor>"` per successor, and one `gh pr edit <number> --add-label "<successor>"` per pull request. Every name here is the resolved name from step 2, never a literal.
+   Read each old label's open items with `gh issue list --label "<old>" --state open --json number --limit 500` and the `gh pr list` equivalent. Record `auto plan`'s open issue and pull request numbers from this read, before any delete. Write one `gh issue edit <numbers> --add-label "<successor>"` per successor, and one `gh pr edit <number> --add-label "<successor>"` per pull request. Every name here is the resolved name from step 2, never a literal.
 7. **Verify.** Re-read every old label's open items and confirm each carries its successors. On any miss, stop before deleting and name the items: "Stopped before deleting any old label: #12, #40 don't carry `implementing` yet. Re-run `/port:init` to retry; nothing was removed."
 8. **Delete** each old label that has no same-name survivor with `gh label delete "<old>" --yes`.
 9. **Recolour** the seven by step 5's `previousColors` branch.
-10. **Config.** Write the carried `labels` and `states`, remove the old keys, and set `appOnly: true`; the result must validate against the schema before it is written. Rewrite the `port-overrides` block's old `labels.<key>` entries to their successor paths, or drop them and report it.
+10. **Config.** Write the carried `labels` and `states`, and remove the old keys; the result must validate against the schema before it is written. Rewrite the `port-overrides` block's old `labels.<key>` entries to their successor paths, or drop them and report it.
 11. **Workflows.** Re-render an installed `approval-check.yml` and `artifacts.yml` through steps 6 and 7 on the new names.
-12. **Report** what was renamed, what was added per label and item, what was deleted and recoloured, and which overrides were carried and dropped.
+12. **Report** what was renamed, what was added per label and item, what was deleted and recoloured, and which overrides were carried and dropped. List each item that lost `auto plan` by number so the operator can approve those plans by hand, or say "No items carried `auto plan`."
 
 ## 6. Install the CI gate
 
@@ -268,63 +277,15 @@ If the file already exists, diff it rather than overwriting, and ask.
 
 *When `approvalGate` is off* and `.github/workflows/approval-check.yml` already exists, render nothing and report: "`.github/workflows/approval-check.yml` is still installed, so merges are still gated even though `modules.approvalGate` is off. Delete it to turn the gate off." Never delete it yourself.
 
-## 7. Install the artifact validator
+## 7. Install the artifact validator workflow
 
-`commands.artifacts` gives the three stage agents a production-time check on the commit, pull request, and review formats they write — the same patterns the layer 2 audit asserts, run before the artifact is committed rather than after. Installing it needs Node.
+The workflow audits the commit, pull request, and review formats on every pull request. It downloads the checker from port's release at the pinned ref and copies nothing into the repository — the plugin's other tools (`worktrees.mjs`, `budget.mjs`, `tracker.mjs`) run from the plugin's own install folder and are never copied either.
 
-```bash
-node --version
-```
-
-**No Node, or the operator declines** → leave `commands.artifacts` null, install nothing, and say plainly in step 10's report that the agents will produce the strict format above but nothing validates it locally.
-
-**Node present and the operator accepts:**
-
-- Copy `${CLAUDE_PLUGIN_ROOT}/bin/artifacts.mjs` to `scripts/port-artifacts.mjs`.
-- Copy `${CLAUDE_PLUGIN_ROOT}/templates/artifacts.yml` to `.github/workflows/artifacts.yml`, substituting `{{artifactsCommand}}` with `node scripts/port-artifacts.mjs`, `{{markerLabel}}` with the configured marker label name, and `{{approvedLabel}}` with the configured approved label name.
-- If either file already exists, diff it rather than overwriting, and ask.
-- Set `commands.artifacts` to `"node scripts/port-artifacts.mjs"` in `.claude/port.config.json`.
-- Add `Bash(node scripts/port-artifacts.mjs *)` to **both** `.claude/settings.json`'s `permissions.allow` and `.claude/port.config.json`'s `extraAllow`, so a later reconcile keeps it.
-
-## 7.5. Install the worktree reclamation script
-
-`commands.worktrees` gives the cockpit one deterministic call for reclaiming finished pipeline worktrees, instead of a per-tick prose procedure that never executed reliably (#144). Installing it needs Node, under the **same gate** as step 7's artifact validator — do not ask about Node twice; reuse the answer from that step.
-
-**No Node, or the operator declined step 7** → leave `commands.worktrees` null, install nothing, and say plainly in step 10's report that worktrees will accumulate under `.claude/worktrees/` and `/port:worktree-clean` is the only reclamation.
-
-**Node present and the operator accepts:**
-
-- Copy `${CLAUDE_PLUGIN_ROOT}/bin/worktrees.mjs` to `scripts/port-worktrees.mjs`. If it already exists, diff it rather than overwriting, and ask.
-- Set `commands.worktrees` to `"node scripts/port-worktrees.mjs"` in `.claude/port.config.json`.
-- Add `Bash(node scripts/port-worktrees.mjs *)` to **both** `.claude/settings.json`'s `permissions.allow` and `.claude/port.config.json`'s `extraAllow`, so a later reconcile keeps it.
-
-## 7.6. Install the budget script
-
-`commands.budget` gives the cockpit a per-ticket dispatch ceiling (`budget.wallClockMinutes`) and cost reporting, instead of no visibility into what a ticket costs at all. Installing it needs Node, under the **same gate** as step 7 — do not ask about Node twice; reuse the answer from that step.
-
-**No Node, or the operator declined step 7** → leave `commands.budget` null, install nothing, and say plainly in step 10's report that nothing measures or bounds ticket cost — `reviewCycleCap` still bounds review loops only.
-
-**Node present and the operator accepts:**
-
-- Copy `${CLAUDE_PLUGIN_ROOT}/bin/budget.mjs` to `scripts/port-budget.mjs`. If it already exists, diff it rather than overwriting, and ask.
-- Set `commands.budget` to `"node scripts/port-budget.mjs"` in `.claude/port.config.json`.
-- Add `Bash(node scripts/port-budget.mjs *)` to **both** `.claude/settings.json`'s `permissions.allow` and `.claude/port.config.json`'s `extraAllow`, so a later reconcile keeps it.
-
-## 7.7. Install the tracker CLI
-
-`commands.tracker` gives `/port:scope` one vendor-neutral way to create tickets, so the skill never names a vendor. Installing it needs Node, under the **same gate** as step 7 — do not ask about Node twice; reuse the answer from that step.
-
-**No Node, or the operator declined step 7** → leave `commands.tracker` null, install nothing, and say plainly in step 10's report that `/port:scope` refuses to create tickets until it is installed.
-
-**Node present and the operator accepts:**
-
-- Copy `${CLAUDE_PLUGIN_ROOT}/bin/tracker.mjs` to `scripts/port-tracker.mjs`. If it already exists, diff it rather than overwriting, and ask.
-- Set `commands.tracker` to `"node scripts/port-tracker.mjs"` in `.claude/port.config.json`.
-- Add `Bash(node scripts/port-tracker.mjs *)` to **both** `.claude/settings.json`'s `permissions.allow` and `.claude/port.config.json`'s `extraAllow`, so a later reconcile keeps it.
+Copy `${CLAUDE_PLUGIN_ROOT}/templates/artifacts.yml` to `.github/workflows/artifacts.yml`, substituting `{{markerLabel}}` with the configured marker label name, `{{approvedLabel}}` with the configured approved label name, `{{releaseRepo}}` with `b-at-neu/port`, and `{{releaseRef}}` with the `ref` step 4 resolved. If the file already exists, diff it rather than overwriting, and ask. Nothing is added to `commands` or `extraAllow` for it.
 
 ## 8. Bootstrap ignores
 
-Ensure `.gitignore` covers `.agents/`, `.temp/`, and the worktree root `.claude/worktrees/`. Append only what is missing.
+Ensure `.gitignore` covers `.port/`, `.temp/`, and the worktree root `.claude/worktrees/`. Append only what is missing.
 
 ## 9. Offer the codebase analysis
 
@@ -386,17 +347,9 @@ Then state the manual steps explicitly. Chiefly:
 
 > **The approval gate is advisory until you make it a required check.** Add `run-approval-check` as a required status check in a branch ruleset on `<integration>`. I have not done this: it is an administrative change, hard to reverse, and it can block every merge if misconfigured.
 
-If `commands.artifacts` was installed, `audit-artifacts` may also be registered as a required status check now that it runs on every push rather than only at `<labels.approved>` — the same "I have not done this" framing applies: it is an administrative change the installer does not make.
+If the artifacts workflow was installed, `audit-artifacts` may also be registered as a required status check now that it runs on every push rather than only at `<labels.approved>` — the same "I have not done this" framing applies: it is an administrative change the installer does not make.
 
 Never let the operator walk away believing they have a merge gate they do not have. If `approvalGate` was left off, say that too — plainly, not as a footnote.
-
-**If `commands.artifacts` was left null** — no Node, or the operator declined — say so here too: the stage agents will still produce the strict commit/pull-request/review/revision format, but nothing validates it locally, and a malformed one surfaces on the next push, or not at all if that workflow was never installed either.
-
-**If `commands.worktrees` was left null** — say so here too: the pipeline creates a worktree per ticket regardless, and with no reclamation script installed they will accumulate under `.claude/worktrees/` with no automatic cleanup; `/port:worktree-clean` is manual-only without it.
-
-**If `commands.budget` was left null** — say so here too: nothing measures or bounds ticket cost, and `reviewCycleCap` still bounds review loops only.
-
-**If `commands.tracker` was left null** — say so here too: `/port:scope` refuses to create tickets until it's installed.
 
 **In single-branch mode**, say instead of the warning below about the default branch differing from the integration branch (it is unreachable when there is only one branch, since single-branch mode sets `integration` to the default branch by construction): "Single-branch mode: `<default>` is both the integration branch and the default branch, so this config reaches dispatched agents on the merge that lands it. `/port:release` is unavailable. If you enabled the approval gate, it covers every pipeline pull request — there is no release pull request to exempt."
 

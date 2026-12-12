@@ -1,4 +1,4 @@
-// Renderer-safe shapes for the two local sources the pipeline writes: `git worktree list --porcelain` and `.agents/denials.log`. No import here may reach a Node builtin. `LocalFailureKind` and `DenialsFailureKind` are hand-maintained, pinned against the real platform-layer types with `AssertEqual` so a new failure kind there breaks `pnpm typecheck` here rather than silently landing in `unknown`.
+// Renderer-safe shapes for the two local sources the pipeline writes: `git worktree list --porcelain` and `.port/denials.log`. No import here may reach a Node builtin. `LocalFailureKind` and `DenialsFailureKind` are hand-maintained, pinned against the real platform-layer types with `AssertEqual` so a new failure kind there breaks `pnpm typecheck` here rather than silently landing in `unknown`.
 import type { RepoId } from '@/utils/repos'
 import type { SessionRole } from '@/types/sessions'
 
@@ -13,7 +13,7 @@ export interface WorktreeCorrelation {
 /** Set only when `correlation` is `null` — a rung that could not run (`subjects-unavailable`) is never conflated with one that ran and found nothing (`no-rung-matched`). */
 export type UnresolvedReason = 'no-rung-matched' | 'subjects-unavailable'
 
-/** `impl-<n>` is an operator's own `/port:implement` worktree; `agent-*` is a dispatched agent's; anything else is `other`. */
+/** `impl-<n>` is an operator's own implementation worktree; `agent-*` is a dispatched agent's; anything else is `other`. */
 export type WorktreeProducer = 'operator' | 'dispatched' | 'other'
 
 export interface WorktreeEntry {

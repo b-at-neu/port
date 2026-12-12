@@ -1,12 +1,13 @@
 // Pure types and constants for the board projection. No import here may reach a Node builtin or `src/main/`, so this file compiles under `typecheck:web`.
 import type { RepoId } from '@/utils/repos'
+import type { RegistryFailureKind } from '@/types/ipc'
 import type { ItemStatus, PipelineState, ReconciledItem, RepositoryState } from '@/types/state'
 import type { ActionAvailability, DecisionAvailability, ItemActionResult, OperatorAction, OperatorDecision, OverrideAvailability } from '@/types/actions'
 import type { StageAgent, TickClaim, TickHeld, TickLabelRepair, TickReport } from '@/types/tick'
 import type { BudgetNote, DispatchOwner, DispatchRecord, RepoDispatchStatus, RunStatesSnapshot } from '@/types/dispatch'
-import type { SessionKey } from '@/types/hosting'
-import type { AskQuestion } from '@/utils/hosting/controls'
-import type { StageDenial, InterruptedStage } from '@/types/stage'
+import type { PendingPermission, SessionKey } from '@/types/hosting'
+import type { AskQuestion, PendingInteraction } from '@/utils/hosting/controls'
+import type { InterruptedStage } from '@/types/stage'
 import type { Ticket, TicketRef } from '@/types/ticket'
 import type { PhaseTone } from '@/types/components'
 import type { BlockerRead, ClaimBlocker, PipelineItemKind } from '@/types/github'
@@ -102,8 +103,15 @@ export interface AutoPlanStatus {
   readonly approving: readonly number[]
 }
 
+/** What the watcher knows about its registry read; `unread` means no snapshot has been built from a registry list yet. */
+export type SnapshotRead =
+  | { readonly kind: 'unread' }
+  | { readonly kind: 'read' }
+  | { readonly kind: 'registry-failed'; readonly failure: RegistryFailureKind; readonly message: string }
+
 /** The one payload the watcher pushes and the renderer ever reads; `health` and `policy` are carried alongside `state` rather than folded into it. */
 export interface BoardSnapshot {
+  readonly read: SnapshotRead
   readonly state: PipelineState
   readonly health: readonly RepositoryHealth[]
   readonly policy: PollPolicy
@@ -173,17 +181,18 @@ export interface RowHeld {
   readonly owner: DispatchOwner
 }
 
-/** Every source for what a blocked ticket is held on; the row tag shows the most specific, the pane shows all. */
+/** Every source for what a ticket is held on: a blocked status or an open agent hand-back; the row tag shows the most specific, the pane shows all. */
 export interface BlockedOn {
   readonly dependencies: BlockerRead | null
-  readonly session: { readonly text: string; readonly sessionKey: SessionKey } | null
+  /** `text` is `null` only for a questions hand-back with no line after the prefix. */
+  readonly session: { readonly kind: 'blocked' | 'questions'; readonly text: string | null; readonly sessionKey: SessionKey } | null
   readonly comment: { readonly text: string; readonly url: string } | null
 }
 
 /** The one thing a blocked row's tag names, resolved from a `BlockedOn` by `blockedOnTag`. */
 export type BlockedOnTag =
   | { readonly kind: 'dependency'; readonly open: readonly ClaimBlocker[]; readonly shown: number; readonly total: number }
-  | { readonly kind: 'session'; readonly text: string }
+  | { readonly kind: 'session'; readonly handback: 'blocked' | 'questions'; readonly text: string | null }
   | { readonly kind: 'comment'; readonly text: string }
   | { readonly kind: 'unreadable'; readonly reason: string }
   | { readonly kind: 'fallback' }
@@ -256,10 +265,12 @@ export type NeedsYouItem =
   | (NeedsYouItemBase & { readonly kind: 'held'; readonly held: TickHeld; readonly owner: DispatchOwner | null })
   | (NeedsYouItemBase & { readonly kind: 'stalled'; readonly claim: TickClaim })
   | (NeedsYouItemBase & { readonly kind: 'stage-question'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly questions: readonly AskQuestion[] })
-  | (NeedsYouItemBase & { readonly kind: 'stage-approval'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly agent: StageAgent; readonly toolName: string; readonly path: string })
-  | (NeedsYouItemBase & { readonly kind: 'stage-questions'; readonly sessionKey: SessionKey; readonly text: string | null })
+  | (NeedsYouItemBase & { readonly kind: 'stage-approval'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly agent: StageAgent; readonly toolName: string; readonly path: string; readonly agentReason: string | null; readonly counts: { readonly additions: number; readonly deletions: number } | null })
+  /** One row per non-stage session, for its oldest plain permission; `waiting` counts that session's plain permissions and `root` is its worktree root (else folder). */
+  | (NeedsYouItemBase & { readonly kind: 'session-permission'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly session: string; readonly permission: PendingPermission; readonly root: string; readonly waiting: number })
+  /** `question` is the first question's text, `null` for a plan approval. */
+  | (NeedsYouItemBase & { readonly kind: 'flow-waiting'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly flowLabel: string; readonly waitingOn: PendingInteraction['kind']; readonly question: string | null })
   /** `live` is true while the denial's own session is still open and idle after it; otherwise the session has ended and Allow applies to future runs. */
-  | (NeedsYouItemBase & { readonly kind: 'stage-denial'; readonly denial: StageDenial; readonly live: boolean })
   | (NeedsYouItemBase & { readonly kind: 'stage-interrupted'; readonly interrupted: InterruptedStage })
   /** Every usage-limit interruption across all repositories, collapsed into one row — `resetsAt` is the latest known reset, `null` when none is. */
   | (NeedsYouItemBase & { readonly kind: 'usage-limit'; readonly entries: readonly InterruptedStage[]; readonly resetsAt: string | null; readonly repoNames: ReadonlyMap<RepoId, string> })
@@ -270,15 +281,15 @@ export type NeedsYouItem =
 /** The Needs you item keys last seen, by repository — `''` for an item with no repository. */
 export type NeedsYouBaseline = Readonly<Record<string, readonly string[]>>
 
-/** The groups Needs you renders — `stage-question`/`stage-questions` share `questions`, and `stage-approval` is `approvals`. */
-export type NeedsYouGroupKey = 'plan-review' | 'ready-to-merge' | 'needs-human' | 'blocked' | 'questions' | 'approvals' | 'denied' | 'interrupted' | 'usage-limit' | 'held' | 'stalled' | 'budget' | 'half-labelled' | 'launch-failed'
+/** The groups Needs you renders — `stage-question`/`stage-questions` share `questions`, `stage-approval` is `approvals`, and `session-permission` is `permissions`. */
+export type NeedsYouGroupKey = 'plan-review' | 'ready-to-merge' | 'needs-human' | 'blocked' | 'questions' | 'approvals' | 'permissions' | 'interrupted' | 'usage-limit' | 'held' | 'stalled' | 'budget' | 'half-labelled' | 'launch-failed'
 
 export const PHASE_KEYS = ['plan', 'implement', 'review', 'revision', 'merge'] as const
 
 export type PhaseKey = (typeof PHASE_KEYS)[number]
 
 /** The colour family a stage row or phase segment paints with. */
-export type Palette = 'plan' | 'implement' | 'review' | 'revise' | 'refresh' | 'needs-you' | 'done'
+export type Palette = 'plan' | 'implement' | 'review' | 'revise' | 'refresh' | 'needs-you' | 'done' | 'flow'
 
 export type PhaseSegmentState = 'finished' | 'current-working' | 'current-attention' | 'complete' | 'pending'
 

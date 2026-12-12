@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { emptyStateOf } from '@/renderer/pages/needs-you/model'
+import type { ItemOverrideResult } from '@/types/actions'
+import type { WriteOutcome } from '@/types/writes'
+import { emptyStateOf, overrideToastOf } from '@/renderer/pages/needs-you/model'
+import { overrideRestartedTitle } from '@/renderer/pages/needs-you/copy'
 
 describe('emptyStateOf', () => {
   it.each([
@@ -8,5 +11,30 @@ describe('emptyStateOf', () => {
     ['nothing was dismissed', { dismissedCount: 0, dismissedShown: false }, 'nothing'],
   ] as const)('%s', (_name, state, expected) => {
     expect(emptyStateOf(state)).toBe(expected)
+  })
+})
+
+describe('overrideToastOf', () => {
+  const now = new Date('2026-01-01T00:00:00Z')
+  const ok = (outcome: WriteOutcome): ItemOverrideResult => ({ ok: true, outcome, ended: false, startsNow: true })
+
+  it.each([
+    ['no-op', ok({ kind: 'no-op' })],
+    ['applied', ok({ kind: 'applied', argv: [] })],
+  ] as const)('%s is a success', (_name, result) => {
+    expect(overrideToastOf('7', result, now)).toMatchObject({ tone: 'success', title: overrideRestartedTitle('7') })
+  })
+
+  it('reports a stale label as info', () => {
+    const toast = overrideToastOf('7', ok({ kind: 'mirror-failed', mirror: { kind: 'item-unavailable' } }), now)
+    expect(toast.tone).toBe('info')
+    expect(toast.title).toContain("label couldn't be updated")
+  })
+
+  it.each([
+    ['moved', { ok: false, reason: 'moved', expected: 'a', observed: 'b' }],
+    ['precondition-failed', ok({ kind: 'precondition-failed', conflict: { kind: 'precondition-failed', expected: ['a'], observed: ['b'], readAt: '2026-01-01T00:00:00Z' } })],
+  ] as const)('%s is an error', (_name, result) => {
+    expect(overrideToastOf('7', result, now).tone).toBe('error')
   })
 })

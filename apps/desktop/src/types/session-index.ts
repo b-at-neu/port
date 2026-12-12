@@ -1,3 +1,4 @@
+import type { FlowTag } from '@/types/flow'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { StageTag } from '@/types/stage-session'
 import type { RepoId } from '@/utils/repos'
@@ -10,6 +11,8 @@ export interface SessionIndexEntry {
   readonly branch: string | null
   readonly title: string | null
   readonly stage: StageTag | null
+  /** `null` for a session that is not a flow, and for an entry written before flows existed. */
+  readonly flow: FlowTag | null
   readonly startedAt: string
   readonly endedAt: string | null
   readonly lastActiveAt: string | null

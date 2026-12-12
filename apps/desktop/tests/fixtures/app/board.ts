@@ -352,7 +352,7 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
     failure: null,
     interruption: null,
     networkRetries: 0,
-    denials: [],
+    asking: null,
   }
   const runsOf = (_repoId: RepoId, kind: string, number: number) => (attention && kind === 'issue' && number === 54 ? [stalled] : [])
 
@@ -420,7 +420,6 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
           notes: !attention ? [] : [{ kind: 'escalated', number: 44, needsHumanLabel: defaultNameOf('needsYou'), commentFailedMessage: null }],
         },
         observed: [],
-        denials: [],
         interrupted: attention ? interruptedStages(now) : [],
       },
       ...(attention
@@ -434,13 +433,13 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
               unreadableMessage: null,
               budget: null,
               observed: [],
-              denials: [],
               interrupted: [],
             },
           ]
         : []),
     ],
     autoPlan: [],
+    read: { kind: 'read' },
   }
 }
 

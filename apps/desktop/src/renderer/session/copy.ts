@@ -1,41 +1,31 @@
 // Every string the Session page and its components render.
-import type { HostedSessionSnapshot, SessionCapabilities, SessionEnd, SessionEndReason, SessionInvokeResult, SessionPhase, SessionRateLimit } from '@/types/hosting'
-import type { RenderableStartFailure, StartFailureCopy, UsageNotice } from '@/types/session'
-import type { SessionChangesFailureKind } from '@/types/workspace'
+import type { HostedSessionSnapshot, SessionCapabilities, SessionEnd, SessionEndReason, SessionPhase } from '@/types/hosting'
+import type { RenderableStartFailure, StartFailureCopy } from '@/types/session'
 import { RUNTIME_COPY } from '@/renderer/lib/runtime-copy'
 import { formatClock } from '@/renderer/lib/time'
 import { MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_PDF_BYTES, MAX_TEXT_BYTES, MAX_TOTAL_BYTES } from '@/utils/hosting/attachments'
-import { contextPercent, formatCost, formatTokens, type SessionUsage, type UsageTotals } from '@/utils/hosting/usage'
-
-type StopState = 'enabled' | 'disabled' | 'stopping' | 'hidden'
-type CloseState = 'enabled' | 'confirm' | 'closing' | 'hidden'
+import { formatCost, formatTokens, type UsageTotals } from '@/utils/hosting/usage'
 
 interface PhaseCopy {
-  readonly stop: StopState
-  readonly close: CloseState
   readonly composerDisabled: boolean
   readonly composerPlaceholder: string
-  readonly sendLabel: string | null
 }
 
 const WORKING_PLACEHOLDER = 'Claude is working — this message runs next.'
 
 export const PHASE_COPY: Readonly<Record<SessionPhase, PhaseCopy>> = {
-  starting: { stop: 'disabled', close: 'enabled', composerDisabled: false, composerPlaceholder: 'Message Claude…', sendLabel: 'Send' },
-  ready: { stop: 'disabled', close: 'enabled', composerDisabled: false, composerPlaceholder: 'Message Claude…', sendLabel: 'Send' },
-  streaming: { stop: 'enabled', close: 'confirm', composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER, sendLabel: 'Queue' },
-  interrupting: { stop: 'stopping', close: 'confirm', composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER, sendLabel: 'Queue' },
-  closing: { stop: 'disabled', close: 'closing', composerDisabled: true, composerPlaceholder: '', sendLabel: null },
-  ended: { stop: 'hidden', close: 'hidden', composerDisabled: true, composerPlaceholder: 'This session has ended.', sendLabel: null },
+  starting: { composerDisabled: false, composerPlaceholder: 'Message Claude…' },
+  ready: { composerDisabled: false, composerPlaceholder: 'Message Claude…' },
+  streaming: { composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER },
+  interrupting: { composerDisabled: false, composerPlaceholder: WORKING_PLACEHOLDER },
+  closing: { composerDisabled: true, composerPlaceholder: '' },
+  ended: { composerDisabled: true, composerPlaceholder: 'This session has ended.' },
 }
 
-export const PHASE_LABEL: Readonly<Record<Exclude<SessionPhase, 'ended'>, string>> = {
-  starting: 'Starting',
-  ready: 'Idle',
-  streaming: 'Streaming',
-  interrupting: 'Stopping…',
-  closing: 'Closing…',
-}
+export const SEND_LABEL = 'Send'
+export const QUEUE_LABEL = 'Queue'
+export const STOP_LABEL = 'Stop'
+export const STOPPING_LABEL = 'Stopping…'
 
 interface EndCopy {
   readonly title: string
@@ -59,7 +49,7 @@ export function endBody(end: SessionEnd): string {
 
 export function startFailureCopy(result: RenderableStartFailure): StartFailureCopy {
   if (result.kind === 'at-capacity') {
-    return { title: 'Port is busy', body: `Port is already hosting ${String(result.limit)} sessions — the limit. Close one or raise the limit in the session list.`, detail: null }
+    return { title: 'Port is busy', body: `Port is already hosting ${String(result.limit)} sessions — the limit. Close one or raise the limit in Settings → Pipeline.`, detail: null }
   }
   if (result.kind === 'folder-busy') {
     return { title: 'Folder in use', body: 'Another session is already working in this folder. Start it in a new worktree.', detail: null }
@@ -91,19 +81,17 @@ export const SESSIONS_UNREACHABLE = "Couldn't load your sessions from the main p
 export const SEND_FAILED_UNKNOWN_SESSION = 'Port no longer has this session. It may have ended when the app restarted.'
 export const SEND_FAILED_UNREACHABLE = "Couldn't reach the main process. Your message wasn't sent."
 export const START_UNREACHABLE = "Couldn't reach the main process."
+export const EDIT_FOLDER_BUSY_SELF = "Close this session first. Two sessions can't work in one folder."
+export const EDIT_PROMPT_MISSING = "This prompt is no longer in the session's recent history, so port can't fork from it."
+export const EDIT_NOT_READY = 'This session is still starting. Try again in a moment.'
+export const EDIT_UNKNOWN_SESSION = 'This session has ended and was removed. Open it from History.'
+export const EDIT_SEND_FAILED = "The new session started, but the prompt wasn't sent. It's in the composer."
 export const WINDOW_NOTE = "Earlier messages aren't shown here. The full conversation is in this session's transcript under Repositories → Transcripts."
-export const COMPOSER_HINT = 'Enter to send · Shift+Enter for a new line'
-export const CONTROLS_STARTING_REASON = 'Waiting for the session to start.'
-export const CONTROLS_CLOSING_REASON = 'This session is closing.'
-export const CONTROLS_ENDED_REASON = 'This session has ended.'
 
 export const NEW_SESSION_BUTTON = 'New session'
-export const STOP_BUTTON = 'Stop'
-export const STOPPING_BUTTON = 'Stopping…'
 export const CLOSE_BUTTON = 'Close session'
 export const CLOSING_BUTTON = 'Closing…'
-export const DETACHED_BRANCH = 'detached'
-export const CHANGES_BUTTON = 'Changes'
+export const NEEDS_YOU_PILL = 'Needs you'
 
 export function originDividerLabel(origin: HostedSessionSnapshot['origin']): string {
   return origin.kind === 'forked' ? 'Forked here' : 'Resumed here'
@@ -159,8 +147,7 @@ export function removeAttachmentLabel(name: string): string {
   return `Remove ${name}`
 }
 
-export const AGENTS_DISCLOSURE_NOTE = 'Stage agents are started by the pipeline, never from here.'
-export const PIPELINE_SEND_BLOCKED = '/port:pipeline runs in a terminal session, not in port. Start it with `claude` in the repository.'
+export const PIPELINE_SEND_BLOCKED = "The terminal pipeline runs in a terminal session, not in port. port runs this repository's pipeline itself."
 export const STAGE_COMMAND_BLOCKED = "port commands don't run inside a stage session. Start them from a new session."
 
 export const QUESTION_HEADING = 'Claude is asking'
@@ -189,49 +176,159 @@ export function planAnswerFailed(kind: string): string {
   return `Couldn't send your decision: ${kind}.`
 }
 
+export const PROPOSAL_HEADING = 'Tickets to create'
+export const PROPOSAL_NEW_TICKETS = 'New tickets'
+export const PROPOSAL_EXISTING_TICKETS = 'Existing tickets'
+export const PROPOSAL_EPIC_TAG = 'Epic'
+export const PROPOSAL_SHOW_BODY = 'Show body'
+export const PROPOSAL_HIDE_BODY = 'Hide body'
+export const PROPOSAL_FEEDBACK_PLACEHOLDER = 'What should change?'
+export const PROPOSAL_MAKE_EPIC = 'Make it an epic'
+export const PROPOSAL_MAKE_ONE_TICKET = 'Make it one ticket'
+export const PROPOSAL_KEEP_EDITING = 'Keep editing'
+export const PROPOSAL_CREATE = 'Create tickets'
+export const PROPOSAL_SENDING = 'Sending…'
+
+export function proposalBlockedBy(refs: readonly string[]): string {
+  return `Blocked by: ${refs.join(', ')}`
+}
+
+export function proposalExistingLine(action: 'update' | 'adopt' | 'block', key: string): string {
+  const verb = action === 'update' ? 'Update' : action === 'adopt' ? 'Adopt' : 'Blocks new work'
+  return `${verb} ${key}`
+}
+
+export function cardAnswerFailed(kind: string): string {
+  return kind === 'unknown-permission' || kind === 'not-a-card' ? 'This card is no longer waiting.' : `Couldn't send your decision: ${kind}.`
+}
+
+export const RELEASE_NOTES_LABEL = 'Release notes'
+export const RELEASE_NOTES_CHECKS_HEADING = 'Before publishing'
+export const RELEASE_NOTES_FEEDBACK_PLACEHOLDER = 'What should change?'
+export const RELEASE_NOTES_ASK = 'Ask for changes'
+export const RELEASE_NOTES_SENDING = 'Sending…'
+export const RELEASE_NOTES_BLANK_TOOLTIP = 'Write some notes first.'
+export const RELEASE_NOTES_CHECKS_TOOLTIP = 'Tick every check first.'
+
+export function releaseNotesHeading(subject: string): string {
+  return `Release notes for ${subject}`
+}
+
+export function releaseNotesPublish(subject: string): string {
+  return `Publish ${subject}`
+}
+
+export function releaseNotesConfirmTitle(subject: string): string {
+  return `Publish ${subject}?`
+}
+
+export function releaseNotesConfirmBody(subject: string): string {
+  return `This tags the production branch as ${subject} unless that tag already exists, and publishes a GitHub release with these notes.`
+}
+
+export const PROPOSAL_SIZE_FLAG = 'Over the size cap'
+export const PROPOSAL_SIZE_FLAG_TIP = 'The cap is 1,000 lines or 40 files.'
+
+export function proposalEstimate(estimate: { readonly files: number; readonly lines: number }): string {
+  return `About ${estimate.lines.toLocaleString('en-US')} lines across ${String(estimate.files)} files`
+}
+
+export const READING_HEADING = 'Check the reading'
+export const READING_PURPOSE = 'Purpose'
+export const READING_AFFECTED = 'Who is affected'
+export const READING_TOUCHES = 'What it touches'
+export const READING_UNCLEAR = 'Still unclear'
+export const READING_FEEDBACK_PLACEHOLDER = 'What did Claude get wrong?'
+export const READING_CORRECT = 'Correct'
+export const READING_APPROVE = 'Looks right'
+
+export const BUILD_HEADING_MAJOR = 'Review the build proposal'
+export const BUILD_HEADING_SKIP = 'Skip the build proposal?'
+export const BUILD_COMPONENTS = 'Components'
+export const BUILD_DATA_FLOW = 'Data flow'
+export const BUILD_TRADE_OFFS = 'Trade-offs'
+export const BUILD_FEEDBACK_PLACEHOLDER = 'What should change?'
+export const BUILD_KEEP_EDITING = 'Keep editing'
+export const BUILD_APPROVE_MAJOR = 'Approve build'
+export const BUILD_APPROVE_SKIP = 'Skip build step'
+export const BUILD_OVERRULE_MAJOR = 'Skip the build step'
+export const BUILD_OVERRULE_SKIP = 'Propose a build'
+
+export function buildCall(major: boolean, why: string): string {
+  return `Claude's call: ${major ? 'major' : 'not major'}. ${why}`
+}
+
+export const MOCKUPS_HEADING = 'Check the mockups'
+export const MOCKUPS_FEEDBACK_PLACEHOLDER = 'What should change?'
+export const MOCKUPS_KEEP_EDITING = 'Keep editing'
+export const MOCKUPS_APPROVE = 'Looks right'
+export const MOCKUPS_KEEP_EDITING_TIP = 'Write what should change first'
+
+export function mockupsCount(count: number): string {
+  return `${String(count)} ${count === 1 ? 'screen' : 'screens'}`
+}
+
+export function mockupCovers(refs: readonly string[]): string {
+  return `Covers ${refs.join(', ')}`
+}
+
+export function mockupShow(label: string): string {
+  return `Show ${label}`
+}
+
+export function proposalMockups(labels: readonly string[]): string {
+  return `Mockups: ${labels.join(', ')}`
+}
+
 export const COMPOSER_QUESTION_PLACEHOLDER = "Answer Claude's question above."
 export const COMPOSER_PLAN_PLACEHOLDER = 'Review the plan above.'
+export const COMPOSER_PROPOSAL_PLACEHOLDER = 'Answer the proposal above to continue'
 
 export function modelLoadFailed(message: string): string {
   return `Couldn't read the model list: ${message}`
-}
-
-export function controlsChangeFailed(reason: string): string {
-  return `Couldn't change the model: ${reason}.`
 }
 
 export function modeToast(label: string): string {
   return `Mode: ${label}`
 }
 
-export const MODELS_LOADING = 'Loading models…'
+const SIDEBAR_DOT_LABELS = {
+  question: 'Claude is asking a question',
+  plan: 'Plan ready for review',
+  documents: 'Documents to review',
+  reading: 'Reading to check',
+  build: 'Build proposal to review',
+  mockups: 'Mockups to check',
+  proposal: 'Tickets to approve',
+  'release-notes': 'Release notes to approve',
+  plugins: 'Plugins to review',
+  'plugin-install': 'Plugin to install',
+  skill: 'Skill to review',
+  'wrap-up': 'Analyze is done',
+} as const
 
-export function sidebarDotLabel(interactionKind: 'question' | 'plan'): string {
-  return interactionKind === 'question' ? 'Claude is asking a question' : 'Plan ready for review'
+export function sidebarDotLabel(interactionKind: keyof typeof SIDEBAR_DOT_LABELS): string {
+  return SIDEBAR_DOT_LABELS[interactionKind]
 }
 
-function joinWithAnd(items: readonly string[]): string {
-  if (items.length <= 2) return items.join(' and ')
-  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
+export const DOCUMENTS_HEADING = "Review the documents before they're written"
+export const DOCUMENTS_FEEDBACK_PLACEHOLDER = 'What should Claude change?'
+export const DOCUMENTS_KEEP_EDITING = 'Keep editing'
+export const DOCUMENTS_WRITE = 'Write documents'
+export const DOCUMENTS_SENDING = 'Sending…'
+export const DOCUMENTS_PR_TAB = 'Pull request'
+export const DOCUMENTS_TAB_LABELS = { engineering: 'Engineering', design: 'Design' } as const
+
+export function documentsAnswerFailed(kind: string): string {
+  return `Couldn't send your decision: ${kind}`
 }
 
-export function chipCopy(capabilities: SessionCapabilities): string {
-  if (capabilities.kind === 'pending') return '◌ Pipeline · loading commands…'
-  if (capabilities.kind === 'unavailable') return '⚠ Pipeline commands unavailable'
-
-  const { plugin } = capabilities
-
-  switch (plugin.kind) {
-    case 'unconfirmed':
-      return '◌ port · confirmed on the first turn'
-    case 'missing':
-      return "⚠ port didn't load"
-    case 'duplicate':
-      return '⚠ Two port plugins loaded'
-    case 'loaded':
-      return plugin.version === null ? '✓ port' : `✓ port ${plugin.version}`
-  }
+export function documentsTierSummary(counts: { readonly observed: number; readonly decided: number; readonly proposed: number }): string {
+  return `${String(counts.observed)} observed · ${String(counts.decided)} decided · ${String(counts.proposed)} proposed`
 }
+
+export const COMPOSER_DOCUMENTS_PLACEHOLDER = 'Review the documents above, then write them or keep editing.'
+export const COMPOSER_CARD_PLACEHOLDER = 'Answer the card above to continue.'
 
 interface CapabilitiesBanner {
   readonly text: string
@@ -241,130 +338,14 @@ interface CapabilitiesBanner {
 export function bannerCopy(capabilities: SessionCapabilities): CapabilitiesBanner | null {
   if (capabilities.kind === 'pending') return null
   if (capabilities.kind === 'unavailable') return { text: "Claude Code didn't return this session's commands.", detail: capabilities.message }
-
-  const { plugin } = capabilities
-
-  if (plugin.kind === 'missing') {
-    return { text: "This session has no port plugin. The repository's `.claude/settings.json` enables `port@port` — check the install with `/plugin` in a terminal session.", detail: null }
-  }
-
-  if (plugin.kind === 'duplicate') {
-    return { text: `Claude Code loaded port from ${joinWithAnd(plugin.paths)}. A command may resolve to either copy.`, detail: null }
-  }
-
   return null
-}
-
-export const INVOKE_REJECTED = "Couldn't reach the main process. The command wasn't sent."
-
-export function invokeFailureCopy(name: string, result: Extract<SessionInvokeResult, { readonly ok: false }>): string {
-  switch (result.kind) {
-    case 'invalid-command':
-      return `Port didn't send /${name}: ${result.reason}.`
-    case 'unknown-command':
-      return `/${result.name} isn't available in this session any more.`
-    case 'unknown-session':
-      return SEND_FAILED_UNKNOWN_SESSION
-  }
 }
 
 export function shortSha(sha: string): string {
   return sha.slice(0, 7)
 }
 
-interface ChangesHeader {
-  readonly prefix: string
-  readonly branch: string | null
-  readonly sha: string
-}
-
-export function changesHeader(base: { readonly sha: string }, worktreeBranch: string | null): ChangesHeader {
-  return { prefix: 'Changes since', branch: worktreeBranch, sha: shortSha(base.sha) }
-}
-
-export function changesEmpty(sha: string): string {
-  return `No changes since ${shortSha(sha)}.`
-}
-
-export function changesTooLarge(count: number): string {
-  return `This diff is too large to show here. ${String(count)} file${count === 1 ? '' : 's'} changed.`
-}
-
-export function untrackedLine(path: string): string {
-  return `New, not yet added: ${path}`
-}
-
-export function binaryLine(path: string): string {
-  return `${path} · binary`
-}
-
-interface NumstatLine {
-  readonly added: string
-  readonly removed: string
-}
-
-export function numstatLine({ additions, deletions }: { readonly additions: number; readonly deletions: number }): NumstatLine {
-  return { added: `+${String(additions)}`, removed: `−${String(deletions)}` }
-}
-
-export const REFRESH_CHANGES = 'Refresh changes'
-export const CLOSE_CHANGES = 'Close changes'
-
-export function changesErrorCopy(failure: { readonly kind: SessionChangesFailureKind; readonly message: string } | 'unreachable', baseSha: string | null): string {
-  if (failure === 'unreachable') return 'Could not reach the main process.'
-  switch (failure.kind) {
-    case 'base-missing':
-      return baseSha !== null ? `The base commit ${shortSha(baseSha)} is gone from this repository.` : 'The base commit is gone from this repository.'
-    case 'folder-missing':
-      return "This session's folder no longer exists."
-    case 'git-failed':
-      return `git couldn't compute the diff: ${failure.message}`
-    case 'unknown-session':
-      return 'This session is no longer open.'
-    case 'not-git':
-      return "This session's folder isn't a git repository."
-  }
-}
-
-export const LIMIT_STEPPER_TITLE = "Each session is its own Claude Code process. They all share your subscription's usage limit."
-export const CAPACITY_SET_FAILED = "Couldn't reach the main process. The limit wasn't changed."
-
 export const DISMISS_BUTTON = 'Dismiss'
-
-const WINDOW_NAMES: Readonly<Record<'five-hour' | 'weekly' | 'weekly-opus' | 'weekly-sonnet' | 'overage' | 'unknown', string>> = {
-  'five-hour': '5-hour',
-  weekly: 'weekly',
-  'weekly-opus': 'weekly Opus',
-  'weekly-sonnet': 'weekly Sonnet',
-  overage: 'extra usage',
-  unknown: 'usage',
-}
-
-function windowName(window: SessionRateLimit['window']): string {
-  return WINDOW_NAMES[window ?? 'unknown']
-}
-
-function capitalize(text: string): string {
-  return text.length === 0 ? text : `${text.charAt(0).toUpperCase()}${text.slice(1)}`
-}
-
-function resetsSuffix(resetsAt: string | null, now: Date): string {
-  return resetsAt === null ? '' : ` · resets ${formatClock(resetsAt, now)}`
-}
-
-interface UsageNoticeLines {
-  readonly main: string
-  readonly sub: string
-}
-
-export function usageNoticeLines(notice: UsageNotice, now: Date): UsageNoticeLines {
-  const window = windowName(notice.window)
-  const resets = resetsSuffix(notice.resetsAt, now)
-  if (notice.status === 'warning') {
-    return { main: `⚠ Nearing your ${window} usage limit${resets}`, sub: 'Every open session draws on the same limit.' }
-  }
-  return { main: `⛔ ${capitalize(window)} usage limit reached${resets}`, sub: 'New turns in every session will fail until then.' }
-}
 
 export function restoreBannerLine(count: number): string {
   const verb = count === 1 ? 'was' : 'were'
@@ -392,8 +373,6 @@ export const USAGE_HEADING = 'Usage'
 export const USAGE_THIS_SESSION = 'This session'
 export const USAGE_ALL_SESSIONS = 'All sessions'
 export const USAGE_NONE = 'No usage reported yet.'
-export const CONTEXT_UNKNOWN = 'No context reading yet.'
-export const CONTEXT_METER_LABEL = 'Context'
 
 export function usageValue(totals: UsageTotals): string {
   return `${formatCost(totals.costUsd)} · ${formatTokens(totals.totalTokens)} tokens`
@@ -401,11 +380,6 @@ export function usageValue(totals: UsageTotals): string {
 
 export function usageSessionsLine(count: number): string {
   return `${String(count)} session${count === 1 ? '' : 's'} with a reading`
-}
-
-export function contextMeterLabel(usage: SessionUsage | null): string {
-  if (usage === null || contextPercent(usage) === null) return CONTEXT_UNKNOWN
-  return `${formatTokens(usage.contextTokens)} of ${formatTokens(usage.contextWindow)} tokens in context`
 }
 
 type MarkKind = 'pinned' | 'archived'
@@ -448,31 +422,30 @@ export const NEW_SESSION_CANCEL = 'Cancel'
 export const NEW_SESSION_START = 'Start session'
 export const NEW_SESSION_STARTING = 'Starting…'
 
-export const ARCHIVE_DIALOG_TITLE = "Remove this session's worktree?"
-export const ARCHIVE_DIRTY_BODY = 'The worktree has uncommitted or untracked changes. Removing it deletes them.'
-export const ARCHIVE_KEEP = 'Keep worktree'
-export const ARCHIVE_REMOVE = 'Remove worktree'
-export const ARCHIVE_REMOVE_ANYWAY = 'Remove anyway'
+export const CLOSE_DIALOG_TITLE = 'Close this session?'
+export const CLOSE_DIRTY_BODY = 'The worktree has uncommitted changes.'
+export const CLOSE_KEEP = 'Keep worktree'
+export const CLOSE_REMOVE = 'Remove worktree'
+export const CLOSE_REMOVE_ANYWAY = 'Remove anyway'
+export const CLOSE_STAGE_TITLE = 'Close this stage session?'
+export const CLOSE_STAGE_NO = 'Keep running'
 
-export function archiveBody(path: string, branch: string | null): string {
-  if (branch === null) return `${path}, a detached checkout. No branch is kept.`
-  return `${path} on branch ${branch}. The branch is kept.`
+export function closeBody(path: string, branch: string | null): string {
+  return `Its worktree ${path}${branch === null ? '' : ` (${branch})`} can be kept or removed. The transcript stays in History.`
 }
 
-export function archiveRemoveFailedToast(message: string): string {
-  return `Couldn't remove the worktree: ${message}`
-}
-
-export const ARCHIVE_UNAVAILABLE = "That session can't be dismissed right now."
-export const ARCHIVE_PENDING = 'Dismissing the session…'
-
-export function archiveSuccessToast(choice: 'keep' | 'remove' | 'force'): string {
-  return choice === 'keep' ? 'Session dismissed. Its worktree is kept.' : 'Session dismissed and its worktree removed.'
+export function closeStageBody(number: number): string {
+  return `The run for #${String(number)} is marked interrupted and its worktree is kept for the pipeline.`
 }
 
 export const CLOSE_PENDING = 'Closing the session…'
-export const CLOSE_SUCCESS = 'Session closed.'
 export const CLOSE_UNKNOWN_SESSION = "That session isn't running any more."
+export const CLOSE_REMOVE_FAILED = "Couldn't remove the worktree. The session is closed and still listed."
+
+export function closeSuccessToast(choice: 'keep' | 'remove' | 'force', stage: boolean): string {
+  if (stage) return 'Session closed. The run is marked interrupted.'
+  return choice === 'keep' ? 'Session closed.' : 'Session closed and its worktree removed.'
+}
 
 export function folderMissingToast(path: string | null): string {
   return path !== null ? `This session's folder is gone: ${path}` : "Port couldn't find this session's folder."

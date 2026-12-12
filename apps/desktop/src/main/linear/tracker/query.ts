@@ -82,6 +82,28 @@ export const TICKET = `query Ticket($key: String!, $number: Float!) {
   }
 }`
 
+/** `searchIssues` is the current search field; the filter is built per call from the team key and the state types. */
+export const SEARCH = `query SearchTickets($term: String!, $filter: IssueFilter, $first: Int) {
+  searchIssues(term: $term, filter: $filter, first: $first) {
+    totalCount
+    nodes { number title url state { name type } labels(first: 20) { nodes { name } } }
+  }
+}`
+
+export const TICKET_CONTEXT = `query TicketContext($key: String!, $number: Float!) {
+  issues(filter: { team: { key: { eq: $key } }, number: { eq: $number } }, first: 2) {
+    nodes {
+      number title url description
+      state { name type }
+      labels(first: 50) { nodes { name } pageInfo { hasNextPage } }
+      comments(last: 20) { nodes { body createdAt user { displayName isMe } } pageInfo { hasPreviousPage } }
+      parent { number title url state { type } }
+      children(first: 50) { nodes { number title url state { type } } pageInfo { hasNextPage } }
+      ${RELATION_FIELDS}
+    }
+  }
+}`
+
 export const LEDGER_COMMENTS = `query LedgerComments($key: String!, $number: Float!) {
   issues(filter: { team: { key: { eq: $key } }, number: { eq: $number } }, first: 2) {
     nodes {
@@ -114,6 +136,18 @@ export const ISSUE_UPDATE = `mutation IssueUpdate($id: String!, $input: IssueUpd
 
 export const COMMENT_CREATE = `mutation CommentCreate($input: CommentCreateInput!) {
   commentCreate(input: $input) { success comment { url } }
+}`
+
+export const TEAM_ID = `query TeamId($key: String!) {
+  teams(filter: { key: { eq: $key } }, first: 2) { nodes { id } }
+}`
+
+export const ISSUE_CREATE = `mutation IssueCreate($input: IssueCreateInput!) {
+  issueCreate(input: $input) { success issue { number identifier url } }
+}`
+
+export const RELATION_CREATE = `mutation RelationCreate($input: IssueRelationCreateInput!) {
+  issueRelationCreate(input: $input) { success }
 }`
 
 const nodeSchema = z.object({
@@ -189,6 +223,30 @@ const ticketNodeSchema = z.object({
   ...relationsSchema,
 })
 
+const searchNodeSchema = z.object({
+  number: z.number(),
+  title: z.string(),
+  url: z.string(),
+  state: z.object({ name: z.string(), type: z.string() }),
+  labels: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
+})
+
+const contextNodeSchema = z.object({
+  number: z.number(),
+  title: z.string(),
+  url: z.string(),
+  description: z.string().nullable(),
+  state: z.object({ name: z.string(), type: z.string() }),
+  labels: connection(z.object({ name: z.string() })),
+  comments: z.object({ nodes: z.array(z.object({ body: z.string(), createdAt: z.string(), user: person.nullable() })), pageInfo: z.object({ hasPreviousPage: z.boolean() }) }),
+  parent: z.object({ number: z.number(), title: z.string(), url: z.string(), state: stateType }).nullable(),
+  children: connection(linkIssue),
+  ...relationsSchema,
+})
+
+export const searchSchema = z.object({ searchIssues: z.object({ totalCount: z.number(), nodes: z.array(searchNodeSchema) }) })
+export const ticketContextSchema = z.object({ issues: z.object({ nodes: z.array(contextNodeSchema) }) })
+
 export const boardSweepSchema = z.object({ issues: z.object({ nodes: z.array(boardNodeSchema), pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }) }) })
 export const boardByNumberSchema = z.object({ issues: z.object({ nodes: z.array(boardNodeSchema), pageInfo: hasNext }) })
 export const boardLabelsSchema = z.object({
@@ -228,6 +286,10 @@ export const issueUpdateSchema = z.object({
 })
 
 export const commentCreateSchema = z.object({ commentCreate: z.object({ success: z.boolean(), comment: z.object({ url: z.string() }).nullable() }) })
+
+export const teamIdSchema = z.object({ teams: z.object({ nodes: z.array(z.object({ id: z.string() })) }) })
+export const issueCreateSchema = z.object({ issueCreate: z.object({ success: z.boolean(), issue: z.object({ number: z.number(), identifier: z.string(), url: z.string() }).nullable() }) })
+export const relationCreateSchema = z.object({ issueRelationCreate: z.object({ success: z.boolean() }) })
 
 export type LinearIssueNode = z.infer<typeof nodeSchema>
 export type LinearBoardNode = z.infer<typeof boardNodeSchema>

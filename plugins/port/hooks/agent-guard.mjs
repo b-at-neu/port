@@ -7,6 +7,7 @@ import { allowMatchers, decide, callerKind, invokedCockpitSkill, realCanonical }
 import { gateClearAttempt, switchesBranch } from './lib/command-rules.mjs';
 import { classifyOwnership } from './lib/ownership-rules.mjs';
 import { recentOperatorMessages } from './lib/operator-rules.mjs';
+import { ensurePortDir } from './lib/port-dir.mjs';
 
 /** Nearest ancestor of `from` containing `rel`, or null. */
 function findUp(from, rel) {
@@ -62,8 +63,8 @@ if (configRoot) {
     const payload = JSON.parse(readFileSync(0, 'utf8')); // PreToolUse JSON on stdin
     const config = JSON.parse(readFileSync(join(configRoot, '.claude', 'port.config.json'), 'utf8'));
     const sessionRequiredPaths = config?.sessionRequiredPaths ?? ['CLAUDE.md', '.claude/**'];
-    const needsHumanLabel = config?.labels?.needsHuman ?? 'needs human';
-    const approvedLabel = config?.labels?.approved ?? 'approved';
+    const needsYouLabel = config?.labels?.needsYou ?? 'needs you';
+    const approvedLabel = config?.states?.approved ?? 'approved';
 
     const matchers = allowMatchers([
       join(configRoot, '.claude', 'settings.json'),
@@ -72,7 +73,8 @@ if (configRoot) {
 
     // Every worktree of a checkout resolves to the one ownership record, the base repository root.
     const baseRoot = baseRepoRoot(cwd);
-    const cockpitFilePath = join(baseRoot, '.agents', 'cockpit.json');
+    ensurePortDir(baseRoot);
+    const cockpitFilePath = join(baseRoot, '.port', 'cockpit.json');
     const isWriteToolCall = payload?.tool_name === 'Write' || payload?.tool_name === 'Edit' || payload?.tool_name === 'NotebookEdit';
     const writeTargetsCockpitFile =
       isWriteToolCall &&
@@ -97,7 +99,7 @@ if (configRoot) {
       const who = callerKind(payload);
       if (!who.isSubagent && !who.isOperatorWorktree) {
         const command = payload.tool_input.command;
-        const gate = gateClearAttempt(command, needsHumanLabel);
+        const gate = gateClearAttempt(command, needsYouLabel);
         const approval = gateClearAttempt(command, approvedLabel);
         const needsTranscript = gate.isAttempt || approval.isAttempt || switchesBranch(command);
         if (needsTranscript && typeof payload?.transcript_path === 'string') {
@@ -129,7 +131,7 @@ if (configRoot) {
       matchers,
       sessionRequiredPaths,
       root: configRoot,
-      needsHumanLabel,
+      needsYouLabel,
       operatorMessages,
       isCockpitSession,
       ownership,
@@ -137,7 +139,7 @@ if (configRoot) {
       repo: config?.repo,
       approvedLabel,
     });
-    const logDir = join(baseRoot, '.agents');
+    const logDir = join(baseRoot, '.port');
     const actor = actorOf(result.who) ?? `session:${field(payload?.session_id, 40) || 'unknown'}`;
 
     if (result.decision === 'deny') {
@@ -167,7 +169,7 @@ if (configRoot) {
     // Fail open, but visibly: a malformed payload or any internal error
     // never blocks the tool call, but it is recorded rather than silent.
     try {
-      log(join(baseRepoRoot(cwd), '.agents'), 'hook-error', 'session:unknown', '');
+      log(join(baseRepoRoot(cwd), '.port'), 'hook-error', 'session:unknown', '');
     } catch {
       // Never block or fail the tool call.
     }

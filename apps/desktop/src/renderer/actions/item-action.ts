@@ -4,7 +4,7 @@ import type { BoardItemRow, BoardSnapshot, ItemActionState } from '@/types/board
 import type { OperatorAction } from '@/types/actions'
 import type { ActionToast } from '@/types/toast'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
-import { actionResultCopy } from '@/renderer/pipeline/copy'
+import { actionResultCopy, moveResultOf } from '@/renderer/pipeline/copy'
 import { holdConfirm } from '@/renderer/pipeline/move-copy'
 import { holdNeedsConfirm } from '@/renderer/pipeline/row-model'
 import { createStore, useStore } from '@/renderer/lib/store'
@@ -52,9 +52,10 @@ export function useItemAction(row: BoardItemRow) {
     onSettled: (result, { action }) => setItemActionState(key, result === 'unreachable' ? undefined : { kind: 'result', action, result }),
     toast: {
       result: (output, input): ActionToast | null => {
-        if (output.ok && output.outcome.kind === 'applied') return null
+        const moved = moveResultOf(output)
+        if (moved === 'moved') return null
         return {
-          tone: 'error',
+          tone: moved === 'label-stale' ? 'info' : 'error',
           title: actionResultCopy({
             action: input.action,
             number: row.ticket.ref.number,

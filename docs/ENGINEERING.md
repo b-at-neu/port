@@ -16,12 +16,13 @@ Every pipeline agent reads this before working. Plans account for it, implementa
 - **Pure logic apart from I/O.** `hooks/lib/guard-rules.mjs` holds the pure, unit-tested decisions; `hooks/agent-guard.mjs` is the thin stdin/stdout wrapper, tested by spawning it. The worktree reclamation script follows the same split. New logic goes in the library.
 - **`scripts/checks.ts` only wires.** It discovers every `scripts/checks/<topic>.ts`, runs each, then calls `report()`. A new check goes in its topic module, never the runner. Assert with `expect(cond, check, detail)`; use `fail`/`ok` only when the logic branches. `scripts/lib/report.ts` decides nothing; `scripts/lib/files.ts` holds the shared file helpers.
 - **In `scripts/`,** every `catch` uses `message(e)` from `scripts/lib/errors.ts`. JSON from `readJson` stays `any`; config shape comes from the schema, never a hand-written interface.
-- **The trajectory record is write-only.** `scripts/port-tick/events.ts` exports nothing named `read*`/`parse*`, and only `port-tick.ts` and `report.ts` may import it or `report.ts`.
-- **A file an adopter copies alone is self-contained.** `plugins/port/bin/*.mjs` have no relative imports and must work on Windows (no `execSync`, no `shell: true`). This is why §7's line limit exempts `bin/`.
-- **`plugins/port/` is one contract per directory:** `templates/` holds fill-in templates only, `bin/` self-contained executables only, `data/` canonical data only (`labels.json`, `labels.legacy.json`; the desktop app keeps its own copies under `apps/desktop/src/utils/labels/`).
+- **The cockpit's decisions are prose, not code.** `skills/pipeline/TICK-PROSE.md` is the tick; the only state beyond the labels is the durable `.port/dispatch-log.json`. No script computes a tick.
+- **A file an adopter copies alone is self-contained.** `plugins/port/tools/*.mjs` have no relative imports and must work on Windows (no `execSync`, no `shell: true`). This is why §7's line limit exempts `tools/`.
+- **`plugins/port/` is one contract per directory:** `templates/` holds fill-in templates only, `tools/` self-contained executables only, `data/` canonical data only (`labels.json`, `labels.legacy.json`; the desktop app keeps its own copies under `apps/desktop/src/utils/labels/`).
+- **Two products, one version and one config.** The plugin and the desktop app each own what they run; neither reads the other's files at run time. For every change, check whether it fits both products. If it only fits the app, do the app alone and give the plugin an empty version bump.
 - **No repository-specific literal in prompt text.** Label, check and branch names and the repository slug come from `.claude/port.config.json` or PIPELINE.md's default table. Test: would it work in a freshly `/port:init`-ed repository with renamed labels, one branch and different CI checks?
 - **Shipped files reference only shipped paths.** Nothing under `plugins/port/` may point at `docs/USAGE.md`, `CONTRIBUTING.md`, `scripts/` or other repository-only files.
-- **Under root `scripts/`, cross-folder imports use the `imports` map** (`#lib/…`, `#port-tick/…`, `#plugins/…`, `#desktop/…`), never `../`.
+- **Under root `scripts/`, cross-folder imports use the `imports` map** (`#lib/…`, `#plugins/…`, `#desktop/…`), never `../`.
 
 ## 2. Data and integrity
 
@@ -34,7 +35,7 @@ Every pipeline agent reads this before working. Plans account for it, implementa
 
 - **Broad allow, authoritative deny.** Allow whole dev-command categories; the deny list is the safety surface, and deny beats allow. A permission change updates both `templates/permissions.base.json` and PIPELINE.md's permission model.
 - **The `PreToolUse` guard hook is the enforcement.** `permissionMode: dontAsk` is declared intent only. When a denial matters, change and test the hook.
-- **Some rails apply to every caller,** the cockpit included: no `gh`/`git` in a shell loop, no clearing `<labels.needsHuman>` without a recent operator message naming the item, and no plugin install or marketplace change from inside a worktree.
+- **Some rails apply to every caller,** the cockpit included: no `gh`/`git` in a shell loop, no clearing `<labels.needsYou>` without a recent operator message naming the item, and no plugin install or marketplace change from inside a worktree.
 - **`sessionRequiredPaths` cannot be crossed by a dispatched agent** or granted back by settings. Such plans route to `/port:implement`; in the desktop app, the edit pauses for operator approval.
 - **A hook returns immediately outside a port-managed repository.**
 - **A hook records a harness decision; it never re-derives one.**
@@ -72,7 +73,7 @@ Every plan, review, comment and cockpit line is user-facing.
 
 - **Cost is measured, then reduced, then pinned.** The tick is one aliased `gh api graphql --include` call; a per-label poll fails layer 1. The desktop poll is a two-connection sweep plus a per-number detail read (5 points), never per-label connections.
 - **Desktop polling has two tiers:** a 60s full sweep, plus a 10s issues-list ETag pre-check that triggers an early sweep on change. Sweeps stretch so projected hourly use across all repositories stays under half the reported limit; a unit test recomputes this from the constants.
-- **The cockpit pacing ladder** holds at a 270s floor while something can progress on its own, otherwise backs off 270 → 540 → 1080 → 1800 and resets on any change. It never stops scheduling wakeups while it owns the checkout, except once `.agents/cockpit.json` reads `app` or `unreadable`, when it reports and stops.
+- **The cockpit pacing ladder** holds at a 270s floor while something can progress on its own, otherwise backs off 270 → 540 → 1080 → 1800 and resets on any change. It never stops scheduling wakeups while it owns the checkout, except once `.port/cockpit.json` reads `app` or `unreadable`, when it reports and stops.
 - **No busy-waiting.** Bounded waits use a real timeout and a capped retry count; no bare `sleep`.
 - **Expensive work runs in proportion to what changed.** Evals and the layer 2 audit never enter `commands.checks`, since impl-agent runs that list before every push.
 
@@ -85,7 +86,8 @@ Every plan, review, comment and cockpit line is user-facing.
 
 - `pnpm-lock.yaml` — generated.
 - `schema/fixtures/**` — the content is the thing under test.
-- `plugins/port/bin/**` — copied alone into adopters (§1), so it cannot be split.
+- `plugins/port/tools/**` — copied alone into adopters (§1), so it cannot be split.
+- `apps/desktop/bin/**` — downloaded alone by an adopted repository's CI, so it must stay one file.
 
 - **`scripts/` runs `noUncheckedIndexedAccess: false` deliberately;** `apps/desktop` runs it on. `tsconfig.scripts.json` sets `erasableSyntaxOnly` (no `enum`/`namespace`/parameter properties) and `allowImportingTsExtensions`.
 - **A check that cannot fail is not a check.** Assert every validator against a passing and a failing example, and break each new rule once on purpose.
@@ -94,7 +96,7 @@ Every plan, review, comment and cockpit line is user-facing.
 - **Rails are checkable preconditions,** never bare "never do X" prose.
 - **Component frontmatter is exact:** `name` equals the agent's basename or the skill's directory name; `description` is non-empty.
 - **Evals:** one behaviour per case · apply pressure · grade the artifact, not the narration · name the failure at the top of the grader.
-- **Commit subjects are `#<issue> <imperative lowercase summary>`,** under 80 characters, no trailing period, `#0` with no issue. Commit with `git commit -F <file>`, never `-m`.
+- **Commit subjects are `#<issue> <imperative lowercase summary>`,** under 80 characters, no trailing period, `#0` with no issue. Commit with `git commit -F <file>`, never `-m`. Dependabot's own commits are exempt and keep its default style (`docs/TESTING.md` → Layer 2).
 
 ## 8. Pre-pull-request self-check
 

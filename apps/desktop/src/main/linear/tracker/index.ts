@@ -6,6 +6,11 @@ import { postComment, postPlanBody } from '@/main/linear/tracker/comments'
 import { readLedger, writeLedger } from '@/main/linear/tracker/ledger'
 import { applyMirror } from '@/main/linear/tracker/mirror'
 import { createPrecheck } from '@/main/linear/tracker/precheck'
+import { searchTickets } from '@/main/linear/tracker/search'
+import { readTicketContext } from '@/main/linear/tracker/ticket-context'
+import { addBlockedBy, createTicket, linkParent, updateTicket } from '@/main/linear/tracker/tickets'
+import type { BlockedByParams, CreateTicketParams, LinkParentParams, UpdateTicketParams, VendorTicketWrite } from '@/types/ticket-writes'
+import type { TicketContextResponse, TicketSearchParams, TicketSearchResponse } from '@/types/ticket-read'
 import { readClaimPreflight, readGatePreflight, readItemsByNumber, readItemStates, type LinearReadContext } from '@/main/linear/tracker/reads'
 import type { BacklogDetailResponse, BacklogResponse } from '@/types/backlog'
 import type { ClaimPreflightFetch, GatePreflightFetch, ItemsByNumberFetch, ItemStatesRead } from '@/types/github'
@@ -24,6 +29,8 @@ export interface LinearTracker {
   readonly readGatePreflight: (subject: LinearSetupSubject, params: ItemNumberParams) => Promise<GatePreflightFetch>
   readonly listBacklog: (subject: LinearSetupSubject, params: BacklogListParams) => Promise<BacklogResponse>
   readonly readTicket: (subject: LinearSetupSubject, params: ItemNumberParams) => Promise<BacklogDetailResponse>
+  readonly searchTickets: (subject: LinearSetupSubject, params: TicketSearchParams) => Promise<TicketSearchResponse>
+  readonly readTicketContext: (subject: LinearSetupSubject, params: ItemNumberParams) => Promise<TicketContextResponse>
   readonly readLedger: (subject: LinearSetupSubject, params: LedgerParams) => Promise<LedgerRead>
   readonly writeLedger: (subject: LinearSetupSubject, params: LedgerWriteParams) => Promise<LedgerWrite>
   readonly precheck: (subject: LinearSetupSubject, params: TrackerPrecheckParams) => Promise<GithubPrecheckOutcome>
@@ -31,6 +38,10 @@ export interface LinearTracker {
   readonly postComment: (subject: LinearSetupSubject, params: PostCommentParams) => Promise<WriteOutcome>
   readonly postPlanBody: (subject: LinearSetupSubject, params: PostCommentParams) => Promise<WriteOutcome>
   readonly mirrorIssue: (subject: LinearSetupSubject, params: MirrorIssueParams) => Promise<WriteOutcome>
+  readonly createTicket: (subject: LinearSetupSubject, params: CreateTicketParams) => Promise<VendorTicketWrite>
+  readonly updateTicket: (subject: LinearSetupSubject, params: UpdateTicketParams) => Promise<VendorTicketWrite>
+  readonly linkParent: (subject: LinearSetupSubject, params: LinkParentParams) => Promise<VendorTicketWrite>
+  readonly addBlockedBy: (subject: LinearSetupSubject, params: BlockedByParams) => Promise<VendorTicketWrite>
 }
 
 export function createLinearTracker(ctx: LinearReadContext): LinearTracker {
@@ -44,6 +55,8 @@ export function createLinearTracker(ctx: LinearReadContext): LinearTracker {
     readGatePreflight: (subject, params) => readGatePreflight(ctx, subject, params),
     listBacklog: (subject, params) => listBacklog(ctx, subject, params),
     readTicket: (subject, params) => readTicket(ctx, subject, params),
+    searchTickets: (subject, params) => searchTickets(ctx, subject, params),
+    readTicketContext: (subject, params) => readTicketContext(ctx, subject, params),
     readLedger: (subject, params) => readLedger(ctx, subject, params),
     writeLedger: (subject, params) => writeLedger(ctx, subject, params),
     precheck: changes.precheck,
@@ -51,5 +64,9 @@ export function createLinearTracker(ctx: LinearReadContext): LinearTracker {
     postComment: (subject, params) => postComment(ctx, subject, params),
     postPlanBody: (subject, params) => postPlanBody(ctx, subject, params),
     mirrorIssue: (subject, params) => applyMirror(ctx, subject, catalogues, params),
+    createTicket: (subject, params) => createTicket(ctx, subject, params),
+    updateTicket: (subject, params) => updateTicket(ctx, subject, params),
+    linkParent: (subject, params) => linkParent(ctx, subject, params),
+    addBlockedBy: (subject, params) => addBlockedBy(ctx, subject, params),
   }
 }

@@ -1,4 +1,4 @@
-// The same case table `desktop-reclaimer` runs against `bin/worktrees.mjs`, so the two classifiers cannot silently disagree.
+// The same case table `desktop-reclaimer` runs against `tools/worktrees.mjs`, so the two classifiers cannot silently disagree.
 import { describe, expect, it } from 'vitest'
 import { classifyCandidate, classifyRemovalFailure, describeReason, fallbackDecision, orphanVerdict } from '@/main/features/worktrees/classify'
 import type { ClassifyInput, FallbackInput, ReasonInput } from '@/main/features/worktrees/classify'

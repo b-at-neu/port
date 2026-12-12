@@ -4,7 +4,8 @@ import type { StageAgentLaunch } from '@/types/stage'
 // One hosted session: builds options, opens the query, runs the pump loop. The ring
 // exists only so a renderer attaching mid-stream is not blank; the on-disk transcript is the history.
 import type { HostedHandle } from '@/types/hosting'
-import type { HostedQueryFn, SDKMessage } from '@/main/platform/sdk'
+import type { FlowLaunch } from '@/types/flow'
+import type { HostedQueryFn, McpSdkServerConfigWithInstance, SDKMessage } from '@/main/platform/sdk'
 import type {
   HostedSessionSnapshot,
   SessionDefaults,
@@ -20,7 +21,10 @@ import type {
 } from '@/types/hosting'
 import type { RepoId } from '@/utils/repos'
 import type { SessionWorkspace } from '@/types/workspace'
-import type { SessionResult, StageTag } from '@/types/stage-session'
+import type { RecordedHandback, SessionResult, StageTag } from '@/types/stage-session'
+import { ASK_HUMAN_TOOL, type AskHuman } from '@/main/sessions/hosting/ask-human-tool'
+import type { RecordHandback } from '@/main/sessions/hosting/handback-tools'
+import type { AskQuestion } from '@/utils/hosting/controls'
 import { createHostedInput } from '@/main/sessions/hosting/input'
 import { buildSessionOptions } from '@/main/sessions/hosting/options'
 import { classifyEnd } from '@/main/sessions/hosting/classify'
@@ -28,14 +32,17 @@ import { createControlsTracker } from '@/main/sessions/hosting/controls'
 
 import { createPermissionBroker } from '@/main/sessions/hosting/permissions'
 import { stagePolicy } from '@/main/sessions/hosting/stage-policy'
+import { flowPolicy, flowToolName, type FlowCardTool } from '@/main/sessions/hosting/flow-policy'
 import { createHookDenialTracker } from '@/main/sessions/hosting/hook-denials'
+import { createSendQueue } from '@/main/sessions/hosting/send-queue'
 import { createSessionProjector } from '@/main/sessions/hosting/project'
 
 import { createCapabilityTracker } from '@/main/sessions/hosting/capabilities'
 import { createTaskTracker } from '@/main/sessions/hosting/tasks'
 import { readRateLimit } from '@/main/sessions/hosting/rate-limit'
 import { readResult } from '@/main/sessions/hosting/result'
-import { readUsage, type UsageReading } from '@/main/sessions/hosting/usage'
+import { readUsage, withContextWindow, type UsageReading } from '@/main/sessions/hosting/usage'
+import { readContextWindow } from '@/main/sessions/hosting/context-window'
 
 import { promptTitle } from '@/main/sessions/hosting/title'
 import { buildUserContent } from '@/main/sessions/hosting/content'
@@ -75,12 +82,9 @@ interface CreateHostedHandleParams {
   /** Read before spawn and kept frozen on the handle for its whole life. */
   readonly history: SessionHistory
   /** Non-null only for a stage session: carried on the snapshot, drives `buildSessionOptions`'s stage branch, and builds the `stagePolicy` the permission broker consults first. */
-  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void } | null
-}
-
-interface HostedSendResult {
-  readonly uuid: string
-  readonly queued: boolean
+  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly runId: string; readonly portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman; readonly explain: (path: string, reason: string) => void }) => McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void; readonly onAsk?: (questions: readonly AskQuestion[] | null) => void } | null
+  /** Non-null only for a flow session: carried on the snapshot, and builds the `flowPolicy` the broker and the PreToolUse hook both enforce. `mcpServer` is `null` when the flow declares no tools. */
+  readonly flow: (FlowLaunch & { readonly mcpServer: McpSdkServerConfigWithInstance | null }) | null
 }
 
 function resumeTargetFor(mode: SessionStartMode): string | null {
@@ -97,6 +101,8 @@ function originFor(mode: SessionStartMode): SessionOrigin {
       return { kind: 'resumed', from: mode.sessionId }
     case 'fork':
       return { kind: 'forked', from: mode.sessionId, atMessageUuid: null }
+    case 'fork-at':
+      return { kind: 'forked', from: mode.sessionId, atMessageUuid: mode.messageUuid }
   }
 }
 
@@ -111,25 +117,61 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
   const input = createHostedInput()
   const controls = createControlsTracker({ defaults: params.defaults, onChange: () => emitStatus() })
   // Created before buildSessionOptions so an un-preapproved tool call routes through canUseTool, not a silent auto-deny.
+  const pauseToolNames = params.flow === null ? [] : params.flow.tools.filter((tool) => tool.pause === true || tool.card !== undefined).map((tool) => tool.name)
+  const cards: Record<string, FlowCardTool> = {}
+  for (const tool of params.flow?.tools ?? []) if (tool.card !== undefined) cards[flowToolName(tool.name)] = tool.card
+  const flowDecide =
+    params.flow === null ? null : flowPolicy({ cwd: params.cwd, writePaths: params.flow.writePaths, ...(params.flow.fenceHint !== undefined ? { fenceHint: params.flow.fenceHint } : {}), toolNames: params.flow.tools.map((tool) => tool.name), ...(params.flow.builtInTools !== undefined ? { builtInTools: params.flow.builtInTools } : {}), pauseToolNames, cards, pathOps })
   const broker = createPermissionBroker({
     now: params.now,
     onChange: () => emitStatus(),
     onPlanApproved: (mode) => controls.adoptApprovedMode(mode),
-    ...(params.stage !== null ? { policy: stagePolicy({ cwd: params.cwd, sessionRequiredPaths: params.stage.sessionRequiredPaths, editAllow: params.stage.editAllow, pathOps }), onDeny: params.stage.onDeny } : {}),
+    onCardApproved: (approval) => params.flow?.onApproved?.(approval),
+    cards,
+    ...(params.stage !== null ? { policy: stagePolicy({ cwd: params.cwd, sessionRequiredPaths: params.stage.sessionRequiredPaths, editAllow: params.stage.editAllow, pathOps }), onDeny: params.stage.onDeny } : flowDecide !== null ? { policy: flowDecide } : {}),
   })
+  // Cleared when a new user turn enters the SDK input, so a block recorded last turn never classifies the next one.
+  let recordedHandback: RecordedHandback | null = null
+  const stageRunId = params.stage?.runId
+  let reportedAskId: string | null = null
+  // Reports the oldest pending ask_human call, and only when it is a different one than last time.
+  function reportAsking(): void {
+    const oldest = broker.pending().find((entry) => entry.toolName === ASK_HUMAN_TOOL)
+    const askId = oldest?.permissionId ?? null
+    if (askId === reportedAskId) return
+    reportedAskId = askId
+    params.stage?.onAsk?.(oldest?.interaction?.kind === 'question' ? oldest.interaction.questions : null)
+  }
+  const portServer =
+    params.stage === null || stageRunId === undefined
+      ? null
+      : params.stage.portServer({
+          record: (record) => {
+            recordedHandback = { ...record, runId: stageRunId, at: params.now() }
+            emitStatus()
+          },
+          explain: (path, reason) => broker.explain(path, reason),
+          ask: (questions, signal) => {
+            const outcome = broker.ask({ toolName: ASK_HUMAN_TOOL, questions, signal })
+            reportAsking()
+            return outcome.finally(reportAsking)
+          },
+        })
   const options = buildSessionOptions({
     mode: params.mode,
     cwd: params.cwd,
     executablePath: params.executablePath,
     canUseTool: broker.canUseTool,
     defaults: params.defaults,
-    stage: params.stage,
+    stage: params.stage === null || portServer === null ? null : { ...params.stage, portServer },
+    flow: params.flow === null || flowDecide === null ? null : { agent: params.flow.agent, definition: params.flow.definition, mcpServer: params.flow.mcpServer, toolNames: params.flow.tools.map((tool) => tool.name), pauseToolNames, policy: flowDecide },
     env: params.env,
   })
   const startedAt = new Date(params.now()).toISOString()
   const projector = createSessionProjector({ cwd: params.cwd, stageInstructions: params.stage?.agent.selfContained === true ? params.stage.agent.definition.prompt : null })
   const capabilities = createCapabilityTracker({ onChange: () => emitStatus(), stage: params.stage !== null })
   const tasks = createTaskTracker()
+  const sendQueue = createSendQueue()
   // The guard hook denies an off-allowlist Bash call before `canUseTool`, so only the result in the stream shows it.
   const hookDenials = params.stage?.onDeny !== undefined ? createHookDenialTracker() : null
 
@@ -174,8 +216,11 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       usage: usageReading?.usage ?? null,
       backgroundTasks: tasks.current(),
       stage: params.stage?.tag ?? null,
+      flow: params.flow?.tag ?? null,
       lastResult,
+      recordedHandback,
       operatorJoinedAt,
+      queuedSends: sendQueue.current(),
     }
   }
 
@@ -221,13 +266,16 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       claudeSessionId = message.session_id
       // Only 'starting' -> 'ready' is assigned here, so a send() already in 'streaming' stays there.
       if (phase === 'starting') phase = 'ready'
-      if (firstInit && params.stage !== null && message.permissionMode !== 'default') {
-        console.warn(`[hosting] stage session ${params.sessionKey} started in ${message.permissionMode}; reset to default`)
+      if (firstInit && (params.stage !== null || params.flow !== null) && message.permissionMode !== 'default') {
+        console.warn(`[hosting] pinned session ${params.sessionKey} started in ${message.permissionMode}; reset to default`)
         pinDefaultMode()
         controls.adoptApprovedMode('default')
       }
       emitStatus()
-      if (firstInit) params.onSessionId?.(message.session_id)
+      if (firstInit) {
+        params.onSessionId?.(message.session_id)
+        void refreshContextWindow()
+      }
       return
     }
     if (message.type === 'result') {
@@ -238,7 +286,15 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
         phase = 'ready'
       }
       emitStatus()
+      if (phase === 'ready') deliverNextQueued()
     }
+  }
+
+  /** One held message per turn end, so the next turn starts only after this one's result. */
+  function deliverNextQueued(): void {
+    const next = sendQueue.shift()
+    if (next === null) return
+    doSend(buildUserContent(next.text, next.attachments), next.text, next.attachments[0]?.name ?? null)
   }
 
   // buildSessionOptions sets pathToClaudeCodeExecutable unconditionally, never the SDK's own bundled fallback.
@@ -250,7 +306,14 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       console.error(`[hosting] could not reset stage session ${params.sessionKey} to the default permission mode`, error)
     })
   }
-  if (params.stage !== null) pinDefaultMode()
+  if (params.stage !== null || params.flow !== null) pinDefaultMode()
+
+  async function refreshContextWindow(): Promise<void> {
+    const window = await readContextWindow(stream, params.sessionKey)
+    if (window === null || phase === 'ended') return
+    usageReading = withContextWindow(usageReading, window, new Date(params.now()).toISOString())
+    emitStatus()
+  }
   void capabilities.start(stream)
   void controls.start(stream)
 
@@ -277,20 +340,22 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     // An ended session must never report a pending prompt or a stale background task.
     broker.cancelAll()
     tasks.reset()
+    sendQueue.clear()
     phase = 'ended'
     emitStatus()
   }
 
   /** `titleText`/`firstAttachmentName` back `promptTitle`'s own fallback —
    *  `invoke()` passes the composed `/name args` text and no attachment. */
-  function doSend(content: string | ContentBlock[], titleText: string, firstAttachmentName: string | null): HostedSendResult {
+  function doSend(content: string | ContentBlock[], titleText: string, firstAttachmentName: string | null): string {
     if (title === null) title = promptTitle(titleText, firstAttachmentName)
+    recordedHandback = null
     const { uuid } = input.push(content)
     emitEntries(projector.recordSend(uuid, content, new Date(params.now()).toISOString()))
     // Streaming input mode accepts a send immediately; the CLI never echoes it back without --replay-user-messages.
     if (phase === 'starting' || phase === 'ready') phase = 'streaming'
     emitStatus()
-    return { uuid, queued: true }
+    return uuid
   }
 
   /** The first whitespace-delimited token, with its leading `/` stripped —
@@ -317,26 +382,42 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       if (commandName !== null && capabilities.isBlocked(commandName)) {
         return { ok: false, kind: 'blocked-command', name: commandName }
       }
-      const content = buildUserContent(text, attachments)
-      const result = doSend(content, text, attachments[0]?.name ?? null)
+      const holding = phase === 'streaming' || phase === 'interrupting' || sendQueue.size() > 0
+      const uuid = holding ? sendQueue.hold(text, attachments, new Date(params.now()).toISOString()).id : doSend(buildUserContent(text, attachments), text, attachments[0]?.name ?? null)
       if (source === 'operator' && params.stage !== null && operatorJoinedAt === null) {
         operatorJoinedAt = new Date(params.now()).toISOString()
-        emitStatus()
       }
-      return { ok: true, ...result }
+      emitStatus()
+      return { ok: true, uuid, queued: holding }
+    },
+    cancelQueued(id) {
+      if (phase === 'closing' || phase === 'ended') return { ok: false, kind: 'unknown-session' }
+      if (!sendQueue.cancel(id)) return { ok: false, kind: 'not-queued' }
+      emitStatus()
+      return { ok: true }
+    },
+    editQueued(id, text) {
+      if (phase === 'closing' || phase === 'ended') return { ok: false, kind: 'unknown-session' }
+      const commandName = leadingCommandName(text)
+      if (commandName !== null && capabilities.isBlocked(commandName)) return { ok: false, kind: 'blocked-command', name: commandName }
+      if (!sendQueue.edit(id, text)) return { ok: false, kind: 'not-queued' }
+      emitStatus()
+      return { ok: true }
     },
     async interrupt() {
       if (phase === 'ended') return queuedAfterInterrupt
       phase = 'interrupting'
+      broker.cancelAsks()
       emitStatus()
       const receipt = await stream.interrupt()
-      queuedAfterInterrupt = receipt === undefined ? null : receipt.still_queued.length
+      queuedAfterInterrupt = receipt === undefined ? null : receipt.still_queued.length + sendQueue.size()
       emitStatus()
       return queuedAfterInterrupt
     },
     async close() {
       if (phase === 'ended') return
       closeRequested = true
+      sendQueue.clear()
       phase = 'closing'
       emitStatus()
       input.end()
@@ -369,19 +450,26 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       if (!validation.ok) return { ok: false, kind: 'invalid-command', reason: validation.reason }
       if (!capabilities.has(name)) return { ok: false, kind: 'unknown-command', name }
       const composed = composeInvocation(name, args)
-      const { uuid } = doSend(composed, composed, null)
-      return { ok: true, uuid, queued: true }
+      return { ok: true, uuid: doSend(composed, composed, null), queued: true }
     },
     async setControls(patch) {
       if (phase === 'closing' || phase === 'ended') return { ok: false, kind: 'unknown-session' }
       if (claudeSessionId === null) return { ok: false, kind: 'not-ready' }
-      return controls.set(stream, patch)
+      const result = await controls.set(stream, patch)
+      if (result.ok && patch.model !== undefined) void refreshContextWindow()
+      return result
     },
     answerQuestion(permissionId, answers) {
       return broker.answerQuestion(permissionId, answers)
     },
     answerPlan(permissionId, decision) {
       return broker.answerPlan(permissionId, decision)
+    },
+    answerCard(permissionId, decision) {
+      return broker.answerCard(permissionId, decision)
+    },
+    answerPicks(permissionId, picked) {
+      return broker.answerPicks(permissionId, picked)
     },
     history() {
       return params.history

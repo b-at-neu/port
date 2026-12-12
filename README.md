@@ -35,7 +35,7 @@ claude plugin marketplace add b-at-neu/port@main --scope project
 claude plugin install port@port --scope project
 ```
 
-The `@main` pin is the release branch, so this installs a released version regardless of which branch happens to be default. Step 3's `/port:init` then narrows the install to the exact published release, pinning it in place.
+The `@main` pin is the release branch, and the plugin entry in its marketplace is itself pinned to the latest release tag, so this installs a released version, never unreleased work. Without a GitHub SSH key, set `CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1` so updates fetch over HTTPS. Step 3's `/port:init` then narrows the install to the exact published release, pinning it in place.
 
 Both write to that repository's `.claude/settings.json`, which is committed. So the pipeline **travels with the repository**: anyone who clones it gets the same plugin from the same source, with nothing to run beyond accepting the trust dialog — see [Joining a repository that already has port](#joining-a-repository-that-already-has-port) — and nothing leaks into your other projects.
 
@@ -102,6 +102,12 @@ Full walkthrough: [docs/USAGE.md](docs/USAGE.md). Reference for the label lifecy
 A native cockpit, built on your own `claude` install and your own account — port never handles login. "Powered by Claude": `apps/desktop` runs your own installed Claude Code under your own account, the same as the terminal cockpit above.
 
 Installers are unsigned and attached to every [GitHub release](https://github.com/b-at-neu/port/releases/latest). Full install steps, building your own, and development: [apps/desktop/README.md](apps/desktop/README.md). An installed app checks for a newer release at every launch. **Update** installs it in place on Windows and Linux AppImage, and downloads and opens the installer on macOS and `.deb`. See [apps/desktop/README.md](apps/desktop/README.md#updates).
+
+## Privacy and terms
+
+The desktop app sends anonymous usage data, which you can turn off in Settings. See [docs/PRIVACY.md](docs/PRIVACY.md).
+
+Port is used under the MIT licence and [docs/TERMS.md](docs/TERMS.md).
 
 ## Skills
 

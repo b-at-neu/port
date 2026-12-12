@@ -29,7 +29,7 @@ function splitRepo(repo: string): GitHubRepoRef {
 }
 
 // Four kinds carry no `stderr` at all — described from their own fields instead.
-function describeGhFailure(result: Exclude<GhResult, { ok: true }>): string {
+export function describeGhFailure(result: Exclude<GhResult, { ok: true }>): string {
   switch (result.kind) {
     case 'not-found':
       return `gh not found on PATH (searched: ${result.searched.join(', ')})`
@@ -82,6 +82,11 @@ export async function applyLabels(ctx: GitHubWriteContext & { readonly tracker: 
   if (ownership.kind === 'unreadable') {
     const outcome: WriteOutcome = { kind: 'ownership-unreadable', path: ownership.path, message: ownership.message }
     await recordLabelAudit(auditDir, { request, ownership: 'unreadable', observed, call: null, writeId: params.writeId }, outcome, now)
+    return outcome
+  }
+  if (ownership.kind === 'terminal') {
+    const outcome: WriteOutcome = { kind: 'owned-by-terminal', path: ownership.path, since: ownership.since }
+    await recordLabelAudit(auditDir, { request, ownership: 'terminal', observed, call: null, writeId: params.writeId }, outcome, now)
     return outcome
   }
 
@@ -141,6 +146,9 @@ async function postBodyFile(ctx: GitHubWriteContext, params: PostCommentParams, 
   const ownership = await readOwnership({ git: ctx.git, fs: hostFs, clock: ctx.clock }, { repoRoot: params.repoRoot, repo: request.repo })
   if (ownership.kind === 'unreadable') {
     return record('unreadable', null, { kind: 'ownership-unreadable', path: ownership.path, message: ownership.message })
+  }
+  if (ownership.kind === 'terminal') {
+    return record('terminal', null, { kind: 'owned-by-terminal', path: ownership.path, since: ownership.since })
   }
   if (refusal !== null) {
     return record(ownership.kind, null, { kind: 'write-failed', classification: 'unknown', stderr: refusal, reread: null })

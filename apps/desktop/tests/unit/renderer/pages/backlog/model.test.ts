@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { backlogPageState, backlogView } from '@/renderer/pages/backlog/model'
+import { backlogReposInvokeErrorCopy, backlogReposReadErrorCopy } from '@/renderer/pages/backlog/copy'
+import { backlogDependencies, backlogView } from '@/renderer/pages/backlog/model'
 import type { BacklogBody } from '@/renderer/pages/backlog/model'
+import type { BacklogGroupView } from '@/types/backlog'
 import type { ReposListResponse } from '@/types/ipc'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { readyEntry } from '../../../../support/repo-config'
@@ -27,16 +29,33 @@ describe('backlogView', () => {
   })
 })
 
-describe('backlogPageState', () => {
-  const REPO: BacklogBody = { kind: 'repo', repo: { id: 'repo-a' as RepoId, repo: 'o/a' } }
+describe('backlogDependencies', () => {
+  const ID = 'repo-a' as RepoId
+  const OK = { data: LIST, status: 'success' } as const
+  const LOADED: BacklogGroupView = { kind: 'loaded', repoId: ID, repo: 'o/a', items: [], totalCount: 0 } as unknown as BacklogGroupView
 
-  it.each<readonly [string, Parameters<typeof backlogPageState>[0], BacklogBody, string]>([
-    ['a repo body is ready', { data: LIST, status: 'success' }, REPO, 'ready'],
-    ['any other body is empty', { data: LIST, status: 'success' }, { kind: 'no-repos' }, 'empty'],
-    ['a failed read with nothing in hand is an error', { data: undefined, status: 'error' }, { kind: 'no-repos' }, 'error'],
-    ['an unreadable list is an error', { data: UNREADABLE, status: 'success' }, { kind: 'no-repos' }, 'error'],
-    ['a pending read is loading', { data: undefined, status: 'pending' }, { kind: 'no-repos' }, 'loading'],
-  ])('%s', (_name, query, body, state) => {
-    expect(backlogPageState(query, body).state).toBe(state)
+  it('waits on a pending repos read', () => {
+    expect(backlogDependencies({ data: undefined, status: 'pending' }, undefined)).toEqual([{ kind: 'pending' }])
+  })
+
+  it('fails a rejected repos read with the invoke copy', () => {
+    expect(backlogDependencies({ data: undefined, status: 'error' }, undefined)).toEqual([{ kind: 'failed', reason: backlogReposInvokeErrorCopy() }])
+  })
+
+  it('fails an ok: false repos read with the read copy', () => {
+    expect(backlogDependencies({ data: UNREADABLE, status: 'success' }, undefined)).toEqual([{ kind: 'failed', reason: backlogReposReadErrorCopy('nope') }])
+  })
+
+  it('has only the repos entry without a group', () => {
+    expect(backlogDependencies(OK, undefined)).toEqual([{ kind: 'settled' }])
+  })
+
+  it.each<readonly [string, BacklogGroupView, object]>([
+    ['loading', { kind: 'loading', repoId: ID, repo: 'o/a' }, { kind: 'pending' }],
+    ['read-error', { kind: 'read-error', repoId: ID, repo: 'o/a', message: 'gh is signed out' }, { kind: 'failed', reason: 'gh is signed out' }],
+    ['invoke-error', { kind: 'invoke-error', repoId: ID, repo: 'o/a', message: 'bridge' }, { kind: 'failed', reason: 'bridge' }],
+    ['loaded', LOADED, { kind: 'settled' }],
+  ])('group %s', (_name, group, dependency) => {
+    expect(backlogDependencies(OK, group)).toEqual([{ kind: 'settled' }, dependency])
   })
 })

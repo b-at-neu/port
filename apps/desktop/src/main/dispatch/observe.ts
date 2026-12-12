@@ -16,7 +16,7 @@ import type { DispatchContext } from '@/main/dispatch/context'
 
 const OBSERVED_LIMIT = 20
 
-type ObservationContext = StateWriteContext & Pick<Platform, 'clock' | 'paths'> & { readonly live: Pick<DispatchContext['live'], 'watcher' | 'memos'> }
+type ObservationContext = StateWriteContext & Pick<Platform, 'clock' | 'paths'> & { readonly telemetry: DispatchContext['telemetry']; readonly live: Pick<DispatchContext['live'], 'watcher' | 'memos'> }
 
 /** The mutable slice of `RepoDispatcherState` this pass reads and writes. */
 interface ObservationPassState {
@@ -36,6 +36,7 @@ function observationOutcomeOf(outcome: WriteOutcome): ObservationRecord['outcome
     case 'item-unavailable':
       return 'moved'
     case 'ownership-unreadable':
+    case 'owned-by-terminal':
     case 'unresolvable-label':
       return 'refused'
     case 'verify-failed':
@@ -85,6 +86,7 @@ export async function runObservationPass(
   observable: readonly TickObservation[],
   repository: Extract<RepositoryState, { readonly ok: true }>,
   state: ObservationPassState,
+  liveNumbers: ReadonlySet<number>,
 ): Promise<void> {
   const fetchedAt = 'at' in repository.freshness.github ? repository.freshness.github.at : null
   const itemsByNumber = new Map(repository.items.map((item) => [item.number, item] as const))
@@ -95,6 +97,7 @@ export async function runObservationPass(
 
     const item = itemsByNumber.get(observation.number)
     if (item === undefined) continue
+    if (observation.kind === 'adopt' && liveNumbers.has(observation.number)) continue
 
     const at = ctx.clock.now().toISOString()
     try {
@@ -109,6 +112,7 @@ export async function runObservationPass(
       if (observationOutcomeOf(result.labels) === 'written') {
         if (observation.kind === 'refresh') ctx.live.memos.refreshMemo.set(entry.id, observation.number, { sha: observation.headRefOid, count: observation.count })
         else if (observation.kind === 'refresh-stuck') ctx.live.memos.refreshMemo.clear(entry.id, observation.number)
+        else if (observation.kind === 'cycle-cap') ctx.telemetry.track('budget_gate_hit', { gate: 'review_cycle_cap' })
       }
       pushObserved(state, {
         kind: observation.kind,

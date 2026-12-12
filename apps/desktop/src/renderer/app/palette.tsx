@@ -1,7 +1,7 @@
 // The command palette (Ctrl/Cmd+K) — Go to, Sessions, Pipelines, View.
 import { useNavigate } from '@tanstack/react-router'
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut } from '@/renderer/components/ui/command'
-import { useNeedsYouItems } from '@/renderer/pages/needs-you/use-items'
+import { useBadgeNeedsYouItems } from '@/renderer/pages/needs-you/use-items'
 import { sessionTitle } from '@/utils/hosting/label'
 import { isReadyRepo } from '@/utils/repos'
 import { isRunningSession } from '@/utils/stage/live'
@@ -25,7 +25,7 @@ export function CommandPalette() {
   const runState = useRunState()
   const current = useCurrentRepo()
 
-  const needsYouCount = useNeedsYouItems().length
+  const needsYouCount = useBadgeNeedsYouItems().length
   const readyRepos = repos.data?.ok === true ? repos.data.repositories.filter(isReadyRepo) : []
   const live = (sessions.data ?? []).filter((s) => isRunningSession(s.phase))
 

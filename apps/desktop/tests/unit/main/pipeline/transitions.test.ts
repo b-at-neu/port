@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { HANDBACK_TOKENS, accepts, actionOf, applyEvent, eventWrites, handbackRefusal, itemKindFor, pullRequestNumberOf, ticketEventOf, type TableContext } from '@/main/pipeline/transitions'
+import { accepts, actionOf, applyEvent, eventWrites, handbackRefusal, itemKindFor, ticketEventOf, type TableContext } from '@/main/pipeline/transitions'
+import { HANDBACK_TOKENS, pullRequestNumberOf } from '@/utils/stage/handback-tokens'
 import { stageOfMode, type StageEvent, type StageMode, type StagePlanFile, type StateEvent, type TicketEvent } from '@/types/stage-labels'
 import type { Stage, Status, Ticket } from '@/utils/pipeline/ticket'
 import { NOW, REPO, ticketOf } from '../../../support/tickets'
@@ -173,6 +174,23 @@ describe('stack bookkeeping', () => {
     expect(ok(moved.ticket, { kind: 'restacked', stackedOn: 1, dropOid: 'mid-tip' })).toMatchObject({ changed: false })
   })
 
+  it('restacked to null turns the recorded stack base into the drop oid, once', () => {
+    const ticket = at('review', queued(), { stackedOn: 1, stackBaseOid: 'tip', ...pr() })
+    const moved = ok(ticket, { kind: 'restacked', stackedOn: null })
+    expect(moved.ticket).toMatchObject({ stackedOn: null, stackBaseOid: null, stackDropOid: 'tip' })
+    expect(ok(moved.ticket, { kind: 'restacked', stackedOn: null })).toMatchObject({ changed: false })
+  })
+
+  it('restacked to null prefers an explicit dropOid over the recorded stack base', () => {
+    const ticket = at('review', queued(), { stackedOn: 1, stackBaseOid: 'tip', ...pr() })
+    expect(ok(ticket, { kind: 'restacked', stackedOn: null, dropOid: 'mid-tip' }).ticket).toMatchObject({ stackBaseOid: null, stackDropOid: 'mid-tip' })
+  })
+
+  it('restacked to another base leaves the recorded stack base alone', () => {
+    const ticket = at('review', queued(), { stackedOn: 2, stackBaseOid: 'tip', ...pr() })
+    expect(ok(ticket, { kind: 'restacked', stackedOn: 1 }).ticket).toMatchObject({ stackedOn: 1, stackBaseOid: 'tip' })
+  })
+
   it('a refresh clears the pending drop when it lands and keeps it when it escalates', () => {
     const pending = { stackedOn: 1, stackBaseOid: 'tip', stackDropOid: 'mid-tip', ...pr() }
     expect(ok(at('refresh', running, pending), handback('refresh', 'refreshed', 'clean')).ticket.stackDropOid).toBeNull()
@@ -213,7 +231,7 @@ describe('what a commit records', () => {
   it.each([
     ['approved', 1],
     ['needs-revision', 1],
-    ['checks-pending', 1],
+    ['checks-pending', 0],
     ['rebase-required', 0],
     ['head-moved', 0],
   ])('review %s counts %i review cycles', (token, cycles) => {

@@ -8,8 +8,14 @@ import type { Stage, Status } from '@/utils/pipeline/ticket'
 import { ticketIndex } from '@/utils/tickets/ticket'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
 import type { TicketView } from '@/utils/pipeline/stages'
-import { holdReasonsOf, paneControlsOf } from '@/renderer/pages/board/model'
-import { reconciledItem } from '../../../../support/board-snapshot'
+import type { RepositoryHealth } from '@/types/board'
+import { initialHealth } from '@/types/board'
+import type { PipelineFailureKind } from '@/types/github'
+import type { RepositoryState } from '@/types/state'
+import type { RepoId } from '@/utils/repos'
+import { boardEmptyOf, boardGithubRead, holdReasonsOf, paneControlsOf } from '@/renderer/pages/board/model'
+import type { BoardEmpty, BoardGithubRead } from '@/renderer/pages/board/model'
+import { boardSnapshot, reconciledItem, repositoryState } from '../../../../support/board-snapshot'
 import { queuedAt, ticketAt } from '../../../../support/tickets'
 
 const NO_ACTIONS = Object.fromEntries(OPERATOR_ACTIONS.map((a): [OperatorAction, ActionAvailability] => [a, { available: false, reason: 'not-applicable' }])) as Record<OperatorAction, ActionAvailability>
@@ -100,5 +106,62 @@ describe('paneControlsOf', () => {
 
   it.each(cases)('$name', ({ row: input, expected }) => {
     expect(paneControlsOf(input)).toEqual({ ...none, ...expected })
+  })
+})
+
+const REPO_A = 'repo-a' as RepoId
+const REPO_B = 'repo-b' as RepoId
+
+function loaded(repoId: RepoId): RepositoryState {
+  return repositoryState([], { repoId })
+}
+
+function unavailable(repoId: RepoId, kind: PipelineFailureKind = 'network', message = 'offline'): RepositoryState {
+  return { ok: false, repoId, repo: 'o/a', displayName: 'o/a', reason: 'github-unavailable', kind, message, freshness: repositoryState([], { repoId }).freshness }
+}
+
+function notReady(repoId: RepoId): RepositoryState {
+  return { ok: false, repoId, displayName: 'o/a', reason: 'not-ready', problem: { kind: 'directory-missing' } }
+}
+
+function healthOf(repoId: RepoId, lastAttemptAt: string | null): RepositoryHealth {
+  const github = { ...initialHealth('github'), lastAttemptAt }
+  return { repoId, github, sessions: initialHealth('sessions'), worktrees: initialHealth('worktrees'), denials: initialHealth('denials') }
+}
+
+const ATTEMPTED = '2026-01-01T00:00:00Z'
+
+describe('boardGithubRead', () => {
+  const cases: readonly { name: string; repositories: readonly RepositoryState[]; health: readonly RepositoryHealth[]; expected: BoardGithubRead }[] = [
+    { name: 'every ready repo ok', repositories: [loaded(REPO_A), loaded(REPO_B)], health: [], expected: { kind: 'settled' } },
+    { name: 'unavailable, never attempted', repositories: [loaded(REPO_A), unavailable(REPO_B)], health: [healthOf(REPO_B, null)], expected: { kind: 'pending' } },
+    { name: 'unavailable, no health entry', repositories: [unavailable(REPO_A)], health: [], expected: { kind: 'pending' } },
+    { name: 'one failed, one ok', repositories: [loaded(REPO_A), unavailable(REPO_B)], health: [healthOf(REPO_B, ATTEMPTED)], expected: { kind: 'settled' } },
+    {
+      name: 'every ready repo failed',
+      repositories: [unavailable(REPO_A, 'unauthenticated', 'signed out'), unavailable(REPO_B)],
+      health: [healthOf(REPO_A, ATTEMPTED), healthOf(REPO_B, ATTEMPTED)],
+      expected: { kind: 'failed', failure: 'unauthenticated', message: 'signed out' },
+    },
+    { name: 'one failed, one pending', repositories: [unavailable(REPO_A), unavailable(REPO_B)], health: [healthOf(REPO_A, ATTEMPTED), healthOf(REPO_B, null)], expected: { kind: 'pending' } },
+    { name: 'only not-ready repos', repositories: [notReady(REPO_A)], health: [], expected: { kind: 'settled' } },
+    { name: 'no repos', repositories: [], health: [], expected: { kind: 'settled' } },
+  ]
+
+  it.each(cases)('$name', ({ repositories, health, expected }) => {
+    expect(boardGithubRead(boardSnapshot(repositories, ATTEMPTED, { health }))).toEqual(expected)
+  })
+})
+
+describe('boardEmptyOf', () => {
+  const cases: readonly { name: string; repositories: readonly RepositoryState[]; repo: RepoId | null; expected: BoardEmpty }[] = [
+    { name: 'no repositories', repositories: [], repo: null, expected: 'no-repositories' },
+    { name: 'scoped repo unavailable', repositories: [loaded(REPO_A), unavailable(REPO_B)], repo: REPO_B, expected: 'repo-unread' },
+    { name: 'scoped repo ok', repositories: [loaded(REPO_A), unavailable(REPO_B)], repo: REPO_A, expected: 'nothing-assigned' },
+    { name: 'no scope', repositories: [loaded(REPO_A)], repo: null, expected: 'nothing-assigned' },
+  ]
+
+  it.each(cases)('$name', ({ repositories, repo, expected }) => {
+    expect(boardEmptyOf(boardSnapshot(repositories), repo)).toBe(expected)
   })
 })

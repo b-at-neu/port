@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -7,8 +8,8 @@ import type { Reporter } from '#lib/report.ts';
 export default async function ({ expect, fail, ok }: Reporter) {
   // --- Artifact validator's LABELS table matches labels.json: must agree on keys, names, and modules, both directions.
   {
-    const { LABELS }: { LABELS: Record<string, any> } = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
-    const canonical = new Map<string, any>(readJson('plugins/port/data/labels.legacy.json').labels.map((l: any) => [l.key, l]));
+    const { LABELS }: { LABELS: Record<string, any> } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
+    const canonical = new Map<string, any>(readJson('plugins/port/data/labels.json').labels.map((l: any) => [l.key, l]));
     for (const [key, entry] of Object.entries(LABELS)) {
       const c = canonical.get(key);
       if (!c) {
@@ -26,12 +27,9 @@ export default async function ({ expect, fail, ok }: Reporter) {
     ok();
   }
 
-  // --- The per-SHA review cap is one number: the tick's dispatch gate and the audit must agree,
-  // guard: the audit failing by construction on a head the gate itself allowed. ---
+  // --- The per-SHA review audit accepts a head at the cap and flags one over it. ---
   {
-    const gates: any = await import(pathToFileURL(join(root, 'scripts/port-tick/gates.ts')).href);
-    const mod: any = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
-    expect(gates.MAX_REVIEWS_PER_SHA === mod.MAX_REVIEWS_PER_SHA, 'artifacts-sha-cap', `gates.ts's MAX_REVIEWS_PER_SHA is ${gates.MAX_REVIEWS_PER_SHA}, artifacts.mjs's is ${mod.MAX_REVIEWS_PER_SHA} — the gate would allow a review the audit fails`);
+    const mod: any = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
 
     const cap = mod.MAX_REVIEWS_PER_SHA;
     const within = mod.shaReviewViolations(['a', 'a', 'b']);
@@ -43,7 +41,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // --- Artifact registry claims every heading constant, both directions: a `*_HEADING`
   // export with no matching CHECKS entry is unreachable from `check`; two entries sharing one heading means one artifact carries two kind names. ---
   {
-    const mod: any = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+    const mod: any = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
     const headingExports = Object.keys(mod).filter((k) => /_HEADING$/.test(k));
     const registryHeadings = Object.values<any>(mod.CHECKS).map((e) => e.heading).filter((h) => h != null);
     for (const name of headingExports) {
@@ -62,7 +60,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // case uses the real historical failure: a paragraph with no '#N ' prefix. ---
   {
     const { COMMIT_SUBJECT, REVIEW_HEADING, OPERATOR_ONLY_STEP, CHECKS } =
-      await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+      await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
 
     const cases = [
       [
@@ -153,7 +151,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
     // pin: `CHANGES_REQUESTED_HEADING` ↔ its literal rendering in
     // revise-agent.md, review-agent.md, SKILL.md, and FORMATS.md.
     {
-      const { CHANGES_REQUESTED_HEADING } = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+      const { CHANGES_REQUESTED_HEADING } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
       for (const rel of [
         'plugins/port/agents/revise-agent.md',
         'plugins/port/agents/review-agent.md',
@@ -167,7 +165,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
 
   // --- Review validator's check-only marker: accepted on `needs revision`, rejected on any other verdict or when malformed. ---
   {
-    const { CHECKS } = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+    const { CHECKS } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
     const review = (verdict: string, marker: string | null) =>
       JSON.stringify({ event: 'COMMENT', body: `## Code Review — Cycle 2 · ${verdict}\n${marker === null ? '1 Critical' : `1 Critical\n${marker}`}`, comments: [] });
     const run = CHECKS.review.run;
@@ -196,7 +194,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
   // --- Screenshots: the pr-body section rules and the publisher's pure helpers accept a good case and reject each bad one. ---
   {
     const { CHECKS, manifestViolation, screenshotUrl, renderScreenshots } =
-      await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
+      await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
     const head = 'Closes #1\n\n## Summary\n- s\n\n## Changes\n- c\n\n## Testing plan\n- [ ] t\n\n';
     const tail = '\n## Automated checks\n- ok\n';
     const body = (shots: string | null) => head + (shots === null ? '' : `## Screenshots\n${shots}\n`) + tail;
@@ -243,64 +241,58 @@ export default async function ({ expect, fail, ok }: Reporter) {
     expect(rendered.startsWith('**One**\n\n![One]'), 'artifacts-screenshots', 'renderScreenshots does not put the bold label, a blank line, then the image');
   }
 
-  // --- stageViolation: pair-wise pull-request stage legality. Legal: at most one stage
-  // label, beside at most one refresh label — the sanctioned co-presence. A failing case's message must name the labels actually offending, not just a count. ---
+  // --- Screenshots --key: the scope slug rule, both publish layouts, and the one-of --issue/--key rule. ---
   {
-    const { stageViolation } = await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
-    const legal = [
-      [['ready for review'], ['refresh branch']],
-      [['approved'], ['refreshing']],
-      [['approved'], []],
-      [[], []],
-    ];
-    for (const [stages, refresh] of legal) {
-      expect(!(stageViolation(stages, refresh) != null), 'artifacts-stage-legality', `stageViolation(${JSON.stringify(stages)}, ${JSON.stringify(refresh)}) reported a violation for a legal state`);
+    const { SCOPE_KEY, publishPaths } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
+    expect(SCOPE_KEY.test('notifications-panel'), 'artifacts-scope-key', 'SCOPE_KEY rejects notifications-panel');
+    for (const bad of ['Notif', 'a--b', '-a', 'a/b', '']) {
+      expect(!SCOPE_KEY.test(bad), 'artifacts-scope-key', `SCOPE_KEY accepts ${JSON.stringify(bad)}`);
     }
-    const violating = [
-      { stages: ['ready for review', 'needs human'], refresh: ['refresh branch'], offending: ['ready for review', 'needs human'] },
-      { stages: ['approved'], refresh: ['refresh branch', 'refreshing'], offending: ['refresh branch', 'refreshing'] },
-    ];
-    for (const { stages, refresh, offending } of violating) {
-      const msg = stageViolation(stages, refresh);
+    const manifest = [{ file: 'out/a b.png', label: 'One' }, { file: 'x\\y.png', label: 'Two' }];
+    const keyed = publishPaths(manifest, { key: 'my-feature' });
+    expect(keyed[0] === 'scope/my-feature/a b.png' && keyed[1] === 'scope/my-feature/y.png', 'artifacts-scope-key', `publishPaths in key mode gave ${JSON.stringify(keyed)}`);
+    const issued = publishPaths(manifest, { issue: '7', head7: 'abc1234' });
+    expect(issued[0] === 'issue-7/abc1234/a b.png', 'artifacts-scope-key', `publishPaths in issue mode gave ${JSON.stringify(issued)}`);
+
+    const cli = (...args: string[]) => spawnSync(process.execPath, [join(root, 'plugins/port/tools/artifacts.mjs'), 'screenshots', 'm.json', ...args], { encoding: 'utf8' });
+    const both = cli('--issue', '1', '--key', 'a', '--out', 'o.md');
+    expect(both.status === 1 && /exactly one/.test(both.stderr), 'artifacts-scope-key', `screenshots accepted both --issue and --key: ${both.status} ${both.stderr}`);
+    const neither = cli('--out', 'o.md');
+    expect(neither.status === 1 && /exactly one/.test(neither.stderr), 'artifacts-scope-key', `screenshots accepted neither --issue nor --key: ${neither.status} ${neither.stderr}`);
+    const badKey = cli('--key', 'Bad Key', '--out', 'o.md');
+    expect(badKey.status === 1 && /kebab-case/.test(badKey.stderr), 'artifacts-scope-key', `screenshots accepted a non-kebab --key: ${badKey.status} ${badKey.stderr}`);
+  }
+
+  // --- stageViolation: state legality. At most one state label; `needs you` is not a state, so it passes beside one.
+  // A failing case's message must name the labels actually offending, not just a count. ---
+  {
+    const { stageViolation } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
+    const legal = [['reviewing'], ['approved'], []];
+    for (const stages of legal) {
+      expect(stageViolation(stages) == null, 'artifacts-stage-legality', `stageViolation(${JSON.stringify(stages)}) reported a violation for a legal state`);
+    }
+    const violating = [['reviewing', 'revising'], ['planning', 'approved']];
+    for (const stages of violating) {
+      const msg = stageViolation(stages);
       if (msg == null) {
-        fail('artifacts-stage-legality', `stageViolation(${JSON.stringify(stages)}, ${JSON.stringify(refresh)}) reported no violation for an illegal state`);
-      } else expect(offending.every((name) => msg.includes(name)), 'artifacts-stage-legality', `stageViolation's message ${JSON.stringify(msg)} does not name every offending label in ${JSON.stringify(offending)}`);
+        fail('artifacts-stage-legality', `stageViolation(${JSON.stringify(stages)}) reported no violation for an illegal state`);
+      } else expect(stages.every((name) => msg.includes(name)), 'artifacts-stage-legality', `stageViolation's message ${JSON.stringify(msg)} does not name every offending label in ${JSON.stringify(stages)}`);
     }
   }
 
-  // pin: `artifacts.mjs`'s `ISSUE_STAGE_KEYS` ↔ `data/labels.json`'s non-marker `issue`-surface keys, both directions
-  // pin: `artifacts.mjs`'s `PR_STAGE_KEYS` ∪ `PR_REFRESH_KEYS` ↔ `data/labels.json`'s non-marker `pr`-surface keys, both directions
+  // pin: `artifacts.mjs`'s `STATE_KEYS` ↔ `data/labels.json`'s entries whose role is in-flight or terminal, both directions
   {
-    const { ISSUE_STAGE_KEYS, PR_STAGE_KEYS, PR_REFRESH_KEYS, stageViolation } =
-      await import(pathToFileURL(join(root, 'plugins/port/bin/artifacts.mjs')).href);
-    const { LABEL_ROLES, LABEL_SURFACE } = await import(pathToFileURL(join(root, 'scripts/port-tick/config.ts')).href);
-
-    const issueKeys = new Set(
-      Object.keys(LABEL_ROLES).filter((k) => LABEL_ROLES[k] !== 'marker' && LABEL_SURFACE[k] === 'issue'),
-    );
-    for (const key of ISSUE_STAGE_KEYS) {
-      expect(issueKeys.has(key), 'artifacts-stage-keys', `artifacts.mjs's ISSUE_STAGE_KEYS names '${key}', which labels.json does not mark as a non-marker issue-surface key`);
+    const { STATE_KEYS, IN_FLIGHT_KEYS } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
+    const labels: any[] = readJson('plugins/port/data/labels.json').labels;
+    const stateKeys = new Set(labels.filter((l) => l.role === 'in-flight' || l.role === 'terminal').map((l) => l.key));
+    for (const key of STATE_KEYS) {
+      expect(stateKeys.has(key), 'artifacts-stage-keys', `artifacts.mjs's STATE_KEYS names '${key}', which labels.json does not mark in-flight or terminal`);
     }
-    for (const key of issueKeys) {
-      expect(ISSUE_STAGE_KEYS.includes(key), 'artifacts-stage-keys', `labels.json marks '${key}' as a non-marker issue-surface key, which artifacts.mjs's ISSUE_STAGE_KEYS omits`);
+    for (const key of stateKeys) {
+      expect(STATE_KEYS.includes(key), 'artifacts-stage-keys', `labels.json marks '${key}' in-flight or terminal, which artifacts.mjs's STATE_KEYS omits`);
     }
-
-    const prKeys = new Set(
-      Object.keys(LABEL_ROLES).filter((k) => LABEL_ROLES[k] !== 'marker' && LABEL_SURFACE[k] === 'pr'),
-    );
-    const prUnion = new Set([...PR_STAGE_KEYS, ...PR_REFRESH_KEYS]);
-    for (const key of prUnion) {
-      expect(prKeys.has(key), 'artifacts-stage-keys', `artifacts.mjs's PR_STAGE_KEYS/PR_REFRESH_KEYS names '${key}', which labels.json does not mark as a non-marker pr-surface key`);
-    }
-    for (const key of prKeys) {
-      expect(prUnion.has(key), 'artifacts-stage-keys', `labels.json marks '${key}' as a non-marker pr-surface key, which artifacts.mjs's PR_STAGE_KEYS/PR_REFRESH_KEYS omits`);
-    }
-
-    const issueLabel = (key: string) => readJson('plugins/port/data/labels.legacy.json').labels.find((l: any) => l.key === key)?.name;
-    const flagged = stageViolation([issueLabel('planApproved'), issueLabel('prOpened')], []);
-    expect(!(flagged == null || !flagged.includes(issueLabel('planApproved')) || !flagged.includes(issueLabel('prOpened'))), 'artifacts-stage-keys', `stageViolation(['plan approved', 'pr opened'], []) must name both offending labels — got ${JSON.stringify(flagged)}`);
-    const legal = stageViolation([issueLabel('prOpened')], []);
-    expect(!(legal != null), 'artifacts-stage-keys', `stageViolation(['pr opened'], []) reported a violation for a legal single issue-stage label`);
+    const inFlight = new Set(labels.filter((l) => l.role === 'in-flight').map((l) => l.key));
+    expect(IN_FLIGHT_KEYS.length === inFlight.size && IN_FLIGHT_KEYS.every((k: string) => inFlight.has(k)), 'artifacts-stage-keys', `artifacts.mjs's IN_FLIGHT_KEYS disagrees with labels.json's in-flight roles`);
   }
 
   // --- Artifact workflow's trigger widened, narrowing moved to the step. Read off the
@@ -318,9 +310,13 @@ export default async function ({ expect, fail, ok }: Reporter) {
     const ifLines = [...text.matchAll(/^( *)if:/gm)];
     // `runs-on:` sits at job-attribute indentation; the threshold `if:` must sit deeper, a step field.
     const jobAttrIndent = /^( *)runs-on:/m.exec(text)?.[1]?.length;
-    if (ifLines.length !== 1 || jobAttrIndent == null) {
-      fail('artifacts-trigger', `${rel} must carry exactly one 'if:' key and a 'runs-on:' job field`);
-    } else expect(!(ifLines[0][1].length <= jobAttrIndent), 'artifacts-trigger', `${rel}'s 'if:' sits at job indentation — it must be a step condition, or a 'labeled' event with no matching label leaves the whole job, and any required check on it, unreported`);
+    if (ifLines.length === 0 || jobAttrIndent == null) {
+      fail('artifacts-trigger', `${rel} must carry at least one 'if:' key and a 'runs-on:' job field`);
+    } else {
+      for (const m of ifLines) {
+        expect(!(m[1].length <= jobAttrIndent), 'artifacts-trigger', `${rel}'s 'if:' sits at job indentation — it must be a step condition, or a 'labeled' event with no matching label leaves the whole job, and any required check on it, unreported`);
+      }
+    }
 
     const retired = 'NEVER register this as a required status check';
     for (const p of [rel, 'docs/TESTING.md']) {

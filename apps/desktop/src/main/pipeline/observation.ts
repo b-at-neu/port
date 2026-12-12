@@ -13,6 +13,12 @@ export interface ObservationWritePlan {
 
 const PIPELINE_ESCALATION = '## Pipeline Escalation'
 
+/** True when an operator move (the only history rows with an actor) landed after the snapshot was read. */
+export function snapshotTrails(ticket: { readonly history: readonly { readonly at: string; readonly actor: string | null }[] }, snapshotAt: string | null | undefined): boolean {
+  if (snapshotAt === null || snapshotAt === undefined) return false
+  return ticket.history.some((row) => row.actor !== null && row.at > snapshotAt)
+}
+
 function escalationMarker(cause: 'sha-cap' | 'cycle-cap' | 'integration-red' | 'refresh-stuck', sha: string | null): string {
   return `\n<!-- port:escalation ${cause} ${sha ?? ''} -->`
 }

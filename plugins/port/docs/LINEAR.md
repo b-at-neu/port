@@ -1,6 +1,6 @@
 # Linear tickets
 
-- **Scope.** Linear replaces issues only. Pull requests, CI, reviews and branches stay on GitHub. Only the desktop app runs a Linear repository. The terminal cockpit stays GitHub-only and label-driven, and it refuses an app-only repository.
+- **Scope.** Linear replaces issues only. Pull requests, CI, reviews and branches stay on GitHub. Only the desktop app runs a Linear repository. The terminal cockpit stays GitHub-only and label-driven, and it stands down for an app-owned repository (`.port/cockpit.json`).
 - **Config.**
   - `tracker: "linear"` and `ticketPrefix` set to the team key, so a key reads `ENG-123`. Neither is overridable from `CLAUDE.md`.
   - `labels.port`/`labels.needsYou` and `states.*` rename the mirror. On Linear the defaults start with a capital (`Port`, `Needs you`, `Planning`, `Implementing`, `Reviewing`, `Revising`, `Approved`).
@@ -9,7 +9,7 @@
 - **The key.**
   - A personal Linear API key, stored encrypted on the machine through Electron `safeStorage`. It is refused on the Linux plaintext (`basic_text`) or an unknown keyring backend.
   - `LINEAR_API_KEY` is the fallback. It is used when nothing is stored, or when the backend cannot hold a key. An unreadable or undecryptable store fails closed even when the variable is set.
-  - The app passes the stored key into a Linear repository's stage sessions as `LINEAR_API_KEY`. The tracker CLI (`bin/tracker.mjs`, through `commands.tracker`) reads only that variable.
+  - The app passes the stored key into a Linear repository's stage sessions as `LINEAR_API_KEY`. The tracker CLI (`tools/tracker.mjs`, run in place from the plugin) reads only that variable.
   - The key is never in config, a log line, an error or a reply to the renderer.
 - **What port writes on Linear.**
   - The stage is a workflow state, one of the five. `port` and `needs you` are labels, and `needs you` sits on top of the state.

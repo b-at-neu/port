@@ -58,6 +58,7 @@ export function storeOptions(overrides: Partial<HostedStoreOptions> = {}): Hoste
     listSessions: () => Promise.resolve({ ok: true, sessions: [] }),
     persistence: createInMemoryHostingPersistence(),
     sessionEnv: () => Promise.resolve(null),
+    telemetry: { track: () => true },
     ...overrides,
   }
 }

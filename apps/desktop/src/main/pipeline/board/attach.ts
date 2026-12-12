@@ -34,7 +34,7 @@ export function attachAgents(item: AttachTarget, agents: readonly AgentRecord[])
   return attached
 }
 
-/** The same ladder as `attachAgents`, over `SessionRecord`s — an `/port:implement` session matches even though it spawns no subagent. */
+/** The same ladder as `attachAgents`, over `SessionRecord`s — an operator's implementation session matches even though it spawns no subagent. */
 export function attachSessions(item: AttachTarget, sessions: readonly SessionRecord[]): readonly AttachedSession[] {
   const attached: AttachedSession[] = []
   for (const session of sessions) {

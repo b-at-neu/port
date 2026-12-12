@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { IMAGE_MEDIA_TYPES, MAX_ATTACHMENT_NAME_LENGTH, MAX_ATTACHMENTS, MAX_IMAGE_BYTES, MAX_PDF_BYTES, MAX_TEXT_BYTES, MAX_TOTAL_BYTES } from '@/utils/hosting/attachments'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
-import { SESSION_TITLE_MAX } from '@/types/hosting'
+import { SESSION_TITLE_MAX } from '@/types/session-results'
 import { sessionKey } from '@/main/app/schemas'
 
 export const MAX_INVOKE_ARGS_CHARS = 8_000
@@ -54,9 +54,21 @@ export const attachments = z
 
 export const sendInput = z.object({ sessionKey, text: z.string(), attachments: attachments.optional() }).refine((value) => value.text !== '' || (value.attachments?.length ?? 0) > 0, { message: 'a message needs text or an attachment' })
 
+export const queueCancelInput = z.object({ sessionKey, queueId: nonEmpty })
+
+export const queueEditInput = z.object({ sessionKey, queueId: nonEmpty, text: z.string().trim().min(1) })
+
 export const renameTitle = z.string().trim().min(1).max(SESSION_TITLE_MAX)
 
 export const planDecision = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('approve'), mode: z.enum(['default', 'acceptEdits']) }),
   z.object({ kind: z.literal('keep-planning'), feedback: z.string().min(1).max(2000) }),
+])
+
+export const cardDecision = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('approve') }),
+  z.object({ kind: z.literal('publish'), notes: z.string().trim().min(1).max(20_000) }),
+  z.object({ kind: z.literal('recut'), shape: z.enum(['one-ticket', 'epic']) }),
+  z.object({ kind: z.literal('keep-editing'), feedback: z.string().min(1).max(2000) }),
+  z.object({ kind: z.literal('overrule') }),
 ])

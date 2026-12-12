@@ -1,0 +1,6 @@
+{
+  "repo": "b-at-neu/port",
+  "commands": {
+    "worktrees": "node scripts/port-worktrees.mjs"
+  }
+}

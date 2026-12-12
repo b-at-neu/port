@@ -7,6 +7,8 @@ import {
   agentStage,
   agentStageName,
   columnOf,
+  liveStageName,
+  liveStageOf,
   needsYouKindOf,
   phaseOf,
   phaseSegmentsOf,
@@ -35,9 +37,9 @@ describe('stageRowOf', () => {
     [queued('implement'), 'Plan approved', 'implement', null, 'implement'],
     [running('implement'), 'Implementing', 'implement', null, 'implement'],
     [queued('review'), 'Waiting for review', 'review', null, 'review'],
-    [queued('revise', 'changes-requested'), 'Needs revision', 'revision', null, 'revise'],
+    [queued('revise', 'changes-requested'), 'Ready to revise', 'revision', null, 'revise'],
     [running('revise'), 'Revising', 'revision', null, 'revise'],
-    [queued('refresh'), 'Refreshing', 'revision', null, 'refresh'],
+    [queued('refresh'), 'Ready to refresh', 'revision', null, 'refresh'],
     [running('refresh'), 'Refreshing', 'revision', null, 'refresh'],
     [waiting('merge', 'merge'), 'Ready to merge', 'merge', 'ready-to-merge', 'done'],
     [waiting('implement', 'escalation'), 'Needs you', 'implement', 'needs-human', 'needs-you'],
@@ -176,5 +178,18 @@ describe('agent lookups', () => {
     expect(agentStage(agent)).toBe(stage)
     expect(agentStageName(agent)).toBe(name)
     expect(agentPhase(agent)).toBe(phase)
+  })
+})
+
+describe('liveStageOf', () => {
+  it.each([
+    ['revise', 'refresh', 'refresh'],
+    ['revise', 'revise', 'revise'],
+    ['revise', 'review', 'revise'],
+    ['revise', null, 'revise'],
+    ['plan', 'plan', 'plan'],
+  ] as const)('%s agent on a %s ticket is %s', (agent: StageAgent, ticketStage: Stage | null, expected: Stage) => {
+    expect(liveStageOf(agent, ticketStage)).toBe(expected)
+    expect(liveStageName(agent, ticketStage)).toBe(STAGE_TABLE[expected].running.name)
   })
 })

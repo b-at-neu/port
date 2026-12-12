@@ -1,7 +1,7 @@
 import type { PipelineItemKind } from '@/types/github'
 import type { Ticket } from '@/utils/pipeline/ticket'
 
-// Renderer-safe contract for the plan gate dialog. No import here may reach a Node builtin — only `main/actions/gate.ts` resolves a repository, spawns `gh`, or reads `.agents/cockpit.json`.
+// Renderer-safe contract for the plan gate dialog. No import here may reach a Node builtin — only `main/actions/gate.ts` resolves a repository, spawns `gh`, or reads `.port/cockpit.json`.
 import type { OwnershipSummary, WriteOutcome } from '@/types/writes'
 
 /** The two decisions the dialog's Reviewing step offers — validated by the `gate.answer` action against this exact list. */

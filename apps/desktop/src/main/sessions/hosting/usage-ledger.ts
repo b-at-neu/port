@@ -6,6 +6,7 @@ import type { FileResult } from '@/types/platform'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { UsageLedger, UsageRecord, UsageRow, UsageSummary } from '@/types/settings'
 import { aggregateUsage } from '@/utils/hosting/usage'
+import { STAGE_AGENTS } from '@/utils/pipeline/ticket'
 import type { UsageTotals } from '@/utils/hosting/usage'
 import type { RepoId } from '@/utils/repos'
 
@@ -24,7 +25,7 @@ interface CreateUsageLedgerParams {
   readonly bootId: string
 }
 
-function isRecord(value: unknown): value is UsageRecord {
+function isRecord(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false
   const r = value as Record<string, unknown>
   return (
@@ -36,6 +37,13 @@ function isRecord(value: unknown): value is UsageRecord {
     (r.costUsd === null || typeof r.costUsd === 'number') &&
     (r.tokens === null || typeof r.tokens === 'number')
   )
+}
+
+/** A file written before the stage agent was recorded, or with an unknown one, reads as no agent. */
+function withAgent(value: unknown): UsageRecord {
+  const record = value as Omit<UsageRecord, 'agent'> & { agent?: unknown }
+  const agent = STAGE_AGENTS.find((known) => known === record.agent) ?? null
+  return { ...record, agent }
 }
 
 function startOfLocalDay(date: Date): Date {
@@ -140,7 +148,7 @@ export function createUsageLedger(params: CreateUsageLedgerParams): UsageLedger 
       return
     }
     const loaded = new Map<string, UsageRecord>()
-    for (const record of retained(store.value().records.filter(isRecord), params.now())) loaded.set(record.id, record)
+    for (const record of retained(store.value().records.filter(isRecord).map(withAgent), params.now())) loaded.set(record.id, record)
     // Anything observed before the load settled is newer than the file.
     for (const [id, record] of records) loaded.set(id, record)
     records = loaded
@@ -165,9 +173,14 @@ export function createUsageLedger(params: CreateUsageLedgerParams): UsageLedger 
     const id = `${params.bootId}:${snapshot.sessionKey}`
     const existing = records.get(id)
     if (existing !== undefined && existing.costUsd === costUsd && existing.tokens === totalTokens) return
-    records.set(id, { id, repoId: snapshot.repoId, lastAt: params.now().toISOString(), costUsd, tokens: totalTokens })
+    records.set(id, { id, repoId: snapshot.repoId, lastAt: params.now().toISOString(), costUsd, tokens: totalTokens, agent: snapshot.stage?.agent ?? null })
     flush()
   }
 
-  return { load, observe, summary: () => summarizeUsage(retained(records.values(), params.now()), params.now()) }
+  return {
+    load,
+    observe,
+    summary: () => summarizeUsage(retained(records.values(), params.now()), params.now()),
+    recent: (since) => retained(records.values(), params.now()).filter((record) => Date.parse(record.lastAt) >= since.getTime()),
+  }
 }

@@ -1,8 +1,11 @@
 // Pure `TranscriptEntry` → view-model mapping, shared by the live session
 // view and the on-disk transcript view.
 import type { DiffHunk, FileDiff, Payload, TranscriptEntry } from '@/utils/sessions/transcript'
-import type { GroupedNode, PayloadView, RowView, ToolResultView } from '@/types/components'
+import type { GroupedNode, PayloadView, PromptEditInfo, RowMarks, RowView, ToolResultView } from '@/types/components'
 import { STAGE_PROMPT_NAMES, parseStagePrompt } from '@/utils/stage/prompt'
+import { REPORT_TICKETS_TOOL, parseScopeSummary } from '@/utils/scope/proposal'
+import { SCOPE_CARD_TOOL_NAMES, parseStepResult } from '@/utils/scope/steps'
+import { RUNNING } from '@/renderer/components/conversation-copy'
 
 export const PROMPT_CLAMP_LINES = 12
 
@@ -37,8 +40,13 @@ export function buildRow(entry: TranscriptEntry): RowView {
       return { kind: 'assistant-text', uuid: entry.uuid, text: payloadView(entry.text) }
     case 'thinking':
       return { kind: 'thinking', uuid: entry.uuid, wordCount: wordCount(entry.text.text), text: payloadView(entry.text) }
-    case 'tool-call':
+    case 'tool-call': {
+      const summary = entry.name === REPORT_TICKETS_TOOL && entry.result !== null && !entry.result.isError ? parseScopeSummary(entry.result.payload.text) : null
+      if (summary !== null) return { kind: 'flow-summary', uuid: entry.uuid, summary }
+      const step = SCOPE_CARD_TOOL_NAMES.includes(entry.name) && entry.result !== null && !entry.result.isError ? parseStepResult(entry.result.payload.text) : null
+      if (step !== null) return { kind: 'flow-step', uuid: entry.uuid, result: step }
       return { kind: 'tool-call', uuid: entry.uuid, name: entry.name, headline: entry.headline, input: payloadView(entry.input), result: toolResultView(entry), diff: entry.diff, detail: entry.detail ?? null }
+    }
     case 'meta':
       return { kind: 'meta', uuid: entry.uuid, label: entry.label }
   }
@@ -92,13 +100,32 @@ export function groupEntries(entries: readonly TranscriptEntry[]): readonly Grou
   return resolvedRoots.slice().sort((a, b) => entries.indexOf(a.entry) - entries.indexOf(b.entry))
 }
 
+/** The prompts that can be edited and resent: top-level, not a stage prompt, not truncated, and the first entry of their message — attachment placeholders share its uuid and follow it. */
+export function editablePrompts(entries: readonly TranscriptEntry[]): ReadonlyMap<TranscriptEntry, PromptEditInfo> {
+  const firstByUuid = new Map<string, TranscriptEntry>()
+  const countByUuid = new Map<string, number>()
+  for (const entry of entries) {
+    if (entry.type !== 'user-text' || entry.parentToolUseId !== undefined) continue
+    if (!firstByUuid.has(entry.uuid)) firstByUuid.set(entry.uuid, entry)
+    countByUuid.set(entry.uuid, (countByUuid.get(entry.uuid) ?? 0) + 1)
+  }
+
+  const editable = new Map<TranscriptEntry, PromptEditInfo>()
+  for (const [uuid, entry] of firstByUuid) {
+    if (entry.type !== 'user-text' || entry.text.omittedChars > 0 || parseStagePrompt(entry.text.text) !== null) continue
+    editable.set(entry, { withAttachments: (countByUuid.get(uuid) ?? 0) > 1 })
+  }
+  return editable
+}
+
 function pluralize(count: number, noun: string): string {
   return `${String(count)} ${noun}${count === 1 ? '' : 's'}`
 }
 
 /** The tool row's own one-line result summary (right side, DESIGN §4). `stepCount` is a Task/Agent row's own nested child count. */
-export function toolSummary(row: Extract<RowView, { readonly kind: 'tool-call' }>, stepCount = 0): string {
+export function toolSummary(row: Extract<RowView, { readonly kind: 'tool-call' }>, marks: RowMarks, stepCount = 0): string {
   const detail = row.detail
+  if (row.uuid === marks.runningUuid && detail?.kind !== 'task') return RUNNING
   if (detail?.kind === 'bash') {
     if (detail.interrupted) return 'interrupted'
     if (detail.exitCode !== null) return `exit ${String(detail.exitCode)}`
@@ -125,9 +152,9 @@ export function toolSummary(row: Extract<RowView, { readonly kind: 'tool-call' }
   return row.result.kind === 'error' ? 'error' : 'ok'
 }
 
-/** Which tool cards start expanded (DESIGN §4): edits with a diff, TodoWrite, a running Task/Agent, and a failed Bash. */
-export function defaultOpen(row: Extract<RowView, { readonly kind: 'tool-call' }>): boolean {
-  if (row.diff !== null) return true
+/** Which tool cards start expanded (DESIGN §4): the newest edit, TodoWrite, a running Task/Agent, and a failed Bash. */
+export function defaultOpen(row: Extract<RowView, { readonly kind: 'tool-call' }>, marks: RowMarks): boolean {
+  if (row.diff !== null) return row.uuid === marks.newestEditUuid
   if (row.detail?.kind === 'todos') return true
   if (row.detail?.kind === 'task') return row.result.kind === 'none'
   if (row.detail?.kind === 'bash') return row.result.kind === 'error'

@@ -37,7 +37,7 @@ export function useSessionMarkActions() {
   /** `closeKey` is the live session to end alongside an archive; it is ignored when unarchiving. */
   async function setArchived(sessionId: string, on: boolean, closeKey: SessionKey | null): Promise<void> {
     const result = await archive.perform({ sessionId, archived: on })
-    if (on && closeKey !== null && result !== 'unreachable' && result.ok) await close(closeKey, { confirm: false })
+    if (on && closeKey !== null && result !== 'unreachable' && result.ok) await close(closeKey, 'keep')
   }
 
   return { setPinned, setArchived }

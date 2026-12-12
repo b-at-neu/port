@@ -1,10 +1,12 @@
 // The pipeline's strings that more than one page or component reads. A union's copy is an exhaustive record or switch, so a new variant is a compile error rather than a blank row.
 import type { ItemStatus, RepositoryFreshness } from '@/types/state'
+import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { BlockedOnTag, BoardColumnKey, SourceHealth, SourceKind, TicketSessionLink } from '@/types/board'
 import { defaultNameOf } from '@/utils/labels/display'
 import type { Event, Stage } from '@/utils/pipeline/ticket'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
 import type { ActionRefusal, ItemActionResult, OperatorAction, OperatorDecision } from '@/types/actions'
+import { stateMoved } from '@/types/writes'
 import type { Conflict } from '@/types/writes'
 import type { DispatchOwner, HaltItemOutcome, HaltReport } from '@/types/dispatch'
 import type { StageAgent, TickHeld } from '@/types/tick'
@@ -142,6 +144,12 @@ function preconditionFailedCopy(number: number, conflict: Conflict, now: Date): 
   return `#${n} moved while you were deciding. Nothing was written.`
 }
 
+/** Where an operator write landed: the state moved, the state moved but its label is stale, or nothing moved. */
+export function moveResultOf(result: ItemActionResult): 'moved' | 'label-stale' | 'refused' {
+  if (!result.ok || !stateMoved(result.outcome)) return 'refused'
+  return result.outcome.kind === 'mirror-failed' ? 'label-stale' : 'moved'
+}
+
 /** One line per refusal reason and per `WriteOutcome` kind. `currentStageName` is only read by `resume`'s `applied` copy. */
 export function actionResultCopy(params: {
   readonly action: OperatorAction
@@ -171,11 +179,13 @@ export function actionResultCopy(params: {
     case 'applied':
       return appliedCopy(action, number, currentStageName)
     case 'no-op':
-      return `#${n} already reads that way. Nothing was written.`
+      return `#${n} already reads that way on GitHub, so no label was written.`
     case 'precondition-failed':
       return preconditionFailedCopy(number, outcome.conflict, now)
     case 'ownership-unreadable':
       return `${outcome.path} can't be read — ${outcome.message}. Until it is valid or removed, this app stands down here — nothing will act on #${n}. Fix or delete the file.`
+    case 'owned-by-terminal':
+      return `${TERMINAL_OWNS_COPY} Nothing was written for #${n}.`
     case 'unresolvable-label':
       return `This repository's label vocabulary doesn't resolve: ${outcome.keys.join(', ')}. Nothing was written.`
     case 'item-unavailable':
@@ -200,7 +210,7 @@ function skippedLine(outcome: Extract<HaltItemOutcome, { readonly kind: 'skipped
   const n = String(outcome.number)
   switch (outcome.reason) {
     case 'session-required':
-      return `#${n} skipped — session required; your own /port:implement session owns it.`
+      return `#${n} skipped — session required; your own implementation session owns it.`
     case 'not-owned':
       return `#${n} skipped — @${outcome.owner ?? 'someone else'} owns it.`
     case 'viewer-unknown':
@@ -208,7 +218,7 @@ function skippedLine(outcome: Extract<HaltItemOutcome, { readonly kind: 'skipped
   }
 }
 
-/** A stage name (`review-agent`) shortens to `review`; an operator's `/port:implement session` is left as is. */
+/** A stage name (`review-agent`) shortens to `review`; an operator's `implementation session` is left as is. */
 function agentLabel(attachedAgent: string | null): string {
   if (attachedAgent === null) return ''
   return attachedAgent.endsWith('-agent') ? attachedAgent.slice(0, -'-agent'.length) : attachedAgent
@@ -259,6 +269,9 @@ export function blockedUnreadableCopy(reason: string): string {
   return `Couldn't read this ticket's blocked-by links: ${reason}.`
 }
 
+/** The pill text for a questions hand-back with no question line. */
+export const QUESTIONS_TAG_FALLBACK = 'Has questions'
+
 /** The row tag's visible text. */
 export function blockedTagLabel(tag: BlockedOnTag): string {
   switch (tag.kind) {
@@ -268,6 +281,7 @@ export function blockedTagLabel(tag: BlockedOnTag): string {
       return `Waiting on #${String(first?.number ?? 0)}${more > 0 ? ` +${String(more)}` : ''}`
     }
     case 'session':
+      return tag.text ?? QUESTIONS_TAG_FALLBACK
     case 'comment':
       return tag.text
     case 'unreadable':
@@ -283,6 +297,7 @@ export function blockedTagSummary(tag: BlockedOnTag): string {
     case 'dependency':
       return `${BLOCKED_DEPENDENCY_HEADING} ${tag.open.map(blockedDependencyLine).join(', ')}`
     case 'session':
+      return tag.handback === 'questions' ? `Asking: ${tag.text ?? 'the agent has questions.'}` : `Blocked: ${tag.text ?? ''}`
     case 'comment':
       return `Blocked: ${tag.text}`
     case 'unreadable':
@@ -351,7 +366,7 @@ export function heldDetailCopy(held: TickHeld, owner: DispatchOwner = 'none'): s
     case 'other-operator':
       return `#${n} assigned to someone else.`
     case 'session-required':
-      return byApp ? `#${n} is marked session-required — port runs it and asks you in Needs you before each protected edit.` : `#${n} session required — run /port:implement.`
+      return byApp ? `#${n} is marked session-required — port runs it and asks you in Needs you before each protected edit.` : `#${n} session required — you run this one in your own session.`
     case 'contended': {
       const c = held.contention
       // Defensive: `planTick` never emits `reason: 'contended'` without a populated `contention`.

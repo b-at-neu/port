@@ -11,7 +11,7 @@ import type { PipelineStateStore, PipelineView, TrackedRef } from '@/types/pipel
 import type { RunSearchParams, SearchResult } from '@/types/search'
 import type { ListSessionsResult, OpenTailParams, PollTailParams, CloseTailParams, SessionScan } from '@/types/sessions'
 import type { GithubPrecheckOutcome, PipelineState, RefreshOutcome } from '@/types/state'
-import type { RunStore } from '@/types/stage'
+import type { RunStore, StageLauncherHandle } from '@/types/stage'
 import type { ForceDispatch, RefreshMemo, RerunMemo, StackLinkMemo, UnknownStreaks } from '@/types/tick'
 import type { DisplayVocabulary } from '@/utils/labels/display'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
@@ -108,6 +108,7 @@ export type WatcherContext = StateWriteContext &
       readonly engine: StateEngine
       readonly dispatcher: Pick<Dispatcher, 'status' | 'liveStages' | 'holdsSessionRequired' | 'stageLiveness' | 'endedStages'>
       readonly autoPlanner: Pick<AutoPlanner, 'refused'>
+      readonly stageLauncher: Pick<StageLauncherHandle, 'supersede'>
       readonly memos: PipelineMemos
     }
   }

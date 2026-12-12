@@ -1,5 +1,6 @@
 // Every string Work on's toasts show lives here, one function per union — a new variant is a compile error rather than a silently blank toast. Pure string functions; no DOM here.
 import { lastLaunchFailed } from '@/renderer/pipeline/dispatch-failures'
+import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { ClaimApplyResponse, ClaimToast, ClaimVerdict } from '@/types/claim'
 import type { RepoDispatchStatus } from '@/types/dispatch'
 import type { WriteOutcome } from '@/types/writes'
@@ -57,6 +58,8 @@ export function dispatchLine(repo: string, status: RepoDispatchStatus | undefine
       return `Linear team ${state.team} isn't set up for port, so planning won't start until it is.`
     case 'linear-setup-unavailable':
       return `port couldn't check Linear team ${state.team} (${state.message}), so planning won't start until it can.`
+    case 'held':
+      return state.cause === 'update-port' ? 'Dispatch held: update port' : 'Dispatch held: upgrade required'
   }
 }
 
@@ -115,6 +118,8 @@ export function writeOutcomeCopy(number: number, outcome: WriteOutcome): { reado
       return { line: "This repository's label vocabulary doesn't resolve.", note: `Check the following keys in .claude/port.config.json's labels: ${outcome.keys.join(', ')}.` }
     case 'ownership-unreadable':
       return { line: 'Blocked by repository ownership.', note: 'This should be unreachable for Work on — please report it.' }
+    case 'owned-by-terminal':
+      return { line: TERMINAL_OWNS_COPY, note: 'Nothing was written.' }
     case 'state-unsaved':
       return { line: `Couldn't save the claim for #${String(number)}.`, note: `${outcome.message} Nothing was written.` }
     case 'mirror-failed':

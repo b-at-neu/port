@@ -10,7 +10,7 @@ import { pageState } from '@/renderer/components/page-state'
 import type { PageStateKind } from '@/renderer/components/page-state'
 import { cn } from '@/renderer/lib/utils'
 
-const RETRY_LABEL = 'Try again'
+export const RETRY_LABEL = 'Try again'
 const SKELETON_ROWS = [0, 1, 2]
 
 function DefaultLoading({ variant }: { readonly variant: ScreenBodyVariant }) {

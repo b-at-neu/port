@@ -4,6 +4,8 @@ import type { PipelineItemKind } from '@/types/github'
 import type { StageAgent } from '@/types/tick'
 import type { Palette } from '@/types/board'
 import type { FileDiff, ToolDetail, TranscriptEntry } from '@/utils/sessions/transcript'
+import type { ScopeSummary } from '@/utils/scope/proposal'
+import type { StepResult } from '@/utils/scope/steps'
 
 export interface ComposerAttachmentChip {
   readonly key: string
@@ -34,6 +36,8 @@ export type RowView =
       readonly diff: FileDiff | null
       readonly detail: ToolDetail | null
     }
+  | { readonly kind: 'flow-summary'; readonly uuid: string; readonly summary: ScopeSummary }
+  | { readonly kind: 'flow-step'; readonly uuid: string; readonly result: StepResult }
   | { readonly kind: 'meta'; readonly uuid: string; readonly label: string }
 
 /** One grouped row — a tool call's own children, nested recursively, by `parentToolUseId` matching an earlier row's `toolUseId`. */
@@ -42,6 +46,31 @@ export interface GroupedNode {
   readonly children: readonly GroupedNode[]
   /** `true` when this node's own `parentToolUseId` named a row no longer in the window — its own children still render, just without their parent's row. */
   readonly orphanSubagent: boolean
+}
+
+export type ToolGroupKind = 'read' | 'search' | 'command' | 'web' | `tool:${string}`
+
+/** What one level of the conversation renders: a single entry, or 2 or more consecutive calls of one kind. */
+export type ConversationItem =
+  | { readonly kind: 'entry'; readonly node: GroupedNode }
+  | { readonly kind: 'tool-group'; readonly key: string; readonly groupKind: ToolGroupKind; readonly nodes: readonly GroupedNode[]; readonly callCount: number; readonly memberUuids: readonly string[] }
+
+/** `withAttachments` is `true` when the message also carried attachments, which an edit does not resend. */
+export interface PromptEditInfo {
+  readonly withAttachments: boolean
+}
+
+/** Which prompts offer Edit, and the send. `onSubmit` resolves to an error message, or `null` once the new session has opened. */
+export interface PromptEditing {
+  readonly editable: ReadonlyMap<TranscriptEntry, PromptEditInfo>
+  readonly onSubmit: (uuid: string, text: string) => Promise<string | null>
+}
+
+/** The three rows the list singles out, by entry uuid. */
+export interface RowMarks {
+  readonly runningUuid: string | null
+  readonly newestEditUuid: string | null
+  readonly focusUuid: string | null
 }
 
 export interface SuggestionRow {

@@ -19,7 +19,7 @@ export function problemCopy(problem: RepoProblem): string {
     case 'not-port-managed':
       return problem.carriedBy.length > 0
         ? `Not port-managed on ${problem.ref}. ${problem.carriedBy.join(', ')} carry the harness — merge one into the default branch, then rescan.`
-        : "Not port-managed. There's no .claude/port.config.json on any branch here. Run /port:init in this repository to adopt the pipeline."
+        : "Not port-managed. There's no .claude/port.config.json on any branch here. Adopt it from its page in Settings › Repositories."
     case 'config-ref-unreadable':
       return `Can't read the default branch at origin/HEAD — ${problem.message}. Stage agents read their config there, so port won't act on this repository until it can. Run \`git fetch origin\` in it, then rescan.`
     case 'config-malformed':
@@ -70,7 +70,7 @@ export function diagnosticCopy(diagnostic: RepoDiagnostic): string {
     case 'git-unavailable':
       return "Couldn't run git, so branch checks were skipped."
     case 'legacy-label-overrides':
-      return `Old label names in config. .claude/port.config.json renames labels from the old set (${diagnostic.keys.join(', ')}). They still apply here. Run /port:init to move this repository to the new labels.`
+      return `Old label names in config. .claude/port.config.json renames labels from the old set (${diagnostic.keys.join(', ')}). They still apply here. Review the upgrade card on this repository's Overview to move it to the new labels.`
     case 'override-refused':
       return `CLAUDE.md override refused: ${diagnostic.line} — ${diagnostic.reason}. The port value stands.`
   }
@@ -109,7 +109,7 @@ export function summaryParts(config: ResolvedRepoConfig): readonly string[] {
 
 export type RegistryErrorReason = 'unreadable' | 'malformed' | 'unsupported-version'
 
-export const REPO_INVOKE_ERROR = "Couldn't reach the main process. Restart port."
+export const REPO_INVOKE_ERROR = "Couldn't reach the main process to read the repository list."
 export const NOT_READ_YET = 'Not read yet. port reads it on the next poll.'
 export const NOT_REGISTERED = "That repository isn't registered."
 export const OPEN_REPOSITORIES = 'Open Repositories'
@@ -142,12 +142,36 @@ export function verdictCopy(verdict: VocabularyVerdict, total: number, missing: 
     case 'verified':
       return `All ${String(total)} labels exist on GitHub.`
     case 'partial':
-      return `${String(missing)} of ${String(total)} labels are missing on GitHub. Run /port:init to create the missing labels.`
+      return `${String(missing)} of ${String(total)} labels are missing on GitHub.`
     case 'mis-resolved':
-      return `None of the ${String(total)} labels this config resolves exist on GitHub. Run /port:init to create them, or check \`labels\` and \`states\` in .claude/port.config.json and the CLAUDE.md overrides.`
+      return `None of the ${String(total)} labels this config resolves exist on GitHub. Create them, or check \`labels\` and \`states\` in .claude/port.config.json and the CLAUDE.md overrides.`
     case 'unverified':
       return `Couldn't check labels on GitHub — ${unverifiedReason ?? 'unknown reason'}.`
   }
+}
+
+export const CREATE_LABELS_BUTTON = 'Create missing labels'
+export const CREATE_LABELS_CONFIRM = 'Create labels'
+export const CREATE_LABELS_CANCEL = 'Cancel'
+export const CREATING_LABELS = 'Creating labels on GitHub…'
+export const CREATE_LABELS_DESCRIPTION = "port creates the missing labels on GitHub with their default colours. Existing labels aren't changed."
+export const CREATE_LABELS_REFUSED = "This repository isn't ready, so no labels were created."
+
+export function createLabelsTitle(count: number, repo: string): string {
+  return `Create ${String(count)} labels on ${repo}?`
+}
+
+export function labelsCreatedCopy(count: number, repo: string): string {
+  return `Created ${String(count)} labels on ${repo}.`
+}
+
+export function labelsUnreadableCopy(problem: string): string {
+  return `Couldn't check which labels exist on GitHub (${problem}), so none were created.`
+}
+
+export function labelsFailedCopy(created: readonly string[], message: string): string {
+  const lead = created.length === 0 ? '' : `Created ${created.join(', ')}. `
+  return `${lead}${message}`
 }
 
 // `LabelSource`'s own values are already the exact display strings.

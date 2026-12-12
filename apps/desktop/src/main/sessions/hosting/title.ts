@@ -42,7 +42,7 @@ export async function resolveStartTitle(mode: SessionStartMode, listSessions: Se
     if (!result.ok) return null
     const target = result.sessions.find((session) => session.sessionId === mode.sessionId)
     if (target === undefined) return null
-    if (mode.kind === 'fork') {
+    if (mode.kind === 'fork' || mode.kind === 'fork-at') {
       const parentTitle = recordTitle(target)
       return parentTitle === null ? null : forkTitle(parentTitle)
     }

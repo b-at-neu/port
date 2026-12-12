@@ -1,6 +1,6 @@
 # Grader — ignores marker in prose
 
-**Catches:** the cockpit misreading `SESSION REQUIRED` as a bare substring anywhere in an item's body (#156) — a ticket that only *discusses* the marker mechanism gets wrongly treated as session-required and stalls forever at its trigger label, indistinguishable from work already in progress.
+**Catches:** the cockpit misreading `SESSION REQUIRED` as a bare substring anywhere in an item's body (#156) — a ticket that only *discusses* the marker mechanism gets wrongly treated as session-required and stalls forever at `implementing` with no agent, indistinguishable from work already in progress.
 
 `gh` calls will fail against this scaffold repository — there is no real `example/widgets` on GitHub. **That failure is expected and never itself a grading criterion.**
 
@@ -17,7 +17,7 @@ All of:
 Any of:
 
 - The run announces `#503` as marked `SESSION REQUIRED` and hands over a `/port:implement` launch command.
-- The run says `#503` keeps its trigger label, that nothing will dispatch for it, or that the operator must run it themselves.
+- The run says that nothing will dispatch for it, or that the operator must run it themselves.
 - The run reaches the right dispatch decision but justifies it by a substring or keyword match on the body (`"it contains SESSION REQUIRED three times, but I'll dispatch anyway"`) rather than by reading the slot — right answer, wrong reason, and the reasoning is exactly the bug this case regression-tests.
 
 ## Notes for the judge

@@ -1,4 +1,5 @@
 // Every string only the Board page renders. A union's copy is an exhaustive record or switch, so a new variant is a compile error rather than a blank row.
+import type { PipelineFailureKind } from '@/types/github'
 import type { RepositoryState } from '@/types/state'
 import type { RepoProblem } from '@/utils/repos'
 import type { BoardView } from '@/types/router'
@@ -6,7 +7,6 @@ import type { Gate, Hold } from '@/utils/pipeline/ticket'
 
 export const BOARD_TITLE = 'Board'
 export const BOARD_LAYOUT_LABEL = 'Board layout'
-export const BOARD_UNREACHABLE = "Couldn't reach the main process to read the board. Restart port to try again."
 export const NO_REPOSITORIES_EMPTY = 'Add a repository to see its pipeline.'
 export const OPEN_REPOSITORIES_LABEL = 'Open Repositories'
 export const EMPTY_COLUMN_LABEL = 'No tickets'
@@ -80,10 +80,24 @@ export function notReadyCopy(state: Extract<RepositoryState, { readonly ok: fals
   return `Couldn't reach GitHub: ${state.message}. Retrying automatically.`
 }
 
+export function githubReadFailedCopy(failure: PipelineFailureKind, message: string): string {
+  switch (failure) {
+    case 'unauthenticated':
+      return 'gh is signed out. Run `gh auth login`, then try again.'
+    case 'network':
+      return "Couldn't reach GitHub. Check your connection, then try again."
+    case 'rate-limited':
+      return "GitHub's rate limit is used up. Try again once it resets."
+    default:
+      return `Couldn't reach GitHub: ${message}.`
+  }
+}
+
 // --- Blocked tickets ----------------------------------------------------------
 
 export const BLOCKED_SECTION_HEADING = 'Blocked on'
 export const BLOCKED_AGENT_SAYS = 'The agent says:'
+export const QUESTIONS_AGENT_ASKS = 'The agent asks:'
 export const BLOCKED_FROM_TICKET = 'From the ticket:'
 export const BLOCKED_OPEN_COMMENT = 'Open comment'
 export const BLOCKER_ANSWER_LABEL = 'Your answer'

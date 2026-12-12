@@ -5,7 +5,7 @@ import { creatablesOf, createMissing } from '@/main/linear/setup-create'
 import type { LinearContext, LinearFailure } from '@/main/linear/client'
 import type { AppContext } from '@/main/app/context'
 import type { LinearCreateReply, LinearSetupResult, LinearSetupSubject, LinearTeamList } from '@/types/linear'
-import { withTrackerDefaults } from '@/utils/labels/display'
+import { resolveDisplayVocabulary, withTrackerDefaults } from '@/utils/labels/display'
 import type { RepoId } from '@/utils/repos'
 
 type LinearActionContext = Pick<AppContext, keyof LinearContext | 'linearSetup'>
@@ -57,10 +57,25 @@ export async function clearLinearKey(ctx: LinearActionContext): Promise<LinearCl
 
 type SubjectResolution = { readonly ok: true; readonly subject: LinearSetupSubject } | Extract<LinearSetupReply, { ok: false }>
 
+/** An unmanaged registered repository has no vocabulary yet, so a check against it uses the defaults adoption would write. */
+async function unmanagedSubjectOf(ctx: Pick<AppContext, 'repos'>, repoId: RepoId, teamKey: string): Promise<LinearSetupSubject | null> {
+  const list = await ctx.repos.list()
+  if (!list.ok) return null
+  const entry = list.repositories.find((repository) => repository.id === repoId)
+  if (entry === undefined || 'config' in entry || entry.problem.kind !== 'not-port-managed') return null
+  return { tracker: 'linear', ticketPrefix: teamKey, displayVocabulary: resolveDisplayVocabulary({ tracker: 'linear' }) }
+}
+
 /** With a `teamKey` the subject is a candidate: the repository's vocabulary re-cased for Linear, whatever its tracker is now. */
-async function subjectOf(ctx: Pick<AppContext, 'repos'>, repoId: RepoId, teamKey: string | undefined): Promise<SubjectResolution> {
+async function subjectOf(ctx: Pick<AppContext, 'repos'>, repoId: RepoId, teamKey: string | undefined, options: { readonly unmanaged: boolean }): Promise<SubjectResolution> {
   const resolution = await ctx.repos.resolve(repoId)
-  if (!resolution.ok) return { ok: false, kind: resolution.kind, message: resolution.message }
+  if (!resolution.ok) {
+    if (options.unmanaged && teamKey !== undefined && resolution.kind === 'not-ready') {
+      const subject = await unmanagedSubjectOf(ctx, repoId, teamKey)
+      if (subject !== null) return { ok: true, subject }
+    }
+    return { ok: false, kind: resolution.kind, message: resolution.message }
+  }
   const { config } = resolution.entry
   if (teamKey !== undefined) return { ok: true, subject: { tracker: 'linear', ticketPrefix: teamKey, displayVocabulary: withTrackerDefaults(config.displayVocabulary, 'linear') } }
   if (config.tracker !== 'linear') return { ok: false, kind: 'not-linear', message: `${config.repo} uses GitHub for tickets, not Linear.` }
@@ -69,7 +84,7 @@ async function subjectOf(ctx: Pick<AppContext, 'repos'>, repoId: RepoId, teamKey
 
 /** Forces a fresh check and republishes, so the Board banner follows the result on its next pass. */
 export async function runLinearSetup(ctx: LinearSetupContext, repoId: RepoId, teamKey?: string): Promise<LinearSetupReply> {
-  const resolved = await subjectOf(ctx, repoId, teamKey)
+  const resolved = await subjectOf(ctx, repoId, teamKey, { unmanaged: true })
   if (!resolved.ok) return resolved
   const result = await ctx.linearSetup.run(resolved.subject)
   ctx.live.watcher.republish()
@@ -83,7 +98,7 @@ export async function listLinearTeams(ctx: LinearActionContext): Promise<LinearT
 
 /** Creates only what a fresh check reports missing, so a stale renderer cannot make it create something that exists. */
 export async function createLinearMissing(ctx: LinearActionContext & LinearSetupContext, repoId: RepoId, teamKey: string): Promise<LinearCreateReply> {
-  const resolved = await subjectOf(ctx, repoId, teamKey)
+  const resolved = await subjectOf(ctx, repoId, teamKey, { unmanaged: false })
   if (!resolved.ok) return { ok: false, kind: resolved.kind, message: resolved.message }
   const { subject } = resolved
   const creatables = creatablesOf(subject, await ctx.linearSetup.run(subject))

@@ -25,16 +25,11 @@ export function normalizeVersion(text: string): string | null {
   return parsed.prerelease === null ? core : `${core}-${parsed.prerelease}`
 }
 
-/** An open dev window's `1.5.0-dev` marks work toward `1.5.0`, never a version in flight. */
-export function stripPrerelease(text: string): string | null {
+/** The canonical `X.Y.Z`, or `null` for anything else — a suffixed version is malformed on a release branch, never stripped. */
+export function stableVersion(text: string | null): string | null {
+  if (text === null) return null
   const parsed = parseVersion(text)
-  return parsed === null ? null : `${String(parsed.major)}.${String(parsed.minor)}.${String(parsed.patch)}`
-}
-
-/** True when the first prerelease identifier is exactly `dev` (`1.4.2-dev`, `1.5.0-dev.3`); unparseable text is not dev. */
-export function isDevVersion(text: string): boolean {
-  const parsed = parseVersion(text)
-  return parsed?.prerelease?.split('.')[0] === 'dev'
+  return parsed !== null && parsed.prerelease === null ? normalizeVersion(text) : null
 }
 
 function compareIdentifiers(a: string, b: string): number {

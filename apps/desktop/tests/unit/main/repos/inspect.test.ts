@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { Platform } from '@/main/platform'
 import type { CommandResult } from '@/types/platform'
-import { inspectRepository, isDisqualifying } from '@/main/repos/inspect'
+import { inspectRepository as inspect, isDisqualifying } from '@/main/repos/inspect'
+import { MIGRATIONS } from '@/main/repos/config/migrations'
+import { codeConfigVersion } from '@/main/repos/config/version'
+import legacy from '../../../fixtures/port-config/0.0.json'
+import current from '../../../fixtures/port-config/2.0.json'
+import pkg from '../../../../package.json'
 
 const ROOT = '/work/demo'
+const APP = codeConfigVersion(pkg.version, MIGRATIONS)
+
+const inspectRepository = (ctx: Pick<Platform, 'git' | 'fs'>, path: string) => inspect(ctx, path, APP)
 
 function ctxWith(config: unknown): Pick<Platform, 'git' | 'fs'> {
   const git = (args: readonly string[]): Promise<CommandResult> => {
@@ -64,5 +72,54 @@ describe('inspectRepository — concurrency.stacking', () => {
     expect(entry).toMatchObject({ status: 'ready', config: { concurrency: { stacking: true } } })
     const violations = entry.diagnostics.filter((d) => d.kind === 'schema-violations')
     expect(violations).toHaveLength(1)
+  })
+})
+
+describe('inspectRepository — budgetGate', () => {
+  it.each([
+    [{ repo: 'o/n' }, false],
+    [{ repo: 'o/n', budget: { wallClockMinutes: null } }, false],
+    [{ repo: 'o/n', budget: { wallClockMinutes: 120 } }, true],
+  ])('%j gives %s', async (config, expected) => {
+    const entry = await inspectRepository(ctxWith(config), ROOT)
+    expect(entry).toMatchObject({ status: 'ready', config: { budgetGate: expected } })
+  })
+
+  it('keeps the gate on for an invalid ceiling and reports the violation', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n', budget: { wallClockMinutes: 0 } }), ROOT)
+    expect(entry).toMatchObject({ status: 'ready', config: { budgetGate: true } })
+    expect(entry.diagnostics.filter((d) => d.kind === 'schema-violations')).toHaveLength(1)
+  })
+
+  it('reports the retired command fields as violations, and keeps artifacts', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n', commands: { artifacts: 'node a.mjs' } }), ROOT)
+    expect(entry.diagnostics.filter((d) => d.kind === 'schema-violations')).toHaveLength(0)
+    const retired = await inspectRepository(ctxWith({ repo: 'o/n', commands: { worktrees: 'node w.mjs', budget: 'node b.mjs' } }), ROOT)
+    expect(retired.diagnostics.filter((d) => d.kind === 'schema-violations')).toHaveLength(1)
+  })
+})
+
+describe('inspectRepository — compatibility', () => {
+  it('reports update-port for a newer config the strict parse rejects', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n', portVersion: '99.0', futureKey: true, tracker: 'jira' }), ROOT)
+    expect(entry).toMatchObject({ problem: { kind: 'config-invalid' }, compatibility: { state: 'update-port', repoVersion: '99.0', appVersion: APP } })
+  })
+
+  it('reports a legacy config as ready with upgrade-required', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n' }), ROOT)
+    expect(entry).toMatchObject({ status: 'ready', compatibility: { state: 'upgrade-required', repoVersion: '0.0' } })
+  })
+
+  it.each([
+    ['0.0', legacy],
+    ['2.0', current],
+  ])('loads the frozen %s sample', async (version, sample) => {
+    const entry = await inspect(ctxWith(sample), ROOT, '2.0')
+    expect(entry).toMatchObject({ status: 'ready', compatibility: { repoVersion: version } })
+    const violations = entry.diagnostics.filter((d) => d.kind === 'schema-violations')
+    // The 0.0 sample carries three retired commands, which the 2.0 migration strips.
+    const extra = { message: 'must NOT have additional properties' }
+    expect(violations).toEqual(version === '2.0' ? [] : [{ kind: 'schema-violations', violations: [{ ...extra, path: '/commands' }, { ...extra, path: '/commands' }, { ...extra, path: '/commands' }] }])
+    expect(entry.compatibility?.state).toBe(version === '0.0' ? 'upgrade-required' : 'ready')
   })
 })

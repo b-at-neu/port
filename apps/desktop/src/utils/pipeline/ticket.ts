@@ -38,6 +38,7 @@ const WRITE_OUTCOME_KINDS = [
   'no-op',
   'precondition-failed',
   'ownership-unreadable',
+  'owned-by-terminal',
   'unresolvable-label',
   'item-unavailable',
   'verify-failed',
@@ -65,12 +66,12 @@ export const RUN_CAP = 20
 /** Wait before the next automatic resume of a network failure, indexed by retries already made. */
 export const NETWORK_BACKOFF_MS: readonly number[] = [60_000, 300_000, 900_000]
 
-export const INTERRUPTED_REASONS = ['quit', 'crash', 'usage-limit', 'error', 'cleanup-failed', 'network'] as const
+export const INTERRUPTED_REASONS = ['quit', 'crash', 'usage-limit', 'error', 'cleanup-failed', 'network', 'superseded-by-merge', 'no-handback', 'stopped'] as const
 export type InterruptedReason = (typeof INTERRUPTED_REASONS)[number]
 
 export const STAGE_AGENTS = ['plan', 'impl', 'review', 'revise'] as const
 
-export const denialSchema = z.object({ id: z.string().min(1), toolName: z.string(), inputSummary: z.string(), rule: z.string(), at: timestamp })
+const askingSchema = z.object({ questions: z.array(z.object({ header: z.string(), question: z.string() })).min(1), at: timestamp })
 
 export const runSchema = z.object({
   id: z.string().min(1),
@@ -92,10 +93,11 @@ export const runSchema = z.object({
   interruption: z.object({ reason: z.enum(INTERRUPTED_REASONS), detail: z.string().nullable(), at: timestamp, resetsAt: timestamp.nullable() }).nullable(),
   /** How many times a network interruption was resumed; survives the resume that clears `interruption`. */
   networkRetries: z.int().min(0),
-  denials: z.array(denialSchema),
+  /** The `ask_human` questions the live session is waiting on; never answers. */
+  asking: askingSchema.nullable().default(null),
 })
 export type Run = z.infer<typeof runSchema>
-export type RunDenial = z.infer<typeof denialSchema>
+export type RunAsking = z.infer<typeof askingSchema>
 
 export const eventSchema = z.object({
   at: timestamp,

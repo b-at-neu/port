@@ -9,7 +9,7 @@ import { createSessionWorktree } from '@/main/repos/worktree/worktree'
 import type { StartTargetSources, ResolvedStartTarget } from '@/types/workspace'
 
 function sessionIdOf(mode: SessionStartMode): string | null {
-  return mode.kind === 'resume' || mode.kind === 'resume-at' || mode.kind === 'fork' ? mode.sessionId : null
+  return mode.kind === 'resume' || mode.kind === 'resume-at' || mode.kind === 'fork' || mode.kind === 'fork-at' ? mode.sessionId : null
 }
 
 async function resolveFolderPath(folderId: string, sources: StartTargetSources): Promise<string> {

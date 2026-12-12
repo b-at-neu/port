@@ -6,6 +6,8 @@ import type { ReclaimerFailureKind } from '@/types/reclaimer'
 import type { PillStatus } from '@/types/components'
 import type { ReleaseAuditEntry } from '@/types/release'
 import type { IncidentIntent } from '@/types/incidents'
+import type { LabelChange } from '@/types/label-migration'
+import type { TicketAuditEntry } from '@/types/ticket-writes'
 
 export type AssigneeExpectation = { readonly kind: 'any' } | { readonly kind: 'unassigned' } | { readonly kind: 'exactly'; readonly logins: readonly string[] }
 
@@ -57,6 +59,7 @@ export type Conflict =
 export type OwnershipSummary =
   | { readonly kind: 'absent' }
   | { readonly kind: 'app'; readonly since: string }
+  | { readonly kind: 'terminal'; readonly since: string }
   | { readonly kind: 'unreadable'; readonly path: string; readonly message: string }
 
 export type OwnershipKind = OwnershipSummary['kind']
@@ -81,8 +84,10 @@ export type WriteOutcome =
   | { readonly kind: 'applied'; readonly argv: readonly string[] }
   | { readonly kind: 'no-op' }
   | { readonly kind: 'precondition-failed'; readonly conflict: Conflict }
-  /** `.agents/cockpit.json` could not be read — no `gh` call was made. */
+  /** `.port/cockpit.json` could not be read — no `gh` call was made. */
   | { readonly kind: 'ownership-unreadable'; readonly path: string; readonly message: string }
+  /** The terminal cockpit owns this repository — no `gh` call was made. */
+  | { readonly kind: 'owned-by-terminal'; readonly path: string; readonly since: string }
   | { readonly kind: 'unresolvable-label'; readonly keys: readonly string[] }
   | { readonly kind: 'item-unavailable' }
   | { readonly kind: 'verify-failed'; readonly message: string }
@@ -214,6 +219,73 @@ export interface LinearConnectAuditEntry {
   readonly failure: string | null
 }
 
+/** One adoption attempt that reached the write phase; `call` is the last argv that ran. */
+export interface AdoptAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'repo-adopt'
+  readonly githubLabels: readonly string[]
+  readonly linear: readonly string[]
+  readonly number: number | null
+  readonly call: readonly string[] | null
+  readonly result: 'applied' | 'failed'
+  readonly failure: string | null
+}
+
+/** One attempt to create a registered repository's missing labels; `call` is the last argv that ran. */
+export interface LabelsCreateAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'labels-create'
+  readonly created: readonly string[]
+  readonly call: readonly string[] | null
+  readonly result: 'applied' | 'failed'
+  readonly failure: string | null
+}
+
+/** One call of the legacy-label migration, written once per attempt. `target` is the label, or `#<number>` for an item. */
+export interface LabelMigrationAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'label-migrate'
+  readonly op: LabelChange['kind'] | 'add'
+  readonly target: string
+  readonly call: readonly string[] | null
+  readonly result: 'applied' | 'failed'
+  readonly failure: string | null
+}
+
+/** One upgrade attempt that reached the write phase; `call` is the last argv that ran. */
+export interface UpgradeAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'repo-upgrade'
+  readonly from: string
+  readonly to: string
+  readonly number: number | null
+  readonly call: readonly string[] | null
+  readonly result: 'applied' | 'failed'
+  readonly failure: string | null
+}
+
+/** One analyze write that reached the commit step; `call` is the last argv that ran. */
+export interface AnalyzeAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'analyze-pr' | 'analyze-commit'
+  readonly branch: string
+  readonly number: number | null
+  readonly paths: readonly string[]
+  readonly call: readonly string[] | null
+  readonly result: 'opened' | 'committed' | 'failed'
+  readonly failure: string | null
+}
+
 export interface RerunContext {
   readonly repo: string
   readonly repoId: RepoId
@@ -229,26 +301,58 @@ export interface AllowWriteContext {
 
 export type ConfigPrResult = { readonly ok: true; readonly number: number; readonly url: string } | { readonly ok: false; readonly step: 'commit' | 'pr'; readonly message: string }
 
-export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry
+export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | AdoptAuditEntry | LabelsCreateAuditEntry | LabelMigrationAuditEntry | UpgradeAuditEntry | TicketAuditEntry | AnalyzeAuditEntry
 
 const RELEASE_ACTIONS: readonly string[] = ['release-bump', 'release-pr', 'release-publish', 'release-hook']
+const TICKET_ACTIONS: readonly string[] = ['ticket-create', 'ticket-update', 'ticket-link-parent', 'ticket-block']
 
-// The worktree, release, allow, linear-connect, re-run and retarget actions are the only `action` values `LabelAuditEntry` never takes.
+// The worktree, release, allow, linear-connect, adopt, labels-create, upgrade, re-run, retarget and ticket actions are the only `action` values `LabelAuditEntry` never takes.
 export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
   return (
     entry.action !== 'worktree-reclaim' &&
     entry.action !== 'worktree-purge' &&
     entry.action !== 'allow-propose' &&
     entry.action !== 'linear-connect' &&
+    entry.action !== 'repo-adopt' &&
+    entry.action !== 'labels-create' &&
+    entry.action !== 'repo-upgrade' &&
+    entry.action !== 'analyze-pr' &&
+    entry.action !== 'analyze-commit' &&
+    entry.action !== 'label-migrate' &&
     entry.action !== 'observe-rerun-checks' &&
     entry.action !== 'observe-stack-retarget' &&
     entry.action !== 'observe-stack-link' &&
-    !RELEASE_ACTIONS.includes(entry.action)
+    !RELEASE_ACTIONS.includes(entry.action) &&
+    !TICKET_ACTIONS.includes(entry.action)
   )
+}
+
+export function isTicketAuditEntry(entry: AuditEntry): entry is TicketAuditEntry {
+  return TICKET_ACTIONS.includes(entry.action)
 }
 
 export function isLinearConnectAuditEntry(entry: AuditEntry): entry is LinearConnectAuditEntry {
   return entry.action === 'linear-connect'
+}
+
+export function isLabelMigrationAuditEntry(entry: AuditEntry): entry is LabelMigrationAuditEntry {
+  return entry.action === 'label-migrate'
+}
+
+export function isAdoptAuditEntry(entry: AuditEntry): entry is AdoptAuditEntry {
+  return entry.action === 'repo-adopt'
+}
+
+export function isLabelsCreateAuditEntry(entry: AuditEntry): entry is LabelsCreateAuditEntry {
+  return entry.action === 'labels-create'
+}
+
+export function isUpgradeAuditEntry(entry: AuditEntry): entry is UpgradeAuditEntry {
+  return entry.action === 'repo-upgrade'
+}
+
+export function isAnalyzeAuditEntry(entry: AuditEntry): entry is AnalyzeAuditEntry {
+  return entry.action === 'analyze-pr' || entry.action === 'analyze-commit'
 }
 
 export function isRetargetAuditEntry(entry: AuditEntry): entry is RetargetAuditEntry {

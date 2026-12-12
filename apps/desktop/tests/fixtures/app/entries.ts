@@ -49,7 +49,7 @@ export function fixtureAttachEntries(now: Date): readonly TranscriptEntry[] {
       name: 'Bash',
       headline: 'pnpm --filter @port/desktop test',
       input: payload('{"command":"pnpm --filter @port/desktop test"}'),
-      result: { isError: false, payload: payload('42 passed') },
+      result: { isError: false, payload: payload('42 passed'), at: t(0) },
       diff: null,
       toolUseId: 'fixture-tool-bash-ok',
       detail: { kind: 'bash', command: 'pnpm --filter @port/desktop test', exitCode: 0, interrupted: false },
@@ -154,6 +154,96 @@ export function fixtureAttachEntries(now: Date): readonly TranscriptEntry[] {
       timestamp: t(0),
       text: payload('Here is the updated loading state:\n\n```ts\nif (loading) return <Skeleton className="h-9 w-full" />\n```'),
     },
+  ]
+}
+
+function lookup(uuid: string, timestamp: string, name: string, headline: string, count: number): TranscriptEntry {
+  return {
+    type: 'tool-call',
+    uuid,
+    timestamp,
+    name,
+    headline,
+    input: payload(`{"target":"${headline}"}`),
+    result: { isError: false, payload: payload(`${String(count)} results`) },
+    diff: null,
+    toolUseId: `${uuid}-tool`,
+    detail: { kind: 'lookup', count },
+  }
+}
+
+function bash(uuid: string, timestamp: string, command: string, exitCode: number | null, output = exitCode === 0 ? 'ok' : 'failed', seconds = 0): TranscriptEntry {
+  const finishedAt = new Date(new Date(timestamp).getTime() + seconds * 1000).toISOString()
+  return {
+    type: 'tool-call',
+    uuid,
+    timestamp,
+    name: 'Bash',
+    headline: command,
+    input: payload(`{"command":"${command}"}`),
+    result: exitCode === null ? null : { isError: exitCode !== 0, payload: payload(output), at: finishedAt },
+    diff: null,
+    toolUseId: `${uuid}-tool`,
+    detail: { kind: 'bash', command, exitCode, interrupted: false },
+  }
+}
+
+function todoWrite(uuid: string, timestamp: string, items: readonly { readonly content: string; readonly status: 'pending' | 'in_progress' | 'completed' }[]): TranscriptEntry {
+  return {
+    type: 'tool-call',
+    uuid,
+    timestamp,
+    name: 'TodoWrite',
+    headline: `${String(items.length)} todos`,
+    input: payload(JSON.stringify({ todos: items })),
+    result: { isError: false, payload: payload('Todos updated') },
+    diff: null,
+    toolUseId: `${uuid}-tool`,
+    detail: { kind: 'todos', items, droppedCount: 0 },
+  }
+}
+
+function edit(uuid: string, timestamp: string, path: string, additions: number, deletions: number, isNewFile: boolean): TranscriptEntry {
+  const lines = [
+    ...Array.from({ length: deletions }, (_, i) => ({ sign: 'del' as const, text: `-  removed line ${String(i + 1)}` })),
+    ...Array.from({ length: additions }, (_, i) => ({ sign: 'add' as const, text: `+  added line ${String(i + 1)}` })),
+  ]
+  return {
+    type: 'tool-call',
+    uuid,
+    timestamp,
+    name: isNewFile ? 'Write' : 'Edit',
+    headline: path,
+    input: payload(`{"file_path":"${path}"}`),
+    result: { isError: false, payload: payload('Applied.') },
+    diff: { path, isNewFile, additions, deletions, hunks: [{ oldStart: isNewFile ? 0 : 10, oldLines: deletions, newStart: isNewFile ? 1 : 10, newLines: additions, lines }] },
+    toolUseId: `${uuid}-tool`,
+  }
+}
+
+/** A stage transcript: grouped reads and searches, two edits, a passing and a failing command, a read after a gap, a todo list, and one call still running. */
+export function fixtureStageEntries(now: Date): readonly TranscriptEntry[] {
+  const t = (secondsAgo: number) => new Date(now.getTime() - secondsAgo * 1000).toISOString()
+  const reads = ['apps/desktop/src/renderer/pipeline/board/sort.ts', 'apps/desktop/src/renderer/pipeline/phase-model.ts', 'apps/desktop/src/renderer/pipeline/board/columns.ts', 'apps/desktop/src/renderer/sessions/sort.ts']
+  return [
+    { type: 'assistant-text', uuid: 'fixture-stage-1', timestamp: t(120), text: payload("I'll start by reading how the board sorts its cards.") },
+    ...reads.map((path, i) => lookup(`fixture-stage-read-${String(i)}`, t(118 - i * 3), 'Read', path, 80)),
+    lookup('fixture-stage-grep-1', t(100), 'Grep', 'sortCards apps/desktop/src', 6),
+    lookup('fixture-stage-grep-2', t(98), 'Grep', 'phaseOf apps/desktop/src', 11),
+    lookup('fixture-stage-glob', t(96), 'Glob', 'apps/desktop/tests/**/sort*.test.ts', 2),
+    { type: 'assistant-text', uuid: 'fixture-stage-2', timestamp: t(90), text: payload('Now the edits.') },
+    edit('fixture-stage-edit-1', t(80), 'apps/desktop/src/renderer/pipeline/board/sort.ts', 12, 3, false),
+    edit('fixture-stage-edit-2', t(70), 'apps/desktop/tests/unit/renderer/pipeline/sort.test.ts', 4, 0, true),
+    bash('fixture-stage-check', t(75), 'node scripts/checks.ts', 0, 'ok    212 checks passed', 14),
+    bash('fixture-stage-lint', t(60), 'pnpm lint', 1, 'Exit code 1\nFAIL  src/renderer/pipeline/board/sort.ts  no-unused-vars  "unused" is assigned but never used\nFAIL  src/renderer/pipeline/board/sort.ts  prefer-const  "order" is never reassigned', 9),
+    lookup('fixture-stage-read-late', t(5), 'Read', 'apps/desktop/src/renderer/pipeline/board/sort.ts', 80),
+    todoWrite('fixture-stage-todos', t(110), [
+      { content: 'Read the board sort code', status: 'completed' },
+      { content: 'Sort cards by phase', status: 'completed' },
+      { content: 'Add the sort regression test', status: 'in_progress' },
+      { content: 'Run the checks and open the PR', status: 'pending' },
+    ]),
+    bash('fixture-stage-running', t(2), 'pnpm --filter @port/desktop test', null),
   ]
 }
 

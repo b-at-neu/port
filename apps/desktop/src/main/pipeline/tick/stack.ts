@@ -22,14 +22,19 @@ export function stackLinkOf(item: ReconciledItem, items: readonly ReconciledItem
   return { base: base.number, bottomBase: base.baseRefName }
 }
 
+// The queued revision reads the operator's rebase decisions; a refresh dispatched first would not.
+function clearedEscalation(ticket: { readonly history: readonly { readonly action: string }[] }): boolean {
+  return ticket.history.at(-1)?.action === 'unblock'
+}
+
 export function stackRefreshOf(item: ReconciledItem): StackDecision {
   if (item.kind !== 'pull-request' || item.headRefOid === null || !actsOn(item)) return NONE
   const { ticket, stackBase } = item
   if (stackBase === null) return NONE
-  if (ticket.stackDropOid !== null) return refreshable(ticket) ? { kind: 'refresh', upstream: ticket.stackDropOid } : NONE
+  if (ticket.stackDropOid !== null) return refreshable(ticket) && !clearedEscalation(ticket) ? { kind: 'refresh', upstream: ticket.stackDropOid } : NONE
   if (ticket.stackedOn === null && ticket.stackBaseOid === null) return NONE
   if (stackBase.status === 'AHEAD' || stackBase.status === 'IDENTICAL') {
     return ticket.stackedOn !== null && stackBase.oid !== ticket.stackBaseOid ? { kind: 'record', oid: stackBase.oid } : NONE
   }
-  return refreshable(ticket) ? { kind: 'refresh', upstream: ticket.stackBaseOid } : NONE
+  return refreshable(ticket) && !clearedEscalation(ticket) ? { kind: 'refresh', upstream: ticket.stackBaseOid } : NONE
 }

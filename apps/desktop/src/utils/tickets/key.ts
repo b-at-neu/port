@@ -29,6 +29,14 @@ export const keyPattern = (prefix: string): string => (prefix === DEFAULT_PREFIX
 /** Regex source matching a branch or folder token and capturing its number. */
 export const tokenPattern = (prefix: string): string => (prefix === DEFAULT_PREFIX ? '(\\d+)' : `${escapeRegex(prefix)}-(\\d+)`)
 
+/** A ticket number from the repository's key form or a bare integer; `null` for anything else or zero. */
+export function parseTicketKey(prefix: string, text: string): number | null {
+  const trimmed = text.trim()
+  const match = new RegExp(`^(?:${keyPattern(prefix)}|(\\d+))$`, patternFlags(prefix)).exec(trimmed)
+  const number = Number(match?.[1] ?? match?.[2])
+  return Number.isSafeInteger(number) && number > 0 ? number : null
+}
+
 const kindOfAgent = (agent: string): ItemKind => (PR_AGENTS.includes(agent) ? 'pull-request' : 'issue')
 
 /** The dispatch-ledger description of an in-flight item: the agent and its key, a pull request agent's key being the pull request's. */

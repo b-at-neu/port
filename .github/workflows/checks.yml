@@ -5,15 +5,11 @@
 # a malformed component is absent from Claude Code's inventory rather than
 # reported, so nothing else would notice.
 #
-# `pull_request` only — no `push` (#275). A push to dev/main re-ran this whole
+# `pull_request` only — no `push`. A push to dev/main re-ran this whole
 # workflow under the same run-static-checks (<os>) names the release pull
 # request's own pull_request-triggered run already produced for the same
-# commit, and the two disagreed on the release-corridor check for the
-# entirely mechanical reason that a push run checks out dev/main as a real
-# branch while a pull_request run checks out a detached merge ref. Every
-# `run-static-checks (<os>)` name now has exactly one result per head SHA.
-# The corridor's own network-aware verdict moved to release-corridor.yml,
-# push-only, which is the one authoritative reader of that question.
+# commit. Every `run-static-checks (<os>)` name has exactly one result per
+# head SHA.
 
 name: Checks
 
@@ -47,6 +43,21 @@ jobs:
       # runnable. Do not add one back.
       - name: Static checks
         run: node scripts/checks.ts
+
+  # The strict release check: only a pull request into the production branch
+  # must have the release bump resolved (no `next`, no stale pin, no
+  # pre-release suffix). Skipped everywhere else, where `next` is expected.
+  run-release-check:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Release check
+        run: node scripts/release-check.ts
 
   # JSON Schema validation is platform-invariant, so running it three times
   # buys nothing; its `pipx` install and `for` loop are POSIX-shaped anyway.
@@ -107,15 +118,19 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'pnpm'
+      # The CLI version is pinned in the root package.json so Dependabot
+      # bumps it by PR; the validator's rules change between releases.
       - name: Install Claude Code
-        run: npm install -g @anthropic-ai/claude-code
+        run: pnpm install --frozen-lockfile --filter port-workspace
       - name: Validate plugin
-        run: claude plugin validate ./plugins/port --strict
+        run: pnpm exec claude plugin validate ./plugins/port --strict
       - name: Validate dev marketplace
-        run: claude plugin validate ./plugins --strict
+        run: pnpm exec claude plugin validate ./plugins --strict
 
   # apps/desktop's typecheck/lint/test/build. Deliberately CI-only and out of
   # commands.checks — see CONTRIBUTING.md → "Working on the desktop app".

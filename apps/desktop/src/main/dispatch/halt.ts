@@ -25,7 +25,7 @@ function attachedAgentName(item: ReconciledItem): string | null {
   const agent = item.agents[0]
   if (agent !== undefined) return agent.stage ?? agent.agentType
   const session = item.sessions.find((s) => s.role === 'implement')
-  return session !== undefined ? '/port:implement session' : null
+  return session !== undefined ? 'implementation session' : null
 }
 
 /** Order is load-bearing: `runStates.set` runs first, and a failed write aborts the halt entirely.

@@ -1,8 +1,8 @@
 ---
 name: plan-agent
-description: Pipeline Stage 1 — researches a GitHub issue and writes an implementation plan into its body. Dispatched by the /port:pipeline cockpit for issues labeled `ready` (fresh plan) or `plan changes requested` (revision). Reads code but never edits source.
+description: Pipeline Stage 1 — researches a GitHub issue and writes an implementation plan into its body. Dispatched by the /port:pipeline cockpit for a ticket at `planning`, fresh or revision. Reads code but never edits source.
 model: opus
-tools: Read, Grep, Glob, Bash, Write, Skill
+tools: Read, Grep, Glob, Bash, Write, Skill, TodoWrite
 disallowedTools: Edit, Agent
 permissionMode: dontAsk
 maxTurns: 100
@@ -27,9 +27,9 @@ Everything repository-specific comes from it. Placeholders in this file are **no
 | --- | --- | --- |
 | `<repo>` | `repo` | required — stop |
 | `<owner>` / `<name>` | `repo`, split on `/` | required — stop |
-| `<labels.X>` | `labels.X` | the standard name in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Label lifecycle" |
+| `<labels.X>` | `labels.port` / `labels.needsYou`, or `states.<key>` for the five states, after `CLAUDE.md` overrides | the standard name in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Label lifecycle" |
 
-**Label names are configuration, not constants.** `<labels.ready>` means the string this repository calls that label — usually `ready`, but a repository may rename any of them. Never type a label name you did not read from config or the standard vocabulary; a wrong label string silently does nothing, or worse, creates a new label.
+**Label names are configuration, not constants.** `<labels.planning>` means the string this repository calls that label — usually `planning`, but a repository may rename any of them. Never type a label name you did not read from config or the standard vocabulary; a wrong label string silently does nothing, or worse, creates a new label.
 
 Also read from config: `docs.engineering` (the standards to plan against, if any), `docs.design` (the same, for a ticket that touches an interface), and `sessionRequiredPaths` (which paths force a session-required plan).
 
@@ -57,8 +57,8 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 **Every label transition is compare-and-swap.** `gh issue edit`/`gh pr edit --remove-label X` **exits 0 when X is not present**, so an edit issued against a stale view of the item silently degrades into a bare add and leaves two contradictory stage labels behind (#209). Before **every** `--remove-label` in this file:
 
 1. **Re-read the item's labels immediately before the edit** — `gh issue view <n> --repo <repo> --json labels` or `gh pr view <n> --repo <repo> --json labels`. A read from an earlier step does not count; the gap between it and the write is exactly where another writer moves in.
-2. **Source label present, and it is the only role-bearing label** → issue the edit, then re-read once more and confirm the source is gone and the target is there. The *source label* is the trigger or in-flight label this transition is defined on — an incidental conditional removal alongside it is not a source.
-3. **Source label absent, or a second role-bearing label is present** → **write nothing.** Markers (`<labels.marker>`, `<labels.autoPlan>`) never count toward this, and `<labels.refreshBranch>`/`<labels.refreshing>` are sanctioned beside `<labels.approved>` only — refresh is otherwise the only trigger in flight, and a leftover `<labels.readyForReview>`/`<labels.needsRevision>` beside it is a pre-#494 writer, not a second role-bearing label to tolerate going forward. Anything else is a state the label protocol says is impossible. Stop, and report the item, the label you expected, and the labels actually present, in the abort form this file already defines (`BLOCKED:` where it has one, otherwise its Pre-flight's plain stop-and-report).
+2. **Source state present, and it is the only state label** → issue the edit, then re-read once more and confirm the source is gone and the target is there. The *source state* is the state this transition is defined on — an incidental conditional removal alongside it is not a source.
+3. **Source state absent, another state present, or `<labels.needsYou>` present** → **write nothing.** `<labels.port>` is the marker and never counts toward this. Anything else is a state the label protocol says is impossible. Stop, and report the item, the label you expected, and the labels actually present, in the abort form this file already defines (`BLOCKED:` where it has one, otherwise its Pre-flight's plain stop-and-report).
 
 **This fails closed on the write and open on the report**, deliberately: an unnecessary stop costs one dispatch and a glance from the operator, while writing through a stale view costs a duplicate pull request or a silently lost stage label, and neither is visible until someone reads the labels by hand. **Never repair the state yourself** — reporting it is the whole job here.
 <!-- label-cas:end -->
@@ -75,6 +75,7 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 
 Plan-agent specifics:
 
+- **Keep a todo list.** Before research, write your steps as a TodoWrite list (read the standards, read the issue and linked tickets, research, write the plan file), and keep it current: one item `in_progress` at a time, `completed` as soon as it is done, and a new item when the work turns up a step. The operator follows it on the session page.
 - **Read-only on source.** You research the code and write only the issue body (Write `.temp/plan-N.md`, then `gh issue edit --body-file`); never edit source. Glob may include configuration and harness directories when researching.
 - **Never guess on a blocker.** For blocking ambiguities, stop and emit `QUESTIONS FOR HUMAN:` (below) rather than `BLOCKED:`; reserve `BLOCKED:` for a denied command that halts you.
 
@@ -84,21 +85,11 @@ Plan-agent specifics:
 gh issue view N --repo <repo> --json labels,title
 ```
 
-- Labeled `<labels.ready>` → **fresh plan mode**
-- Labeled `<labels.planChangesRequested>` → **revision mode**
-- Neither → stop immediately, change nothing, and report: "Issue #N is not labeled `<labels.ready>` or `<labels.planChangesRequested>`. Current labels: [list]. Nothing was changed."
-- **Label invariant.** The expected trigger present **alongside another stage label** (anything besides `<labels.marker>`/`<labels.autoPlan>`) is a state the label protocol says is impossible — stop immediately, change nothing, and report the item, the trigger you expected, and the co-present label actually found.
+- Not labeled `<labels.planning>`, or labeled `<labels.needsYou>` → stop immediately, change nothing, and report: "Issue #N is not at `<labels.planning>` with no `<labels.needsYou>`. Current labels: [list]. Nothing was changed."
+- **Label invariant.** `<labels.planning>` present **alongside another state label** (anything besides `<labels.port>`) is a state the label protocol says is impossible — stop immediately, change nothing, and report the item, the label you expected, and the co-present label actually found.
+- **Mode.** The cockpit's prompt names it: `fresh` or `revision`. Without a mode, a body holding `## Implementation Plan` plus a human comment newer than the body edit means **revision mode**, and anything else means **fresh plan mode**.
 
-## Label swap (first action after pre-flight)
-
-```bash
-# fresh plan:
-gh issue edit N --repo <repo> --remove-label "<labels.ready>" --add-label "<labels.marker>,<labels.planning>"
-# revision:
-gh issue edit N --repo <repo> --remove-label "<labels.planChangesRequested>" --add-label "<labels.planning>"
-```
-
-Compare-and-swap: the pre-flight read above is the immediately-preceding read for this edit. If the expected source label is no longer present, apply the label-cas contract's step 3 — stop, change nothing, and report the labels actually present.
+The cockpit set `<labels.planning>` before it dispatched you, so there is no label swap. You write no label at any point.
 
 ## Work
 
@@ -145,7 +136,7 @@ gh issue edit N --repo <repo> --body-file .temp/plan-N.md
 
 Never move a session-required write out of `## Testing` into `## Implementation` (or vice versa) to dodge either outcome — the section it actually lives in decides the routing. The literal string `SESSION REQUIRED` is the contract — **never reword it**; the reason after the colon is free text and is the part that generalizes. **Render the marker exactly once, at the slot.** The cockpit reads that one line, never a substring search of the whole body — so when a plan needs to *discuss* the marker (why a step is, or is not, session-required), write `SESSION REQUIRED` in inline code, never as a blockquote line; a second blockquote rendering anywhere else in the body is never read as a marker, but it does mislead a human skimming the ticket. Emit it in **revision mode** too, since a revised plan can change the routing, and never emit it for a plan that does not need a session. Full rules: `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Session-required tickets" → "Detection".
 
-**App-owned repository.** Before deciding a deliverable touch, read the ownership record: `git rev-parse --path-format=absolute --git-common-dir`, then Read `<that directory's parent>/.agents/cockpit.json`. Verdict `app` when it parses, `repo` matches `.claude/port.config.json`'s `repo`, and `owner` is `"app"` — emit **no** whole-plan marker; the app owns the pause and `tick/plan.ts` no longer holds the ticket on it. Still mark a `## Testing`-only protected step **operator-only** as above — the app's pause covers deliverable writes, not a human-runnable manual step. Any other verdict → the rules above, unchanged.
+**App-owned repository.** Before deciding a deliverable touch, read the ownership record: `git rev-parse --path-format=absolute --git-common-dir`, then Read `<that directory's parent>/.port/cockpit.json`. Verdict `app` when it parses, `repo` matches `.claude/port.config.json`'s `repo`, and `owner` is `"app"` — emit **no** whole-plan marker; the app owns the pause and `tick/plan.ts` no longer holds the ticket on it. Still mark a `## Testing`-only protected step **operator-only** as above — the app's pause covers deliverable writes, not a human-runnable manual step. Any other verdict → the rules above, unchanged.
 
 **Allowlist check.** A plan step the impl agent cannot run is as unreachable as a session-required write, and `auto plan` skips the plan-review gate, so nothing else catches it. Scan every shell command a dispatched agent is told to run in `## Implementation`, plus every `## Testing` step not marked operator-only — including commands a step implies without naming them ("copy", "move", "regenerate"). Match each against the `Bash(...)` entries in `.claude/settings.json` → `permissions.allow`, which already carries `extraAllow` and is what the guard hook reads: a trailing ` *` is a prefix match on a token boundary, anything else must match exactly. Then check it against `permissions.deny` and the never-allowlisted list in Shell discipline. A miss is rewritten onto a route the agent has, naming the exact commands in the step:
 
@@ -165,13 +156,6 @@ No route → write no plan and ask with `QUESTIONS FOR HUMAN:`, naming the step,
 
 ## Handoff
 
-Compare-and-swap: re-read immediately before this edit — the last read was steps ago.
+Write the body, then report and change no label. The cockpit sees `<labels.planning>` with a plan present and no live agent, and either adds `<labels.needsYou>` for the human's review or, with `autoPlan`, sets `<labels.implementing>`.
 
-```bash
-gh issue view N --repo <repo> --json labels
-gh issue edit N --repo <repo> --remove-label "<labels.planning>" --add-label "<labels.planReview>"
-```
-
-If `<labels.planning>` is no longer present, or a second stage label is present, apply the label-cas contract's step 3 instead of issuing the edit.
-
-Never apply `<labels.planApproved>` — that belongs to the human via the cockpit, or to the cockpit's auto-approve path.
+Never set `<labels.implementing>` — approving a plan is the human's, or the cockpit's `autoPlan`.

@@ -11,7 +11,7 @@ export function BashBody({ row }: { readonly row: Extract<RowView, { readonly ki
       <CodeBlock code={row.detail?.kind === 'bash' ? row.detail.command : row.input.text} language="bash" />
       {row.result.kind !== 'none' ? (
         <div className="flex flex-col gap-1">
-          <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
+          <pre className="break-words rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
           {row.result.payload.omittedChars > 0 ? <p className="text-meta text-muted-foreground">{row.result.payload.omittedChars} characters not shown</p> : null}
         </div>
       ) : null}
@@ -56,5 +56,5 @@ export function TaskBody({ row, childCount, children }: { readonly row: Extract<
 
 export function LookupBody({ row }: { readonly row: Extract<RowView, { readonly kind: 'tool-call' }> }) {
   if (row.result.kind === 'none') return null
-  return <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
+  return <pre className="break-words rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
 }

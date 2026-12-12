@@ -139,7 +139,7 @@ function NewSessionDialogContent({ preselect }: { readonly preselect: Parameters
       {failure !== null ? (
         <>
           <ErrorBanner message={`${failure.title}. ${failure.body}`} />
-          {failure.detail !== null ? <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{failure.detail}</pre> : null}
+          {failure.detail !== null ? <pre className="break-words rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{failure.detail}</pre> : null}
         </>
       ) : null}
       <DialogFooter>

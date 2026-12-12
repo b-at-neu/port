@@ -8,7 +8,7 @@ import { UNDO_LABEL } from '@/renderer/lib/copy'
 import { ipcQueryOptions } from '@/renderer/data/query'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { undoCommandFor } from '@/renderer/pipeline/run-state'
-import { PENDING, pauseConfirm, runStateToast } from '@/renderer/app/run-state-toast'
+import { PENDING, pauseConfirm, runStateToast, takeOverConfirm } from '@/renderer/app/run-state-toast'
 
 interface CallContext {
   readonly name: string
@@ -25,6 +25,11 @@ export function useRunState() {
     return snapshot?.tick.find((entry) => entry.repoId === repoId)?.claims.length ?? 0
   }
 
+  function terminalSinceOf(repoId: RepoId): string | null {
+    const snapshot = client.getQueryData(ipcQueryOptions('board.snapshot').queryKey)
+    return snapshot?.dispatch.find((entry) => entry.repoId === repoId)?.ownedSince ?? null
+  }
+
   function remember(repoId: RepoId, name: string, undoable: boolean): void {
     const snapshot = client.getQueryData(ipcQueryOptions('board.snapshot').queryKey)
     const prior = snapshot?.runStates.repositories.find((entry) => entry.repoId === repoId)?.state ?? null
@@ -32,7 +37,7 @@ export function useRunState() {
   }
 
   function undoButton(result: DispatchControlResult, context: CallContext): ToastButton | null {
-    if (!context.undoable || result.command === 'pause') return null
+    if (!context.undoable || result.command === 'pause' || result.command === 'take-over') return null
     const undo = undoCommandFor(context.prior, result.command)
     if (undo === null) return null
     const onClick = undo === 'pause' ? () => stop(result.repoId, context.name) : () => void send(undo, result.repoId, context.name, false)
@@ -58,7 +63,12 @@ export function useRunState() {
     invalidates,
     confirm: (input) => pauseConfirm(contexts.get(input.repoId)?.name ?? '', inFlightOf(input.repoId)),
   })
-  const mutations = { run, drain, pause }
+  const takeOver = useActionMutation('dispatch.control', {
+    toast: toast('take-over'),
+    invalidates,
+    confirm: (input) => takeOverConfirm(contexts.get(input.repoId)?.name ?? '', terminalSinceOf(input.repoId), new Date()),
+  })
+  const mutations = { run, drain, pause, 'take-over': takeOver }
 
   async function send(command: DispatchCommand, repoId: RepoId, name: string, undoable: boolean): Promise<void> {
     remember(repoId, name, undoable)
@@ -71,11 +81,17 @@ export function useRunState() {
     else pause.request({ command: 'pause', repoId })
   }
 
+  function requestTakeOver(repoId: RepoId, name: string): void {
+    remember(repoId, name, false)
+    takeOver.request({ command: 'take-over', repoId })
+  }
+
   return {
     run: (repoId: RepoId, name: string): void => void send('run', repoId, name, true),
+    takeOver: requestTakeOver,
     drain: (repoId: RepoId, name: string): void => void send('drain', repoId, name, true),
     stop,
-    pending: run.pending || drain.pending || pause.pending,
-    confirmDialog: pause.confirmDialog,
+    pending: run.pending || drain.pending || pause.pending || takeOver.pending,
+    confirmDialog: pause.confirmDialog ?? takeOver.confirmDialog,
   }
 }

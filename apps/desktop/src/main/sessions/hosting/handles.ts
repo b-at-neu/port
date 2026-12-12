@@ -52,7 +52,7 @@ export function createHandleRegistry(): HandleRegistry {
   function findFolderBusy(cwd: string, samePath: (a: string, b: string) => boolean): HostedHandle | null {
     for (const handle of handles.values()) {
       if (handle.snapshot().phase === 'ended') continue
-      if (handle.snapshot().workspace.worktree !== null) continue
+      if (handle.snapshot().workspace.worktree !== null || handle.snapshot().flow !== null) continue
       if (samePath(handle.cwd, cwd)) return handle
     }
     return null

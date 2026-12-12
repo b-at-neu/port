@@ -2,9 +2,12 @@
 import type { AppContext } from '@/main/app/context'
 import type { PipelineMemos } from '@/main/pipeline/context'
 import { actions } from '@/main/app/router'
+import { runAction } from '@/main/app/run-action'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
+import { createDenialLedger } from '@/main/pipeline/denials/store'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
+import { FILE_VERSION } from '@/main/pipeline/state/model'
 import { createPipelineStateStore, PIPELINE_STATE_FILE } from '@/main/pipeline/state/store'
 import { createForceDispatch, createRefreshMemo, createRerunMemo, createStackLinkMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
 import { createRecentsStore } from '@/main/features/folders/recents'
@@ -32,6 +35,11 @@ import type { ActionInput, ActionName, ActionOutput } from '@/types/ipc'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { createFakePlatform, type FakePlatform } from './fake-platform'
+import { createFunnel } from '@/main/features/telemetry/funnel'
+import { NO_TOOL_VERSIONS } from '@/utils/telemetry/versions'
+import { recordingTelemetry } from './telemetry'
+import type { ErrorReporter, Telemetry } from '@/types/telemetry'
+import { createErrorReporter } from '@/main/features/telemetry/errors'
 
 const SEEDED_AT = '2026-11-23T12:00:00.000Z'
 
@@ -45,6 +53,9 @@ export interface TestContextOptions {
   readonly tracker?: Tracker
   /** Defaults to the real gate over `platform`'s fake Linear transport. */
   readonly linearSetup?: LinearSetupGate
+  /** Defaults to a recording fake over the real service. */
+  readonly telemetry?: Telemetry
+  readonly errorReports?: ErrorReporter
   readonly stores?: Partial<AppContext['stores']>
   readonly live?: Partial<AppContext['live']>
 }
@@ -102,13 +113,15 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
   const path = (file: string): string => `${platform.paths.userData}/${file}`
   if (options.tickets !== undefined) {
     const { repoId, tickets } = options.tickets
-    void platform.fs.writeJsonAtomic(path(PIPELINE_STATE_FILE), { version: 3, dispatch: {}, repositories: { [repoId]: { seededAt: SEEDED_AT, tickets: Object.fromEntries(tickets.map((ticket) => [String(ticket.ticket), ticket])) } } })
+    void platform.fs.writeJsonAtomic(path(PIPELINE_STATE_FILE), { version: FILE_VERSION, dispatch: {}, repositories: { [repoId]: { seededAt: SEEDED_AT, tickets: Object.fromEntries(tickets.map((ticket) => [String(ticket.ticket), ticket])) } } })
   }
-  const state = createPipelineStateStore(platform)
+  const telemetry = options.telemetry ?? recordingTelemetry()
+  const state = createPipelineStateStore({ ...platform, telemetry })
   const stores = {
     runs: createRunStore({ store: state, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now }),
     runStates: createRunStateStore(state, path(PIPELINE_STATE_FILE)),
     pipelineState: state,
+    denialLedger: createDenialLedger(platform),
     incidentLog: createIncidentLog(platform),
     sessionIndex: createSessionIndex({ path: path('session-index.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now }),
     usageLedger: createUsageLedger({ path: path('usage-ledger.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now, bootId: 'test-boot' }),
@@ -118,6 +131,8 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
 
   return {
     ...platform,
+    stagePrompts: '/test/stage-prompts',
+    artifactsScript: '/test/bin/artifacts.mjs',
     emit: <E extends EventName>(event: E, payload: EventMap[E]) => {
       emitted.push({ event, payload })
     },
@@ -126,6 +141,9 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     repos,
     tracker: options.tracker ?? createGithubTracker(platform),
     linearSetup: options.linearSetup ?? createLinearSetupGate(platform),
+    telemetry,
+    errorReports: options.errorReports ?? createErrorReporter({ telemetry, clock: platform.clock }),
+    funnel: createFunnel(telemetry, Promise.resolve(NO_TOOL_VERSIONS)),
     stores: unscriptedGroup('stores', stores),
     live: unscriptedGroup('live', options.live ?? {}),
   }
@@ -238,7 +256,7 @@ export async function dispatchContext(options: DispatchContextOptions = {}): Pro
   await ctx.ready
   if (entry !== undefined && isReadyEntry(entry)) {
     const owner = options.owner ?? 'none'
-    if (owner !== 'none') await ctx.fs.writeText(pathOps.join(entry.path, '.agents', 'cockpit.json'), JSON.stringify({ repo: entry.config.repo, owner: owner === 'app' ? 'app' : 'terminal', since: '2026-01-01T00:00:00.000Z' }))
+    if (owner !== 'none') await ctx.fs.writeText(pathOps.join(entry.path, '.port', 'cockpit.json'), JSON.stringify({ repo: entry.config.repo, owner: owner === 'app' ? 'app' : 'terminal', since: '2026-01-01T00:00:00.000Z' }))
     await ctx.stores.runStates.set([entry.id], options.runState ?? 'dispatching', ctx.clock.now().toISOString())
   }
   return Object.assign(ctx, { github, watcher, wire: live })
@@ -248,6 +266,5 @@ export async function dispatchContext(options: DispatchContextOptions = {}): Pro
 export async function callAction<N extends ActionName>(ctx: AppContext, name: N, input?: ActionInput<N>): Promise<ActionOutput<N>> {
   const action = actions.find((candidate) => candidate.name === name)
   if (action === undefined) throw new Error(`no action named '${name}'`)
-  const run = action.run as (ctx: AppContext, input: unknown) => unknown
-  return (await run(ctx, action.input.parse(input))) as ActionOutput<N>
+  return (await runAction(ctx, action, input)) as ActionOutput<N>
 }

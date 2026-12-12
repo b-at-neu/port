@@ -1,6 +1,8 @@
 // A hosted session's live controls (mode, model, effort), plus the two
 // canUseTool calls narrowed away from the generic permission dialog.
-import type { SessionPermissionMode } from '@/types/hosting'
+import type { PluginPick, ProposedDocument, RecommendPluginsInput, SkillProposal, WrapUpInput } from '@/types/analyze'
+import type { SessionKey, SessionPermissionMode } from '@/types/hosting'
+import type { FlowCard } from '@/utils/flow/cards'
 
 export const SESSION_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
@@ -36,7 +38,15 @@ export interface AskQuestion {
 }
 
 // `null` on `PendingPermission.interaction` keeps an ordinary tool call routed through the generic dialog.
-export type PendingInteraction = { readonly kind: 'question'; readonly questions: readonly AskQuestion[] } | { readonly kind: 'plan'; readonly plan: string | null }
+export type PendingInteraction =
+  | { readonly kind: 'question'; readonly questions: readonly AskQuestion[] }
+  | { readonly kind: 'plan'; readonly plan: string | null }
+  | { readonly kind: 'documents'; readonly documents: readonly ProposedDocument[]; readonly report: string }
+  | FlowCard
+  | { readonly kind: 'plugins'; readonly input: RecommendPluginsInput }
+  | { readonly kind: 'plugin-install'; readonly pick: PluginPick }
+  | { readonly kind: 'skill'; readonly proposal: SkillProposal }
+  | { readonly kind: 'wrap-up'; readonly input: WrapUpInput }
 
 export type SetControlsResult =
   | { readonly ok: true; readonly controls: SessionControls }
@@ -49,3 +59,18 @@ export type QuestionAnswerResult = { readonly ok: true } | { readonly ok: false;
 export type PlanDecision = { readonly kind: 'approve'; readonly mode: 'default' | 'acceptEdits' } | { readonly kind: 'keep-planning'; readonly feedback: string }
 
 export type PlanAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-plan' }
+
+export type CardAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-card' | 'decision-not-allowed' }
+
+// `picks-mismatch` means a picked id names no finding of the pending wrap-up.
+export type PicksAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-wrap-up' | 'picks-mismatch' }
+
+/** The wrap-up answer on a hosted handle. */
+export interface HandlePicks {
+  answerPicks(permissionId: string, picked: readonly string[]): PicksAnswerResult
+}
+
+/** The wrap-up answer on the hosted store. */
+export interface StorePicks {
+  answerPicks(sessionKey: SessionKey, permissionId: string, picked: readonly string[]): PicksAnswerResult
+}

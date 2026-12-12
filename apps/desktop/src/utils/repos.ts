@@ -62,14 +62,16 @@ export interface ResolvedRepoConfig {
   readonly reviewCycleCap: number
   /** The prefix of a ticket key without its separator: `#` renders as `#<n>`, any other as `<prefix>-<n>`. Never overridable from `CLAUDE.md`. */
   readonly ticketPrefix: string
-  /** `appOnly` in `.claude/port.config.json`: the terminal cockpit refuses the repository. Absent reads as `false`; `inspectRepository` always sets it. */
-  readonly appOnly?: boolean
   /** `tracker` in `.claude/port.config.json`: where the repository's tickets live. Absent reads as `github`; `inspectRepository` always sets it. */
   readonly tracker?: TrackerVendor
+  /** The `run` of each `commands.checks` entry, in order, read from `.claude/port.config.json` alone. Absent reads as `[]`; `inspectRepository` always sets it. */
+  readonly checks?: readonly string[]
+  /** `docs.engineering` and `docs.design` from `.claude/port.config.json`; never overridable from `CLAUDE.md`. Absent reads as both null; `inspectRepository` always sets it. */
+  readonly docs?: { readonly engineering: string | null; readonly design: string | null }
   /** The seven labels the app shows and reads, resolved from `labels`/`states` and the `CLAUDE.md` overrides. */
   readonly displayVocabulary: DisplayVocabulary
-  /** `worktrees` is the full `commands.worktrees` prefix, `null` meaning the repository has not installed the reclamation script. `budget` is an on/off switch for this app, which reads it as such and never runs it: `null` means nothing measures or bounds ticket cost. */
-  readonly commands: { readonly worktrees: string | null; readonly budget: string | null }
+  /** True when `budget.wallClockMinutes` is set, even to an invalid value; false means nothing measures or bounds ticket cost. */
+  readonly budgetGate: boolean
   /** The file-contention gate's own tuning — `sharedFiles` never contributes to a hold, `overlapThreshold` is how many non-shared paths an in-flight item must share with a candidate before it holds. */
   readonly concurrency: { readonly sharedFiles: readonly string[]; readonly overlapThreshold: number; readonly stacking: boolean }
   /** The effective `sessionRequiredPaths` list (after `CLAUDE.md` overrides) — a stage session's protected-path policy reads this, never the port-config default. */
@@ -80,7 +82,23 @@ export interface ResolvedRepoConfig {
   readonly overrides: readonly AppliedOverride[]
 }
 
-/** Discriminated on status, so "ready implies a config" is enforced by the type rather than an optional field a caller could forget to check. */
+/** A port release's `major.minor` — patch releases never change it. */
+export type PortVersion = `${number}.${number}`
+
+/** A migration's key: the release that introduced it, or `next` while it is unreleased. */
+export type MigrationKey = PortVersion | 'next'
+
+/** How a repository's config version compares with the app's: `upgrade-available` still runs, `upgrade-required` and `update-port` do not. */
+export type CompatibilityState = 'ready' | 'upgrade-available' | 'upgrade-required' | 'update-port'
+
+/** Both versions travel with the state so a hover reading "Config 1.4, app 1.6" needs no second read. */
+export interface RepoCompatibility {
+  readonly state: CompatibilityState
+  readonly repoVersion: PortVersion
+  readonly appVersion: PortVersion
+}
+
+/** Discriminated on status, so "ready implies a config" is enforced by the type rather than an optional field a caller could forget to check. `compatibility` is set whenever the config parsed as JSON; absent means there was no readable config, never `ready`. */
 export type RepositoryEntry =
   | {
       readonly id: RepoId
@@ -89,6 +107,7 @@ export type RepositoryEntry =
       readonly status: 'ready'
       readonly config: ResolvedRepoConfig
       readonly diagnostics: readonly RepoDiagnostic[]
+      readonly compatibility?: RepoCompatibility
     }
   | {
       readonly id: RepoId
@@ -96,7 +115,13 @@ export type RepositoryEntry =
       readonly displayName: string
       readonly problem: RepoProblem
       readonly diagnostics: readonly RepoDiagnostic[]
+      readonly compatibility?: RepoCompatibility
     }
+
+/** The repository's own name without its owner — the segment after the last `/`, or the whole string when there is none. */
+export function repoShortName(repo: string): string {
+  return repo.slice(repo.lastIndexOf('/') + 1)
+}
 
 /** Narrows a `RepositoryEntry` to its `ready` variant — shared so the backlog screen and claim controller apply the same test rather than each carrying its own copy. */
 export function isReadyRepo(entry: RepositoryEntry): entry is Extract<RepositoryEntry, { readonly status: 'ready' }> {

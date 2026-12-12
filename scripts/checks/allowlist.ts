@@ -41,7 +41,6 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
         cfg.commands?.artifacts,
         cfg.commands?.worktrees,
         cfg.commands?.screenshots?.run,
-        cfg.release?.postPublishHook,
       ].filter((c) => typeof c === 'string' && c.length > 0);
 
       const probe = '2>&1 | tail -100';
@@ -110,7 +109,7 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
       'absolute artifacts.mjs invocation with quoted args is allowed',
       decide({
         payload: subagentPayload(
-          `node "${root}/plugins/port/bin/artifacts.mjs" check review "${root}/.temp/r.json" --cycle 2`,
+          `node "${root}/plugins/port/tools/artifacts.mjs" check review "${root}/.temp/r.json" --cycle 2`,
         ),
         matchers,
         sessionRequiredPaths: [],

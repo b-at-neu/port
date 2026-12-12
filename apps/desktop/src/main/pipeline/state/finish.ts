@@ -1,6 +1,8 @@
 // The mirror writes that follow no transition: the terminal state of a merged pull request, and the per-poll retry of a failed mirror.
 import { retargetPullRequest } from '@/main/github/writes/retarget'
 import type { StateWriteContext } from '@/main/pipeline/context'
+import { isOpen } from '@/main/pipeline/runs'
+import type { StageLauncherHandle } from '@/types/stage'
 import { closeOrder, retargetsAfterClose } from '@/main/pipeline/state/retarget'
 import { mirrorItem } from '@/main/pipeline/state/writer'
 import { readOwnership } from '@/main/repos/ownership'
@@ -10,6 +12,8 @@ import type { TicketRef } from '@/types/pipeline-state'
 import type { ItemRef } from '@/types/tracker'
 import type { WriteOutcome } from '@/types/writes'
 import type { Ticket } from '@/utils/pipeline/ticket'
+
+type FinishContext = StateWriteContext & { readonly live: { readonly stageLauncher: Pick<StageLauncherHandle, 'supersede'> } }
 
 const RETRY_LIMIT = 10
 const RETRY_BACKOFF_MS = 5 * 60 * 1000
@@ -64,15 +68,19 @@ async function retargetAfterClose(ctx: StateWriteContext, entry: ReadyEntry, fin
   return keep
 }
 
-/** Marks each merged pull request the store holds done and shows it on both halves, restacks what sat on it, moves what sat on a pull request closed unmerged onto its base, then prunes `closed` except what that move still has to retry. */
-export async function finishPipelineState(ctx: StateWriteContext, entry: ReadyEntry, finished: FinishedItems, auditDir: string): Promise<void> {
+/** Marks each merged pull request the store holds done and shows it on both halves, stops the runs still open on it, restacks what sat on it, moves what sat on a pull request closed unmerged onto its base, then prunes `closed` except what that move still has to retry. */
+export async function finishPipelineState(ctx: FinishContext, entry: ReadyEntry, finished: FinishedItems, auditDir: string): Promise<void> {
   const store = ctx.stores.pipelineState
   for (const number of finished.merged) {
     const ref: TicketRef = { kind: 'pull-request', number }
     const before = store.ticket(entry.id, ref)
     if (before === null) continue
+    const open = before.runs.filter(isOpen)
     const merged = await store.apply(entry.id, ref, { kind: 'merged' }, null)
-    if (merged.ok) await mirror(ctx, entry, ref, 'mirror-merged', auditDir)
+    if (merged.ok) {
+      for (const run of open) await ctx.live.stageLauncher.supersede(entry.id, run.id)
+      await mirror(ctx, entry, ref, 'mirror-merged', auditDir)
+    }
     for (const upper of restacksAfter(store.tickets(entry.id) ?? [], before)) {
       const upperRef = refOf(upper)
       const restacked = await store.apply(entry.id, upperRef, { kind: 'restacked', stackedOn: before.stackedOn }, null)

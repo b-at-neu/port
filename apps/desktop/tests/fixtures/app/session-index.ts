@@ -34,6 +34,7 @@ export function fixtureSessionIndex(now: Date): readonly SessionIndexEntry[] {
     branch: seed.branch,
     title: seed.title,
     stage: seed.tag,
+    flow: null,
     startedAt: at(seed.startedMinutesAgo),
     endedAt: seed.endedMinutesAgo === null ? null : at(seed.endedMinutesAgo),
     lastActiveAt: at(seed.lastActiveMinutesAgo),

@@ -1,6 +1,6 @@
 import type { StageLauncher, StageLaunchRequest } from '@/types/dispatch'
 import type { HostedSessionSnapshot, HostedStore, SessionKey } from '@/types/hosting'
-import type { RunStore } from '@/types/stage'
+import type { RunStore, StageLauncherHandle } from '@/types/stage'
 import type { StageOutcome } from '@/types/stage-session'
 import type { RepoId } from '@/utils/repos'
 import { sessionSnapshot } from './session-snapshot'
@@ -25,12 +25,17 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
     },
   } as unknown as HostedStore
 
-  const launcher: StageLauncher = {
+  let held: Promise<void> | null = null
+
+  const launcher: StageLauncher & Pick<StageLauncherHandle, 'supersede'> = {
     launch: async (request) => {
       launches.push(request)
       const sessionKey = `hosted-${String(launches.length)}` as SessionKey
       const worktree = `/wt/${String(launches.length)}`
       sessions.set(sessionKey, sessionSnapshot({ sessionKey, repoId, phase: 'streaming', workspace: { folder: worktree, root: '/repo', worktree: { path: worktree, branch: null }, base: null } }))
+      const gate = held
+      held = null
+      if (gate !== null) await gate
       await runs.start(repoId, {
         id: `run-${String(launches.length)}`,
         stage: request.stage,
@@ -50,10 +55,11 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
         failure: null,
         interruption: null,
         networkRetries: 0,
-        denials: [],
+        asking: null,
       })
       return { ok: true, sessionKey }
     },
+    supersede: (repo, runId) => runs.interrupt(repo, runId, { reason: 'superseded-by-merge', detail: null, resetsAt: null, costUsd: null, outcome: null }),
   }
 
   return {
@@ -62,6 +68,14 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
     launches,
     /** The keys closed through the hosted store, in order. */
     closed,
+    /** The next launch waits, after its session exists, before recording its run; the returned function lets it go on. */
+    holdNextLaunch: (): (() => void) => {
+      let release: () => void = () => undefined
+      held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return release
+    },
     /** The session ends: its worktree stays, and nothing was handed back. */
     end: (key: SessionKey) => {
       const held = sessions.get(key)

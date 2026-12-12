@@ -75,6 +75,9 @@
   --phase-done-pill: #22c55e;
   --phase-done-pill-foreground: #052e16;
   --phase-done-dot: var(--success-dot);
+  --phase-flow-pill: #0f766e;
+  --phase-flow-pill-foreground: #ffffff;
+  --phase-flow-dot: #0d9488;
 
   /* Diffs */
   --diff-added: #f0fdf4;
@@ -169,6 +172,9 @@
   --phase-done-pill: #22c55e;
   --phase-done-pill-foreground: #052e16;
   --phase-done-dot: var(--success-dot);
+  --phase-flow-pill: #0f766e;
+  --phase-flow-pill-foreground: #ffffff;
+  --phase-flow-dot: #14b8a6;
 
   --diff-added: #06240f;
   --diff-added-foreground: #86efac;
@@ -261,6 +267,9 @@
   --color-phase-done-pill: var(--phase-done-pill);
   --color-phase-done-pill-foreground: var(--phase-done-pill-foreground);
   --color-phase-done-dot: var(--phase-done-dot);
+  --color-phase-flow-pill: var(--phase-flow-pill);
+  --color-phase-flow-pill-foreground: var(--phase-flow-pill-foreground);
+  --color-phase-flow-dot: var(--phase-flow-dot);
 
   --color-diff-added: var(--diff-added);
   --color-diff-added-foreground: var(--diff-added-foreground);

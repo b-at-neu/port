@@ -20,6 +20,7 @@ export function applySnapshot(queue: PermissionQueue, snapshot: HostedSessionSna
     next.set(snapshot.sessionKey, {
       repoId: snapshot.repoId,
       folder: snapshot.workspace.folder,
+      root: snapshot.workspace.worktree?.path ?? snapshot.workspace.folder,
       title: snapshot.title,
       origin: snapshot.origin,
       startedAt: snapshot.startedAt,
@@ -44,7 +45,7 @@ export function ordered(queue: PermissionQueue): readonly QueuedPermission[] {
   for (const [sessionKey, entry] of queue) {
     for (const permission of entry.permissions) {
       if (permission.interaction !== null) continue
-      items.push({ sessionKey, repoId: entry.repoId, folder: entry.folder, title: entry.title, origin: entry.origin, startedAt: entry.startedAt, permission })
+      items.push({ sessionKey, repoId: entry.repoId, folder: entry.folder, root: entry.root, title: entry.title, origin: entry.origin, startedAt: entry.startedAt, permission })
     }
   }
   items.sort((a, b) => {
@@ -63,6 +64,11 @@ export function interactionCount(queue: PermissionQueue): number {
     }
   }
   return count
+}
+
+/** A session's pending prompts that are plain permissions, oldest first. */
+export function permissionsFor(snapshot: HostedSessionSnapshot): readonly QueuedPermission[] {
+  return ordered(applySnapshot(EMPTY_QUEUE, snapshot))
 }
 
 export function pendingPermissionsOf(sessions: readonly HostedSessionSnapshot[]): { readonly items: readonly QueuedPermission[]; readonly waiting: number } {

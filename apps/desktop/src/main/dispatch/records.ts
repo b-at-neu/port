@@ -1,6 +1,6 @@
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { BudgetStatus, DispatchOwner, DispatcherState, ObservationRecord, OwnershipRead, RepoDispatchStatus, RunState, StageRecord, StageSessionSummary } from '@/types/dispatch'
-import type { InterruptedStage, StageDenial } from '@/types/stage'
+import type { InterruptedStage } from '@/types/stage'
 import type { RunChange, StageLabelResult } from '@/types/stage-labels'
 import type { EndedStage, TickActionable } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
@@ -24,6 +24,8 @@ export interface RepoDispatcherState {
   budget: BudgetStatus | null
   observed: ObservationRecord[]
   observedWriteAt: Map<number, string>
+  /** Launches between their claim and the launcher's return, as description → ticket number; the run record that proves the session is written inside that window. */
+  launching: Map<string, number>
   /** Whether this boot's unwritten hand-backs were settled; they are, once, on the first owned pass. */
   replayed: boolean
 }
@@ -40,6 +42,7 @@ export function emptyRepoState(): RepoDispatcherState {
     budget: null,
     observed: [],
     observedWriteAt: new Map(),
+    launching: new Map(),
     replayed: false,
   }
 }
@@ -137,14 +140,14 @@ export function endedStagesOf(records: readonly StageRecord[], resultFor: (sessi
   return [...newestByNumber.values()]
 }
 
-export function liveStagesOf(records: readonly StageRecord[], prefix: string): readonly string[] {
-  return records.filter((r) => r.state === 'started').map((r) => descriptionOf(prefix, r.agent, r.number))
+export function liveStagesOf(records: readonly StageRecord[], prefix: string, launching: Iterable<string> = []): readonly string[] {
+  return [...records.filter((r) => r.state === 'started').map((r) => descriptionOf(prefix, r.agent, r.number)), ...launching]
 }
 
-/** `null` unless this app owns the repository — a cockpit that is not dispatching has no liveness to report. */
+/** Live is a started run, a settling one, or a launch in flight. `null` unless this app owns the repository — a cockpit that is not dispatching has no liveness to report. */
 export function stageLivenessOf(prefix: string, state: RepoDispatcherState | undefined, records: readonly StageRecord[], pendingNumbers: ReadonlySet<number>, interrupted: readonly InterruptedStage[], now: Date): { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null {
   if (state === undefined || state.owner !== 'app') return null
-  return { live: [...liveStagesOf(records, prefix), ...settlingDescriptions(prefix, records, pendingNumbers, now)], interrupted: interrupted.map((i) => descriptionOf(prefix, i.agent, i.number)) }
+  return { live: [...liveStagesOf(records, prefix), ...settlingDescriptions(prefix, records, pendingNumbers, now), ...state.launching.keys()], interrupted: interrupted.map((i) => descriptionOf(prefix, i.agent, i.number)) }
 }
 
 export function liveStageSessionsOf(repoIds: readonly RepoId[], recordsOf: (repoId: RepoId) => readonly StageRecord[], nameOf: (repoId: RepoId) => string): readonly StageSessionSummary[] {
@@ -155,7 +158,7 @@ export function liveStageSessionsOf(repoIds: readonly RepoId[], recordsOf: (repo
   )
 }
 
-export function statusOf(states: ReadonlyMap<RepoId, RepoDispatcherState>, denialsOf: (repoId: RepoId) => readonly StageDenial[], interruptedOf: (repoId: RepoId) => readonly InterruptedStage[]): readonly RepoDispatchStatus[] {
+export function statusOf(states: ReadonlyMap<RepoId, RepoDispatcherState>, interruptedOf: (repoId: RepoId) => readonly InterruptedStage[]): readonly RepoDispatchStatus[] {
   return [...states.entries()].map(([repoId, s]) => ({
     repoId,
     owner: s.owner,
@@ -165,7 +168,6 @@ export function statusOf(states: ReadonlyMap<RepoId, RepoDispatcherState>, denia
     unreadableMessage: s.unreadableMessage,
     budget: s.budget,
     observed: s.observed,
-    denials: denialsOf(repoId),
     interrupted: interruptedOf(repoId),
   }))
 }

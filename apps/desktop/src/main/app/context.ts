@@ -3,6 +3,7 @@ import { app, BrowserWindow, session, shell } from 'electron'
 import { join } from 'node:path'
 import type { EventMap, EventName } from '@/main/app/events'
 import { chooseDirectory, chooseFolder, chooseSavePath } from '@/main/app/shell/dialogs'
+import { createDenialLedger } from '@/main/pipeline/denials/store'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
@@ -14,7 +15,7 @@ import type { PipelineMemos } from '@/main/pipeline/context'
 import { createWorkerEngine } from '@/main/worker/client'
 import { createAutoPlanner } from '@/main/dispatch/auto-plan'
 import { createDispatcher } from '@/main/dispatch/dispatcher'
-import { stageBundleRoot } from '@/main/dispatch/stage/bundle'
+import { bundledArtifactsScript, stageBundleRoot } from '@/main/dispatch/stage/bundle'
 import { createStageLauncher } from '@/main/dispatch/stage/launcher'
 import { createInterruptedSweeper } from '@/main/dispatch/stage/sweep'
 import type { StateEngine } from '@/main/pipeline/context'
@@ -26,6 +27,8 @@ import type { Tracker } from '@/types/tracker'
 import { createLinearSetupGate } from '@/main/linear/setup-gate'
 import { createPlatform, type Platform } from '@/main/platform'
 import { nativeNotify } from '@/main/platform/notify'
+import { createMockupCapture } from '@/main/platform/capture'
+import themeCss from '@/renderer/styles/theme.css?raw'
 import { electronCipher } from '@/main/platform/safe-storage'
 import { createRepos, type Repos } from '@/main/repos'
 import { createPipelineWatcher } from '@/main/pipeline/board/watcher'
@@ -40,6 +43,7 @@ import { createUpdate } from '@/main/features/update/create'
 import { createFileDownloader } from '@/main/platform/download'
 import { createNativeUpdater } from '@/main/platform/native-updater'
 import type { RestartSeams } from '@/types/update'
+import type { DenialLedgerStore } from '@/types/denial-ledger'
 import type { AutoPlanner, Dispatcher, RunStateStore } from '@/types/dispatch'
 import type { HostedStore } from '@/types/hosting'
 import type { LinearSetupGate } from '@/types/linear'
@@ -51,21 +55,41 @@ import type { IncidentLog } from '@/types/incidents'
 import type { RecentsStore } from '@/types/workspace'
 import type { UsageLedger } from '@/types/settings'
 import type { AppCommand } from '@/utils/shell/commands'
+import type { ErrorReporter, Telemetry } from '@/types/telemetry'
+import { createErrorReporter } from '@/main/features/telemetry/errors'
+import { createPosthogSink } from '@/main/platform/posthog'
+import { createTelemetryConsent } from '@/main/features/telemetry/consent'
+import { loadInstallId } from '@/main/features/telemetry/install-id'
+import { createTelemetry } from '@/main/features/telemetry/service'
+import { createUsageSnapshot } from '@/main/features/telemetry/snapshot'
+import { deviceProperties } from '@/utils/telemetry/device'
+import { createFunnel, type Funnel } from '@/main/features/telemetry/funnel'
+import { recordLaunch } from '@/main/features/telemetry/launch'
+import { probeTools } from '@/main/features/telemetry/tools'
 
 export type AppContext = Platform & {
+  /** The app's bundled stage-prompts directory; flow prompts live under `flows/`. */
+  readonly stagePrompts: string
+  /** The app's bundled `artifacts.mjs`, run by stage sessions and by scope's mockup publish. */
+  readonly artifactsScript: string
   /** The one broadcast to every renderer window. */
   readonly emit: <E extends EventName>(event: E, payload: EventMap[E]) => void
   readonly repos: Repos
   readonly tracker: Tracker
   readonly linearSetup: LinearSetupGate
+  readonly telemetry: Telemetry
+  readonly errorReports: ErrorReporter
+  readonly funnel: Funnel
   readonly stores: {
     readonly runStates: RunStateStore
     readonly sessionIndex: SessionIndex
     readonly usageLedger: UsageLedger
     readonly runs: RunStore
+    readonly denialLedger: DenialLedgerStore
     readonly recents: RecentsStore
     readonly pipelineState: PipelineStateStore
     readonly incidentLog: IncidentLog
+    readonly telemetryConsent: ReturnType<typeof createTelemetryConsent>
   }
   readonly live: {
     readonly watcher: PipelineWatcher
@@ -99,9 +123,10 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const userData = app.getPath('userData')
   const platform = createPlatform({
     paths: { userData, temp: app.getPath('temp'), logs: app.getPath('logs') },
-    info: () => ({ app: app.getVersion(), electron: process.versions.electron, node: process.versions.node, chromium: process.versions.chrome, commit: __PORT_BUILD_COMMIT__ }),
+    info: () => ({ app: app.getVersion(), electron: process.versions.electron, node: process.versions.node, chromium: process.versions.chrome, commit: __PORT_BUILD_COMMIT__, releaseBuild: __PORT_RELEASE_BUILD__ }),
     dialogs: { chooseDirectory, chooseFolder, chooseSavePath },
     notify: nativeNotify,
+    capture: createMockupCapture(themeCss),
     cipher: electronCipher,
     updates: {
       isPackaged: app.isPackaged,
@@ -115,36 +140,53 @@ export function createAppContext(restart: RestartSeams): AppContext {
   })
   const repos = createRepos(platform)
   const linearSetup = createLinearSetupGate(platform)
+  // Built first: both stores report from the one place each transition commits.
+  const telemetry = createTelemetry({
+    sink: createPosthogSink(__PORT_TELEMETRY_KEY__),
+    device: deviceProperties({ appVersion: app.getVersion(), platform: process.platform, systemVersion: process.getSystemVersion(), arch: process.arch, electronVersion: process.versions.electron, releaseBuild: __PORT_RELEASE_BUILD__ }),
+    identity: () => loadInstallId(platform, () => globalThis.crypto.randomUUID()),
+  })
+  const errorReports = createErrorReporter({ telemetry, clock: platform.clock })
+  // Loading it once at boot marks every run a lost process left open `crash`.
+  const pipelineState = createPipelineStateStore({ ...platform, telemetry })
   const tracker = createRoutedTracker(platform, {
     github: createGithubTracker(platform),
     linear: createLinearTracker({ ...platform, linearSetup, githubViewer: createViewerReader(platform) }),
     repos,
+    records: (repoId, number) => (pipelineState.ticket(repoId, { kind: 'issue', number }) !== null ? 'tracked' : pipelineState.tickets(repoId) === null ? 'unknown' : 'untracked'),
   })
 
   const recents = createRecentsStore(platform, { dir: userData })
 
   const incidentLog = createIncidentLog(platform)
 
-  // Loading it once at boot marks every run a lost process left open `crash`.
-  const pipelineState = createPipelineStateStore(platform)
   const runs = createRunStore({ store: pipelineState, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now })
   const runStates = createRunStateStore(pipelineState, pathOps.join(userData, PIPELINE_STATE_FILE))
+  const denialLedger = createDenialLedger(platform)
 
   const sessionIndex = createSessionIndex({ path: join(userData, 'session-index.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now })
-  void sessionIndex.load()
+  const sessionIndexLoaded = sessionIndex.load()
 
   const usageLedger = createUsageLedger({ path: join(userData, 'usage-ledger.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now, bootId: globalThis.crypto.randomUUID() })
-  void usageLedger.load()
+  const usageLedgerLoaded = usageLedger.load()
 
   // `live` is assigned once every service exists; a read before then is a construction-order bug.
   let live: AppContext['live'] | null = null
-  const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, recents, pipelineState, incidentLog }
+  const telemetryConsent = createTelemetryConsent(platform, telemetry)
+  const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent }
+  const tools = probeTools(platform, telemetry.enabled)
+  const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
   const ctx: AppContext = {
     ...platform,
+    stagePrompts: stageBundleRoot(bundleInput),
+    artifactsScript: bundledArtifactsScript(bundleInput),
     emit,
     repos,
     tracker,
     linearSetup,
+    telemetry,
+    errorReports,
+    funnel: createFunnel(telemetry, tools.then((probe) => probe.versions)),
     stores,
     get live() {
       if (live === null) throw new Error('ctx.live read during construction')
@@ -169,13 +211,15 @@ export function createAppContext(restart: RestartSeams): AppContext {
     },
     onEntries: (delta) => emit('session.entries', delta),
     sessionEnv: (cwd) => linearSessionEnv(platform, cwd),
+    telemetry,
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
   const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch() }
-  const stageLauncher = createStageLauncher(ctx, stageBundleRoot({ isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }))
+  const stageLauncher = createStageLauncher(ctx, ctx.stagePrompts, ctx.artifactsScript)
   const dispatcher = createDispatcher(ctx)
   const autoPlanner = createAutoPlanner(ctx)
   const stageSweeper = createInterruptedSweeper(ctx)
+  const usageSnapshot = createUsageSnapshot(ctx, { loaded: Promise.allSettled([sessionIndexLoaded, usageLedgerLoaded]) })
 
   // One watcher for the process lifetime. `onTick` fires only on a fresh poll, never awaited.
   const watcher = createPipelineWatcher(ctx, {
@@ -186,10 +230,11 @@ export function createAppContext(restart: RestartSeams): AppContext {
     onTick: (snapshot) => {
       void dispatcher.consider(snapshot)
       void stageSweeper.consider(snapshot, dispatcher.status())
+      usageSnapshot.consider(snapshot)
     },
   })
 
-  const update = createUpdate(platform, restart)
+  const update = createUpdate({ ...platform, telemetry }, restart)
 
   live = {
     watcher,
@@ -210,6 +255,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   }
 
   void update.service.check('startup')
+  void recordLaunch(ctx, tools)
 
   return ctx
 }

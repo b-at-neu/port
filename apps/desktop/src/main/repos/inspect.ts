@@ -2,20 +2,22 @@
 import { pathOps } from '@/main/platform/paths'
 import type { Platform } from '@/main/platform'
 import { resolveDisplayVocabulary } from '@/utils/labels/display'
-import type { RepoDiagnostic, RepoId, RepoProblem, RepositoryEntry, ResolvedRepoConfig, SchemaViolation } from '@/utils/repos'
+import type { PortVersion, RepoCompatibility, RepoDiagnostic, RepoId, RepoProblem, RepositoryEntry, ResolvedRepoConfig, SchemaViolation } from '@/utils/repos'
 import { defaultRefName, permissionsStateOf, readAtDefaultRef, refsCarryingConfig } from '@/main/repos/config/harness'
 import { resolveEffectiveConfig } from '@/main/repos/config/effective'
 import type { PortResolved, RefReader } from '@/main/repos/config/effective'
 import { CONFIG_PATH, SETTINGS_PATH } from '@/main/repos/config/paths'
 import { CONFIG_DEFAULTS, validateConfig } from '@/main/repos/config/schema'
+import { classifyCompatibility, probePortVersion } from '@/main/repos/config/version'
 
 function toRepoId(root: string): RepoId {
   // Documented cast: main is the only place either brand is minted from a real path.
   return pathOps.pathKey(root) as unknown as RepoId
 }
 
-function problemEntry(root: string, problem: RepoProblem, diagnostics: readonly RepoDiagnostic[] = []): RepositoryEntry {
-  return { id: toRepoId(root), path: root, displayName: pathOps.basename(root), problem, diagnostics }
+function problemEntry(root: string, problem: RepoProblem, diagnostics: readonly RepoDiagnostic[] = [], compatibility?: RepoCompatibility): RepositoryEntry {
+  const entry = { id: toRepoId(root), path: root, displayName: pathOps.basename(root), problem, diagnostics }
+  return compatibility === undefined ? entry : { ...entry, compatibility }
 }
 
 /** Also used by `addRepository`, so a subdirectory and its root register as one entry. */
@@ -48,7 +50,6 @@ interface LooseConfig {
   readonly tracker?: unknown
   readonly labels?: Readonly<Record<string, unknown>>
   readonly states?: Readonly<Record<string, unknown>>
-  readonly appOnly?: unknown
   readonly branches?: { readonly integration?: unknown; readonly production?: unknown }
   readonly models?: { readonly plan?: unknown; readonly impl?: unknown; readonly review?: unknown; readonly revise?: unknown }
   readonly modules?: {
@@ -58,9 +59,11 @@ interface LooseConfig {
   }
   readonly reviewCycleCap?: unknown
   readonly ticketPrefix?: unknown
-  readonly commands?: { readonly worktrees?: unknown; readonly budget?: unknown }
+  readonly budget?: { readonly wallClockMinutes?: unknown }
   readonly concurrency?: { readonly sharedFiles?: unknown; readonly overlapThreshold?: unknown; readonly stacking?: unknown }
   readonly sessionRequiredPaths?: unknown
+  readonly commands?: { readonly checks?: unknown }
+  readonly docs?: { readonly engineering?: unknown; readonly design?: unknown }
 }
 
 function asLooseConfig(value: unknown): LooseConfig {
@@ -73,7 +76,22 @@ function resolveField<T>(raw: unknown, path: string, violatedPaths: ReadonlySet<
   return raw === undefined ? fallback : (raw as T)
 }
 
-export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path: string): Promise<RepositoryEntry> {
+/** A document path that is absent, violated or not a non-empty string reads as unset. */
+function docPathOf(raw: unknown, path: string, violatedPaths: ReadonlySet<string>): string | null {
+  const value = resolveField<unknown>(raw, path, violatedPaths, null)
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+/** A malformed entry is skipped, never read as a passing check. */
+function checkRunsOf(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry: unknown) => {
+    const run = typeof entry === 'object' && entry !== null ? (entry as { readonly run?: unknown }).run : undefined
+    return typeof run === 'string' && run.trim() !== '' ? [run.trim()] : []
+  })
+}
+
+export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path: string, appVersion: PortVersion): Promise<RepositoryEntry> {
   const dirCheck = await ctx.fs.stat(path)
   if (!dirCheck.ok || dirCheck.value.kind !== 'directory') {
     return problemEntry(path, { kind: 'directory-missing' })
@@ -106,12 +124,16 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     return problemEntry(root, { kind: 'config-malformed', message: error instanceof Error ? error.message : String(error) })
   }
 
+  // Probed before the strict parse, so a newer config the schema rejects still reports `update-port`.
+  const repoVersion = probePortVersion(configValue)
+  const compatibility: RepoCompatibility = { state: classifyCompatibility(repoVersion, appVersion), repoVersion, appVersion }
+
   const { violations } = validateConfig(configValue)
   const disqualifying = violations.filter(isDisqualifying)
   const cfg = asLooseConfig(configValue)
 
   if (typeof cfg.repo !== 'string' || disqualifying.length > 0) {
-    return problemEntry(root, { kind: 'config-invalid', violations: disqualifying.length > 0 ? disqualifying : violations })
+    return problemEntry(root, { kind: 'config-invalid', violations: disqualifying.length > 0 ? disqualifying : violations }, [], compatibility)
   }
 
   const repo = cfg.repo
@@ -137,10 +159,8 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   }
   const reviewCycleCap = resolveField(cfg.reviewCycleCap, '/reviewCycleCap', violatedPaths, CONFIG_DEFAULTS.reviewCycleCap)
   const ticketPrefix = resolveField(cfg.ticketPrefix, '/ticketPrefix', violatedPaths, CONFIG_DEFAULTS.ticketPrefix)
-  const commands = {
-    worktrees: resolveField(cfg.commands?.worktrees, '/commands/worktrees', violatedPaths, CONFIG_DEFAULTS.commands.worktrees),
-    budget: resolveField(cfg.commands?.budget, '/commands/budget', violatedPaths, CONFIG_DEFAULTS.commands.budget),
-  }
+  // Read raw, so an invalid ceiling still turns the gate on and dispatch holds rather than running unmetered.
+  const budgetGate = cfg.budget?.wallClockMinutes !== undefined && cfg.budget.wallClockMinutes !== null
   const concurrency = {
     sharedFiles: resolveField(cfg.concurrency?.sharedFiles, '/concurrency/sharedFiles', violatedPaths, CONFIG_DEFAULTS.concurrency.sharedFiles),
     overlapThreshold: resolveField(cfg.concurrency?.overlapThreshold, '/concurrency/overlapThreshold', violatedPaths, CONFIG_DEFAULTS.concurrency.overlapThreshold),
@@ -148,12 +168,13 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   const stacking = resolveField(cfg.concurrency?.stacking, '/concurrency/stacking', violatedPaths, CONFIG_DEFAULTS.concurrency.stacking)
   const sessionRequiredPaths = resolveField(cfg.sessionRequiredPaths, '/sessionRequiredPaths', violatedPaths, CONFIG_DEFAULTS.sessionRequiredPaths)
 
+  const checks = checkRunsOf(resolveField(cfg.commands?.checks, '/commands/checks', violatedPaths, []))
+
   // Folds a root CLAUDE.md's port-overrides block over the port-resolved values above — never a second, hand-rolled resolution.
   const portResolved: PortResolved = { branches, models, modules, reviewCycleCap, concurrency, sessionRequiredPaths }
-  const appOnly = !violatedPaths.has('/appOnly') && cfg.appOnly === true
   const effective = await resolveEffectiveConfig(read, portResolved, cfg.labels ?? {}, cfg.states ?? {})
   if (!effective.ok) {
-    return problemEntry(root, effective.problem)
+    return problemEntry(root, effective.problem, [], compatibility)
   }
 
   const displayVocabulary = resolveDisplayVocabulary({ labels: cfg.labels, states: cfg.states, overrides: effective.displayOverrides, tracker })
@@ -168,9 +189,10 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     reviewCycleCap: effective.reviewCycleCap,
     ticketPrefix,
     tracker,
-    appOnly,
+    checks,
+    docs: { engineering: docPathOf(cfg.docs?.engineering, '/docs/engineering', violatedPaths), design: docPathOf(cfg.docs?.design, '/docs/design', violatedPaths) },
     displayVocabulary,
-    commands,
+    budgetGate,
     concurrency: { ...effective.concurrency, stacking },
     sessionRequiredPaths: effective.sessionRequiredPaths,
     checkDispositions: effective.checkDispositions,
@@ -182,7 +204,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   if (permissions === 'missing') diagnostics.push({ kind: 'permissions-missing' })
   else if (permissions === 'empty') diagnostics.push({ kind: 'permissions-empty' })
 
-  const legacyKeys = appOnly ? [] : Object.keys(cfg.labels ?? {}).filter((key) => key !== 'port' && key !== 'needsYou')
+  const legacyKeys = Object.keys(cfg.labels ?? {}).filter((key) => key !== 'port' && key !== 'needsYou')
   const reportedViolations = foldLegacyLabelViolations(nonRepoViolations, legacyKeys.length)
   if (legacyKeys.length > 0) diagnostics.push({ kind: 'legacy-label-overrides', keys: legacyKeys })
   if (reportedViolations.length > 0) {
@@ -193,5 +215,5 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
     diagnostics.push({ kind: 'override-refused', path: refused.path, line: refused.line, reason: refused.reason })
   }
 
-  return { id: toRepoId(root), path: root, displayName: repo, status: 'ready', config, diagnostics }
+  return { id: toRepoId(root), path: root, displayName: repo, status: 'ready', config, diagnostics, compatibility }
 }

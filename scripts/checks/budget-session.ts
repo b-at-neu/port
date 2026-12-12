@@ -4,10 +4,10 @@ import { pathToFileURL } from 'node:url';
 import { root } from '#lib/files.ts';
 import type { Reporter } from '#lib/report.ts';
 
-// bin/budget.mjs's --session support: one session log per dispatcher, so one dispatcher's
+// tools/budget.mjs's --session support: one session log per dispatcher, so one dispatcher's
 // sweep never closes rows another's agents are still working through.
 export default async function ({ expect, fail, ok }: Reporter) {
-  const scriptRel = 'plugins/port/bin/budget.mjs';
+  const scriptRel = 'plugins/port/tools/budget.mjs';
   const scriptPath = join(root, scriptRel);
   const scriptText = readFileSync(scriptPath, 'utf8');
 

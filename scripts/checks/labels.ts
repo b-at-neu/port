@@ -5,6 +5,7 @@ import type { Reporter } from '#lib/report.ts';
 import { message } from '#lib/errors.ts';
 
 const SHIPPED_LABELS_REL = 'plugins/port/data/labels.legacy.json';
+const CURRENT_LABELS_REL = 'plugins/port/data/labels.json';
 
 
 /** Substitutes every `{{name}}` in `text` with `subs[name]`. A multi-line value has its
@@ -67,7 +68,7 @@ export function normalizeYaml(text: string): string[] {
 }
 
 export default async function ({ expect, fail, note, ok }: Reporter) {
-  // pin: `pipeline/SKILL.md`'s inline label table ↔ `labels.legacy.json`
+  // pin: `pipeline/PREFLIGHT.md`'s inline label table ↔ `labels.json`
   {
     // The inline vocabulary table lives in PREFLIGHT.md — a structural table parse, so this names one file directly rather than the skill union.
     const skillRel = 'plugins/port/skills/pipeline/PREFLIGHT.md';
@@ -85,12 +86,13 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
         if (row) inline.set(row[1], { name: row[2], role: row[3] });
       }
       const canonical = new Map<string, any>(
-        readJson(SHIPPED_LABELS_REL).labels.map((l: any) => [l.key, { name: l.name, role: l.role }]),
+        readJson(CURRENT_LABELS_REL).labels.map((l: any) => [l.key, { name: l.name, role: l.role }]),
       );
       for (const [key, entry] of inline) {
         const c = canonical.get(key);
         if (!c) {
           fail('label-vocabulary', `${skillRel} lists key '${key}', which is not in data/labels.json`);
+          continue;
         } else if (c.name !== entry.name) {
           fail(
             'label-vocabulary',
@@ -115,8 +117,8 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
   // --- No config key appears as a literal --label argument — `gh ... --label <unknown>`
   // exits 0 with an empty result, so a config key typed directly matches nothing silently. Also checked against the collapsed tick query's GraphQL `labels: [...]` list. ---
   {
-    const mismatched = readJson(SHIPPED_LABELS_REL)
-      .labels.filter((l: any) => l.key !== l.name)
+    const mismatched = [...readJson(SHIPPED_LABELS_REL).labels, ...readJson(CURRENT_LABELS_REL).labels]
+      .filter((l: any) => l.key !== l.name)
       .map((l: any) => l.key);
     const files = walk(join(root, 'plugins')).filter((f) => f.endsWith('.md'));
     for (const f of files) {
@@ -216,11 +218,10 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     }
 
     const cfg = readJson('.claude/port.config.json');
-    // An app-only repository's workflows render on the seven labels; every other on the legacy 17.
-    const appOnly = cfg.appOnly === true;
-    const labelDefs = readJson(appOnly ? 'plugins/port/data/labels.json' : SHIPPED_LABELS_REL).labels;
-    const resolvedName = (key: string): string => (appOnly ? (cfg.labels?.[key] ?? cfg.states?.[key]) : cfg.labels?.[key]) ?? labelDefs.find((l: any) => l.key === key).name;
-    const markerKey = appOnly ? 'port' : 'marker';
+    // Workflows render on the seven app labels.
+    const labelDefs = readJson('plugins/port/data/labels.json').labels;
+    const resolvedName = (key: string): string => (cfg.labels?.[key] ?? cfg.states?.[key]) ?? labelDefs.find((l: any) => l.key === key).name;
+    const markerKey = 'port';
     const blockingLabels = labelDefs
       .filter((l: any) => l.role === 'in-flight' || l.role === 'gate')
       .filter((l: any) => l.module === 'core' || cfg.modules?.[l.module])
@@ -239,18 +240,6 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
           approvedLabel: resolvedName('approved'),
           markerLabel: resolvedName(markerKey),
           blockingLabels,
-        },
-      },
-      {
-        label: 'artifacts.yml',
-        templateRel: 'plugins/port/templates/artifacts.yml',
-        liveRel: '.github/workflows/artifacts.yml',
-        enabled: typeof cfg.commands?.artifacts === 'string' && cfg.commands.artifacts.length > 0,
-        disabledNote: 'commands.artifacts is not set',
-        subs: {
-          approvedLabel: resolvedName('approved'),
-          markerLabel: resolvedName(markerKey),
-          artifactsCommand: cfg.commands?.artifacts,
         },
       },
     ];

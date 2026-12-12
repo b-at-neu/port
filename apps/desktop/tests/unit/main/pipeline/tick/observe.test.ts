@@ -56,6 +56,15 @@ describe('observationsOf — stacked pull requests', () => {
     ])
   })
 
+  it.each([
+    { mergeable: 'MERGEABLE' as const, expected: [] },
+    { mergeable: 'UNKNOWN' as const, expected: [] },
+    { mergeable: 'CONFLICTING' as const, expected: [expect.objectContaining({ kind: 'refresh', number: 900, cause: 'conflict', from: 'merge' })] },
+  ])('an approved stacked pull request reading $mergeable gives $expected', ({ mergeable, expected }) => {
+    const approved = pr({ number: 900, assignees: ['op'], headRefOid: 'sha1', mergeable, stackBase: { oid: 'new', status: 'DIVERGED' }, ticket: ticketAt('merge', { kind: 'waiting-on-you', gate: 'merge', detail: '' }, { stackedOn: 1, stackBaseOid: 'old', pr: { number: 900, approvedAt: NOW } }) })
+    expect(observe({ items: [approved] })).toEqual(expected)
+  })
+
   it('reports the same head twice as stuck instead of refreshing again', () => {
     const refreshMemo = createRefreshMemo()
     refreshMemo.set(REPO, 900, { sha: 'sha1', count: 1 })

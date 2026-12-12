@@ -1,24 +1,52 @@
-# Runs `pnpm e2e` on every pull request that touches apps/desktop —
-# the three E2E flows against the real app, every `gh`/`git` call routed to
-# the fake CLI under tests/e2e/fake. CI-only: never named in
-# `commands.checks` (see docs/TESTING.md → "Desktop E2E flows").
+# Runs on every pull request. `changes` decides whether apps/desktop paths
+# changed; `run-e2e` (the three E2E flows against the real app, every
+# `gh`/`git` call routed to the fake CLI under tests/e2e/fake) runs only then.
+# `e2e-required` always concludes and is the check branch protection requires.
+# CI-only: never named in `commands.checks` (see docs/TESTING.md → "Desktop E2E flows").
 
 name: E2E
 
 on:
   pull_request:
-    paths:
-      - 'apps/desktop/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/e2e.yml'
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      desktop: ${{ steps.filter.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Filter paths
+        id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -qE '^(apps/desktop/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/e2e\.yml$)'; then
+            echo "desktop=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "desktop=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  e2e-required:
+    needs: [changes, run-e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when E2E failed or the path filter broke
+        if: needs.changes.result != 'success' || needs.run-e2e.result == 'failure' || needs.run-e2e.result == 'cancelled'
+        run: exit 1
+
   run-e2e:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
     concurrency:
       group: e2e-${{ github.ref }}-${{ matrix.os }}
       cancel-in-progress: true

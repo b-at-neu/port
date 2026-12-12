@@ -6,7 +6,7 @@ import type { RateLimitInfo } from '@/types/github'
 import type { RepoId } from '@/utils/repos'
 import type { RepositoryEntry } from '@/utils/repos'
 import { DEFAULT_POLL_POLICY, SOURCE_KINDS, initialHealth, isDeferred } from '@/types/board'
-import type { BoardSnapshot, RepositoryHealth, SourceHealth, SourceKind } from '@/types/board'
+import type { BoardSnapshot, RepositoryHealth, SnapshotRead, SourceHealth, SourceKind } from '@/types/board'
 import { planTick } from '@/main/pipeline/tick/plan'
 import { autoPlanStatusOf } from '@/main/pipeline/tick/auto-plan'
 
@@ -16,6 +16,7 @@ import { createGithubPrecheck } from '@/main/pipeline/board/precheck'
 import { precheckRepo, refreshBoard, repoRefOf } from '@/main/pipeline/board/issue-half'
 import type { WatcherContext } from '@/main/pipeline/context'
 import { finishPipelineState, retryMirrors } from '@/main/pipeline/state/finish'
+import { readOwnership } from '@/main/repos/ownership'
 
 import type { PipelineWatcher, RefreshRequest, TimerFactory, TimerHandle } from '@/types/state'
 
@@ -66,7 +67,9 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
   let stopped = false
   let timer: TimerHandle | null = null
   const runStatesOf = (repoIds: readonly RepoId[]) => ctx.stores.runStates.snapshot(repoIds)
+  let read: SnapshotRead = { kind: 'unread' }
   let latest: BoardSnapshot = {
+    read,
     state: {
       repositories: [],
       sessions: { ok: true, sessions: [], agents: [], unattributed: 0, unresolved: [], unreadable: [], scannedProjects: 0, scanMs: 0, scannedAt: now().toISOString() },
@@ -116,7 +119,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     const entries = repositories
     await store.ready
     const views: Record<string, PipelineView> = {}
-    for (const entry of entries.filter(isReady)) views[entry.id] = store.view(entry.id)
+    for (const entry of entries.filter(isReady)) views[entry.id] = await viewFor(entry)
     let state: PipelineState
     try {
       state = await ctx.live.engine.project({ repositories: entries, views })
@@ -127,6 +130,14 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     await seedUnseeded(state, views)
     retryFailedMirrors(entries, views)
     return assembleSnapshot(state)
+  }
+
+  /** A repository the terminal cockpit owns is shown from its labels and its stored record is dropped, so a later take-over reseeds from the labels as the terminal left them. */
+  async function viewFor(entry: Extract<RepositoryEntry, { status: 'ready' }>): Promise<PipelineView> {
+    const ownership = await readOwnership(ctx, { repoRoot: entry.path, repo: entry.config.repo })
+    if (ownership.kind !== 'terminal') return store.view(entry.id)
+    await store.unseed(entry.id)
+    return { kind: 'labels' }
   }
 
   /** One pass per projection over the repositories the store holds; a failure is already recorded on the item, so it is only logged here. */
@@ -189,6 +200,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     const nextWakeupAt = stopped ? null : earliestDueAt().toISOString()
     const dispatch = ctx.live.dispatcher.status()
     latest = {
+      read,
       state,
       health: healthList,
       policy: DEFAULT_POLL_POLICY,
@@ -298,6 +310,7 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
     if (!hasListedRepositories || githubWillRun || explicit) {
       const listed = await ctx.repos.list({ fresh: explicit })
       repositories = listed.ok ? listed.repositories : []
+      read = listed.ok ? { kind: 'read' } : { kind: 'registry-failed', failure: listed.kind, message: listed.message }
       hasListedRepositories = true
     }
 

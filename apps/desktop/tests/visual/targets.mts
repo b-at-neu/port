@@ -52,6 +52,8 @@ export interface VariantTarget {
   readonly name: string
   readonly scenario: NonDefaultScenario
   readonly target: Target
+  /** A click or type applied on top of the target, for a state reached from the screen itself. */
+  readonly variant?: CaptureVariant
 }
 
 type NonDefaultScenario = Exclude<FixtureScenario, 'populated'>
@@ -69,19 +71,17 @@ export const SCENARIO_LANDING: Readonly<Record<NonDefaultScenario, string | null
   'update-restart-pending': null,
   'update-restarting': null,
   attention: null,
+  'first-run': null,
 }
 
-// The permission dialog is app-wide — its one fixture session is served only
-// under the `empty` scenario (see `main/fixtures/sessions.ts`'s own note on
-// `fixturePermissionSnapshots`), so capturing it here never blocks any other
-// target's own click or ready selector.
 export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'needs-you-empty', scenario: 'empty', target: { hash: '#/needs-you', container: '#app', ready: '[data-slot="needs-you-empty"]' } },
   { name: 'releases-empty', scenario: 'empty', target: { hash: '#/releases', container: '#app', ready: '[data-slot="releases-empty"]' } },
   { name: 'audit-empty', scenario: 'empty', target: { hash: '#/settings?section=audit', container: '#app', ready: '[data-slot="audit-empty"]' } },
   { name: 'incidents-empty', scenario: 'empty', target: { hash: '#/settings?section=incidents', container: '#app', ready: '[data-slot="incidents-empty"]' } },
   { name: 'incidents-error', scenario: 'failing', target: { hash: '#/settings?section=incidents', container: '#app', ready: "text=Couldn't read the incident log" } },
-  { name: 'session-permission', scenario: 'empty', target: { hash: '#/session?key=fixture-session-permission', container: '#app', ready: '[role="alertdialog"]' } },
+  { name: 'denials-empty', scenario: 'empty', target: { hash: '#/settings?section=denials', container: '#app', ready: '[data-slot="denials-empty"]' } },
+  { name: 'denials-error', scenario: 'failing', target: { hash: '#/settings?section=denials', container: '#app', ready: "text=Couldn't read the denial ledger" } },
   { name: 'board-unregistered', scenario: 'unregistered', target: { hash: '#/board', container: '#app', ready: 'text=Add a repository to see its pipeline.' } },
   { name: 'backlog-unregistered', scenario: 'unregistered', target: { hash: '#/backlog', container: '#app', ready: 'text=Register a repository to see its open tickets.' } },
   { name: 'repos-unregistered', scenario: 'unregistered', target: { hash: '#/settings?section=repositories', container: '#app', ready: 'text=Add a port-managed repository to see its pipeline.' } },
@@ -100,12 +100,42 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'about-update-error', scenario: 'failing', target: { hash: '#/settings?section=about', container: '#app', ready: '[data-slot="update-status"][data-state="error"]' } },
   { name: 'about-update-checking', scenario: 'registry-error', target: { hash: '#/settings?section=about', container: '#app', ready: '[data-slot="update-status"][data-state="checking"]' } },
   { name: 'needs-you-held', scenario: 'attention', target: { hash: '#/needs-you', container: '#app', ready: 'text=its branch conflicts with the base branch' } },
+  { name: 'session-permission', scenario: 'attention', target: { hash: '#/session?key=fixture-session-permission', container: '#app', ready: '[data-slot="permission-card"]' } },
+  { name: 'session-permission-edit', scenario: 'attention', target: { hash: '#/session?key=fixture-session-edit-permission', container: '#app', ready: '[data-slot="permission-card"] [data-slot="permission-diff"]' } },
+  { name: 'needs-you-permission', scenario: 'attention', target: { hash: '#/needs-you?repo=fixture-acme-widgets', container: '#app', ready: 'section[aria-label="Permission requests"]' } },
   { name: 'needs-you-stalled', scenario: 'attention', target: { hash: '#/needs-you', container: '#app', ready: 'text=its agent stopped responding' } },
+  { name: 'session-permission-protected', scenario: 'attention', target: { hash: '#/session?key=fixture-session-protected-permission', container: '#app', ready: '[data-slot="permission-card"] [data-slot="permission-reason"]' } },
+  { name: 'needs-you-approval', scenario: 'attention', target: { hash: '#/needs-you', container: '#app', ready: 'section[aria-label="Edit approvals"]' } },
   { name: 'board-attention', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: 'text=Normalize currency rounding' } },
   { name: 'board-linear-setup', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: "text=isn't set up for port" } },
   { name: 'settings-repo-problem', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-legacy-site', container: '#app', ready: '[role="alert"]' } },
+  { name: 'settings-repo-adopt', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-gizmos', container: '#app', ready: '[data-slot="adopt-page"] [data-slot="settings-card"]' } },
+  {
+    name: 'settings-repo-adopt-confirm',
+    scenario: 'attention',
+    target: { hash: '#/settings/repositories/fixture-acme-gizmos', container: '#app', ready: '[data-slot="adopt-page"] [data-slot="settings-card"]' },
+    variant: { name: 'confirm', click: 'button:has-text("Adopt…")', ready: '[data-slot="alert-dialog-content"]' },
+  },
+  { name: 'settings-repo-adopt-linear', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-gizmos?team=GAD', container: '#app', ready: 'text=Confirming creates them.' } },
+  {
+    name: 'settings-repo-adopt-linear-confirm',
+    scenario: 'attention',
+    target: { hash: '#/settings/repositories/fixture-acme-gizmos?team=GAD', container: '#app', ready: 'text=Confirming creates them.' },
+    variant: { name: 'confirm', click: 'button:has-text("Adopt…")', ready: '[data-slot="alert-dialog-content"]' },
+  },
   { name: 'settings-repo-tickets-no-key', scenario: 'failing', target: { hash: '#/settings/repositories/fixture-acme-widgets?tab=tickets', container: '#app', ready: 'text=Linear API key' } },
+  { name: 'board-held', scenario: 'attention', target: { hash: '#/board?repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="held-gate-card"]' } },
+  { name: 'needs-you-repo-held', scenario: 'attention', target: { hash: '#/needs-you?repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="held-gate-card"]' } },
+  { name: 'settingsRepo-upgrade-card', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-sprockets', container: '#app', ready: '[data-slot="upgrade-card"]' } },
+  {
+    name: 'settingsRepo-upgrade-confirm',
+    scenario: 'attention',
+    target: { hash: '#/settings/repositories/fixture-acme-sprockets', container: '#app', ready: '[data-slot="upgrade-card"]' },
+    variant: { name: 'confirm', click: 'button:has-text("Upgrade to 2.0")', ready: '[data-slot="alert-dialog-content"]' },
+  },
+  { name: 'telemetry-notice', scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: '[data-slot="telemetry-notice"]' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
+  { name: 'session-usage-reached', scenario: 'attention', target: { hash: '#/session?key=fixture-session-streaming', container: '#app', ready: '[data-slot="usage-meter"][data-status="rejected"]' } },
 ]
 
 const FIXTURE_SESSION_ID = 'fixture-session-streaming'
@@ -142,6 +172,8 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
     container: '#app',
     ready: '[role="tablist"]',
     variants: [
+      { name: 'standards-none', hash: '#/settings/repositories/fixture-acme-widgets', ready: '[data-slot="standards-card"]' },
+      { name: 'standards-present', hash: '#/settings/repositories/fixture-acme-gadgets', ready: '[data-slot="standards-card"]' },
       { name: 'worktrees', hash: '#/settings/repositories/fixture-acme-widgets?tab=worktrees', ready: '[data-slot="worktree-row"]' },
       { name: 'worktrees-reclaim', hash: '#/settings/repositories/fixture-acme-widgets?tab=worktrees', click: 'text=Reclaim 1', ready: '[data-slot="alert-dialog-content"]' },
       { name: 'denials', hash: '#/settings/repositories/fixture-acme-widgets?tab=denials', ready: '[data-slot="denial-shape-row"]' },
@@ -178,14 +210,38 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
     variants: [
       { name: 'streaming', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="tool-call-row"]' },
       { name: 'stage', hash: '#/session?key=fixture-stage-impl-38', ready: 'aside [aria-current="page"]' },
+      { name: 'stage-grouped', hash: '#/session?key=fixture-stage-impl-38', ready: '[data-slot="tool-group-row"]' },
       { name: 'ended', hash: '#/session?key=fixture-session-ended', ready: 'text=Claude Code ended the session.' },
       { name: 'starting', hash: '#/session?key=fixture-session-starting', ready: 'text=Starting' },
       { name: 'question', hash: '#/session?key=fixture-session-question', ready: '[data-slot="question-card"]' },
       { name: 'plan', hash: '#/session?key=fixture-session-plan', ready: '[data-slot="plan-card"]' },
+      { name: 'documents', hash: '#/session?key=fixture-session-documents', ready: '[data-slot="documents-card"]' },
+      { name: 'plugins', hash: '#/session?key=fixture-session-plugins', ready: '[data-slot="plugins-card"]' },
+      { name: 'plugin-install', hash: '#/session?key=fixture-session-plugin-install', ready: '[data-slot="plugin-install-card"]' },
+      { name: 'skill', hash: '#/session?key=fixture-session-skill', ready: '[data-slot="skill-card"]' },
+      { name: 'wrap-up', hash: '#/session?key=fixture-session-wrap-up', ready: '[data-slot="wrap-up-card"]' },
+      { name: 'reading', hash: '#/session?key=fixture-session-reading', ready: '[data-slot="reading-card"]' },
+      { name: 'build-major', hash: '#/session?key=fixture-session-build-major', ready: '[data-slot="build-card"]' },
+      { name: 'build-skip', hash: '#/session?key=fixture-session-build-skip', ready: '[data-slot="build-card"]' },
+      { name: 'mockups', hash: '#/session?key=fixture-session-mockups', ready: '[data-slot="mockup-card"]' },
+      { name: 'proposal', hash: '#/session?key=fixture-session-proposal', ready: '[data-slot="proposal-card"]' },
       { name: 'new-session', click: '[data-slot="session-empty"] button', ready: '[data-slot="new-session-dialog"]' },
-      { name: 'changes', hash: `#/session?key=${FIXTURE_SESSION_ID}&pane=changes`, ready: 'text=Changes since' },
-      { name: 'menu', hash: `#/session?key=${FIXTURE_SESSION_ID}`, click: '[aria-label="Session menu"]', ready: '[data-slot="usage-totals"]' },
+      { name: 'activity', hash: '#/session?key=fixture-stage-impl-38&pane=activity', ready: '[data-slot="activity-todos"]' },
+      { name: 'activity-no-todos', hash: '#/session?key=fixture-stage-plan-44&pane=activity', ready: '[data-slot="activity-running"]' },
+      { name: 'activity-task-stop', hash: `#/session?key=${FIXTURE_SESSION_ID}&pane=activity`, click: '[data-slot="activity-running"] button', ready: '[role="alertdialog"]' },
+      { name: 'files', hash: `#/session?key=${FIXTURE_SESSION_ID}&pane=files`, ready: '[data-slot="files-tab"]' },
+      { name: 'files-open', hash: `#/session?key=${FIXTURE_SESSION_ID}&pane=files`, click: '[data-slot="file-row"] button', ready: '[data-slot="file-row"][data-state="open"]' },
+      { name: 'checks', hash: '#/session?key=fixture-stage-impl-38&pane=checks', ready: '[data-slot="check-row"][data-status="failed"]' },
+      { name: 'checks-empty', hash: '#/session?key=fixture-session-ended&pane=checks', ready: '[data-slot="checks-empty"]' },
+      { name: 'checks-revealed', hash: '#/session?key=fixture-stage-impl-38&pane=checks', click: 'button:has-text("Show in conversation")', ready: '[data-revealed="true"]' },
+      { name: 'edit-prompt', hash: `#/session?key=${FIXTURE_SESSION_ID}`, click: '[data-slot="prompt-edit"]', ready: '[data-slot="prompt-editor"]' },
+      { name: 'menu', hash: `#/session?key=${FIXTURE_SESSION_ID}`, click: '[aria-label="Session menu"]', ready: '[role="menu"]' },
       { name: 'sidebar-menu', click: 'aside [data-slot="session-row-menu"]', ready: '[role="menu"]' },
+      { name: 'queued', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="queued-send"]' },
+      { name: 'queued-edit', hash: `#/session?key=${FIXTURE_SESSION_ID}`, click: '[data-slot="queued-send"] button[aria-label="Edit queued message"]', ready: 'textarea[aria-label="Edit queued message text"]' },
+      { name: 'composer-stop', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="composer-stop"]' },
+      { name: 'controls-box', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="usage-meter"][data-status="warning"]' },
+      { name: 'controls-stage-hover', hash: '#/session?key=fixture-stage-impl-38', click: '[data-slot="controls-model"]', ready: '[role="tooltip"]' },
     ],
   },
   settings: {
@@ -200,6 +256,8 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'audit', hash: '#/settings?section=audit', ready: '[data-slot="audit-row"]' },
       { name: 'incidents', hash: '#/settings?section=incidents', ready: '[data-slot="incident-group"]' },
       { name: 'incidents-expanded', hash: '#/settings?section=incidents', click: '[data-slot="incident-group"]:has-text("Stale snapshot") button[aria-expanded]', ready: '[data-slot="incident-group"] li' },
+      { name: 'denials', hash: '#/settings?section=denials', ready: '[data-slot="denial-row"]' },
+      { name: 'denials-selected', hash: '#/settings?section=denials', click: '[data-slot="denial-row"]', ready: '[role="complementary"]' },
       { name: 'about', hash: '#/settings?section=about', ready: '[data-slot="update-status"][data-state="up-to-date"]' },
       { name: 'status-popover', click: '[data-slot="status-dot"]', ready: '[data-slot="status-popover"]' },
     ],
@@ -235,6 +293,6 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'request-changes', click: 'button:has-text("Request changes")', ready: '[data-slot="dialog-content"]' },
     ],
   },
-  setup: { hash: '#/setup', container: '#app', ready: '#app [data-step]' },
+  setup: { hash: '#/setup', container: '#app', ready: '#app [data-step]', variants: [{ name: 'standards-line', ready: '[data-slot="standards-line"]' }] },
   about: { hash: '#/about', container: '#app', ready: '#app [data-about-notice]' },
 }

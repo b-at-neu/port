@@ -21,13 +21,11 @@ function eventOf(item: NeedsYouItem): string {
       return `${item.interrupted.id}@${item.interrupted.interruptedAt}`
     case 'usage-limit':
       return `${item.resetsAt ?? ''}|${item.entries.map((entry) => entry.id).sort().join(',')}`
-    case 'stage-denial':
-      return item.denial.id
     case 'stage-question':
+    case 'flow-waiting':
     case 'stage-approval':
+    case 'session-permission':
       return item.permissionId
-    case 'stage-questions':
-      return `${item.sessionKey}@${item.at ?? ''}`
     case 'held':
       return `${item.held.reason}|${item.matchedRow?.item.headRefOid ?? ''}|${String(item.held.contention?.blocker ?? '')}`
     case 'stalled':

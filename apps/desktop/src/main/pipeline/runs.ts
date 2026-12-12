@@ -1,17 +1,21 @@
 // Pure: the run half of the transition table, the projections over `Ticket.runs`, boot recovery and the unmatched-claim ladder. No I/O.
 import { SOURCE_BASE_INTERVAL_MS } from '@/types/board'
 import type { StageRecord } from '@/types/dispatch'
-import type { InterruptedStage, StageDenial } from '@/types/stage'
+import type { InterruptedStage } from '@/types/stage'
 import type { RunChange, RunEvent, TableResult } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
 import { NETWORK_BACKOFF_MS, RUN_CAP, type Run, type Stage, type Ticket } from '@/utils/pipeline/ticket'
 
 const MOVED: TableResult = { ok: false, reason: 'moved' }
-const DENIAL_LIMIT = 20
 
 /** A run whose session may still be going: launched, not interrupted, and not past a final outcome. */
 export function isOpen(run: Run): boolean {
   return run.worktree !== null && run.interruption === null && (run.outcome === null || run.outcome === 'questions' || run.outcome === 'blocked')
+}
+
+/** A run closed because its ticket merged under it: finished, never waiting on anyone. */
+export function isSuperseded(run: Run): boolean {
+  return run.interruption?.reason === 'superseded-by-merge'
 }
 
 function outcomeFields(run: Run, outcome: StageOutcome): Run {
@@ -23,7 +27,7 @@ function interrupt(run: Run, change: Extract<RunChange, { kind: 'interrupted' }>
   const retries = change.reason === 'network' ? run.networkRetries : 0
   const backoff = NETWORK_BACKOFF_MS[Math.min(retries, NETWORK_BACKOFF_MS.length - 1)] ?? 0
   const resetsAt = change.reason === 'network' ? new Date(Date.parse(at) + backoff).toISOString() : change.resetsAt
-  return { ...base, costUsd: change.costUsd ?? base.costUsd, endedAt: run.endedAt ?? at, networkRetries: retries, interruption: { reason: change.reason, detail: change.detail, at, resetsAt } }
+  return { ...base, costUsd: change.costUsd ?? base.costUsd, endedAt: run.endedAt ?? at, networkRetries: retries, asking: null, interruption: { reason: change.reason, detail: change.detail, at, resetsAt } }
 }
 
 /** The run after `change`, or the same object when nothing changes. */
@@ -34,28 +38,25 @@ function changed(run: Run, change: RunChange, at: string): Run {
     case 'joined':
       return run.operatorJoinedAt === null ? { ...run, operatorJoinedAt: change.at } : run
     case 'handback':
-      return outcomeFields(run, change.outcome)
+      return { ...outcomeFields(run, change.outcome), asking: null }
     case 'ended': {
       const ended = change.outcome === null ? run : outcomeFields(run, change.outcome)
-      return { ...ended, endedAt: run.endedAt ?? at }
+      return { ...ended, endedAt: run.endedAt ?? at, asking: null }
     }
+    case 'asking':
+      if (change.asking === null) return run.asking === null ? run : { ...run, asking: null }
+      return isOpen(run) ? { ...run, asking: change.asking } : run
     case 'interrupted':
       return interrupt(run, change, at)
     case 'quit':
       return isOpen(run) ? interrupt(run, { kind: 'interrupted', reason: 'quit', detail: null, resetsAt: null, costUsd: null, outcome: null }, at) : run
     case 'resumed':
-      return { ...run, sessionKey: change.sessionKey, endedAt: null, interruption: null, outcome: null, handback: null, failure: null, networkRetries: run.interruption?.reason === 'network' ? run.networkRetries + 1 : run.networkRetries }
+      return { ...run, sessionKey: change.sessionKey, endedAt: null, asking: null, interruption: null, outcome: null, handback: null, failure: null, networkRetries: run.interruption?.reason === 'network' ? run.networkRetries + 1 : run.networkRetries }
     case 'cleared': {
       if (run.interruption === null) return run
       const open = run.outcome === null || run.outcome === 'questions' || run.outcome === 'blocked'
       return { ...run, interruption: null, endedAt: run.endedAt ?? at, outcome: open ? 'interrupted' : run.outcome }
     }
-    case 'denied':
-      return { ...run, denials: [...run.denials.filter((d) => d.rule !== change.denial.rule), change.denial].slice(-DENIAL_LIMIT) }
-    case 'denial-dismissed':
-      return run.denials.some((d) => d.id === change.id) ? { ...run, denials: run.denials.filter((d) => d.id !== change.id) } : run
-    case 'denials-cleared':
-      return run.denials.some((d) => d.rule === change.rule) ? { ...run, denials: run.denials.filter((d) => d.rule !== change.rule) } : run
   }
 }
 
@@ -64,7 +65,7 @@ export function capped(runs: Run[]): Run[] {
   let excess = runs.length - RUN_CAP
   if (excess <= 0) return runs
   return runs.filter((run) => {
-    if (excess > 0 && run.interruption === null && !isOpen(run)) {
+    if (excess > 0 && (run.interruption === null || isSuperseded(run)) && !isOpen(run)) {
       excess -= 1
       return false
     }
@@ -124,20 +125,11 @@ export function interruptedOf(ticket: Ticket, run: Run): InterruptedStage | null
 }
 
 export function interruptedRuns(tickets: readonly Ticket[]): readonly InterruptedStage[] {
-  return tickets.flatMap((ticket) => ticket.runs.filter((run) => run.interruption !== null).flatMap((run) => interruptedOf(ticket, run) ?? []))
+  return tickets.flatMap((ticket) => ticket.runs.filter((run) => run.interruption !== null && !isSuperseded(run)).flatMap((run) => interruptedOf(ticket, run) ?? []))
 }
 
 export function openRuns(tickets: readonly Ticket[]): readonly InterruptedStage[] {
   return tickets.flatMap((ticket) => ticket.runs.filter(isOpen).flatMap((run) => interruptedOf(ticket, run) ?? []))
-}
-
-/** Newest per rule, the last `DENIAL_LIMIT` of them, oldest first. */
-export function denialsOf(tickets: readonly Ticket[]): readonly StageDenial[] {
-  const all = tickets.flatMap((ticket) =>
-    ticket.runs.flatMap((run) => run.denials.map((denial): StageDenial => ({ id: denial.id, repoId: ticket.repo, agent: run.agent, number: run.item.number, toolName: denial.toolName, inputSummary: denial.inputSummary, rule: denial.rule, at: denial.at, sessionKey: run.sessionKey }))),
-  )
-  const newest = all.filter((denial) => !all.some((other) => other.rule === denial.rule && other.at > denial.at))
-  return newest.sort((a, b) => a.at.localeCompare(b.at)).slice(-DENIAL_LIMIT)
 }
 
 /** The outcome a run's own fields stand for; an interruption with none recorded reads as `interrupted`, and `null` means the run is still undecided. */

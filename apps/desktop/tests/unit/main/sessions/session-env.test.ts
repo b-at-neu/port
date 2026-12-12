@@ -37,7 +37,7 @@ describe('linearSessionEnv', () => {
 })
 
 describe('buildSessionOptions env', () => {
-  const base = { mode: { kind: 'fresh' as const }, cwd: '/repo', executablePath: '/bin/claude', canUseTool: () => Promise.reject(new Error('unused')), defaults: DEFAULT_SESSION_DEFAULTS, stage: null }
+  const base = { mode: { kind: 'fresh' as const }, cwd: '/repo', executablePath: '/bin/claude', canUseTool: () => Promise.reject(new Error('unused')), defaults: DEFAULT_SESSION_DEFAULTS, stage: null, flow: null }
 
   it('sets env only when one is passed', () => {
     expect('env' in buildSessionOptions({ ...base, env: null })).toBe(false)

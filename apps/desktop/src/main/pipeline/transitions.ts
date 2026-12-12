@@ -9,30 +9,13 @@ import type { StageHandback } from '@/types/stage-session'
 import type { HandoffRefusal } from '@/types/tick'
 import type { Event, Stage, Status, Ticket } from '@/utils/pipeline/ticket'
 import type { RepoId } from '@/utils/repos'
-
-/** The closed vocabulary of `HANDBACK:` tokens each mode may end with — pinned both directions against the bundled agents by `desktop-stage-labels`. */
-export const HANDBACK_TOKENS: Readonly<Record<StageMode, readonly string[]>> = {
-  plan: ['plan-written'],
-  impl: ['pr-opened'],
-  review: ['approved', 'needs-revision', 'checks-pending', 'rebase-required', 'head-moved'],
-  revise: ['revised', 'escalated'],
-  refresh: ['refreshed', 'escalated'],
-}
+import { HANDBACK_TOKENS, handbackArgProblem, pullRequestNumberOf } from '@/utils/stage/handback-tokens'
 
 // A review hand-back that is a verdict on the head ends one review cycle; the other tokens re-queue the same head.
-const NON_VERDICT_TOKENS: readonly string[] = ['rebase-required', 'head-moved']
+const NON_VERDICT_TOKENS: readonly string[] = ['rebase-required', 'head-moved', 'checks-pending']
 
 export function itemKindFor(mode: StageMode): PipelineItemKind {
   return mode === 'plan' || mode === 'impl' ? 'issue' : 'pull-request'
-}
-
-/** A pull request number, with or without a leading hash; nothing else. */
-export function pullRequestNumberOf(arg: string | null): number | null {
-  if (arg === null) return null
-  const match = /^#?(\d+)$/.exec(arg)
-  if (match === null) return null
-  const parsed = Number(match[1])
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
 }
 
 /** The hand-back a completed outcome or an adoption carries, `undefined` for any other event. */
@@ -41,14 +24,12 @@ function handbackOf(event: StageEvent): StageHandback | null | undefined {
   return event.kind === 'outcome' && event.outcome === 'completed' ? event.handback : undefined
 }
 
-/** Why a finished stage's `HANDBACK:` line cannot be acted on — checked before any read, since it never changes. An adopted hand-back's plan is already in the issue body, so it needs no plan file. */
+/** Why a finished stage's `handback` call cannot be acted on — checked before any read, since it never changes. An adopted hand-back's plan is already in the issue body, so it needs no plan file. */
 export function handbackRefusal(event: StageEvent, mode: StageMode): HandoffRefusal | null {
   const handback = handbackOf(event)
   if (handback === undefined) return null
   if (handback === null) return 'no-handback'
-  if (!HANDBACK_TOKENS[mode].includes(handback.token)) return 'unknown-handback'
-  if (mode === 'impl' && pullRequestNumberOf(handback.arg) === null) return 'unknown-handback'
-  if (mode === 'refresh' && handback.token === 'refreshed' && handback.arg !== 'clean' && handback.arg !== 'resolved') return 'unknown-handback'
+  if (!HANDBACK_TOKENS[mode].includes(handback.token) || handbackArgProblem(mode, handback.token, handback.arg) !== null) return 'unknown-handback'
   if (event.kind === 'outcome' && mode === 'plan' && handback.token === 'plan-written') {
     if (event.plan === null || event.plan.kind === 'missing') return 'no-plan-file'
     if (event.plan.kind === 'empty') return 'empty-plan-file'
@@ -267,9 +248,11 @@ export function applyEvent(ticket: Ticket | null, event: TicketEvent, ctx: Table
     return ticket.stackBaseOid === event.oid ? { ok: true, ticket, changed: false } : { ok: true, changed: true, ticket: { ...ticket, rev: ticket.rev + 1, stackBaseOid: event.oid } }
   }
   if (event.kind === 'restacked') {
-    const dropOid = event.dropOid === undefined ? ticket.stackDropOid : event.dropOid
-    if (ticket.stackedOn === event.stackedOn && ticket.stackDropOid === dropOid) return { ok: true, ticket, changed: false }
-    return commit(ticket, { ...ticket, stackedOn: event.stackedOn, stackDropOid: dropOid }, event, ctx)
+    const releasing = event.stackedOn === null && ticket.stackBaseOid !== null
+    const dropOid = releasing ? (event.dropOid ?? ticket.stackDropOid ?? ticket.stackBaseOid) : event.dropOid === undefined ? ticket.stackDropOid : event.dropOid
+    const baseOid = releasing ? null : ticket.stackBaseOid
+    if (ticket.stackedOn === event.stackedOn && ticket.stackDropOid === dropOid && ticket.stackBaseOid === baseOid) return { ok: true, ticket, changed: false }
+    return commit(ticket, { ...ticket, stackedOn: event.stackedOn, stackBaseOid: baseOid, stackDropOid: dropOid }, event, ctx)
   }
   const next = stageEventNext(ticket, event, ctx.at)
   if ('ok' in next) return next

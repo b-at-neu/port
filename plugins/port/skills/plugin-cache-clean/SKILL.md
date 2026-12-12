@@ -16,7 +16,7 @@ allowed-tools: Read, Bash
 1. Run the report, read-only:
 
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/bin/plugin-cache.mjs" report --json
+   node "${CLAUDE_PLUGIN_ROOT}/tools/plugin-cache.mjs" report --json
    ```
 
    Show both tables — stale install records (key, scope, project path, resolved install path) and unreferenced cache directories. If both are empty, say so and stop; there is nothing to clean.
@@ -28,7 +28,7 @@ allowed-tools: Read, Bash
 3. Confirm with the operator, then apply:
 
    ```bash
-   node "${CLAUDE_PLUGIN_ROOT}/bin/plugin-cache.mjs" apply
+   node "${CLAUDE_PLUGIN_ROOT}/tools/plugin-cache.mjs" apply
    ```
 
    Show the backup path it prints (`installed_plugins.json.bak-<timestamp>`, beside the original) and the counts removed.

@@ -21,6 +21,24 @@ function buildCommit(): string | null {
   }
 }
 
+/** True only for a clean tree at the commit tagged `v<package version>`; any failure reads as a non-release build, so a dev build never auto-updates. */
+function releaseBuild(): boolean {
+  try {
+    const version = (JSON.parse(readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf8')) as { version?: unknown }).version
+    const tags = execFileSync('git', ['tag', '--points-at', 'HEAD'], { cwd: configDir, encoding: 'utf8' }).split(/\r?\n/)
+    const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: configDir, encoding: 'utf8' }).trim().length > 0
+    return typeof version === 'string' && tags.includes(`v${version}`) && !dirty
+  } catch {
+    return false
+  }
+}
+
+/** The PostHog key, compiled in only for a `production` build that has one; every other mode is a no-op build. */
+function telemetryKey(mode: string): string | null {
+  const key = process.env['PORT_POSTHOG_KEY']
+  return mode === 'production' && typeof key === 'string' && key.length > 0 ? key : null
+}
+
 /** The `owner/name` slug from the root `.claude/port.config.json`; throws a named error rather than guess. */
 function releaseRepo(): string {
   const configPath = fileURLToPath(new URL('../../.claude/port.config.json', import.meta.url))
@@ -54,7 +72,9 @@ export default defineConfig(({ mode }) => {
         __PORT_FIXTURES__: JSON.stringify(fixtures.compiled),
         __PORT_PACKAGED_FIXTURES__: JSON.stringify(fixtures.packaged),
         __PORT_BUILD_COMMIT__: JSON.stringify(buildCommit()),
-        __PORT_RELEASE_REPO__: JSON.stringify(releaseRepo())
+        __PORT_RELEASE_BUILD__: JSON.stringify(releaseBuild()),
+        __PORT_RELEASE_REPO__: JSON.stringify(releaseRepo()),
+        __PORT_TELEMETRY_KEY__: JSON.stringify(telemetryKey(mode))
       },
       plugins: [externalizeDepsPlugin()],
       build: {

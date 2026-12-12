@@ -1,6 +1,6 @@
-// Runs zeroDiffGate/cycleCapExceeded/etc over the case table. The table's review shape nests commit.oid, so toReviewNode adapts it.
+// Runs zeroDiffGate/effectiveCycleCap/etc over the case table. The table's review shape nests commit.oid, so toReviewNode adapts it.
 import { describe, expect, it } from 'vitest'
-import { approvedReverify, capRefreshes, codeReviewCount, cycleCapExceeded, mergeabilityRoute, refreshDecision, refreshWins, reviewDispatchFacts, zeroDiffGate } from '@/utils/pipeline/gates'
+import { approvedReverify, capRefreshes, codeReviewCount, effectiveCycleCap, lastCycleAt, mergeabilityRoute, refreshDecision, refreshWins, reviewDispatchFacts, zeroDiffGate } from '@/utils/pipeline/gates'
 import type { ReviewNode } from '@/utils/pipeline/gates'
 import { zeroDiffChecksOf } from '@/utils/pipeline/checks'
 import type { CheckContext, Disposition } from '@/utils/pipeline/checks'
@@ -30,10 +30,10 @@ interface ZeroDiffCase {
 }
 
 interface CycleCapCase {
-  readonly function: 'cycleCapExceeded'
+  readonly function: 'effectiveCycleCap'
   readonly name: string
-  readonly input: readonly [readonly RawReview[], number] | readonly [readonly RawReview[], number, readonly { readonly body: string; readonly createdAt: string }[]]
-  readonly expected: boolean
+  readonly input: { readonly count: number; readonly cap: number; readonly comments: readonly { readonly body: string; readonly createdAt: string }[]; readonly since: string }
+  readonly expected: number
 }
 
 interface MergeabilityRouteCase {
@@ -92,7 +92,7 @@ type Case =
   | ApprovedReverifyCase
   | { readonly function: string; readonly name: string }
 
-const PORTED_FUNCTIONS = new Set(['zeroDiffGate', 'cycleCapExceeded', 'reviewDispatchFacts', 'mergeabilityRoute', 'refreshWins', 'refreshDecision', 'capRefreshes', 'approvedReverify'])
+const PORTED_FUNCTIONS = new Set(['zeroDiffGate', 'effectiveCycleCap', 'reviewDispatchFacts', 'mergeabilityRoute', 'refreshWins', 'refreshDecision', 'capRefreshes', 'approvedReverify'])
 const table = (cases.cases as readonly Case[]).filter(
   (c): c is ZeroDiffCase | CycleCapCase | ReviewDispatchFactsCase | MergeabilityRouteCase | RefreshWinsCase | RefreshDecisionCase | CapRefreshesCase | ApprovedReverifyCase =>
     PORTED_FUNCTIONS.has(c.function),
@@ -111,9 +111,8 @@ describe('gates — shared case table', () => {
         expect(zeroDiffGate({ reviews: reviews.map(toReviewNode), comments, headRefOid, checks, escalatedAt })).toEqual(row.expected)
         return
       }
-      if (row.function === 'cycleCapExceeded') {
-        const [reviews, cap, comments] = row.input
-        expect(cycleCapExceeded(reviews.map(toReviewNode), cap, comments)).toBe(row.expected)
+      if (row.function === 'effectiveCycleCap') {
+        expect(effectiveCycleCap(row.input)).toBe(row.expected)
         return
       }
       if (row.function === 'reviewDispatchFacts') {
@@ -157,5 +156,23 @@ describe('codeReviewCount', () => {
 
   it('is 0 for undefined — never throws on a missing connection', () => {
     expect(codeReviewCount(undefined)).toBe(0)
+  })
+
+  it('skips a verdictless "blocked — checks pending" review', () => {
+    const reviews: ReviewNode[] = [{ body: '## Code Review — Cycle 5 · approved' }, { body: '## Code Review — Cycle 6 · blocked — checks pending\n\nbody' }]
+    expect(codeReviewCount(reviews)).toBe(1)
+  })
+})
+
+describe('lastCycleAt', () => {
+  it('prefers a verdict hand-back newer than the newest visible review', () => {
+    const reviews: ReviewNode[] = [{ body: '## Code Review — Cycle 1 · needs revision', submittedAt: '2026-01-01T00:00:00Z' }]
+    const history = [{ at: '2026-01-02T00:00:00Z', action: 'stage-handback-needs-revision' }]
+    expect(lastCycleAt({ reviews, history })).toBe('2026-01-02T00:00:00Z')
+  })
+
+  it('ignores a checks-pending review and non-cycle history rows', () => {
+    const reviews: ReviewNode[] = [{ body: '## Code Review — Cycle 1 · blocked — checks pending', submittedAt: '2026-01-03T00:00:00Z' }]
+    expect(lastCycleAt({ reviews, history: [{ at: '2026-01-04T00:00:00Z', action: 'stage-handback-checks-pending' }] })).toBe('')
   })
 })

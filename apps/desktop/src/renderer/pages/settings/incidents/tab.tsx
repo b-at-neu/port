@@ -6,28 +6,23 @@ import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { EmptyState } from '@/renderer/components/empty-state'
-import { ErrorBanner } from '@/renderer/components/error-banner'
-import { PageStates } from '@/renderer/components/page'
-import { pageState } from '@/renderer/components/page-state'
+import { ReadinessStates } from '@/renderer/components/readiness-states'
 import { SettingsCard } from '@/renderer/components/settings-card'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { useIpcQuery } from '@/renderer/data/query'
 import { WIDE_CARD } from '@/renderer/lib/layout'
 import { formatAgoSince } from '@/renderer/lib/time'
-import { exportToast, groupRows, recordRow } from '@/renderer/pages/settings/incidents/model'
+import { exportToast, groupRows, incidentRecordsDependency, incidentsDependencies, recordRow } from '@/renderer/pages/settings/incidents/model'
 import type { IncidentGroupRow } from '@/types/incidents'
 import {
   ALL_REPOSITORIES,
   EMPTY_UNFILTERED,
   emptyFilteredCopy,
   EXPORT_LABEL,
-  failureCopy,
   footnotes,
   HIDE_INCIDENTS,
   INCIDENTS_TITLE,
-  INVOKE_ERROR,
-  LIST_ERROR,
   REFRESH_LABEL,
   SHOW_ALL_ACTION,
   SHOW_INCIDENTS,
@@ -72,10 +67,11 @@ export function IncidentsTab() {
 
   return (
     <SettingsCard title={INCIDENTS_TITLE} className={WIDE_CARD} actions={actions}>
-      <PageStates
-        state={pageState({ data: incidents.data, status: incidents.status }, (data) => data.ok && data.groups.length === 0)}
-        errorMessage={INVOKE_ERROR}
-        onRetry={() => void incidents.refetch()}
+      <ReadinessStates
+        key={repoId ?? 'all'}
+        deps={incidentsDependencies(incidents, repos)}
+        retries={[incidents.refetch, repos.refetch]}
+        isEmpty={incidents.data?.ok === true && incidents.data.groups.length === 0}
         empty={
           repoId === null ? (
             <EmptyState icon={TriangleAlert} message={EMPTY_UNFILTERED} className="py-6" data-slot="incidents-empty" />
@@ -84,9 +80,7 @@ export function IncidentsTab() {
           )
         }
       >
-        {incidents.data === undefined ? null : !incidents.data.ok ? (
-          <ErrorBanner message={failureCopy(incidents.data.kind, incidents.data.message)} />
-        ) : (
+        {incidents.data?.ok !== true ? null : (
           <div className="flex flex-col">
             {groupRows(incidents.data.groups).map((row) => (
               <GroupRow key={row.signature} row={row} repoId={repoId} readAt={readAt} />
@@ -98,7 +92,7 @@ export function IncidentsTab() {
             ))}
           </div>
         )}
-      </PageStates>
+      </ReadinessStates>
     </SettingsCard>
   )
 }
@@ -136,8 +130,10 @@ function GroupRow({ row, repoId, readAt }: { readonly row: IncidentGroupRow; rea
 function GroupRecords({ signature, repoId, readAt }: { readonly signature: string; readonly repoId: RepoId | null; readonly readAt: string }) {
   const list = useIpcQuery('incidents.list', { repoId, signature })
   return (
-    <PageStates
-      state={pageState({ data: list.data, status: list.status }, () => false)}
+    <ReadinessStates
+      deps={[incidentRecordsDependency(list)]}
+      retries={[list.refetch]}
+      isEmpty={false}
       loading={
         <div className="flex flex-col gap-1 pb-2">
           <Skeleton className="h-4 w-full" />
@@ -145,13 +141,9 @@ function GroupRecords({ signature, repoId, readAt }: { readonly signature: strin
           <Skeleton className="h-4 w-full" />
         </div>
       }
-      errorMessage={LIST_ERROR}
-      onRetry={() => void list.refetch()}
       empty={null}
     >
-      {list.data === undefined ? null : !list.data.ok ? (
-        <ErrorBanner message={failureCopy(list.data.kind, list.data.message)} />
-      ) : (
+      {list.data?.ok !== true ? null : (
         <ul className="flex flex-col gap-1 pb-2">
           {list.data.records.map((record) => {
             const view = recordRow(record)
@@ -164,6 +156,6 @@ function GroupRecords({ signature, repoId, readAt }: { readonly signature: strin
           })}
         </ul>
       )}
-    </PageStates>
+    </ReadinessStates>
   )
 }

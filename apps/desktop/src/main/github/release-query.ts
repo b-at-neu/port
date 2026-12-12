@@ -3,10 +3,11 @@ import { BUMP_BRANCH_DIR } from '@/utils/release/format'
 // Pure GraphQL builders for the Releases reads — every branch and path travels as a variable, never spliced into the document.
 export const RELEASES_PAGE = 20
 const BUMP_REFS_PAGE = 10
+const TAGS_PAGE = 30
 const TICKET_LABEL_PAGE = 20
 
-/** The aliases of `buildStateQuery`; each one feeds the phase, so one unavailable alias fails the whole status. */
-export const STATE_ALIASES = ['releases', 'openReleasePr', 'closedReleasePr', 'bumpRefs', 'integrationFile', 'productionFile', 'integrationHead', 'productionHead'] as const
+/** The aliases of `buildStateQuery`; each one feeds the phase, so one unavailable alias fails the whole status. An unread tag list could let a release re-tag, so it fails closed too. */
+export const STATE_ALIASES = ['releases', 'openReleasePr', 'closedReleasePr', 'bumpRefs', 'tags', 'integrationFile', 'productionFile', 'integrationHead', 'productionHead'] as const
 
 const PR_FIELDS = 'number url title state merged'
 
@@ -18,14 +19,15 @@ export function buildStateQuery(withFiles: boolean): string {
         '    productionFile: object(expression: $productionFile) { ... on Blob { text } }',
       ]
     : []
-  const variables = ['$owner: String!', '$name: String!', '$production: String!', '$integration: String!', '$integrationRef: String!', '$productionRef: String!', '$bumpRefPrefix: String!', ...(withFiles ? ['$integrationFile: String!', '$productionFile: String!'] : [])]
+  const variables = ['$owner: String!', '$name: String!', '$production: String!', '$integration: String!', '$integrationRef: String!', '$productionRef: String!', '$bumpRefPrefix: String!', '$tagRefPrefix: String!', ...(withFiles ? ['$integrationFile: String!', '$productionFile: String!'] : [])]
   return [
     `query(${variables.join(', ')}) {`,
     '  repository(owner: $owner, name: $name) {',
     `    releases(first: ${String(RELEASES_PAGE + 1)}, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { tagName name url publishedAt isDraft isPrerelease isLatest description tagCommit { committedDate } } }`,
     `    openReleasePr: pullRequests(states: OPEN, baseRefName: $production, headRefName: $integration, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { ${PR_FIELDS} } }`,
     `    closedReleasePr: pullRequests(states: [CLOSED, MERGED], baseRefName: $production, headRefName: $integration, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { ${PR_FIELDS} } }`,
-    `    bumpRefs: refs(refPrefix: $bumpRefPrefix, first: ${String(BUMP_REFS_PAGE)}) { nodes { name associatedPullRequests(states: OPEN, first: 1) { nodes { number url } } } }`,
+    `    bumpRefs: refs(refPrefix: $bumpRefPrefix, first: ${String(BUMP_REFS_PAGE)}) { nodes { name target { oid } associatedPullRequests(states: [OPEN, MERGED], first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { number url state } } } }`,
+    `    tags: refs(refPrefix: $tagRefPrefix, first: ${String(TAGS_PAGE)}, orderBy: {field: TAG_COMMIT_DATE, direction: DESC}) { nodes { name target { oid ... on Tag { target { oid } } } } }`,
     ...files,
     '    integrationHead: ref(qualifiedName: $integrationRef) { target { oid ... on Commit { tree { oid } } } }',
     '    productionHead: ref(qualifiedName: $productionRef) { target { oid ... on Commit { committedDate } } }',
@@ -43,6 +45,7 @@ export function stateVariables(params: { readonly integration: string; readonly 
     integrationRef: `refs/heads/${params.integration}`,
     productionRef: `refs/heads/${params.production}`,
     bumpRefPrefix: `refs/heads/${BUMP_BRANCH_DIR}`,
+    tagRefPrefix: 'refs/tags/',
     ...(params.versionFile === null ? {} : { integrationFile: `${params.integration}:${params.versionFile}`, productionFile: `${params.production}:${params.versionFile}` }),
   }
 }

@@ -128,6 +128,7 @@ function refreshCandidatesOf(held: readonly TickHeld[], items: readonly Reconcil
   for (const item of items) {
     if (!actsOn(item) || !eligible(item, viewer) || item.headRefOid === null) continue
     if (candidates.some((candidate) => candidate.number === item.number)) continue
+    if (approvedOn(item) && item.mergeable !== 'CONFLICTING') continue
     if (stackRefreshOf(item).kind !== 'refresh') continue
     candidates.push({ number: item.number, itemKind: item.kind, from: item.ticket.stage, headRefOid: item.headRefOid, cause: 'stack-base' })
   }

@@ -114,6 +114,10 @@ export function blockingField(): string {
   return `blocking(first: ${DEPENDENCY_PAGE_SIZE}) { totalCount nodes { number title url state } }`
 }
 
+export function subIssuesField(): string {
+  return `subIssues(first: ${DEPENDENCY_PAGE_SIZE}) { totalCount nodes { number title url state } }`
+}
+
 /** The claim dialog's one round trip: the number's identity, labels, assignees, and open
  *  `blockedBy` edges, plus the signed-in account's login. A single-number, single-alias query (`c0`). */
 export function buildClaimPreflightQuery(number: number): ClaimPreflightQuery {

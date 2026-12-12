@@ -8,7 +8,7 @@ export const HISTORY_LIMIT = 500
 
 const RESUME_POINT_MESSAGE = "The resume point isn't in the transcript."
 
-/** `fresh` reads nothing. `resume`/`fork` read the whole transcript; `resume-at` cuts after the last entry whose `uuid` matches, failing (never aborting the session) when that uuid isn't present. A read failure is also reported rather than thrown, so the session still starts. */
+/** `fresh` reads nothing. `resume`/`fork` read the whole transcript; `resume-at`/`fork-at` cut after the last entry whose `uuid` matches, failing (never aborting the session) when that uuid isn't present. A read failure is also reported rather than thrown, so the session still starts. */
 export async function readHistory(ctx: Pick<Platform, 'fs' | 'claudeHome'>, mode: SessionStartMode, stagePromptsDir?: string): Promise<SessionHistory> {
   if (mode.kind === 'fresh') return { kind: 'none' }
 
@@ -16,8 +16,8 @@ export async function readHistory(ctx: Pick<Platform, 'fs' | 'claudeHome'>, mode
   if (!result.read.ok) return { kind: 'failed', message: result.read.message }
 
   let entries = result.read.entries
-  if (mode.kind === 'resume-at') {
-    const cutIndex = entries.findIndex((entry) => entry.uuid === mode.messageUuid)
+  if (mode.kind === 'resume-at' || mode.kind === 'fork-at') {
+    const cutIndex = entries.findLastIndex((entry) => entry.uuid === mode.messageUuid)
     if (cutIndex === -1) return { kind: 'failed', message: RESUME_POINT_MESSAGE }
     entries = entries.slice(0, cutIndex + 1)
   }

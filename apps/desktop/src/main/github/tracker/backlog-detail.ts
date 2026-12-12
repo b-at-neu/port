@@ -40,7 +40,7 @@ function linkOf(value: unknown): ClaimBlocker | undefined {
   }
 }
 
-function toLinkList(value: unknown, errored: boolean, noun: string): BacklogLinkList {
+export function toLinkList(value: unknown, errored: boolean, noun: string): BacklogLinkList {
   const failure: BacklogLinkList = { ok: false, reason: `GitHub reported an error reading this issue's ${noun}` }
   if (errored) return failure
   const connection = (typeof value === 'object' && value !== null ? value : {}) as { totalCount?: unknown; nodes?: unknown }
@@ -49,7 +49,7 @@ function toLinkList(value: unknown, errored: boolean, noun: string): BacklogLink
   return { ok: true, items, total: connection.totalCount }
 }
 
-function toParentRead(value: unknown, errored: boolean): BacklogParentRead {
+export function toParentRead(value: unknown, errored: boolean): BacklogParentRead {
   if (errored || value === undefined) return { ok: false, reason: "GitHub reported an error reading this issue's parent" }
   if (value === null) return { ok: true, parent: null }
   const parent = linkOf(value)

@@ -55,7 +55,7 @@ function setup(tracker: 'linear' | 'github' | null) {
     },
   } as Partial<LinearTracker> as LinearTracker
   const platform = { ...createFakePlatform(), git: () => Promise.resolve({ ok: true as const, stdout: '.git\n', stderr: '' }) }
-  const router = createRoutedTracker(platform, { github, linear, repos: reposWith(tracker) })
+  const router = createRoutedTracker(platform, { github, linear, repos: reposWith(tracker), records: () => 'untracked' })
   return { router, calls }
 }
 
@@ -93,6 +93,7 @@ describe('createRoutedTracker', () => {
       github: { readItemsByNumber: () => Promise.resolve({ ok: false, kind: 'network', message: 'down', fetchedAt }) } as Partial<Tracker> as Tracker,
       linear: { readItemsByNumber: () => Promise.resolve(resolved('issue', 7)) } as Partial<LinearTracker> as LinearTracker,
       repos: reposWith('linear'),
+      records: () => 'untracked',
     })
     expect(await failing.readItemsByNumber({ repo, refs: [{ kind: 'issue', number: 7 }, { kind: 'pull-request', number: 9 }] })).toMatchObject({ ok: false, kind: 'network' })
   })
@@ -111,6 +112,55 @@ describe('createRoutedTracker', () => {
     const { router, calls } = setup('linear')
     await router.postComment(comment('pull-request', tmpdir()))
     expect(calls).toEqual(['github:postComment'])
+  })
+})
+
+describe('createRoutedTracker updateTicket guard', () => {
+  const target = (auditDir: string) => ({ repo, repoId: 'r' as RepoId, repoRoot: '/repo', auditDir, scratchDir: auditDir })
+  const preflight = (item: { labels: string[] } | null | 'fail') => () =>
+    Promise.resolve(item === 'fail' ? { ok: false, kind: 'network', message: 'down' } : { ok: true, item: item === null ? null : { number: 7, kind: 'issue', state: 'OPEN', labels: item.labels } })
+
+  function build(read: ReturnType<typeof preflight>, state: 'tracked' | 'untracked' | 'unknown') {
+    const calls: string[] = []
+    const github = {
+      readClaimPreflight: read,
+      updateTicket: () => {
+        calls.push('github:updateTicket')
+        return Promise.resolve({ ok: true as const, number: 7, url: null })
+      },
+    } as unknown as Tracker
+    const platform = { ...createFakePlatform(), git: () => Promise.resolve({ ok: true as const, stdout: '.git\n', stderr: '' }) }
+    const router = createRoutedTracker(platform, { github, linear: {} as LinearTracker, repos: reposWith('github'), records: () => state })
+    return { router, calls }
+  }
+  const audit = (dir: string) => readFileSync(join(dir, 'writes.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
+
+  it('refuses a ticket with a pipeline record, makes no vendor call, and audits the refusal', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'port-guard-'))
+    const { router, calls } = build(preflight({ labels: [] }), 'tracked')
+    expect(await router.updateTicket({ target: target(dir), number: 7, title: 'x', body: null })).toMatchObject({ ok: false, kind: 'taken-up', reason: { kind: 'pipeline-record' } })
+    expect(calls).toEqual([])
+    expect(audit(dir)).toMatchObject([{ action: 'ticket-update', result: 'refused', refusal: { kind: 'pipeline-record' } }])
+  })
+
+  it('fails closed when the ticket cannot be read', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'port-guard-'))
+    const { router, calls } = build(preflight('fail'), 'untracked')
+    expect(await router.updateTicket({ target: target(dir), number: 7, title: 'x', body: null })).toMatchObject({ kind: 'taken-up', reason: { kind: 'unverifiable' } })
+    expect(calls).toEqual([])
+  })
+
+  it('fails closed before the pipeline store is seeded', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'port-guard-'))
+    const { router } = build(preflight({ labels: [] }), 'unknown')
+    expect(await router.updateTicket({ target: target(dir), number: 7, title: 'x', body: null })).toMatchObject({ kind: 'taken-up', reason: { kind: 'unverifiable' } })
+  })
+
+  it('reaches the vendor for a free ticket', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'port-guard-'))
+    const { router, calls } = build(preflight({ labels: [] }), 'untracked')
+    expect(await router.updateTicket({ target: target(dir), number: 7, title: 'x', body: null })).toMatchObject({ ok: true })
+    expect(calls).toEqual(['github:updateTicket'])
   })
 })
 
@@ -133,7 +183,7 @@ describe('createRoutedTracker board, backlog and ledger calls', () => {
   }
   function build(tracker: 'linear' | 'github') {
     const calls: string[] = []
-    const router = createRoutedTracker(createFakePlatform(), { github: vendor('github', calls) as unknown as Tracker, linear: vendor('linear', calls) as unknown as LinearTracker, repos: reposWith(tracker) })
+    const router = createRoutedTracker(createFakePlatform(), { github: vendor('github', calls) as unknown as Tracker, linear: vendor('linear', calls) as unknown as LinearTracker, repos: reposWith(tracker), records: () => 'untracked' })
     return { router, calls }
   }
   const repo = { owner: 'o', name: 'a' }

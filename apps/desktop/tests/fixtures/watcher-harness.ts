@@ -118,7 +118,7 @@ export function readyEntry(id: string, path: string, repo: string): Extract<Repo
       owner: repo.split('/')[0] ?? '',
       name: repo.split('/')[1] ?? '',
       branches: { integration: 'dev', production: 'main' },
-      commands: { worktrees: null, budget: null },
+      budgetGate: false,
       concurrency: { sharedFiles: [], overlapThreshold: 2, stacking: true },
       sessionRequiredPaths: ['CLAUDE.md', '.claude/**'],
       checkDispositions: {},

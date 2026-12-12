@@ -4,9 +4,9 @@ Read alongside `SKILL.md`, not a standalone component — moved byte-identical o
 
 ## Startup preflight (before the first tick)
 
-Run once, before the first tick — never on a wakeup, never acted on beyond what each step says. A refused or stopped preflight schedules no wakeup (see Pacing). **Step 0 — resolve the root, once, before any Read.** `git rev-parse --show-toplevel`, bound to `<root>`. Non-zero exit → not a git repository at all: emit the "nothing carries it" **UX states** message below with `<branch>` rendered as "no git repository here" and stop. **Every Read and Write this skill performs resolves against `<root>`, never against the session's transcript or project directory** — `.temp/` and `.agents/` paths are the one exception, touched only after `<root>` is established.
+Run once, before the first tick — never on a wakeup, never acted on beyond what each step says. A refused or stopped preflight schedules no wakeup (see Pacing). **Step 0 — resolve the root, once, before any Read.** `git rev-parse --show-toplevel`, bound to `<root>`. Non-zero exit → not a git repository at all: emit the "nothing carries it" **UX states** message below with `<branch>` rendered as "no git repository here" and stop. **Every Read and Write this skill performs resolves against `<root>`, never against the session's transcript or project directory** — `.temp/` and `.port/` paths are the one exception, touched only after `<root>` is established.
 
-**Step 1 — config.** Read `<root>/.claude/port.config.json`. Present and parses as JSON with `appOnly` set to `true` → emit the **App-only repository** **UX states** message and **stop — no tick, no dispatch, no `ScheduleWakeup`**; this covers the prose path when `commands.tick` is null. Present, parses, and `appOnly` is not `true` → continue to step 2. Absent, or present but unparseable → treat a parse failure identically to absent, with the same hard-stop messages:
+**Step 1 — config.** Read `<root>/.claude/port.config.json`. Present and parses as JSON → run the version gate (`${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Config version"): `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check`, and act on its verdict as `${CLAUDE_PLUGIN_ROOT}/docs/CONFIG-VERSION.md` says, never on the exit code: stop on `NEWER`, `FAIL`, or a declined upgrade, offer the upgrade on `UPGRADE` / `UPGRADE-REQUIRED`, then continue to step 2. Absent, or present but unparseable → treat a parse failure identically to absent, with the same hard-stop messages:
 
 ```bash
 git rev-parse --abbrev-ref HEAD
@@ -93,23 +93,12 @@ Also in this pass, when both files are present but the branch from step 1's `git
 
    | Config key | Default name | Role | Module |
    | --- | --- | --- | --- |
-   | `marker` | `claude` | marker | core |
-   | `autoPlan` | `auto plan` | marker | core |
-   | `ready` | `ready` | trigger | core |
-   | `planChangesRequested` | `plan changes requested` | trigger | core |
-   | `planApproved` | `plan approved` | trigger | core |
-   | `readyForReview` | `ready for review` | trigger | core |
-   | `needsRevision` | `needs revision` | trigger | core |
-   | `refreshBranch` | `refresh branch` | trigger | core |
+   | `port` | `port` | marker | core |
+   | `needsYou` | `needs you` | gate | core |
    | `planning` | `planning` | in-flight | core |
-   | `inProgress` | `in progress` | in-flight | core |
+   | `implementing` | `implementing` | in-flight | core |
    | `reviewing` | `reviewing` | in-flight | core |
    | `revising` | `revising` | in-flight | core |
-   | `refreshing` | `refreshing` | in-flight | core |
-   | `planReview` | `plan review` | gate | core |
-   | `blocked` | `blocked` | gate | core |
-   | `needsHuman` | `needs human` | gate | core |
-   | `prOpened` | `pr opened` | terminal | core |
    | `approved` | `approved` | terminal | core |
 
 2. **Verify against the repository's real labels**, one call:
@@ -125,10 +114,9 @@ Also in this pass, when both files are present but the branch from step 1's `git
    - **Verified (verdict `verified`):**
 
      > **Label vocabulary** — resolved from `.claude/port.config.json` + defaults, all <n> present in `<repo>`:
-     > triggers `ready` · `plan changes requested` · `plan approved` · `ready for review` · `needs revision` · `refresh branch`
-     > in flight `planning` · `in progress` · `reviewing` · `revising` · `refreshing`
-     > gates `plan review` · `blocked` · `needs human`
-     > marker / terminal `claude` · `auto plan` · `pr opened` · `approved`
+     > in flight `planning` · `implementing` · `reviewing` · `revising`
+     > gate `needs you`
+     > marker / terminal `port` · `approved`
 
      Append one line per config override: `overrides from config: <key> → <name>`.
 
@@ -148,32 +136,29 @@ Also in this pass, when both files are present but the branch from step 1's `git
 
 **Step 5.5 — CLAUDE.md overrides** (`${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "CLAUDE.md overrides"). Report once, at startup only — every value the rest of this session reads is already the effective one; this step only makes that visible.
 
-**`commands.tick` set** — `<commands.tick> start`'s own JSON (already run in step 7 below; read its `overrides` field, `{ applied, refused }`) is the source — never a second read of `CLAUDE.md` by hand. **`commands.tick` null** — read the repository's root `CLAUDE.md` (Read tool; absent is normal, not an error) and apply `TICK-PROSE.md`'s own disposition-and-override read.
+Read the repository's root `CLAUDE.md` (Read tool; absent is normal, not an error) and apply `TICK-PROSE.md`'s own disposition-and-override read.
 
 - **No applied entries and no refusals** (including no `CLAUDE.md` at all) → say nothing further; every category runs on the port default.
 - **Applied entries present** → echo one line per entry: `override: <path> = <value> (port default: <default>) — <reason> — source: CLAUDE.md`.
 - **Refusals present** → echo one line per refusal: `refused: <line> — <reason>`. Never silently dropped.
 
-**Step 6 — worktree reconciliation.** Read `commands.worktrees` (a `string | null` field — the full command prefix, e.g. `node scripts/port-worktrees.mjs`). **Absent or `null`** → say so once (see **UX states**) and skip this step entirely for the rest of the session — hygiene reports `not configured` in the tick's closing clause instead. **Set** → run it once, before the first tick:
+**Step 6 — worktree reconciliation.** Run the plugin's worktree tool once, before the first tick:
 
 ```bash
-<commands.worktrees> reclaim --max 5
+node "${CLAUDE_PLUGIN_ROOT}/tools/worktrees.mjs" reclaim --max 5
 ```
 
 Echo its output block verbatim — this is the ticket's "reconciled and reported on startup." It runs the identical safety rules a tick does (locked, dirty, and unresolved candidates are never force-removed), so nothing is reclaimed here that a tick would have refused. A non-zero exit is reported plainly, never treated as "nothing to reclaim."
 
-**Step 7 — dispatch log.** **`commands.tick` set** — run `<commands.tick> start` now, instead of writing anything by hand below; it writes the engine's own `.temp/tick-state.json`/`.temp/dispatch-log.json` pair fresh, mints this run's `runId`, and appends a `run-start` event — skip the rest of this step and all of step 8, both already done. **`commands.tick` null** — `.temp/dispatch-log.md` is this session's own proof of what it has dispatched — the record the liveness cross-check reads to decide whether a stalled item is safe to reset. Write it fresh (Write tool), overwriting any prior session's copy: that overwrite *is* the session scoping, so no clock and no session id are needed.
+**Step 7 — dispatch log.** `.port/dispatch-log.json` is the durable record of what this cockpit has dispatched, session-tagged, carrying the `autoPlan` list (`${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Dispatch log"). Generate this session's id (the ISO start time), then read the file under `<base-root>` (step 10's resolution):
 
-```
-# Dispatch log — <repo>
+- **Absent** → write `{ "version": 1, "repo": <repo>, "autoPlan": [], "entries": [] }` (Write tool).
+- **Present and valid** (`repo` matches, `version` is 1) → keep it as is. Entries tagged with a previous session are never read as live; `autoPlan` flags survive a restart.
+- **`repo` mismatch, unparseable, or an unknown `version`** → report it once, leave the file untouched, and dispatch nothing until the operator says `reset dispatch log`, which rewrites it empty.
 
-| Item | Stage | State | Resets |
-| --- | --- | --- | --- |
-```
+Every dispatch (see Dispatching) rewrites the item's entry with this session's id; every tick's liveness step (see Tick procedure, step 5) reads the file before classifying a no-match. Reporting fails open and actions fail closed: an unreadable log never resets an item.
 
-Never acted on here beyond writing it. Every dispatch (see Dispatching) adds or updates the item's row; every tick's liveness step (see Tick procedure, step 5) reads it before classifying a no-match. A file whose `<repo>` header names a **different** repository — another checkout's leftover, or this checkout used for a different repository since — is treated as absent and rewritten fresh, exactly like a mismatched `.temp/label-vocabulary.md`. Two cockpits sharing one checkout clobber each other's copy; that degrades both to report-only on liveness, which is the safe direction, never a false reset.
-
-**Step 8 — tick state** *(`commands.tick` null only — step 7's `start` call already did this when it is set)*. `.temp/tick-state.md` is the only memory that survives from one tick to the next — everything else (the pacing ladder, the resume line, the denial-log offset, the change-only reports) needs to know what the *previous* tick already told the human, and nothing else records that. Write it fresh (Write tool) exactly like `.temp/dispatch-log.md` — that overwrite *is* the session scoping, and a `Repo` header naming a different repository is treated as absent, same as a mismatched vocabulary file.
+**Step 8 — tick state**. `.temp/tick-state.md` is the only memory that survives from one tick to the next — everything else (the pacing ladder, the resume line, the denial-log offset, the change-only reports) needs to know what the *previous* tick already told the human, and nothing else records that. Write it fresh (Write tool) — that overwrite *is* the session scoping, and a `Repo` header naming a different repository is treated as absent, same as a mismatched vocabulary file.
 
 ```
 # Tick state — <repo>
@@ -202,17 +187,17 @@ Orphans reported:
 Baseline `Denials consumed` with one call, and report nothing from the log on this first tick — a fresh session has no prior offset to diff against, so there is nothing new to report, not zero:
 
 ```bash
-wc -l ".agents/denials.log"
+wc -l ".port/denials.log"
 ```
 
 If the file does not exist, baseline at `0`. Every field after this step is written and read exactly where its own procedure names it — the ladder in Pacing, the resume line and denial offset at the top of the Tick procedure, the three change-only reports in Housekeeping, `Refreshed:` in the Refresh sweep, and `Budget holds:` in the Budget gate.
 
-**Step 9 — budget reset.** Read `commands.budget` (a `string | null` field — the full command prefix, e.g. `node scripts/port-budget.mjs`); **absent or `null` → skip silently, say nothing** for the rest of the session — no dispatch ceiling and no cost reporting, matching `commands.artifacts`. **Set** → run `<commands.budget> reset` once, before the first tick, closing any open dispatch a crashed prior session left running (flushed to its ticket's ledger as `lost`); echo its output only if it closed anything.
+**Step 9 — budget reset.** Run `node "${CLAUDE_PLUGIN_ROOT}/tools/budget.mjs" reset` once, before the first tick, closing any open dispatch a crashed prior session left running (flushed to its ticket's ledger as `lost`); echo its output only if it closed anything.
 
 **Step 10 — cockpit ownership.** Full contract: `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Cockpit ownership". One cockpit runs a checkout at a time (#331) — this terminal skill or a desktop application, never both; this step is what decides which, once at startup and again every tick (see Tick procedure → Housekeeping for the per-tick re-read).
 
-1. **Resolve `<base-root>`**: `git rev-parse --git-common-dir`, then take that path's parent directory (resolved against `<root>` when the output is relative, e.g. a bare `.git`) — the same resolution `.agents/denials.log` already uses, so every worktree of a checkout sees the one record rather than a per-worktree copy.
-2. **Read `<base-root>/.agents/cockpit.json`** (Read tool).
+1. **Resolve `<base-root>`**: `git rev-parse --git-common-dir`, then take that path's parent directory (resolved against `<root>` when the output is relative, e.g. a bare `.git`) — the same resolution `.port/denials.log` already uses, so every worktree of a checkout sees the one record rather than a per-worktree copy.
+2. **Read `<base-root>/.port/cockpit.json`** (Read tool).
 3. **Classify into exactly one of four verdicts**, mirroring the app's own classifier field-for-field:
    - **`absent`** — the file does not exist, or it parses but its `repo` field names a different repository than this session's `<repo>`. **Write** `{repo: <repo>, owner: "terminal", since: <now, ISO 8601>}` to the same path (Write tool) — this session takes ownership. Report **Taken** (**UX states** below) and proceed; the rest of the session runs normally.
    - **`app`** — parses as a JSON object, `repo` matches, `owner` is `"app"`, and `since` is a string. Report **App owns it** (**UX states** below) and **end the session** — no `ScheduleWakeup`. The app runs this checkout; this session makes no write and launches no stage agent.
@@ -232,10 +217,6 @@ Exact copy, one message per state, `<…>` substituted:
 - **Config absent or unparseable, nothing carries it** (hard stop; also covers "no git repository here", with `<n>` at `0`):
 
   > ⛔ Not port-managed. `<.claude/port.config.json is absent | .claude/port.config.json fails to parse as JSON>` on `<branch>` and on none of the `<n>` local branches I checked. Run `/port:init` to adopt the pipeline here. Not ticking.
-
-- **App-only repository** (hard stop):
-
-  > ⛔ `<repo>` uses the port app's labels (`appOnly` in `.claude/port.config.json`). The terminal cockpit only runs the old label set, so it won't start here. Open this repository in the port desktop app instead.
 
 - **Permissions missing or empty** (warn, then Stop / Start anyway):
 
@@ -301,17 +282,13 @@ Exact copy, one message per state, `<…>` substituted:
 
   > ⚠️ You're running me from `<path>`, a managed worktree. Don't install or reinstall the plugin from here — the guard hook denies it, because every scope shares one `installPath` and the change would follow you out of this worktree.
 
-- **`commands.worktrees` not configured** (say once at startup, then a closing-line clause every tick thereafter):
-
-  > ⚠️ `commands.worktrees` isn't set, so I can't reclaim worktrees — and the pipeline creates one per ticket. Re-run `/port:init` to install the script, or run `/port:worktree-clean` by hand.
-
 - **App owns it** (at preflight, and again every tick if taken over mid-session — see `SKILL.md` → "Tick procedure" → Housekeeping — deliberately not change-only, unlike the unowned and ungated sweeps, because a silent omission is indistinguishable from nobody watching):
 
   > 🖥️ **port-desktop runs `<repo>`** since 2026-10-06T14:02Z. One cockpit per repository — this one won't start here. Pause the repo in the app (that hands it back), then run `/port:pipeline` again.
 
 - **Unreadable** (the loud stall the fail direction chooses — nobody can tell who should run the checkout):
 
-  > ⚠️ `.agents/cockpit.json` can't be read (`<reason>`). One cockpit per repository can't be decided, so this one won't start. Fix or delete the file.
+  > ⚠️ `.port/cockpit.json` can't be read (`<reason>`). One cockpit per repository can't be decided, so this one won't start. Fix or delete the file.
 
 - **Taken** (`absent` → wrote `terminal`; at preflight only, one line):
 

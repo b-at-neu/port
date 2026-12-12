@@ -79,7 +79,7 @@ export function TicketCard({ row, operatorJoined = false, rowProps }: TicketCard
       <div className="flex flex-wrap items-center gap-2">
         <PhasePill tone={tone} label={phaseLabelFor(row)} className="shrink-0" />
         {row.held !== null ? <HeldTag held={row.held} /> : null}
-        {row.blockedOn !== null ? <BlockedOnTag blockedOn={row.blockedOn} /> : null}
+        {row.blockedOn !== null ? <BlockedOnTag blockedOn={row.blockedOn} wrap /> : null}
         {row.stack !== null ? <StackedOnTag stack={row.stack} /> : null}
         {operatorJoined ? (
           <span title={OPERATOR_JOINED_TAG_TITLE} aria-label={OPERATOR_JOINED_TAG_TITLE} className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary">

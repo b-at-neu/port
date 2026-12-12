@@ -5,8 +5,9 @@ import { RUN_TARGET } from '@/types/dispatch'
 import type { TranscriptSource } from '@/utils/sessions/transcript'
 import { DEFAULT_SESSION_DEFAULTS } from '@/types/hosting'
 import { DEFAULT_NOTIFICATION_PREFS } from '@/types/settings'
-import { fixtureStorageReport, fixtureUsageSummary } from './settings'
+import { fixtureDenialLedger, fixtureStorageReport, fixtureUsageSummary } from './settings'
 import { fixtureBoardSnapshot } from './board'
+import { fixtureAnalyzeStatusFor } from './analyze'
 import { fixtureAuditRead } from './audit'
 import { FIXTURE_LINEAR_CONNECT, FIXTURE_LINEAR_TEAMS, fixtureLinearCreate, fixtureLinearSetupFor } from './linear'
 import { fixtureIncidentExport, fixtureIncidentGroups, fixtureIncidentList } from './incidents'
@@ -15,9 +16,12 @@ import { fixtureBacklogDetail } from './backlog-detail'
 import { fixtureReleaseIssues, fixtureReleaseStatus } from './releases'
 import { fixtureClaimPreflight, fixtureGatePreflight } from './dialogs'
 import { fixtureFolders, fixtureSessionChanges } from './folders'
+import { fixtureInspectionFor } from './adoption'
 import { fixtureRepositoriesFor } from './repos'
+import { fixtureUpgradePlanFor } from './upgrade'
 import { fixtureAttachEntries } from './entries'
-import { fixturePermissionSnapshots, fixtureSearchResult, fixtureSessionAttach, fixtureSessionsScan, fixtureSessionSnapshots, STREAMING_KEY } from './sessions'
+import { fixturePermissionSnapshots, fixtureSessionAttach, fixtureSessionSnapshots, STREAMING_KEY } from './sessions'
+import { fixtureSearchResult, fixtureSessionsScan } from './session-history'
 import { fixtureSessionIndex } from './session-index'
 import type { FixtureScenario } from '@/types/fixtures'
 import type { BoardSnapshot } from '@/types/board'
@@ -46,7 +50,7 @@ function transcriptSourceFor(sessionId: string, agentId: string | null, now: Dat
 export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populated'): FixtureHandlers {
   return {
     // --- Screen reads, populated -------------------------------------------
-    'app.info': () => ({ app: '0.1.0', electron: '38.2.1', node: '22.14.0', chromium: '140.0.0.0', commit: null }),
+    'app.info': () => ({ app: '0.1.0', electron: '38.2.1', node: '22.14.0', chromium: '140.0.0.0', commit: null, releaseBuild: true }),
 
     'repos.list': () => {
       if (scenario === 'unregistered') return { ok: true, repositories: [] }
@@ -75,7 +79,9 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
 
     'session.list': () => {
       if (scenario === 'unregistered') return []
-      return scenario === 'empty' ? fixturePermissionSnapshots(now) : fixtureSessionSnapshots(now, scenario)
+      if (scenario === 'empty') return []
+      const sessions = fixtureSessionSnapshots(now, scenario)
+      return scenario === 'attention' ? [...sessions, ...fixturePermissionSnapshots(now)] : sessions
     },
     'session.index': () => (scenario === 'empty' || scenario === 'unregistered' ? [] : fixtureSessionIndex(now)),
     'session.capacity': () => ({ limit: 4, ceiling: 8 }),
@@ -101,6 +107,11 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     // --- Writes, never a side effect ---------------------------------------
     'repos.add': () => ({ ok: true, outcome: 'cancelled' }),
     'repos.remove': () => ({ ok: true, repositories: fixtureRepositoriesFor(scenario) }),
+    'repos.adopt': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
+    'repos.upgradePlan': (request) => fixtureUpgradePlanFor(request.repoId),
+    'repos.upgrade': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
+    'repos.createLabels': () => ({ ok: false, kind: 'refused', message: 'Not available in fixture mode.', created: [] }),
+    'repos.inspectAdoption': (request) => fixtureInspectionFor(request.repoId),
 
     'item.action': () => ({ ok: true, outcome: { kind: 'no-op' }, ended: false }),
 
@@ -120,13 +131,16 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'gate.answer': () => ({ kind: 'refused', verdict: { kind: 'not-found' } }),
 
     'session.start': () => ({ ok: false, kind: 'runtime', diagnosis: 'unverified', detail: 'Fixture mode: sessions are not started.' }),
+    'flow.start': () => ({ ok: false, kind: 'start-failed', reason: 'Fixture mode: sessions are not started.' }),
+    'analyze.start': () => ({ ok: false, kind: 'start-failed', reason: 'Fixture mode: sessions are not started.' }),
+    'analyze.status': (request) => fixtureAnalyzeStatusFor(request.repoId, now),
+    'session.editResend': () => ({ ok: false, kind: 'runtime', diagnosis: 'unverified', detail: 'Fixture mode: sessions are not started.' }),
     'session.send': () => ({ ok: false, kind: 'unknown-session' }),
     'session.interrupt': () => ({ ok: false, kind: 'unknown-session' }),
     'session.close': () => ({ ok: false, kind: 'unknown-session' }),
     'session.attach': (request) => fixtureSessionAttach(request.sessionKey, now, scenario),
     'session.permissionAnswer': () => ({ ok: false, kind: 'unknown-session' }),
     'session.invoke': () => ({ ok: false, kind: 'unknown-session' }),
-    'session.dismiss': () => ({ ok: false, kind: 'unknown-session' }),
     'session.restore': () => ({ ok: false, kind: 'unknown-restore' }),
     'session.restoreDiscard': () => ({ ok: true }),
 
@@ -151,6 +165,9 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.controlsSet': () => ({ ok: false, kind: 'unknown-session' }),
     'session.questionAnswer': () => ({ ok: false, kind: 'unknown-session' }),
     'session.planAnswer': () => ({ ok: false, kind: 'unknown-session' }),
+    'session.cardAnswer': () => ({ ok: false, kind: 'unknown-session' }),
+    'session.picksAnswer': () => ({ ok: false, kind: 'unknown-session' }),
+    'flow.availability': () => ({ kind: 'ready' }),
     'session.files': () => ({ ok: false, kind: 'unknown-session' }),
 
     'folders.list': () => ({ folders: fixtureFolders(now) }),
@@ -160,17 +177,30 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.pinSet': (request) => ({ ok: true, marks: { ...FIXTURE_MARKS, pinned: request.pinned ? [...FIXTURE_MARKS.pinned, request.sessionId] : FIXTURE_MARKS.pinned.filter((id) => id !== request.sessionId) } }),
     'session.archiveSet': (request) => ({ ok: true, marks: { ...FIXTURE_MARKS, archived: request.archived ? [...FIXTURE_MARKS.archived, request.sessionId] : FIXTURE_MARKS.archived.filter((id) => id !== request.sessionId) } }),
     'session.taskStop': () => ({ ok: true }),
+    'session.queueCancel': () => ({ ok: true }),
+    'session.queueEdit': () => ({ ok: true }),
 
-    'stage.allow': () => ({ kind: 'unknown-denial' }),
-    'stage.dismissDenial': () => undefined,
     'stage.resume': () => ({ kind: 'unknown-stage' }),
     'stage.restart': () => ({ kind: 'unknown-stage' }),
     'held.forceDispatch': () => ({ kind: 'ok' }),
     'notify.needsYou': () => undefined,
     'notify.prefs': () => DEFAULT_NOTIFICATION_PREFS,
     'notify.prefsSet': (request) => request,
+    'telemetry.state': () => ({
+      sends: true,
+      enabled: true,
+      readable: true,
+      noticeDue: scenario === 'first-run',
+      installId: '6f1c1d52-6a52-4b6e-9a43-0d3a3b1d2c11',
+      privacyUrl: 'https://github.com/b-at-neu/port/blob/main/docs/PRIVACY.md',
+      termsUrl: 'https://github.com/b-at-neu/port/blob/main/docs/TERMS.md',
+    }),
+    'telemetry.consentSet': () => ({ ok: true }),
+    'telemetry.errorReport': () => undefined,
+    'telemetry.screenViewed': () => undefined,
     'storage.report': () => fixtureStorageReport(),
     'usage.summary': () => fixtureUsageSummary(now),
+    'denials.list': () => fixtureDenialLedger(now, scenario),
     'release.status': (request) => fixtureReleaseStatus(now, scenario, request.repoId),
     'release.issues': (request) => fixtureReleaseIssues(scenario, request),
     'update.state': () => fixtureUpdateState(now, scenario, 'startup'),

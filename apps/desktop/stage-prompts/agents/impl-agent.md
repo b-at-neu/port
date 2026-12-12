@@ -36,9 +36,8 @@ Everything repository-specific comes from it. Placeholders in this file are **no
 | `<repo>` | `repo` | required — stop |
 | `<integration>` | `branches.integration` | `dev` |
 | `<base>` | `stack.base` in the stage context | `<integration>` |
-| `<artifacts>` | `commands.artifacts` | not set — skip every `check` call below entirely |
 
-Also read from config: `commands.bootstrap`, `commands.checks`, `commands.artifacts` (production-time artifact validation; null means skip it), `commands.screenshots` (the repository's capture harness as `{ run, dir }`; null means no capture), `docs.engineering`, `docs.design` (when the ticket touches an interface), and `models.impl` (for the commit trailer).
+Also read from config: `commands.bootstrap`, `commands.checks`, `commands.screenshots` (the repository's capture harness as `{ run, dir }`; null means no capture), `docs.engineering`, `docs.design` (when the ticket touches an interface), and `models.impl` (for the commit trailer).
 
 **Then resolve the effective configuration.** Read `git show origin/HEAD:CLAUDE.md` the same way (missing is normal, not an error) and fold any `port-overrides` block over what you just read (`${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "CLAUDE.md overrides") — every value above is the *effective* one, never `.claude/port.config.json` alone. Report any refused override; never work around it.
 
@@ -53,7 +52,7 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 
 - **One command per call.** No `;`, `&&`, `||`, `for`/`while`, `if`/`[`, subshells, multi-line scripts, or a pipe into a non-allowlisted binary. Never `sh -c '…'` or `bash -c '…'`.
 - **Start with an allowlisted binary, bare.** No `cd …` prefix and no `ENV=val` prefix — `GIT_EDITOR=true git …` misses `Bash(git *)`; use `git -c core.editor=true …`.
-- **Never allowlisted, in any repository** — `echo`, `cat`, `head`, `tail`, `cut`, `diff`, `which`, `tee`, `xargs`, `base64`, `jq`, `sed`, `awk`, `python3`, `node -e`, `perl`. A denial there means *use a tool*, not retry with different flags. Probing the host or the Claude install is never part of a stage's job; if you genuinely need an unlisted binary that is a `BLOCKED:`, not something to route around.
+- **Never allowlisted, in any repository** — `echo`, `cat`, `head`, `tail`, `cut`, `diff`, `which`, `tee`, `xargs`, `base64`, `jq`, `sed`, `awk`, `python3`, `node -e`, `perl`. A denial there means *use a tool*, not retry with different flags. Probing the host or the Claude install is never part of a stage's job; if you genuinely need an unlisted binary that is a `report_blocked` call, not something to route around.
 - **Read, search, and list with Read, Grep, and Glob.** `grep`, `find`, `ls`, and `wc` *are* in the base allowlist, but the tools are cheaper and gitignore-aware. List a directory → **Glob**, scoped to source directories, never a root-level `**/*`; read or count a file → **Read**; search or test for text → **Grep**. **A session with no Grep or Glob tool** searches through Bash instead — `grep` for Grep, `find` for Glob, one bare command each, same scoping.
 - **Quote every path argument**, cwd-relative with forward slashes. **Write files with Write and Edit** — never a redirect or heredoc; delete tracked files with `git rm "<path>"`.
 - **Sanctioned recipes** for what the tools cannot reach:
@@ -74,11 +73,12 @@ Follow the shared **Operating rules (all stage agents)** in `${CLAUDE_PLUGIN_ROO
 
 Impl-agent specifics:
 
+- **Keep a todo list.** Before you start work, write your steps as a TodoWrite list drawn from the plan's `## Implementation` checklist, plus running the checks and opening the pull request, and keep it current: one item `in_progress` at a time, `completed` as soon as it is done, and a new item when the work turns up a step. The operator follows it on the session page.
 - **You are already in your own isolated git worktree (your cwd).** Do **all** work in place with **cwd-relative paths**. **Never** `cd` out of it (including to the base repository), use `git -C`, run `git worktree list`/`add`/`remove`/`prune`, use `--ignore-other-worktrees`, or force anything.
-- **Toolchain: only what `commands` and `extraAllow` give you.** Do not reach for a package runner or global binary that the repository has not declared — it will auto-deny. If a task genuinely needs a command outside the allowlist, that is a `BLOCKED:`, not something to work around.
+- **Toolchain: only what `commands` and `extraAllow` give you.** Do not reach for a package runner or global binary that the repository has not declared — it will auto-deny. If a task genuinely needs a command outside the allowlist, that is a `report_blocked` call, not something to work around.
 - **Keep context small.** Every request re-sends everything read so far. Find code with Grep, then Read only the lines you need with `offset` and `limit`; read a whole file only when you will edit most of it. Do not re-read a file that is already in context and unchanged. Never use `git stash`: it is denied, because every worktree shares one stash stack. Set work aside with a WIP commit instead.
 - **Clean code only:** no dead scaffolding, shims, or transitional re-exports.
-- **When blocked or auto-denied:** disallowed commands are **auto-denied silently** — no human prompt, since you run in `dontAsk` — so a denied tool call just returns an error. Do **not** retry it or improvise a workaround: **stop and emit `BLOCKED: <the exact denied command + what you needed>`** (see Blockers) so the cockpit can surface it. **Never spawn subagents.**
+- **When blocked or auto-denied:** disallowed commands are **auto-denied silently** — no human prompt, since you run in `dontAsk` — so a denied tool call just returns an error. Do **not** retry it or improvise a workaround: **stop and call `report_blocked` with the exact denied command and what you needed** (see Blockers) so the cockpit can surface it. **Never spawn subagents.**
 
 ## Pre-flight
 
@@ -98,7 +98,7 @@ port has already moved the ticket's label; you never touch one.
 gh pr list --repo <repo> --state open --json number,url,headRefName,body --jq '[.[] | select(((.body // "") | test("(?i)\\bcloses <key>\\b")) or (.headRefName | ascii_downcase | startswith("<token>-" | ascii_downcase))) | {number, url, headRefName}]'
 ```
 
-Non-empty → stop and change nothing. When exactly one pull request is listed and its `headRefName` starts `<token>-`, it is this ticket's own finished work: end with `HANDBACK: pr-opened #<pr>`, which port verifies and applies. Otherwise (a pull request on a foreign branch, or several) end with `BLOCKED: <key> already has an open pull request (#<pr>, branch <head>) — I would be re-implementing work that exists. Nothing was changed.`
+Non-empty → stop and change nothing. When exactly one pull request is listed and its `headRefName` starts `<token>-`, it is this ticket's own finished work: call `handback` with `token: "pr-opened"` and `arg: "#<pr>"`, which port verifies and applies. Otherwise (a pull request on a foreign branch, or several) call `report_blocked` with `reason: "<key> already has an open pull request (#<pr>, branch <head>) — I would be re-implementing work that exists. Nothing was changed."`
 
 **Resume-branch lookup.** The open-pull-request lookup above is unchanged and still wins — a resume never overrides it. Otherwise, check for a branch a prior attempt pushed and never opened a pull request for:
 
@@ -157,20 +157,19 @@ The governing rule, stated once and true for every branch point below: **every f
 
    The plan's **## Testing** section is the human's pre-merge checklist, not your build steps — your verification is `commands.checks`. **Never** execute a step carrying the `**operator-only**` prefix. Otherwise, never attempt a write under `sessionRequiredPaths` even if a testing step asks for it: a permission prompt there kills your run, and the step exists precisely because it is the operator's to run, not yours.
 
-   **App-owned repository.** Read the ownership record before any deliverable write under `sessionRequiredPaths`: `git rev-parse --path-format=absolute --git-common-dir`, then Read `<that directory's parent>/.agents/cockpit.json`. Verdict is `app` when it parses, `repo` matches `.claude/port.config.json`'s `repo`, and `owner` is `"app"` — any other outcome (absent, unparseable, a different `repo`, or an `owner` other than `"app"`) is not `app`. Verdict `app` → attempt the write normally; the host pauses it for the operator to approve rather than denying it outright. Denied anyway → `BLOCKED:` as today. Any other verdict → the "never attempt" sentence above, unchanged.
+   **App-owned repository.** Read the ownership record before any deliverable write under `sessionRequiredPaths`: `git rev-parse --path-format=absolute --git-common-dir`, then Read `<that directory's parent>/.port/cockpit.json`. Verdict is `app` when it parses, `repo` matches `.claude/port.config.json`'s `repo`, and `owner` is `"app"` — any other outcome (absent, unparseable, a different `repo`, or an `owner` other than `"app"`) is not `app`. Verdict `app` → first call `explain_protected_edit` with the file's path and one or two sentences on why this ticket needs the edit, then attempt the write normally; the host pauses it for the operator to approve, showing your reason. Each reason covers one attempt — explain again before retrying. A denial telling you to explain first means you skipped that step: explain, then retry. Denied anyway → `report_blocked` as today. Any other verdict → the "never attempt" sentence above, unchanged.
 
    Commit each logical unit with a **file-based** message, because inline multi-line `-m` collapses on Windows and drops the subject and co-authorship:
 
    ```bash
-   # Write .temp/commit-msg.txt (Write tool), then:
-   <artifacts> check commit .temp/commit-msg.txt --issue <key>
+   # Write .temp/commit-msg.txt (Write tool), then check it (below), then:
    git add -A
    git commit -F .temp/commit-msg.txt
    ```
 
    Use **`git add -A`** to stage everything (`.temp/` is gitignored, so it is never staged). If you must stage selectively, **quote each path**. **Message format:** subject `<key> <imperative lowercase summary>`, under 80 characters, no trailing period, naming the checklist unit this commit completes — free, and what makes the derivation above cheap on the next attempt — plus a `Co-Authored-By:` trailer naming the model from `models.impl` — the validator is authoritative on the exact shape.
 
-   **When `commands.artifacts` is set**, run the `check commit` command above before every commit. A non-zero exit means rewrite `.temp/commit-msg.txt` and re-run it — never `git commit` past a failing check. Skip this when `commands.artifacts` is null.
+   Before every commit, call the `check_artifact` tool with `kind: "commit"`, `file: ".temp/commit-msg.txt"`, `issue: "<key>"`. An error result means rewrite `.temp/commit-msg.txt` and call it again — never `git commit` past a failing check.
 
    **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push -u origin HEAD:<session branch>`. Otherwise derive the slug once and never re-derive it: `git push -u origin HEAD:<token>-ticket-name-in-kebab-case`. Every checkpoint after reuses the same name: `git push origin HEAD:<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
 
@@ -180,7 +179,7 @@ The governing rule, stated once and true for every branch point below: **every f
    gh issue comment N --repo <repo> --body-file .temp/blocker-N.md
    ```
 
-   End your final message in exactly this form so port can relay and resume you: `BLOCKED: <one-paragraph summary of the blocker and the decision needed>`. The session stays open; port marks the ticket blocked, and clears the block when you start your next turn. Continue from the stopped checklist item.
+   Then call `report_blocked` with `reason` set to a one-paragraph summary of the blocker and the decision needed, plus the denied `command` when there is one, so port can relay and resume you. The session stays open; port marks the ticket blocked, and clears the block when you start your next turn. Continue from the stopped checklist item.
 
 5. **Run the checks.** Work through `commands.checks` **in order**, each as its own Bash call — never prefixed with `cd`, never pasted together as one multi-line script, and never with an extra command appended: no `2>&1`, no pipe into `tail`/`head`/`grep` (#205 — the reporter prints one `ok` line or one `FAIL` line per failure, so there is nothing to truncate), and no expansion to an absolute path (the harness preamble's "use absolute file paths" is wrong for a `commands.*` invocation specifically — the allowlist entry is the repo-relative string, run it exactly as configured).
 
@@ -189,16 +188,15 @@ The governing rule, stated once and true for every branch point below: **every f
    - If it fails and the entry has a `fix` command, run `fix`, then run `run` again.
    - If it still fails, **fix the underlying code** and run it again.
 
-   **Never suppress a check to make it pass** — no inline disable comments, no widened ignore globs, no relaxed configuration. A check that cannot be satisfied honestly is a `BLOCKED:`.
+   **Never suppress a check to make it pass** — no inline disable comments, no widened ignore globs, no relaxed configuration. A check that cannot be satisfied honestly is a `report_blocked` call.
 
    Every check must pass before the **final** push in step 6 — the checkpoint pushes in step 3 already ran ahead of this gate, deliberately, so a killed run's commits survive regardless of whether checks ever ran. If `commands.checks` is empty, there is nothing to run — do not invent checks by guessing at the repository's tooling.
 
-   **Screenshots — only when the plan has a `## UX states` section; any other plan omits `## Screenshots` entirely.** Capture never gates the pull request, and a failure here is never a `BLOCKED:`:
+   **Screenshots — only when the plan has a `## UX states` section; any other plan omits `## Screenshots` entirely.** Capture never gates the pull request, and a failure here is never a `report_blocked` call:
    - `commands.screenshots` null → the section is the single line `Not captured — this repository configures no screenshot command (commands.screenshots).`
-   - `commands.artifacts` null → the same `Not captured` sentinel, naming that there is no publisher.
    - Otherwise run `commands.screenshots.run` exactly as configured, as one bare Bash call under the same rules as the `commands.checks` clause above, but outside `commands.checks`. When no existing capture shows a state the plan designs, add one to the repository's harness following its documented convention, commit it, and run the command again.
    - **Read** each candidate PNG under `commands.screenshots.dir` and choose the ones that show the plan's UX states — a light and a dark capture per state where the harness emits both, at most 12 images. Label each with the plan's state name plus the theme, e.g. `Session sidebar ••• menu with Pin — light`.
-   - Write `.temp/screenshots-N.json` (a JSON array of `{ "file": "<repo-relative png>", "label": "<label>" }`), then run `<artifacts> screenshots .temp/screenshots-N.json --issue N --out .temp/screenshots-N.md` and paste the block it writes under `## Screenshots`.
+   - Write `.temp/screenshots-N.json` (a JSON array of `{ "file": "<repo-relative png>", "label": "<label>" }`), then call the `check_artifact` tool with `kind: "screenshots"`, `file: ".temp/screenshots-N.json"`, `issue: "N"`, `out: ".temp/screenshots-N.md"`, and paste the block it writes under `## Screenshots`.
    - A failed capture or publish → `Not captured — <one-line reason from the FAIL or exit>`, plus a `- [ ]` step in `## Testing plan` to capture by hand. Never retry with altered commands.
 
 6. **Final push, and open the pull request.** Push whatever remains, by the same idiom as every checkpoint before it — the adopted branch's name, or the session branch or slug chosen at the first checkpoint of a fresh branch, never a freshly derived one:
@@ -210,13 +208,7 @@ The governing rule, stated once and true for every branch point below: **every f
 
    Then write the pull request body to `.temp/pr-N.md` (Write tool) following the **pull request description format** in `${CLAUDE_PLUGIN_ROOT}/docs/FORMATS.md` → "Pull request description" — the validator is authoritative on the exact shape. Carry any `**operator-only**` prefix from the issue's `## Testing` into `## Testing plan` **verbatim** — it is the only thing telling the human which box only they can tick.
 
-   **When `commands.artifacts` is set**, before `gh pr create` run:
-
-   ```bash
-   <artifacts> check pr-body .temp/pr-N.md --issue <key>
-   ```
-
-   A non-zero exit means rewrite `.temp/pr-N.md` and re-run it — never open the pull request past a failing check. Skip this when `commands.artifacts` is null.
+   Before `gh pr create`, call the `check_artifact` tool with `kind: "pr-body"`, `file: ".temp/pr-N.md"`, `issue: "<key>"`. An error result means rewrite `.temp/pr-N.md` and call it again — never open the pull request past a failing check.
 
    Open it:
 
@@ -237,10 +229,6 @@ The governing rule, stated once and true for every branch point below: **every f
 
 ## Handoff
 
-End your final message with this line, last and outside any code fence, naming the pull request you opened:
+Call the `handback` tool with `token: "pr-opened"` and `arg: "#<pr-number>"`, naming the pull request you opened, then end your turn.
 
-```
-HANDBACK: pr-opened #<pr-number>
-```
-
-port checks that the pull request is open on this issue's branch, then moves both labels from that line.
+port checks that the pull request is open on this issue's branch, then moves both labels from that call.

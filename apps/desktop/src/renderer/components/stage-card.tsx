@@ -17,7 +17,7 @@ export function StageCard({ row }: { readonly row: Extract<RowView, { readonly k
           </CollapsibleTrigger>
           <CollapsibleContent className="pt-1">
             {row.source === null ? null : <p className="mb-1 font-mono text-meta break-all text-muted-foreground">From {row.source}</p>}
-            <pre className="overflow-x-auto font-sans text-body leading-[1.6] whitespace-pre-wrap">{row.instructions.text}</pre>
+            <pre className="break-words font-sans text-body leading-[1.6] whitespace-pre-wrap">{row.instructions.text}</pre>
             {row.instructions.omittedChars > 0 ? <p className="mt-1 text-meta text-muted-foreground">{row.instructions.omittedChars} characters not shown</p> : null}
           </CollapsibleContent>
         </Collapsible>

@@ -21,7 +21,7 @@ interface CodeBlockProps {
 export function CodeBlock({ code, language, className }: CodeBlockProps) {
   const runs = highlightTokens(code, language)
   return (
-    <pre className={cn('overflow-x-auto rounded-lg bg-muted p-2', className)}>
+    <pre className={cn('rounded-lg whitespace-pre-wrap break-words bg-muted p-2', className)}>
       <code className="font-mono text-small text-foreground">
         {runs.map((run, index) => (run.role === null ? <span key={index}>{run.text}</span> : <span key={index} className={ROLE_CLASS[run.role]}>{run.text}</span>))}
       </code>

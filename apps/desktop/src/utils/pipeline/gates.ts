@@ -62,9 +62,16 @@ export function clearedSince({ comments, escalatedAt, since }: { readonly commen
   return (comments ?? []).some((c) => c.body.startsWith(GATE_CLEARED_PREFIX) && c.createdAt > since) || escalatedAt.some((t) => t > since)
 }
 
-/** The `## Code Review` count a pull request's reviews carry. */
+const CHECKS_PENDING_TITLE_SUFFIX = '· blocked — checks pending'
+
+/** The `## Code Review` reviews that spent a cycle: a verdictless "blocked — checks pending" review did not. */
+function countedReviews(reviews: readonly ReviewNode[] | undefined): readonly ReviewNode[] {
+  return (reviews ?? []).filter((r) => r.body.startsWith(CODE_REVIEW_PREFIX) && !(r.body.split('\n')[0] ?? '').trimEnd().endsWith(CHECKS_PENDING_TITLE_SUFFIX))
+}
+
+/** The cycle count a pull request's reviews carry. */
 export function codeReviewCount(reviews: readonly ReviewNode[] | undefined): number {
-  return (reviews ?? []).filter((r) => r.body.startsWith(CODE_REVIEW_PREFIX)).length
+  return countedReviews(reviews).length
 }
 
 const CHECK_ONLY_PREFIX = 'Blocked only by checks:'
@@ -231,14 +238,19 @@ export function integrationRedGate({
 
 const CYCLE_GRANT_LINE = '### Cycle grant'
 
-/** One grant per `## Gate cleared` comment carrying a `### Cycle grant` line. Undefined comments mean zero grants. */
-export function cycleGrantCount(comments: readonly CommentNode[] | undefined): number {
-  return (comments ?? []).filter((c) => c.body.startsWith(GATE_CLEARED_PREFIX) && c.body.split('\n').some((line) => line.trim() === CYCLE_GRANT_LINE)).length
+const CYCLE_HANDBACK_ACTIONS: readonly string[] = ['stage-handback-approved', 'stage-handback-needs-revision']
+
+/** The newest spent cycle: a counted review's submit time or a verdict hand-back row the reviews do not show yet. `''` when none. */
+export function lastCycleAt({ reviews, history }: { readonly reviews: readonly ReviewNode[] | undefined; readonly history: readonly { readonly at: string; readonly action: string }[] }): string {
+  const times = [...countedReviews(reviews).map((r) => r.submittedAt ?? ''), ...history.filter((h) => CYCLE_HANDBACK_ACTIONS.includes(h.action)).map((h) => h.at)]
+  return times.reduce((a, b) => (a > b ? a : b), '')
 }
 
-/** Fires at or above the effective cap whatever the latest review said. */
-export function cycleCapExceeded(reviews: readonly ReviewNode[] | undefined, cap: number, comments?: readonly CommentNode[]): boolean {
-  return codeReviewCount(reviews) >= cap + cycleGrantCount(comments)
+/** The cap a pull request is held against: a grant newer than the last spent cycle lifts it to `count + 1`, whatever the count. Held exactly when `count >= effectiveCycleCap(...)`. */
+export function effectiveCycleCap({ count, cap, comments, since }: { readonly count: number; readonly cap: number; readonly comments: readonly CommentNode[] | undefined; readonly since: string }): number {
+  if (count < cap) return cap
+  const granted = (comments ?? []).some((c) => c.body.startsWith(GATE_CLEARED_PREFIX) && c.createdAt > since && c.body.split('\n').some((line) => line.trim() === CYCLE_GRANT_LINE))
+  return granted ? count + 1 : cap
 }
 
 export interface ReviewDispatchFacts {

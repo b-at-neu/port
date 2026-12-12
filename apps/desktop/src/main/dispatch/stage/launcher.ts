@@ -7,8 +7,9 @@ import type { StageOutcome, StageOutcomeKind } from '@/types/stage-session'
 import type { StagePlanFile } from '@/types/stage-labels'
 import type { StageAgent } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
+import type { AskQuestion } from '@/utils/hosting/controls'
 import type { StageResumeRequest } from '@/types/stage'
-import type { Run } from '@/utils/pipeline/ticket'
+import type { InterruptedReason, Run } from '@/utils/pipeline/ticket'
 import type { StageLaunchContext } from '@/main/dispatch/context'
 import { resumePromptOf } from '@/main/dispatch/stage/recover'
 import { loadStageLaunch } from '@/main/dispatch/stage/instructions'
@@ -16,12 +17,13 @@ import { pathOps } from '@/main/platform/paths'
 import { readStagePrompt, stagePromptsDir } from '@/main/sessions/hosting/stage-prompt-store'
 import { createStageWorktree, releaseStageBranch, sweepSessionBranches } from '@/main/repos/worktree/stage-worktree'
 import { headSha, removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
-import { isTransientNetworkFailure, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
+import { HANDBACK_NUDGE_PROMPT, isTransientNetworkFailure, missingHandbackStep, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
 import { proposedRule } from '@/main/dispatch/stage/rule'
 import { LEGACY_STAGE_SYSTEM_PROMPT, loadStageAgentDefinition } from '@/main/dispatch/stage/bundle'
 import { classifyHandback } from '@/main/pipeline/handback'
 import { stageTitle } from '@/main/sessions/hosting/title'
 import { bareTicketLabel } from '@/utils/tickets/ticket'
+import { denialProps } from '@/utils/telemetry/denial'
 
 import type { StageLauncherHandle } from '@/types/stage'
 
@@ -64,10 +66,10 @@ function cleanupFailureDetail(result: Exclude<SessionDismissResult, { readonly o
   }
 }
 
-/** `bundleRoot` is the app's own `stage-prompts` folder, which a stage session may read. */
-export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string): StageLauncherHandle {
+/** `bundleRoot` is the app's own `stage-prompts` folder, which a stage session may read; `artifactsScript` is the bundled `artifacts.mjs` its `check_artifact` tool runs. */
+export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string, artifactsScript: string): StageLauncherHandle {
   const runs = ctx.stores.runs
-  const tracked = new Map<SessionKey, { readonly repoId: RepoId; readonly runId: string; readonly agent: StageAgent; readonly number: number; readonly path: string; readonly root: string; readonly branch: string | null; readonly baseSha: string; lastSeenResultAt: string | null; sawSessionId: boolean; lastOutcome: StageOutcomeKind | null; blockedIdle: boolean }>()
+  const tracked = new Map<SessionKey, { readonly repoId: RepoId; readonly runId: string; readonly agent: StageAgent; readonly number: number; readonly path: string; readonly root: string; readonly branch: string | null; readonly baseSha: string; lastSeenResultAt: string | null; sawSessionId: boolean; lastOutcome: StageOutcomeKind | null; blockedIdle: boolean; superseded: boolean; nudged: boolean }>()
   const swept = new Set<string>()
 
   async function removeAndRelease(root: string, path: string, branch: string | null, baseSha: string): Promise<RemoveSessionWorktreeOutcome> {
@@ -82,10 +84,23 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
     chain = chain.then(fn, fn)
   }
 
-  /** A denial can only fire once the session exists, and lands on its run. */
-  function denialRecorder(repoId: RepoId, runId: string) {
+  /** Counts a policy-denied call in the denial ledger. */
+  function denialRecorder(params: { readonly repoId: RepoId; readonly agent: StageAgent; readonly number: number }) {
     return (toolName: string, input: Readonly<Record<string, unknown>>): void => {
-      void runs.denied(repoId, runId, { id: globalThis.crypto.randomUUID(), toolName, inputSummary: inputSummaryOf(input), rule: proposedRule(toolName, input), at: ctx.clock.now().toISOString() })
+      const { repoId, agent, number } = params
+      const inputSummary = inputSummaryOf(input)
+      const rule = proposedRule(toolName, input)
+      const at = ctx.clock.now().toISOString()
+      void ctx.stores.denialLedger.record(repoId, { rule, at, toolName, inputSummary, agent, number })
+      ctx.telemetry.track('command_denied', denialProps(toolName, input, agent))
+    }
+  }
+
+  /** The questions a session's `ask_human` call is waiting on, kept on its run while pending. */
+  function askRecorder(params: { readonly repoId: RepoId; readonly runId: string }) {
+    return (questions: readonly AskQuestion[] | null): void => {
+      const asking = questions === null ? null : { questions: questions.map(({ header, question }) => ({ header, question })), at: ctx.clock.now().toISOString() }
+      void runs.asking(params.repoId, params.runId, asking)
     }
   }
 
@@ -110,12 +125,15 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
         base: { sha: entry.worktree.baseSha, label: entry.worktree.branch ?? 'detached' },
       },
       stage: {
-        tag: { agent: entry.agent, number: entry.number, kind: entry.kind },
+        tag: { agent: entry.agent, number: entry.number, kind: entry.kind, stage: entry.stage },
         agent: { name: definition.name, definition: definition.definition, selfContained: saved !== null },
         instructionsRoot: bundleRoot,
+        artifactsScript,
+        runId: entry.id,
         model: entry.model,
         sessionRequiredPaths: root.sessionRequiredPaths,
-        onDeny: denialRecorder(entry.repoId, entry.id),
+        onDeny: denialRecorder({ repoId: entry.repoId, agent: entry.agent, number: entry.number }),
+        onAsk: askRecorder({ repoId: entry.repoId, runId: entry.id }),
       },
     })
     if (!startResult.ok) {
@@ -130,7 +148,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
       return { ok: false, kind: 'failed', message: `could not send the resume prompt: ${sendResult.kind}`, cause: 'resume' }
     }
 
-    tracked.set(sessionKey, { repoId: entry.repoId, runId: entry.id, agent: entry.agent, number: entry.number, path: entry.worktree.path, root: root.path, branch: entry.worktree.branch, baseSha: entry.worktree.baseSha, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false })
+    tracked.set(sessionKey, { repoId: entry.repoId, runId: entry.id, agent: entry.agent, number: entry.number, path: entry.worktree.path, root: root.path, branch: entry.worktree.branch, baseSha: entry.worktree.baseSha, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false, superseded: false, nudged: false })
     await runs.resumed(entry.repoId, entry.id, sessionKey)
     return { ok: true, sessionKey }
   }
@@ -177,7 +195,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
     }
 
     const runId = globalThis.crypto.randomUUID()
-    const onDeny = denialRecorder(request.entry.id, runId)
+    const onDeny = denialRecorder({ repoId: request.entry.id, agent: request.agent, number: request.number })
 
     const startResult = await ctx.live.hostedStore.start({
       repoId: request.entry.id,
@@ -185,12 +203,15 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
       initialTitle: stageTitle(request.title),
       workspace: { folder: wt.path, root: request.entry.path, worktree: { path: wt.path, branch: wt.branch }, base: { sha: wt.baseSha, label: wt.baseLabel } },
       stage: {
-        tag: { agent: request.agent, number: request.number, kind: request.kind },
+        tag: { agent: request.agent, number: request.number, kind: request.kind, stage: request.stage },
         agent: instructions.agent,
         instructionsRoot: bundleRoot,
+        artifactsScript,
+        runId,
         model: request.model,
         sessionRequiredPaths: request.entry.config.sessionRequiredPaths,
         onDeny,
+        onAsk: askRecorder({ repoId: request.entry.id, runId }),
       },
     })
 
@@ -208,7 +229,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
       return { ok: false, kind: 'failed', message: `could not send the stage prompt: ${sendResult.kind}`, cause: 'prompt' }
     }
 
-    tracked.set(sessionKey, { repoId: request.entry.id, runId, agent: request.agent, number: request.number, path: wt.path, root, branch: wt.branch, baseSha: wt.baseSha, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false })
+    tracked.set(sessionKey, { repoId: request.entry.id, runId, agent: request.agent, number: request.number, path: wt.path, root, branch: wt.branch, baseSha: wt.baseSha, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false, superseded: false, nudged: false })
     const run: Run = {
       id: runId,
       stage: request.stage,
@@ -228,7 +249,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
       failure: null,
       interruption: null,
       networkRetries: 0,
-      denials: [],
+      asking: null,
     }
     await runs.start(request.entry.id, run)
     return { ok: true, sessionKey }
@@ -258,19 +279,39 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
     }
     entry.lastSeenResultAt = resultAt
 
-    const outcome = classifyHandback({
+    let outcome = classifyHandback({
       lastResult: snapshot.lastResult,
       end: snapshot.end,
       rateLimit: snapshot.rateLimit,
       usage: snapshot.usage,
       phase: snapshot.phase,
       operatorJoinedAt: snapshot.operatorJoinedAt,
+      recorded: snapshot.recordedHandback?.runId === entry.runId ? snapshot.recordedHandback : null,
     })
     if (outcome === null) return
+    // An operator close ends the run whatever the last turn handed back, bare completion included.
+    const bareCompletion = outcome.kind === 'completed' && outcome.handback === null
+    if (atEnd && snapshot.end?.reason === 'closed' && (outcome.kind === 'blocked' || bareCompletion)) {
+      outcome = { ...outcome, kind: 'interrupted', worktree: 'kept', detail: snapshot.end.reason }
+    }
+
+    let reason: InterruptedReason | undefined
+    if (atEnd && snapshot.end?.reason === 'closed' && outcome.kind === 'interrupted') reason = 'stopped'
+    const step = missingHandbackStep({ outcome, phase: snapshot.phase, nudged: entry.nudged })
+    if (step === 'wait') return
+    if (step === 'nudge') {
+      entry.nudged = true
+      if (ctx.live.hostedStore.send(snapshot.sessionKey, HANDBACK_NUDGE_PROMPT).ok) return
+    }
+    if (step === 'nudge' || step === 'give-up') {
+      outcome = { ...outcome, kind: 'interrupted', worktree: 'kept', handback: null, detail: 'no hand-back after one nudge' }
+      reason = 'no-handback'
+    }
     entry.lastOutcome = outcome.kind
     entry.blockedIdle = outcome.kind === 'blocked' && snapshot.phase !== 'streaming'
 
-    serialize(() => settle(snapshot.sessionKey, entry.repoId, entry.runId, outcome))
+    const settled = outcome
+    serialize(() => settle(snapshot.sessionKey, entry.repoId, entry.runId, settled, reason))
   }
 
   /** Read before the worktree is removed; only a completed `plan-written` hand-back carries a plan. */
@@ -282,8 +323,37 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
     return read.value.trim() === '' ? { kind: 'empty' } : { kind: 'read', body: read.value }
   }
 
+  /** Removes a closed session's worktree and releases its stage branch once the removal succeeded. */
+  async function dismissAndRelease(sessionKey: SessionKey): Promise<SessionDismissResult> {
+    const dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
+    const held = tracked.get(sessionKey)
+    if (dismissResult.ok && held !== undefined && held.branch !== null) await releaseStageBranch(ctx, { root: held.root, branch: held.branch, baseSha: held.baseSha })
+    return dismissResult
+  }
+
+  /** Ends a run whose ticket merged: the interruption lands first, so the session's final snapshot only cleans up. */
+  async function supersede(repoId: RepoId, runId: string): Promise<void> {
+    const found = [...tracked.entries()].find(([, entry]) => entry.repoId === repoId && entry.runId === runId)
+    if (found?.[1].lastOutcome === 'completed') return
+    await runs.interrupt(repoId, runId, { reason: 'superseded-by-merge', detail: null, resetsAt: null, costUsd: null, outcome: null })
+    if (found === undefined) return
+    const [sessionKey, entry] = found
+    entry.superseded = true
+    const closed = await ctx.live.hostedStore.close(sessionKey)
+    if (!closed.ok) {
+      await dismissAndRelease(sessionKey)
+      tracked.delete(sessionKey)
+    }
+  }
+
   /** Each write lands before `onOutcome`, so a hand-back is on disk before its label write starts. */
-  async function settle(sessionKey: SessionKey, repoId: RepoId, runId: string, outcome: StageOutcome): Promise<void> {
+  async function settle(sessionKey: SessionKey, repoId: RepoId, runId: string, outcome: StageOutcome, interruption?: InterruptedReason): Promise<void> {
+    if (tracked.get(sessionKey)?.superseded === true) {
+      await ctx.live.hostedStore.close(sessionKey)
+      await dismissAndRelease(sessionKey)
+      tracked.delete(sessionKey)
+      return
+    }
     try {
       if (outcome.kind === 'questions' || outcome.kind === 'blocked') {
         // The session is still open — the run stays open.
@@ -297,9 +367,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
         const plan = await readPlanFile(sessionKey, outcome)
         const heldPath = tracked.get(sessionKey)?.path
         const pushedHead = outcome.handback?.token === 'refreshed' && heldPath !== undefined ? await headSha(ctx.git, heldPath) : null
-        const dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
-        const held = tracked.get(sessionKey)
-        if (dismissResult.ok && held !== undefined && held.branch !== null) await releaseStageBranch(ctx, { root: held.root, branch: held.branch, baseSha: held.baseSha })
+        const dismissResult = await dismissAndRelease(sessionKey)
         const worktree = dismissResult.ok ? 'removed' : dismissResult.kind === 'worktree-dirty' ? 'kept-dirty' : dismissResult.kind === 'worktree-remove-failed' ? 'remove-failed' : outcome.worktree
         tracked.delete(sessionKey)
         const finished = { ...outcome, worktree }
@@ -313,7 +381,8 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
       if (outcome.kind === 'error' || outcome.kind === 'usage-limit' || outcome.kind === 'interrupted') await ctx.live.hostedStore.close(sessionKey)
       tracked.delete(sessionKey)
       // `crash`/`quit` are reserved for a boot-time find and the quit path's own `quitAll`.
-      const reason = outcome.kind === 'usage-limit' ? 'usage-limit' : outcome.kind === 'interrupted' && isTransientNetworkFailure(outcome.detail) ? 'network' : 'error'
+      const reason = interruption ?? (outcome.kind === 'usage-limit' ? 'usage-limit' : outcome.kind === 'interrupted' && isTransientNetworkFailure(outcome.detail) ? 'network' : 'error')
+      if (outcome.kind === 'usage-limit') ctx.telemetry.track('budget_gate_hit', { gate: 'session_window' })
       await runs.interrupt(repoId, runId, { reason, detail: outcome.detail, resetsAt: outcome.resetsAt, costUsd: outcome.costUsd, outcome })
       ctx.live.dispatcher.recordOutcome(repoId, sessionKey, outcome, null)
     } catch (error) {
@@ -325,5 +394,5 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string)
     }
   }
 
-  return { launch, observe, resume }
+  return { launch, observe, resume, supersede }
 }

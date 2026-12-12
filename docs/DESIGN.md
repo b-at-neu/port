@@ -71,14 +71,15 @@ Where a status colour says what is happening, a phase colour says which pipeline
 | Refresh | `refresh` | — | `#f4f4f5` / `#3f3f46` | `#2b2f38` / `#d4d4d8` | `#71717a` / `#a1a1aa` |
 | Needs you | `needs-you` | `needsYou` | `#dc2626` / `#ffffff` | `#dc2626` / `#ffffff` | `#dc2626` / `#ef4444` |
 | Done | `done` | `approved` | `#22c55e` / `#052e16` | `#22c55e` / `#052e16` | `#16a34a` / `#22c55e` |
+| Flow | `flow` | — | `#0f766e` / `#ffffff` | `#0f766e` / `#ffffff` | `#0d9488` / `#14b8a6` |
 
 - **Queued is a ring, in flight is filled.** A queued trigger label draws its dot as a 1px ring and an in-flight one as a filled dot. The same split holds on GitHub: a trigger is a lighter shade than its in-flight label.
 - **GitHub's label is the light dot.** Each palette's one label uses exactly its light-theme dot colour. `refresh` is an app-only phase, so on GitHub a refresh shows as Revising. The `port` marker stays neutral off the palette, in the app's navy accent.
-- **Waiting on you pulses.** A gate that needs the operator (`planReview`, `approved`) pulses in its own phase colour. In the sidebar, a running pipeline session's dot pulses in its phase colour.
+- **Waiting on you pulses.** A gate that needs the operator (plan review and ready to merge) pulses in its own phase colour. In the sidebar, a running pipeline session's dot pulses in its phase colour.
 - **`needs-you` overrides.** A gate label, a stalled or interrupted item, and a live stage session waiting on a permission prompt, a question or a `BLOCKED:` hand-back show the `needs-you` palette and pulse, whatever phase they are in. Once the operator answers, the dot goes back to its phase colour.
 - **Blocked is held, not waiting.** A `blocked` ticket keeps the `needs-you` palette but does not pulse on the Board, because it is held, not waiting on the operator. Only the sidebar dot of a live session with a `BLOCKED:` hand-back still pulses, since that marks the session, not the ticket's place in a queue.
 - **Pills are solid.** A phase pill is a saturated fill with white or near-black text, the same in both themes; the dot inside it takes the text colour. Tinted pills are for status (`StatusPill`), not phases.
-- **Hues stay apart.** Plan purple, implement blue, review yellow, revise pink, needs-you red, done green: every phase sits ≥30° from every other, so nothing but `needs-you` reads as red and nothing but `done` as green.
+- **Hues stay apart.** Plan purple, implement blue, review yellow, revise pink, needs-you red, done green, flow teal: every phase sits ≥30° from every other, so nothing but `needs-you` reads as red and nothing but `done` as green. `phase-palette` checks this on the light pill and dot of each coloured palette.
 - **Review's light dot is the pill's yellow, darkened** (`#a68500`). Bright yellow measures under 2:1 on white, and a yellow dark enough for 3:1 can only be a deep gold, so the light-theme dot is deliberately darker than its pill. It keeps the pill's hue exactly, so it reads as the same yellow in shadow rather than a different colour. The dark theme's dot is the pill's own `#facc15`.
 - **Aliases.** Only the *dots* of `implement`, `needs-you` and `done` reuse `working`, `danger` and `success`. Their pills are their own. `refresh` reuses `idle` except for its dot, because `faint` fails 3:1.
 
@@ -104,6 +105,7 @@ WCAG ratios for the pairings the interface uses. The requirement itself is in `E
 | Status pill text on its background | 6.4 – 6.8 | 8.9 – 10.6 |
 | Phase pills and dots | Phase pill text ≥ 4.5 on its fill; dot ≥ 3.0 on `background`, `sidebar` and `selection`, both themes, enforced by `scripts/checks/phase-palette.ts` | |
 | Diff text on its background | 6.8 / 7.6 | 11.8 / 9.6 |
+| `diff-added-foreground` / `diff-removed-foreground` on `background` | ≈7.1 / ≈8.3 (estimated by hand, not measured) | ≈12.0 / ≈8.9 (estimated by hand, not measured) |
 | `syntax-keyword` on `muted` | 5.3 | 5.3 |
 | `syntax-string` on `muted` | 12.9 | 8.7 |
 | `syntax-comment` on `muted` | 4.6 | 5.2 |
@@ -159,11 +161,11 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 1. **Mark and wordmark,** then **New session**, **History** and **Hide sidebar** as icon buttons on the right.
 2. **Repo groups:** one collapsible group per registered repo (`RepoGroup`, §4). The header has:
    - a caret that collapses the group, with the state remembered;
-   - the repo name;
+   - the repo name (without the owner; `owner/repo` in the tooltip);
    - a red count of what waits on you, shown only above 0, so a collapsed group still signals;
    - its run-state `StatusPill` menu (§4).
 
-   Expanded, the group holds four screen rows, **Board**, **Needs you** (with the same count), **Backlog** and **Releases**, each opening that screen scoped to the repo with `?repo=`. The row for the open screen is drawn in `accent`. Directly under Releases, at the same indent as the screen rows, come the repo's live stage sessions, labelled `#N <title>`, then your own live sessions in it; a repo with no sessions shows nothing below Releases. Each stage row has a `PhaseDot` in its phase colour, so the colour alone says which phase it is in; it pulses while the session runs. A session that waits on you keeps its row, with a red pulsing `needs-you` dot; a session leaves the list only once it closes or ends. The row for the session on screen is drawn in `selection`. If the group is collapsed, its header is drawn in `selection` instead, whether it holds the open screen or the open session.
+   Expanded, the group holds four screen rows, **Board**, **Needs you** (with the same count), **Backlog** and **Releases**, each opening that screen scoped to the repo with `?repo=`. The row for the open screen is drawn in `accent`. Directly under Releases, at the same indent as the screen rows, come the repo's live stage sessions, labelled `#N <title>`, then your own live sessions in it (a flow session, such as scope or analyze, has a teal `flow` dot that pulses while it runs); a repo with no sessions shows nothing below Releases. Each stage row has a `PhaseDot` in its phase colour, so the colour alone says which phase it is in; it pulses while the session runs. A session that waits on you keeps its row, with a red pulsing `needs-you` dot; a session leaves the list only once it closes or ends. The row for the session on screen is drawn in `selection`. If the group is collapsed, its header is drawn in `selection` instead, whether it holds the open screen or the open session.
 3. **Other sessions:** your live sessions in no registered repo, tagged with their folder. Hidden when empty.
 4. **Update notice:** a bordered card with the new version, a **Release notes** link and an **Update** button. It appears only when a newer release is available, and the collapsed rail shows an icon instead. On macOS and Linux `.deb`, clicking **Update** downloads the installer, with a progress bar, then opens it; a failed download offers **Try again** and the release page. On Windows and Linux AppImage, **Update** downloads the update in place and restarts port to install it, asking first when stage sessions are running; if that fails it falls back to the installer download.
 5. **Footer:** a Settings button across the full footer width, plus one status dot for the `claude` CLI, `gh` and every integration's reads. It is amber when a read is late (more than 2× its interval) or rate-limited, red when a read is failing, more than 5× late, or the CLI is missing or signed out, and grey when anything is unread or unchecked. The dot opens a popover on hover, focus and click: one line per connection with its state and age, a line per repository read, a line per local source, and a link to Settings → Connections. Leaving closes it after 150ms, and Esc closes it.
@@ -174,13 +176,13 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 
 | Screen | Content |
 | --- | --- |
-| Needs you | Everything waiting on the operator, newest first, each with its action inline: plan reviews, PRs ready to merge, questions from stage sessions, needs-human escalations, blocked tickets with the decision they wait on |
+| Needs you | Everything waiting on the operator, newest first, each with its action inline: plan reviews, PRs ready to merge, questions from stage sessions, permission requests from your own sessions, escalations, blocked tickets with the decision they wait on. An edit approval reads "#N wants to edit <path>", with the agent's reason as a second muted line, the `+N −N` counts and Review |
 | Board | Grouped list or a read-only kanban (List/Board toggle, `?view=`, remembered), both by phase: Plan, Implement, Review, Revise, Ready to merge. The list shows one bar per phase that has rows. A ticket keeps its phase from claim to merge, and its state (queued, waiting on you, blocked) shows on the row's dot and pill or the card |
 | Backlog | Open tickets not yet in a pipeline, with **Work on**: interactive plan review or auto-plan. Epics have no **Work on**; their sub-tickets do. Child epics nest inside their parent, indented, and wave numbers run on through them. The ticket count and label filter sit in the header |
 | Releases | The repository's upcoming release (the PRs merged since the last release) with the one action its phase allows (**Cut release**, **Open PR**, **Publish**), then every previous release, whose notes open in the detail pane. Its current version sits in the header |
-| Session | Conversation and composer. **Changes** opens the session's diff in the detail pane |
+| Session | Conversation and composer, with a slim header (title, repo, one status pill, a "…" menu with **Rename**, and **Close session**) and an always-open right-hand pane with **Activity**, **Files** and **Checks** tabs, chosen by `?pane=`. **Activity** shows what Claude is doing now, its todo list, running subagents and background tasks, and recent work; its count is todos done over total. **Files** lists the changed files with their counts, and a diff opens in place. **Checks** shows the latest run of each of the repository's configured checks. Below `lg` the pane collapses to a 44px icon rail, and a click opens that tab over the page |
 | History | Past sessions and transcripts, with search |
-| Settings | Full width, with eight tabs of cards in a responsive grid, chosen by `?section=`: General (theme, notifications, keyboard shortcuts), Repositories (the repository list, and one page per repo with tabs Overview, Worktrees, Denials, Tickets, where the Linear key, team, setup check and config PR are handled), Connections (Claude Code, `gh`, the GitHub rate limit, each repository's last read), Pipeline (session limit, new-session defaults, a read-only view of each repository's config), Usage & storage (spend by repository and period, disk use), Audit log (every write port made to GitHub, newest first, filterable by repo and ticket), Incidents (every anomaly port recorded, grouped by signature with a count and the tickets it touched, expandable to its records, filterable by repo and exportable as one JSON file), About (version, update status, runtime versions, setup checklist, notices). The old `/repositories`, `/audit` and `/about` routes redirect here |
+| Settings | Full width, with nine tabs of cards in a responsive grid, chosen by `?section=`: General (theme, notifications, keyboard shortcuts), Repositories (the repository list, and one page per repo with tabs Overview, Worktrees, Denials, Tickets, where the Linear key, team, setup check and config PR are handled), Connections (Claude Code, `gh`, the GitHub rate limit, each repository's last read), Pipeline (session limit, new-session defaults, a read-only view of each repository's config), Usage & storage (spend by repository and period, disk use), Audit log (every write port made to GitHub, newest first, filterable by repo and ticket), Incidents (every anomaly port recorded, grouped by signature with a count and the tickets it touched, expandable to its records, filterable by repo and exportable as one JSON file), Denials (every tool call a stage session's policy denied, one row per rule with its all-time count, filterable by repo, sortable by count or last seen, its recent hits in the detail pane), About (version, update status, runtime versions, setup checklist, notices). The old `/repositories`, `/audit` and `/about` routes redirect here |
 
 Scoping epics and analytics are out of scope for the first release.
 
@@ -193,7 +195,7 @@ Scoping epics and analytics are out of scope for the first release.
 - `PhaseBar`;
 - phase pill;
 - held tag, on a held item only: `Held · <reason>`, with the full reason and its unblocking action in the tooltip;
-- blocked-on tag, on a blocked ticket only: the open dependency it waits on, else the agent's or the ticket's reason, else "Reason on ticket";
+- blocked-on tag, on a blocked ticket only: the open dependency it waits on, else the agent's or the ticket's reason, else "Reason on ticket". On a card the reason wraps to at most three lines with inline code rendered; in a row it stays one truncated line;
 - stacked-on tag on a stacked ticket only: `Stacked on #N`, linking to it; an approved stacked PR's phase pill reads `Merge #N first` instead of Ready to merge;
 - the one next action as a link ("Review plan", "Open PR", "Refresh").
 
@@ -212,10 +214,18 @@ Scoping epics and analytics are out of scope for the first release.
 - hold footer, only when the ticket is held or waiting: a `border-t` block with a labelled group per reason, in this order: **Blocked on** (the dependencies, the agent's answer box, the ticket's reason), **Waiting on you** (the gate, leading with the action), **Held** (the record's hold, then each tick hold), **Pipeline** (unchecked, cycle, stalled and observation notes). It never uses a `muted` surface.
 
 **Conversation:** document flow, not chat bubbles.
-- **Your messages:** `muted` blocks.
+- **Your messages:** `muted` blocks. Hovering or focusing one shows Edit, which opens an inline editor that sends the edited prompt as a new session forked from just before it; the original session stays as it is. Not offered on stage sessions, earlier-conversation history, subagent prompts or truncated prompts.
 - **Claude's text:** full width, rendered markdown.
-- **Each tool call:** a one-line `ToolCallRow` (icon, verb, mono path or command, result summary) that expands. Edits show their diff inline.
-- **Composer controls**, below the input: model, permission mode, effort, `ContextMeter`, send.
+- **Tool calls:** a one-line `ToolCallRow` (icon, verb, mono path or command, result summary) that expands.
+  - Consecutive finished calls of one kind (reads, searches, commands, web lookups, or one identically named other tool) that start within 30s of each other fold into one expandable `ToolGroupRow`. Different kind, a gap over 30s, or Claude's text closes the group. Thinking between two members rides along inside it.
+  - Never grouped: edits, a failed or non-zero Bash, a running call, TodoWrite and subagents.
+  - Every edit is its own row with a green `+N` and red `-M` line count. Only the newest edit shows its diff open.
+  - The call in flight is one highlighted row that updates in place when its result arrives.
+- **Composer:** only attach, the input and its action buttons. The needs-you card and queued chips sit above it. The `/` menu lists every command the session reports (blocked ones are absent), with a plugin problem as a non-selectable first row.
+  - Idle shows Send. While Claude works with an empty input, Send becomes Stop; with text typed it reads Queue, with Stop beside it. Stop shows a spinner and "Stopping…" until the turn ends.
+- **Controls box:** a separate `card` at the bottom of the pane, outside the tabs, with no heading.
+  - Model, Mode and Effort selects with 12px captions. On a stage session they are disabled and hovering shows "Set by the pipeline for this stage".
+  - `ContextMeter`, then `UsageMeter` when a rate-limit reading exists, then Cost and Time in two columns.
 
 **Keyboard:**
 
@@ -226,11 +236,11 @@ Scoping epics and analytics are out of scope for the first release.
 | Ctrl/Cmd+1…9 | Jump to session |
 | Ctrl/Cmd+Tab | Next session |
 | Ctrl/Cmd+B | Toggle sidebar |
-| F2 | Rename session |
+| F2 | Rename your own session; stage sessions cannot be renamed |
 | Enter / Shift+Enter | Send / new line in the composer |
-| Shift+Tab | Cycle the permission mode in the composer |
+| Shift+Tab | Cycle the permission mode in the composer; does nothing on a stage session |
 | ↑ / ↓ | Previous / next sent prompt when the composer is empty |
-| Esc | Close suggestions, else stop Claude's turn when the composer is focused; otherwise close the pane or dialog |
+| Esc | Close suggestions, else stop Claude's turn when the composer is focused (the Stop button does the same); otherwise close the pane overlay (the session page's icon rail, returning focus to its icon) or the dialog. In a queued message's edit field it discards the edit and never stops the turn |
 | J / K, then Enter | Move through Board and Backlog rows, open the selected one |
 | Space | Open the selected Backlog row in the detail pane |
 | ← / → on the pane edge | Resize the detail pane |
@@ -256,11 +266,21 @@ Scoping epics and analytics are out of scope for the first release.
 | `SessionList` | The detail pane's sessions: a heading, a summary strip (run time, session count, cost; an unknown value is omitted), then one row per session in start order. Each row is a `PhasePill` type chip (Plan, Implement, Review, Revise, Your session) in the phase colour the session ran in, a `Live` badge (`working` status) while it runs, then its duration (`so far` while live), when it was last active and its cost. A "Your session" that no phase claims takes the `refresh` (idle) palette. The name is always text, never colour alone |
 | `TicketRow`, `RepoGroup`, `SessionRow`, `NeedsYouItem` | The list rows (§3) |
 | `TicketCard` | The Board kanban's card (§3): `card` surface, 1px `border`, 8px radius, 8px padding, a 4px left edge in its own phase dot. Hover is `accent`, selected is the list row's `selection` and `ring`. A kanban column header is a `PhaseDot` plus a 2px rule in the same dot colour |
-| `MeterBar` | A 56×4px `border` track holding one or more flat segments, clipped by the track's full radius. `ContextMeter` fills it with `primary-text`. The Backlog epic bar fills done with `success`, then in progress with the `review` phase dot (the palette's only yellow; `attention` is caution-only), with the counts in text, aria label and tooltip |
-| `ToolCallRow`, `DiffView`, `Markdown`, `CodeBlock`, `Composer`, `ContextMeter` | Session pieces. `ContextMeter` is a `Context` label, a 56×4px bar and a percentage, with token counts in its tooltip. `ToolCallRow` carries a per-tool one-line summary and default-open rule (edits with a diff, TodoWrite, a running subagent, a failed Bash); its body delegates to `ToolCallDetail`'s Bash/TodoWrite/Task/lookup views. A subagent's children nest recursively under its row, indented with a `border-l` rule; an orphaned child (its parent row evicted from the window) carries the label "Subagent · parent call not shown" |
-| `BackgroundTasksPanel` | A `border` card between the command strip and composer, hidden when empty. Header `Background tasks · N`; each 36px row shows a type icon, a truncating description with a tooltip, a mono type tag, and a `Stop` ghost button that opens a confirm dialog |
+| `MeterBar` | A `border` track holding one or more flat segments, clipped by the track's full radius, in two sizes: compact 56×4px and full-width 6px. `ContextMeter` fills the full one with `primary-text`. The Backlog epic bar fills done with `success`, then in progress with the `review` phase dot (the palette's only yellow; `attention` is caution-only), with the counts in text, aria label and tooltip |
+| `ToolGroupRow` | Two or more grouped tool calls (§3 Conversation). A 28px row with a chevron, the kind's icon, a `foreground-secondary` title ("Read 4 files", "Ran 3 searches") and a truncating mono list of the first two member labels plus "+N". Reads use the shortest trailing path unique within the group. No right-side summary. Expanded, the members indent under a `border-l` rule. Opens by default only when it holds the search-focused entry |
+| `ToolCallRow`, `DiffView`, `Markdown`, `CodeBlock`, `Composer`, `ContextMeter`, `UsageMeter`, `ControlsBox` | Session pieces. `CodeBlock` wraps long lines; only `DiffView` scrolls sideways. `Composer` has Send, Queue and Stop buttons; Stop is an `outline` button with a `Square` icon, never disabled by a locked input. `ContextMeter` is a `Context` label row with `61% · 122k of 200k` on the right, over a full-width 6px bar; with no reading the right side is `—`. `UsageMeter` is the limit's label (`5-hour usage`) with its reset time and, past `allowed`, an `attention` "Nearing limit" or `danger` "Limit reached" `StatusPill`, plus the line "New turns fail until it resets." once reached; it has no track until a percentage exists and is hidden with no reading. `ControlsBox` is a `card` with a 1px `border`, 8px radius, 12px padding and gap, pinned under the pane's tabs and at the bottom of the rail overlay. `ToolCallRow` carries a per-tool one-line summary and default-open rule (the newest edit, TodoWrite, a running subagent, a failed Bash); a row follows its default until the user toggles it. An edit's summary is `+N` in `diff-added-foreground` and `-M` in `diff-removed-foreground` with tabular figures and an `aria-label` ("N lines added, M removed"), preceded by a `New file` tag for a created file. The running call takes a `bg-working-pill` fill with an 8px radius, `foreground` text and a `working-pill-foreground` "Running" summary, with `aria-current="step"`; it never pulses. Its body delegates to `ToolCallDetail`'s Bash/TodoWrite/Task/lookup views. A subagent's children nest recursively under its row, indented with a `border-l` rule; an orphaned child (its parent row evicted from the window) carries the label "Subagent · parent call not shown" |
+| `PermissionCard` | The session page's oldest pending prompt, above the composer, in the same `rounded-[10px]` `border` card as the question and plan cards. A `needs-you` dot and the heading ("Edit a protected file" with the path in mono for a protected path), then the primary line in a mono block, with file paths relative to the session's worktree root. An Edit, MultiEdit or Write request shows a red/green line diff (`DiffView`, no hunk headers) and an "Add a reason for denying" toggle; any other tool has a "Show full input" toggle that opens the full input and the optional deny reason. Then Deny · Allow once · Allow for this session with the grant line under it. A stage session's protected edit shows a "Why:" line with the agent's reason under the path. Allow is disarmed for 600 ms. It is not modal: no autofocus and no Esc-to-deny |
+| `ProposalCard` | A scope session's `propose_tickets` call, in the needs-you slot above the composer, in the same `rounded-[10px]` `border` card as the plan card. A `needs-you` dot, the heading "Tickets to create", the agent's one-line why, a **New tickets** list (ref, title, an `Epic` tag, summary, the estimate line ("N files · N lines") with an attention `StatusPill` "Over the size cap" and tooltip when it passes 1,000 lines or 40 files, "Blocked by: …", and a **Show body** disclosure that opens the markdown), an **Existing tickets** list when non-empty, a feedback textarea, then Make it an epic / Make it one ticket · Keep editing (disabled until there is feedback) · Create tickets (primary) |
+| `MockupCard` | A scope session's `show_mockups` call, in the needs-you slot, in the same card as `ProposalCard`. A `needs-you` dot, the heading "Check the mockups" with the screen count in `foreground-secondary`, the selected screenshot in a `border` frame (up to 680px wide), its label and a "Covers T2, T3" line when it has refs, a strip of 64px thumbnail buttons (hidden for a single mockup; the selected one has a 2px `ring`), a feedback textarea, then Keep editing (disabled until there is feedback) · Looks right (primary) |
+| `ReadingCard` | A scope session's `confirm_reading` call, in the needs-you slot, in the same card as `ProposalCard`. A `needs-you` dot, the heading, the idea, then **Purpose**, **Affected** and **Touches** sections, an **Unclear** section when non-empty, a feedback textarea, then Correct it (disabled until there is feedback) · Looks right (primary) |
+| `BuildCard` | A scope session's `propose_build` call, same card. The heading and one-line call say whether the build is major. A major build lists **Components** (name and role), **Data flow** and **Trade-offs**. A feedback textarea, then an overrule button · Keep editing (disabled until there is feedback) · Approve (primary) |
+| `FlowStepTick` | One conversation line per approved scope step ("Reading confirmed", "Build proposal approved", "Build step skipped · why", "Tickets approved"): a 14px `Check` in the `success` role, `text-small`, `foreground-secondary` |
+| `FlowSummaryCard` | A scope session's `report_tickets` result as a conversation row: "Tickets created" (or "Stopped after a failed write" with the reason and "Nothing after this was written."), the created keys with an `Epic` tag, an "Updated: …" line, and a primary **Open Backlog** button that refreshes the Backlog and opens it on the repository |
+| `QueuedSends` | One 36px `border` row per message held while Claude works, above the composer: a `Queued` tag, the text on one line, "+N attachments", and ghost icon buttons Edit and Cancel with tooltips. Edit swaps the row for a textarea with Save and Discard |
+| `ActivityTab` | The pane's Activity body, a scrolling column with 16px between sections and a 12px/500 `muted-foreground` label on each. **Now** is a status dot (`working-dot`, a pulsing `phase-needs-you-dot` when waiting on the operator, `idle-dot` when idle), the label at 14px, and ` · ` with the elapsed time in tabular figures; under it the running call's headline in mono, truncating, with a tooltip. Only the label is a polite live region. **Todos** list one row per item with a 14px icon and an `sr-only` status word: `CircleCheck` in `success-dot` for done (text in `foreground-secondary`), `Contrast` in `working-dot` for in progress (text at 500), `Circle` in `muted-foreground` for pending. With no list a quiet line says Claude made no todo list. **Running · N** holds running subagents (a `Bot` icon, description, mono tag, no Stop) and background tasks; each 36px task row shows a type icon, a truncating description with a tooltip, a mono type tag, and a `Stop` ghost button that opens a confirm dialog. **Recent** rows are 28px: a summary at 13px `foreground-secondary` (an edit's `+N −M` coloured as in `ToolCallRow`) and the time ago on the right. Running and Recent are hidden when empty |
 | `SettingsCard` | The one card every Settings tab is built from: `border`, `card` fill, 16px padding, an `h2` title in `muted-foreground`, an optional description, and right-aligned actions in the header row. A card that needs width spans two or three columns |
-| `LimitStepper` | A `−`, a number and a `+`, shared by the session menu and Settings → Pipeline |
+| `SessionPane`, `PaneRail` | The session page's pane: a `Tabs` strip (Activity · Files · Checks) in a `DetailPane` from `lg` up, never closable, and below it a `PaneRail` of icon buttons whose overlay holds the selected tab and closes on Esc, returning focus to its button. A tab's chip carries its count: todos done over total (no chip without a list), files changed, or checks passed over total in `danger` when one failed. A Files row is a 28px collapsible trigger (chevron, path in mono truncating from the left, `+A −D`) that opens its hunks in place; untracked and binary files are tagged and not expandable. A Checks row is the command in mono, a "Ran 3m ago · took 41s" line and a `StatusPill` (Passed, Failed, Running, Not run). A failed row adds a `danger`-bordered block with the error in mono and a **Show in conversation** link that scrolls to and rings that Bash call, closing the rail overlay first |
+| `LimitStepper` | A `−`, a number and a `+`, in Settings → Pipeline, the only place the session limit is set |
 | `DetailPane`, `EmptyState`, `ErrorBanner`, `IconButton` | Layout and states. `IconButton` is a 24px ghost icon button with a tooltip and an accessible name |
 
 **If a pattern appears twice, it becomes a shared component.** One-off styling inside a screen file is a finding.
@@ -278,9 +298,9 @@ Scoping epics and analytics are out of scope for the first release.
 
 **Actions:**
 - **Reversible actions apply immediately with a toast:** run, drain, retry. The toast offers Undo where possible.
-- **Actions with consequences open an `AlertDialog`:** stopping a session, pausing a pipeline (it stops its running agents), clearing needs-human, sending an approved PR back, removing a worktree. The dialog states the consequence, and its confirm button names the action ("Stop session", never "OK").
+- **Actions with consequences open an `AlertDialog`:** closing a session (a stage session confirms that it is interrupted and its worktree is kept), stopping a session, pausing a pipeline (it stops its running agents), clearing needs-you, sending an approved PR back, removing a worktree. The dialog states the consequence, and its confirm button names the action ("Stop session", never "OK").
 - **A dialog asks one question.** Its buttons are the answers, with a top-right X as cancel. Choosing an answer closes the dialog, shows a loading toast, then a success or error toast. The result never renders inside the dialog.
-- **Three dialogs are exceptions.** The plan gate is a review surface, so its reading steps stay in the dialog and only the write moves to a toast. The permission queue answers in place and has no X, because dismissing already means Deny. New session is a form whose errors are fixed in place.
+- **Three dialogs are exceptions.** The plan gate is a review surface, so its reading steps stay in the dialog and only the write moves to a toast. New session and New ticket are forms whose errors are fixed in place.
 - **An action started outside a dialog shows its pending state on its own button.** A failure produces a toast with the reason. Nothing retries on its own, and nothing offers to overwrite a conflicting write.
 
 ## 5. Motion and feedback
@@ -304,32 +324,26 @@ Scoping epics and analytics are out of scope for the first release.
 - Another repo's ticket is `#300` plus a repo tag.
 - About: "Powered by Claude", and "port runs your own installed Claude Code under your own account."
 
-**Phase display names come from the label role, never the label string,** so a repository that renames its labels still reads the same. A raw label name appears only on a repo's Overview tab.
+**Display names come from the app's stage and status, never a label string,** so a repository that renames its labels still reads the same. A raw label name appears only on a repo's Overview tab.
 
-| Role (`labels.*`) | Display name |
-| --- | --- |
-| `ready` | Queued |
-| `planning` | Planning |
-| `planReview` | Plan review |
-| `planChangesRequested` | Replanning |
-| `planApproved` | Plan approved |
-| `inProgress` | Implementing |
-| `prOpened` | Not shown. The issue's phase is read from its pull request from here on |
-| `readyForReview` | Waiting for review |
-| `reviewing` | Reviewing |
-| `needsRevision` | Needs revision |
-| `revising` | Revising |
-| `approved` | Ready to merge |
-| `needsHuman` | Needs you |
-| `blocked` | Blocked |
-| `refreshBranch` / `refreshing` | Refreshing |
+| Stage | Queued | Running | Waiting on you | Blocked |
+| --- | --- | --- | --- | --- |
+| plan | Queued | Planning | Plan review | Blocked (changes requested → Replanning) |
+| implement | Plan approved | Implementing | Needs you | Blocked |
+| review | Waiting for review | Reviewing | Needs you | Blocked |
+| revise | Ready to revise | Revising | Needs you | Blocked |
+| refresh | Ready to refresh | Refreshing | Needs you | Blocked |
+| merge | Ready to merge | n/a | n/a | Blocked |
 
-The markers `marker` and `autoPlan` are never shown as phases; `autoPlan` appears as an "Auto-plan" tag on the row. **Paused** is not a label role. It is shown when the app reports an item as paused, using the `idle` status. **Plan auto-approving** is not a label role either. It replaces Plan review on an auto-plan ticket the swap will act on, using the `working` status, and it does not wait on the operator.
+A merged ticket reads Merged. Escalations, questions, permission prompts and interrupted runs read Needs you; plan approval and merge keep their cell name.
+
+Auto-plan is a ticket flag shown as an "Auto-plan" tag on the row, not a marker label. **Paused** is shown when the app reports an item as paused, using the `idle` status. **Plan auto-approving** replaces Plan review on an auto-plan ticket the app will act on, using the `working` status, and it does not wait on the operator.
 
 **Every pipeline item is identified by its ticket.** A ticket is one row, `#464 Title`, and its open pull request follows as muted `(PR#537)` text, never as a row of its own. A pull request that closes no ticket is `PR#35 Title` with a "No ticket" tag. A stage session is titled `#464 Title`, and its phase shows on the status dot.
 
 **Formats:**
 - Durations: `12m`, `1h 4m`.
+- Elapsed: `41s` under a minute, then the duration format.
 - Relative time: `2h ago`, with the exact time in a tooltip. Session rows are the exception: they show relative time only, with no exact time.
 - Cost: `$0.92`.
 - Context: `42%`.

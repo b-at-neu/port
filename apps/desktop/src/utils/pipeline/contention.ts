@@ -127,7 +127,7 @@ function heldBy(
   }
 }
 
-/** Stack on the epic base when one is decided and nothing in the occupied set already stacked on it, else dispatch, stack on the top of the one chain the candidate contends with, or hold. */
+/** Stack on the epic base when one is decided and nothing in the occupied set already stacked on it, else dispatch, stack on the top of the one chain the candidate contends with unless a ticket already stacks there, or hold. */
 function gateCandidate(
   item: number,
   candidatePaths: readonly string[],
@@ -147,6 +147,7 @@ function gateCandidate(
   const top = chainTop(blockers, occupiedSet)
   if (!top) return heldBy(nonShared, blockers, first, sharedFiles)
   if (!top.stackable) return heldBy(nonShared, blockers, top, sharedFiles)
+  if (occupiedSet.some((o) => o.stackedOn === top.item)) return heldBy(nonShared, blockers, top, sharedFiles)
   return { kind: 'stack', on: top.item }
 }
 

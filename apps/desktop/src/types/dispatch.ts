@@ -13,11 +13,12 @@ export type OwnershipWriteFailureKind = 'io'
 import type { PipelineItemKind } from '@/types/github'
 import type { ItemActionResult } from '@/types/actions'
 import type { RepoId } from '@/utils/repos'
+import type { HoldCause } from '@/utils/repo-hold'
 import type { StageAgent, TickObservationKind } from '@/types/tick'
 import type { WriteOutcome } from '@/types/writes'
 import type { StageOutcome } from '@/types/stage-session'
 import type { SessionKey } from '@/types/hosting'
-import type { InterruptedStage, StageDenial } from '@/types/stage'
+import type { InterruptedStage } from '@/types/stage'
 import type { StageWorktreeTarget } from '@/types/workspace'
 import type { ReviewDispatchFacts } from '@/utils/pipeline/gates'
 import type { Stage } from '@/utils/pipeline/ticket'
@@ -27,11 +28,12 @@ export const RUN_STATES = ['dispatching', 'draining', 'paused'] as const
 export type RunState = (typeof RUN_STATES)[number]
 
 /** The three per-repository operator commands — map onto `RUN_TARGET` 1:1, which is what `resolveDispatchControl` writes. */
-export const RUN_COMMANDS = ['run', 'drain', 'pause'] as const
+export const RUN_COMMANDS = ['run', 'drain', 'pause', 'take-over'] as const
 export type RunCommand = (typeof RUN_COMMANDS)[number]
 
 export const RUN_TARGET: Readonly<Record<RunCommand, RunState>> = {
   run: 'dispatching',
+  'take-over': 'dispatching',
   drain: 'draining',
   pause: 'paused',
 }
@@ -86,12 +88,16 @@ export type HaltReport =
 export type DispatchControlResult =
   | { readonly ok: true; readonly command: 'run'; readonly repoId: RepoId; readonly runState: RepoRunState }
   | { readonly ok: false; readonly command: 'run'; readonly repoId: RepoId; readonly reason: 'ownership-unreadable' | 'unwritable' | 'unreadable'; readonly message?: string; readonly path?: string }
+  | { readonly ok: false; readonly command: 'run'; readonly repoId: RepoId; readonly reason: 'terminal-owns'; readonly since: string }
   | { readonly ok: true; readonly command: 'drain'; readonly repoId: RepoId; readonly runState: RepoRunState; readonly persisted: boolean }
   | { readonly ok: false; readonly command: 'drain'; readonly repoId: RepoId; readonly reason: 'ownership-unreadable' | 'unwritable' | 'unreadable'; readonly message?: string; readonly path?: string }
+  | { readonly ok: false; readonly command: 'drain'; readonly repoId: RepoId; readonly reason: 'terminal-owns'; readonly since: string }
+  | { readonly ok: true; readonly command: 'take-over'; readonly repoId: RepoId; readonly runState: RepoRunState }
+  | { readonly ok: false; readonly command: 'take-over'; readonly repoId: RepoId; readonly reason: 'ownership-unreadable' | 'unwritable' | 'not-terminal'; readonly message?: string; readonly path?: string }
   | { readonly ok: true; readonly command: 'pause'; readonly repoId: RepoId; readonly runState: RepoRunState; readonly report: HaltReport; readonly released: boolean }
 
-/** Who runs the pipeline for one ready repository, read fresh off `.agents/cockpit.json` every pass, never cached. `absent` → `none`; `unreadable` stands on its own. */
-export type DispatchOwner = 'app' | 'none' | 'unreadable'
+/** Who runs the pipeline for one ready repository, read fresh off `.port/cockpit.json` every pass, never cached. `absent` → `none`; `terminal` and `unreadable` stand on their own. */
+export type DispatchOwner = 'app' | 'none' | 'terminal' | 'unreadable'
 
 /** One stage-session launch this app's loop attempted, tracked from `started` through `ended` or `failed`. `detail` is set only on `failed`. Bounded to the newest 20 per repository. */
 export interface DispatchRecord {
@@ -113,13 +119,15 @@ export interface DispatchRecord {
 export type DispatcherState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'active'; readonly recent: readonly DispatchRecord[] }
-  /** `commands.budget` is set, but the budget gate can't run (its ceiling or session log is unreadable). Nothing dispatches while this holds — the gate that can't run must fail closed. */
+  /** `budget.wallClockMinutes` is set, but the budget gate can't run (its ceiling or session log is unreadable). Nothing dispatches while this holds — the gate that can't run must fail closed. */
   | { readonly kind: 'budget-unavailable'; readonly message: string }
   | { readonly kind: 'at-capacity'; readonly limit: number; readonly waiting: number }
   /** The repository's Linear team fails the setup check. Nothing dispatches while this holds. */
   | { readonly kind: 'linear-setup-failed'; readonly team: string; readonly problems: readonly string[] }
   /** The setup check couldn't complete. Nothing dispatches while this holds. */
   | { readonly kind: 'linear-setup-unavailable'; readonly team: string; readonly message: string }
+  /** The repository's config version holds dispatch. Sessions already running finish; nothing new launches. */
+  | { readonly kind: 'held'; readonly cause: HoldCause }
 
 /** One candidate the budget gate acted on this pass, rendered as its own line, never folded into `DispatcherState` since several notes can coexist with one state. */
 export type BudgetNote =
@@ -155,16 +163,14 @@ export interface RepoDispatchStatus {
   readonly state: DispatcherState
   /** This repository's own persisted run state — the owner line appends " · draining"/" · paused" for the two non-dispatching values. */
   readonly runState: RunState
-  /** The ownership record's own `since` — `null` unless `owner` is `'app'`. */
+  /** The ownership record's own `since` — `null` unless `owner` is `'app'` or `'terminal'`. */
   readonly ownedSince: string | null
   /** Set only while `owner === 'unreadable'` — the read failure, for the "can't be read (<reason>)" copy. */
   readonly unreadableMessage: string | null
-  /** `null` iff `commands.budget` is `null` — otherwise populated regardless of `owner`. */
+  /** `null` iff `budget.wallClockMinutes` is unset — otherwise populated regardless of `owner`. */
   readonly budget: BudgetStatus | null
   /** The machine-observation writes this app has made for this repository, newest last — `[]` while `owner !== 'app'`, or before the first observation pass runs. */
   readonly observed: readonly ObservationRecord[]
-  /** Off-allowlist tool calls a stage session's policy denied, deduped by proposed rule and bounded to 20 — they survive a relaunch on their runs. */
-  readonly denials: readonly StageDenial[]
   /** Stage sessions that ended without reaching a hand-back — they survive a relaunch on their runs, cleared once the item no longer carries the in-flight label. */
   readonly interrupted: readonly InterruptedStage[]
 }
@@ -213,9 +219,6 @@ export interface Dispatcher {
   recordResumedTurn(repoId: RepoId, sessionKey: SessionKey): void
   /** `true` unless this app currently owns `repoId` — an unread repository (`'none'`) holds, the fail direction for `SESSION REQUIRED`. */
   holdsSessionRequired(repoId: RepoId): boolean
-  /** Stage-denial bookkeeping: dismiss by id (operator's own Dismiss), or clear every denial proposing a given rule (once Allow succeeds or reports `already-allowed`). */
-  dismissDenial(repoId: RepoId, id: string): void
-  clearDenialsFor(repoId: RepoId, rule: string): void
 }
 
 /** The tick's own view of a ticket when a hand-back decision was made, kept for the incident it may raise. */
@@ -278,7 +281,12 @@ export interface StageLaunchRequest {
 /** Every `TickObservation` kind this module writes — excludes the one report-only kind, `refresh-deferred`. */
 export type WriteObservation = Exclude<TickObservation, { readonly kind: 'refresh-deferred' | 'adopt' | 'rerun-checks' | 'stack-base' | 'stack-link' }>
 
-export type TakeOwnershipResult = OwnershipWriteResult | { readonly ok: false; readonly kind: 'refused'; readonly verdict: Extract<OwnershipRead, { kind: 'unreadable' }>; readonly path: string }
+export type TakeOwnershipResult = OwnershipWriteResult | { readonly ok: false; readonly kind: 'refused'; readonly verdict: Extract<OwnershipRead, { kind: 'unreadable' | 'terminal' }>; readonly path: string }
+
+/** `overwrite: 'terminal'` lets a take-over replace a terminal cockpit's record; an unreadable one is never overwritten. */
+export interface TakeOwnershipOptions {
+  readonly overwrite?: 'terminal'
+}
 
 export interface OwnershipParams {
   readonly repoRoot: string
@@ -290,6 +298,7 @@ export type OwnershipWriteResult = { readonly ok: true; readonly path: string } 
 export type OwnershipRead =
   | { readonly kind: 'absent'; readonly path: string; readonly readAt: string }
   | { readonly kind: 'app'; readonly since: string; readonly path: string; readonly readAt: string }
+  | { readonly kind: 'terminal'; readonly since: string; readonly path: string; readonly readAt: string }
   | { readonly kind: 'unreadable'; readonly message: string; readonly path: string; readonly readAt: string }
 
 export interface QuitWarningCopy {

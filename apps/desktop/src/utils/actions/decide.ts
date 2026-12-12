@@ -2,7 +2,7 @@
 // `plan.ts`'s own `actionsFor`.
 import type { PullRequestCommentNode } from '@/types/github'
 import type { ReconciledItem } from '@/types/state'
-import { cycleGrantCount } from '@/utils/pipeline/gates'
+import { effectiveCycleCap, lastCycleAt } from '@/utils/pipeline/gates'
 import type { TicketView } from '@/utils/pipeline/stages'
 import type { Gate, Stage } from '@/utils/pipeline/ticket'
 import { CYCLE_CAP_ESCALATION_MARKER, PIPELINE_ESCALATION_HEADING } from '@/utils/actions/bodies'
@@ -145,7 +145,12 @@ export function decisionsFor(params: DecisionsForParams): Readonly<Record<Operat
   if (!(item.assignees.length === 1 && item.assignees[0] === viewer)) return { unblock: refused('not-owned'), revise: refused('not-owned'), grant: refused('not-owned') }
 
   const cyclesUsed = item.reviewCycleCount ?? 0
-  const effectiveCap = reviewCycleCap + cycleGrantCount(item.comments ?? undefined)
+  const effectiveCap = effectiveCycleCap({
+    count: cyclesUsed,
+    cap: reviewCycleCap,
+    comments: item.comments ?? undefined,
+    since: lastCycleAt({ reviews: item.reviews ?? undefined, history: item.ticket?.history ?? [] }),
+  })
 
   let unblock: DecisionAvailability
   if (item.kind === 'issue' && view?.stage === 'implement' && view.status.kind === 'blocked') {

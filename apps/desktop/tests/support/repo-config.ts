@@ -9,7 +9,7 @@ export function repoConfig(overrides: Partial<ResolvedRepoConfig> = {}): Resolve
     owner: 'o',
     name: 'a',
     branches: { integration: 'dev', production: 'main' },
-    commands: { worktrees: null, budget: null },
+    budgetGate: false,
     concurrency: { sharedFiles: [], overlapThreshold: 2, stacking: true },
     sessionRequiredPaths: ['CLAUDE.md', '.claude/**'],
     checkDispositions: {},
@@ -32,6 +32,7 @@ export function readyEntry(overrides: Partial<ReadyEntry> = {}, config: Partial<
     status: 'ready',
     config: repoConfig(config),
     diagnostics: [],
+    compatibility: { state: 'ready', repoVersion: '1.6', appVersion: '1.6' },
     ...overrides,
   }
 }

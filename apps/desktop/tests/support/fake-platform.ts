@@ -123,6 +123,8 @@ function createSlashFs(clock: Clock): PlatformFs {
   }
 }
 
+export const ONE_PIXEL_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+
 function unscripted(tool: string, args: readonly unknown[]): never {
   throw new Error(`unscripted ${tool} call: ${args.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' ')}`)
 }
@@ -141,6 +143,8 @@ export function fakeSdk(module: Partial<SdkModule> = {}): Platform['sdk'] {
     query: (params) => unscripted('sdk.query', [JSON.stringify(params.options?.cwd ?? null)]),
     renameSession: (sessionId) => unscripted('sdk.renameSession', [sessionId]),
     listSessions: () => unscripted('sdk.listSessions', []),
+    createSdkMcpServer: (options) => unscripted('sdk.createSdkMcpServer', [options.name]),
+    tool: (name) => unscripted('sdk.tool', [name]),
     ...module,
   }
   return { load: () => Promise.resolve(scripted) }
@@ -216,13 +220,14 @@ export function createFakePlatform(): FakePlatform {
     secrets: createSecretStore({ fs, file: '/test/userData/secrets.json', cipher: fakeCipher() }),
     clock,
     paths: { userData: '/test/userData', temp: '/test/temp', logs: '/test/logs' },
-    info: () => ({ app: '0.0.0-test', electron: '0', node: '0', chromium: '0', commit: null }),
+    info: () => ({ app: '0.0.0-test', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }),
     dialogs: {
       chooseDirectory: () => unscripted('dialogs.chooseDirectory', []),
       chooseFolder: () => unscripted('dialogs.chooseFolder', []),
       chooseSavePath: (defaultName) => unscripted('dialogs.chooseSavePath', [defaultName]),
     },
     notify: { focused: () => unscripted('notify.focused', []), show: (notice) => unscripted('notify.show', [notice.title]) },
+    capture: { mockup: () => Promise.resolve({ ok: true, dataUrl: ONE_PIXEL_PNG }) },
     which: fakeWhich(),
     env: {},
     claudeHome: '/test/claude',

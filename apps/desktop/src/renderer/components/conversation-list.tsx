@@ -5,12 +5,14 @@ import { Link } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/renderer/components/ui/collapsible'
 import { Separator } from '@/renderer/components/ui/separator'
-import { ConversationEntry } from '@/renderer/components/conversation-entry'
+import { ConversationItems } from '@/renderer/components/conversation-entry'
 import { Markdown } from '@/renderer/components/markdown'
-import { groupEntries } from '@/renderer/components/conversation-model'
+import { editablePrompts, groupEntries } from '@/renderer/components/conversation-model'
+import { groupToolCalls, NO_MARKS, rowMarks } from '@/renderer/components/conversation-groups'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import type { LiveBlock, SessionHistory } from '@/types/hosting'
+import type { PromptEditing } from '@/types/components'
 import type { TranscriptEntry } from '@/utils/sessions/transcript'
 
 const NEAR_BOTTOM_PX = 64
@@ -34,7 +36,7 @@ function LiveRow({ block }: { readonly block: LiveBlock }) {
           Thinking…
         </CollapsibleTrigger>
         <CollapsibleContent className="px-1 py-1 text-small text-muted-foreground">
-          <pre className="overflow-x-auto font-sans whitespace-pre-wrap">{block.text}</pre>
+          <pre className="break-words font-sans whitespace-pre-wrap">{block.text}</pre>
         </CollapsibleContent>
       </Collapsible>
     )
@@ -53,7 +55,7 @@ function HistorySection({ history, dividerLabel }: { readonly history: SessionHi
     return <ErrorBanner message={`Couldn't load the earlier conversation: ${history.message}. Open it from History.`} />
   }
 
-  const grouped = groupEntries(history.entries)
+  const items = groupToolCalls(groupEntries(history.entries))
   return (
     <div className="flex flex-col gap-3">
       <span className="text-meta font-medium text-muted-foreground">Earlier conversation</span>
@@ -70,9 +72,7 @@ function HistorySection({ history, dividerLabel }: { readonly history: SessionHi
           </Link>
         </p>
       ) : null}
-      {grouped.map((node) => (
-        <ConversationEntry key={node.entry.uuid} node={node} />
-      ))}
+      <ConversationItems items={items} marks={NO_MARKS} />
       <div data-slot="history-divider" title={history.entries[history.entries.length - 1]?.timestamp ?? ''} className="flex items-center gap-2 text-meta text-muted-foreground">
         <Separator className="flex-1" />
         {dividerLabel}
@@ -80,6 +80,12 @@ function HistorySection({ history, dividerLabel }: { readonly history: SessionHi
       </div>
     </div>
   )
+}
+
+/** A request to scroll to the row holding `uuid`; a new `nonce` repeats it for the same uuid. */
+export interface ConversationReveal {
+  readonly uuid: string
+  readonly nonce: number
 }
 
 interface ConversationListProps {
@@ -91,23 +97,57 @@ interface ConversationListProps {
   /** Scrolled to and highlighted once, on the row's own mount — a later prop
    *  change never re-focuses anything. */
   readonly focusIndex: number | null
+  /** Scrolls to and rings the row holding the uuid; a uuid outside the current window is a no-op. */
+  readonly reveal?: ConversationReveal | null
+  /** Whether the session is mid-turn — only then does the last unanswered call read as running. */
+  readonly working?: boolean
   /** Bumping this number scrolls to the bottom — the transcript header's own Jump to latest. */
   readonly jumpSignal?: number
   /** Rendered above the live entries — absent (`{ kind: 'none' }`) renders nothing extra. */
   readonly history?: SessionHistory
   /** `'Forked here'` for a fork, `'Resumed here'` otherwise — ignored when `history` is `{ kind: 'none' }`. */
   readonly historyDividerLabel?: string
+  /** Offers Edit on the session's own prompts; resolves to an error message, or `null` once the fork opened. Earlier-conversation entries never get it. */
+  readonly onEditPrompt?: PromptEditing['onSubmit']
 }
 
-export function ConversationList({ entries, baseIndex, live, focusIndex, jumpSignal, history = { kind: 'none' }, historyDividerLabel = 'Resumed here' }: ConversationListProps) {
+export function ConversationList({ entries, baseIndex, live, focusIndex, reveal = null, working = false, jumpSignal, history = { kind: 'none' }, historyDividerLabel = 'Resumed here', onEditPrompt }: ConversationListProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const wasNearBottomRef = useRef(true)
   const hasScrolledOnceRef = useRef(false)
   const revealingRef = useRef(false)
   const signatureRef = useRef('')
   const jumpSignalRef = useRef(jumpSignal)
+  const revealNonceRef = useRef(reveal?.nonce)
   const [visibleCount, setVisibleCount] = useState(() => Math.min(entries.length, CHUNK_THRESHOLD))
   const [pendingBelow, setPendingBelow] = useState(0)
+  const [revealedKey, setRevealedKey] = useState<string | null>(null)
+
+  const focusUuid = focusIndex === null ? null : (entries[focusIndex - baseIndex]?.uuid ?? null)
+  const marks = useMemo(() => rowMarks(entries, working, focusUuid), [entries, working, focusUuid])
+  const visibleEntries = useMemo(() => entries.slice(0, visibleCount), [entries, visibleCount])
+  const items = useMemo(() => groupToolCalls(groupEntries(visibleEntries)), [visibleEntries])
+  const editing = useMemo(() => (onEditPrompt === undefined ? undefined : { editable: editablePrompts(visibleEntries), onSubmit: onEditPrompt }), [visibleEntries, onEditPrompt])
+
+  function revealRow(node: HTMLDivElement, target: ConversationReveal): boolean {
+    const index = entries.findIndex((entry) => entry.uuid === target.uuid)
+    if (index === -1) {
+      revealNonceRef.current = target.nonce
+      return true
+    }
+    if (index >= visibleCount) {
+      setVisibleCount(entries.length)
+      return false
+    }
+    const item = items.find((candidate) => (candidate.kind === 'entry' ? candidate.node.entry.uuid === target.uuid : candidate.memberUuids.includes(target.uuid)))
+    const key = item === undefined ? null : item.kind === 'entry' ? item.node.entry.uuid : item.key
+    if (key === null) return false
+    revealNonceRef.current = target.nonce
+    wasNearBottomRef.current = false
+    node.querySelector(`[data-item-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center' })
+    setRevealedKey(key)
+    return true
+  }
 
   function handleScroll(): void {
     const el = containerRef.current
@@ -138,6 +178,8 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, jumpSig
       signatureRef.current = `${String(entries.length)}|${liveSignature(live)}`
       return
     }
+
+    if (reveal !== null && reveal.nonce !== revealNonceRef.current && !revealRow(node, reveal)) return
 
     if (visibleCount < entries.length) {
       if (entries.length - visibleCount <= CHUNK_SIZE) {
@@ -171,19 +213,23 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, jumpSig
     signatureRef.current = `${String(entries.length)}|${liveSignature(live)}`
   }
 
-  const visibleEntries = entries.slice(0, visibleCount)
-  const groupedVisible = useMemo(() => groupEntries(visibleEntries), [visibleEntries])
-
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={containerRefCallback} onScroll={handleScroll} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
         <HistorySection history={history} dividerLabel={historyDividerLabel} />
-        {groupedVisible.map((node, relativeIndex) => {
-          const absoluteIndex = relativeIndex + baseIndex
-          const isFocus = absoluteIndex === focusIndex
+        {items.map((item) => {
+          const key = item.kind === 'entry' ? item.node.entry.uuid : item.key
+          const isFocus = focusUuid !== null && (item.kind === 'entry' ? item.node.entry.uuid === focusUuid : item.memberUuids.includes(focusUuid))
+          const isRevealed = revealedKey === key
           return (
-            <div key={node.entry.uuid} ref={isFocus ? focusRowRef : undefined} className={isFocus ? 'rounded-md ring-2 ring-ring' : undefined}>
-              <ConversationEntry node={node} />
+            <div
+              key={key}
+              ref={isFocus ? focusRowRef : undefined}
+              data-item-key={key}
+              data-revealed={isRevealed ? 'true' : undefined}
+              className={isFocus || isRevealed ? 'rounded-md ring-2 ring-ring' : undefined}
+            >
+              <ConversationItems items={[item]} marks={marks} editing={editing} />
             </div>
           )
         })}

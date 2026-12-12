@@ -231,7 +231,6 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
       cfg.commands?.budget,
       cfg.commands?.tick,
       cfg.commands?.screenshots?.run,
-      cfg.release?.postPublishHook,
       ...(cfg.extraAllow ?? []),
       ...(settings.permissions?.allow ?? []),
     ].filter((c) => typeof c === 'string');

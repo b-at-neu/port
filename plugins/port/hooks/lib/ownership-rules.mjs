@@ -3,7 +3,7 @@
 
 const RECOGNIZED_OWNERS = ['app', 'terminal'];
 
-/** The four-verdict classifier for `.agents/cockpit.json`, mirroring the desktop app's own
+/** The four-verdict classifier for `.port/cockpit.json`, mirroring the desktop app's own
  *  classifier field for field — a JSON array falls through to `absent`, same as a missing `repo`. */
 export function classifyOwnership(exists, text, repo) {
   if (!exists || text === null) return { kind: 'absent' };
@@ -38,16 +38,16 @@ export function dispatchDenial({ toolName, who, isCockpitSession, ownership }) {
   if (!appOwnsItOrUnknown) return null;
 
   const owner =
-    ownership.kind === 'app' ? `port-desktop runs this repo (since ${ownership.since})` : `.agents/cockpit.json can't be read (${ownership.message})`;
+    ownership.kind === 'app' ? `port-desktop runs this repo (since ${ownership.since})` : `.port/cockpit.json can't be read (${ownership.message})`;
   return {
     decision: 'deny',
     who,
     subject: null,
-    reason: `port: ${owner} — this cockpit launches no stage agent while that holds. Pause the repo in the app, or fix .agents/cockpit.json, to take it back.`,
+    reason: `port: ${owner} — this cockpit launches no stage agent while that holds. Pause the repo in the app, or fix .port/cockpit.json, to take it back.`,
   };
 }
 
-/** Denies a `Write`/`Edit`/`NotebookEdit` to `.agents/cockpit.json` for every caller, with one
+/** Denies a `Write`/`Edit`/`NotebookEdit` to `.port/cockpit.json` for every caller, with one
  *  exception: a cockpit session's `Write` taking ownership (`absent`/`terminal` → `terminal`). */
 export function cockpitWriteDenial({ toolName, who, filePath, cockpitFilePath, isCockpitSession, content, repo, currentOwnership }) {
   if (!cockpitFilePath || typeof filePath !== 'string' || filePath.length === 0 || filePath !== cockpitFilePath) return null;
@@ -63,6 +63,6 @@ export function cockpitWriteDenial({ toolName, who, filePath, cockpitFilePath, i
     who,
     subject: filePath,
     reason:
-      "port: .agents/cockpit.json is written only by the app's own main process, or by a terminal cockpit taking ownership at its own preflight — no other session or agent may write to it, including from an operator worktree.",
+      "port: .port/cockpit.json is written only by the app's own main process, or by a terminal cockpit taking ownership at its own preflight — no other session or agent may write to it, including from an operator worktree.",
   };
 }

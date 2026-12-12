@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ExternalLink, Loader2, Tag } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
-import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { EmptyState } from '@/renderer/components/empty-state'
 import { ErrorBanner } from '@/renderer/components/error-banner'
@@ -11,17 +10,20 @@ import { IconButton } from '@/renderer/components/icon-button'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { exactTime, formatAgoSince } from '@/renderer/lib/time'
+import { bumpBranchName } from '@/utils/release/format'
 import type { useListSelection } from '@/renderer/app/list-selection'
-import type { HookOutcome, ReleaseGroupView, ReleaseInfo, ReleaseRunRequest, ReleaseRunResult, ReleaseStatus } from '@/types/release'
+import type { ReleaseGroupView, ReleaseInfo, ReleaseRunRequest, ReleaseRunResult, ReleaseStatus } from '@/types/release'
 import type { ActionToast } from '@/types/toast'
 import type { RepoId } from '@/utils/repos'
 import { CutDialog } from '@/renderer/pages/releases/cut-dialog'
 import { MergedPrs } from '@/renderer/pages/releases/merged-prs'
+import { GuidedPublish } from '@/renderer/pages/releases/guided-publish'
 import { PublishCard } from '@/renderer/pages/releases/publish-card'
 import {
   LATEST_TAG,
   NO_RELEASES,
   OPENED_TOAST,
+  bumpOutcomeCopy,
   OPENING_PENDING,
   OPEN_BUMP_PR,
   OPEN_ON_GITHUB,
@@ -35,7 +37,6 @@ import {
   abandonedCopy,
   bumpedCopy,
   conflictCopy,
-  hookFailureCopy,
   mutedLine,
   noMergedPrsCopy,
   publishedToast,
@@ -49,19 +50,13 @@ const LINK_CLASS = 'text-primary-text hover:underline'
 type RowProps = ReturnType<ReturnType<typeof useListSelection>['rowProps']>
 type RunStep = Omit<Extract<ReleaseRunRequest, { step: 'open' }>, 'repoId'> | Omit<Extract<ReleaseRunRequest, { step: 'publish' }>, 'repoId'>
 
-interface HookNotice {
-  readonly version: string
-  readonly command: string | null
-  readonly outcome: Exclude<HookOutcome, { kind: 'skipped' } | { kind: 'ok' }>
-}
-
 export function releaseKey(repoId: RepoId, tag: string): string {
   return `${repoId}:${tag}`
 }
 
-function releaseToast(version: string, result: ReleaseRunResult): ActionToast {
+function releaseToast(version: string, integration: string, result: ReleaseRunResult): ActionToast {
   const plain = { description: null, action: null, cancel: null } as const
-  if (result.kind === 'opened') return { ...plain, tone: 'success', title: OPENED_TOAST }
+  if (result.kind === 'opened') return { ...plain, tone: 'success', title: OPENED_TOAST, description: bumpOutcomeCopy(result.bump, bumpBranchName(version), integration, version) }
   if (result.kind === 'published') return { ...plain, tone: 'success', title: publishedToast(version), action: { label: OPEN_RELEASE_ACTION, onClick: () => window.open(result.url, '_blank', 'noreferrer') } }
   return { ...plain, tone: 'error', title: runProblemCopy(result) }
 }
@@ -94,6 +89,7 @@ function Waiting({ copy, children }: { readonly copy: string; readonly children?
 }
 
 interface UpcomingProps {
+  readonly repoId: RepoId
   readonly status: ReleaseStatus
   readonly now: Date
   readonly pending: boolean
@@ -101,13 +97,12 @@ interface UpcomingProps {
   readonly onRun: (request: RunStep) => void
 }
 
-function Upcoming({ status, now, pending, onCut, onRun }: UpcomingProps) {
+function Upcoming({ repoId, status, now, pending, onCut, onRun }: UpcomingProps) {
   const phase = status.phase
   switch (phase.kind) {
     case 'off':
     case 'single-branch':
     case 'misconfigured':
-    case 'needs-terminal':
       return <p className="px-4 py-2 text-small text-muted-foreground">{mutedLine(phase.kind)}</p>
     case 'nothing-to-release':
       return <EmptyState icon={Tag} message={noMergedPrsCopy(status.integration, status.sinceTag)} className="px-4" />
@@ -148,8 +143,10 @@ function Upcoming({ status, now, pending, onCut, onRun }: UpcomingProps) {
           <PrLink href={phase.releasePr.url} label={OPEN_PR} />
         </Waiting>
       )
-    case 'ready-to-publish':
-      return <PublishCard key={phase.version} status={status} version={phase.version} pending={pending} onPublish={(notes) => onRun({ step: 'publish', version: phase.version, notes })} />
+    case 'ready-to-publish': {
+      const plain = <PublishCard key={phase.version} status={status} version={phase.version} tagged={phase.tagged} pending={pending} onPublish={(notes) => onRun({ step: 'publish', version: phase.version, notes })} />
+      return status.notesGuide === null ? plain : <GuidedPublish key={phase.version} repoId={repoId} status={status} version={phase.version} notesGuide={status.notesGuide} fallback={plain} />
+    }
     case 'abandoned':
       return (
         <div className="px-4 py-2">
@@ -187,16 +184,6 @@ function ReleaseRow({ release, repoId, now, rowProps }: { readonly release: Rele
   )
 }
 
-function HookBanner({ notice }: { readonly notice: HookNotice | null }) {
-  if (notice === null) return null
-  return (
-    <div className="flex flex-col gap-2 px-4 py-2">
-      <ErrorBanner message={hookFailureCopy(notice.version, notice.outcome, notice.command)} />
-      {notice.outcome.kind === 'failed' && notice.outcome.stderr.trim() !== '' ? <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-meta text-foreground">{notice.outcome.stderr.trim()}</pre> : null}
-    </div>
-  )
-}
-
 interface ReleaseGroupProps {
   readonly group: ReleaseGroupView
   readonly now: Date
@@ -205,49 +192,25 @@ interface ReleaseGroupProps {
 
 export function ReleaseGroup({ group, now, rowProps }: ReleaseGroupProps) {
   const [cutting, setCutting] = useState(false)
-  const [notice, setNotice] = useState<HookNotice | null>(null)
   const run = useActionMutation('release.run', {
     toast: {
       id: (input) => `release:${input.repoId}`,
       pending: (input) => (input.step === 'open' ? OPENING_PENDING : publishingPending(input.version)),
-      result: (output, input) => releaseToast(input.version, output),
+      result: (output, input) => releaseToast(input.version, group.status.integration, output),
     },
     invalidates: ['release.status'],
   })
 
-  async function onRun(command: string | null, request: RunStep): Promise<void> {
-    const result = await run.perform({ repoId: group.repoId, ...request })
-    if (result !== 'unreachable' && result.kind === 'published' && (result.hook.kind === 'failed' || result.hook.kind === 'unrunnable')) {
-      setNotice({ version: request.version, command, outcome: result.hook })
-    }
-  }
-
   return (
     <div>
-      {group.kind === 'loading' ? (
-        <div className="flex flex-col gap-1 px-4 py-2">
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-      ) : group.kind === 'error' ? (
-        <div className="px-4 py-2">
-          <ErrorBanner message={group.message} />
-        </div>
+      <Upcoming repoId={group.repoId} status={group.status} now={now} pending={run.pending} onCut={() => setCutting(true)} onRun={(request) => void run.perform({ repoId: group.repoId, ...request })} />
+      <p className="px-4 pt-3 text-meta font-medium text-muted-foreground">{PREVIOUS_RELEASES}</p>
+      {group.status.releases.length === 0 ? (
+        <EmptyState icon={Tag} message={NO_RELEASES} data-slot="releases-empty" className="px-4" />
       ) : (
-        <>
-          <HookBanner notice={notice} />
-          <Upcoming status={group.status} now={now} pending={run.pending} onCut={() => setCutting(true)} onRun={(request) => void onRun(group.status.postPublishHook, request)} />
-          <p className="px-4 pt-3 text-meta font-medium text-muted-foreground">{PREVIOUS_RELEASES}</p>
-          {group.status.releases.length === 0 ? (
-            <EmptyState icon={Tag} message={NO_RELEASES} data-slot="releases-empty" className="px-4" />
-          ) : (
-            group.status.releases.map((release) => <ReleaseRow key={release.tagName} release={release} repoId={group.repoId} now={now} rowProps={rowProps(releaseKey(group.repoId, release.tagName))} />)
-          )}
-          <CutDialog open={cutting} status={group.status} onCancel={() => setCutting(false)} onConfirm={(version) => void onRun(group.status.postPublishHook, { step: 'open', version })} />
-        </>
+        group.status.releases.map((release) => <ReleaseRow key={release.tagName} release={release} repoId={group.repoId} now={now} rowProps={rowProps(releaseKey(group.repoId, release.tagName))} />)
       )}
+      <CutDialog open={cutting} status={group.status} onCancel={() => setCutting(false)} onConfirm={(version) => void run.perform({ repoId: group.repoId, step: 'open', version })} />
     </div>
   )
 }

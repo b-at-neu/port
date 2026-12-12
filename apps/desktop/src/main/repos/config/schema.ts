@@ -18,11 +18,10 @@ export const CONFIG_DEFAULTS = {
   modules: { approvalGate: true, release: true, scope: true },
   reviewCycleCap: 5,
   ticketPrefix: '#',
-  commands: { worktrees: null, budget: null, tracker: null },
   concurrency: { sharedFiles: [] as readonly string[], overlapThreshold: 2, stacking: true },
   /** The port's own seed for a `sessionRequiredPaths +=` override — nothing else in the app consumes the resolved list. */
   sessionRequiredPaths: ['CLAUDE.md', '.claude/**'] as readonly string[],
-  release: { versionSource: 'tags', versionFiles: [] as readonly string[], versionCommand: null, postPublishHook: null },
+  release: { versionSource: 'tags', versionFiles: [] as readonly string[], versionCommand: null },
 } as const
 
 const nonEmpty = z.string().min(1)
@@ -51,28 +50,8 @@ const commandsSchema = z
           'The checks that must pass before a pull request is opened, run in order. An agent runs `run`; on failure it runs `fix` when one is given and retries once.',
       }),
     artifacts: nullableString(
-      'Command prefix the stage agents append `check <kind> <file>` (production-time artifact validation) and the layer 2 audit appends `audit` to. Null when the repository has no Node, in which case agents produce the artifact format but nothing validates it locally.',
+      "Read only by the repository's own CI artifacts workflow until upgraded; stage sessions validate through the app's `check_artifact` tool.",
       'node scripts/port-artifacts.mjs',
-    ),
-    worktrees: nullableString(
-      'Command prefix the cockpit appends `report`/`reclaim` to for worktree reclamation, and that `/port:worktree-clean` drives interactively. Null means hygiene is unavailable — worktrees still accumulate under `.claude/worktrees/` per ticket, and the cockpit says so once at startup rather than silently doing nothing.',
-      'node scripts/port-worktrees.mjs',
-    ),
-    budget: nullableString(
-      'Command prefix the cockpit appends `reset`/`dispatch`/`sweep`/`report` to for per-ticket dispatch cost accounting. Null means nothing measures or bounds ticket cost, and the cockpit skips it silently — `reviewCycleCap` still bounds review loops only.',
-      'node scripts/port-budget.mjs',
-    ),
-    tracker: nullableString(
-      'Command prefix `/port:scope` appends `create`/`link-child`/`block` to, which creates tickets on whichever vendor `tracker` names. Null means `/port:scope` refuses to create tickets.',
-      'node scripts/port-tracker.mjs',
-    ),
-    tick: nullableString(
-      "Command prefix the cockpit appends `start`/`plan`/`commit`/`resolve` to for the tick engine, which moves the tick's decisions (query build, envelope classification, ownership partition, label classification, mergeability/contention/cycle-cap/liveness routing, and the pacing ladder) out of prose and into a deterministic script. Null means the cockpit follows the prose tick procedure in `TICK-PROSE.md` instead.",
-      'node scripts/port-tick.mjs',
-    ),
-    forensics: nullableString(
-      "Command prefix the operator and the cockpit-tick housekeeping sweep append `report` to for the forensics engine, which asserts on what a dispatched agent's transcript actually shows (terminations, missing task-notifications, orphaned in-flight labels, shell loops, Bash timeouts, and BLOCKED: compliance after a denial) rather than only on the artifacts a run leaves behind. Reads a machine-local transcript tree outside the repository, so it is never run from `commands.checks`. Null means the repository has no forensics engine wired up, and the cockpit skips it silently.",
-      'node scripts/port-forensics.mjs',
     ),
     screenshots: z
       .strictObject({
@@ -111,6 +90,10 @@ const rest = {
       design: nullableString(
         'Path to the design standards plan-agent, impl-agent, review-agent, and revise-agent read for interface work, with review treating it as a review dimension. Null means the repository has no interface, or not enough of one to document — the agents fall back to the plan and the surrounding code.',
         '.claude/docs/DESIGN.md',
+      ),
+      release: nullableString(
+        "Path to the repository's release instructions: what the release notes contain, their sections and tone, and what to check before publishing. When set, the desktop app drafts the notes in a session that follows it, and `/port:release` follows it too. Null means the app offers the merged pull requests as a notes draft and `/port:release` uses its own rules.",
+        'docs/RELEASING.md',
       ),
     })
     .meta({ description: 'Repository-authored documents the agents read. Null means the repository has none, and the agents fall back to the plan and the surrounding code.' }),
@@ -173,12 +156,8 @@ const rest = {
         ['package.json', 'package-lock.json'],
       ),
       versionCommand: nullableString(
-        'Command that writes the new version into `versionFiles` without committing or tagging, with `{{version}}` substituted. Null means edit the files directly instead. Ignored for `tags`.',
-        'npm version {{version}} --no-git-tag-version --allow-same-version',
-      ),
-      postPublishHook: nullableString(
-        "A `node` invocation run verbatim, once, with no appended arguments, immediately after `/port:release` publishes the tag and GitHub release — the same command-prefix convention `commands.artifacts`/`worktrees`/`budget`/`tick` already follow. It resolves everything it needs from the repository itself. Must be idempotent: both Phase B's own step and the 'Done' exit run it, so a run that died after `gh release create` still completes. A non-zero exit is reported and never retried — the release has already shipped by the time the hook runs. Null means skip silently.",
-        'node scripts/port-release-hook.mjs',
+        'Command that writes the new version into `versionFiles` without committing or tagging, run once, verbatim, from a scratch checkout of the integration head, with `{{version}}` substituted in each argument. The bump commits `versionFiles` plus any other tracked file the command modifies. The desktop app runs it without a shell and only when it starts with `node`. Null means edit the files directly (JSON, `Cargo.toml`, `pyproject.toml` or `VERSION`). Ignored for `tags`.',
+        'node scripts/bump-version.mjs {{version}}',
       ),
     })
     .meta({ description: 'Configures the release flow. Whether that flow is offered at all is `modules.release`; these settings only shape it once it is.' }),
@@ -191,12 +170,12 @@ const rest = {
         .default(null)
         .meta({
           description:
-            'Ceiling on cumulative agent wall-clock per ticket. At or over it, `commands.budget dispatch` returns `exceeded` and the cockpit escalates to `<labels.needsHuman>` instead of dispatching, the same shape `reviewCycleCap` already uses.',
+            'Ceiling on cumulative agent wall-clock per ticket. At or over it, the cockpit escalates to `<labels.needsHuman>` instead of dispatching, the same shape `reviewCycleCap` already uses. Null means no gate: nothing is metered or bounded.',
         }),
     })
     .meta({
       description:
-        'The per-ticket dispatch cost rail. Null `wallClockMinutes` means unbounded — nothing changes for a repository that does not opt in. Whether this is enforced at all is `commands.budget`; this block only shapes it once that is set.',
+        'The per-ticket dispatch cost rail. A set `wallClockMinutes` turns the gate on; null means no gate, so nothing changes for a repository that does not opt in.',
     }),
   concurrency: z
     .strictObject({
@@ -225,6 +204,9 @@ const rest = {
     }),
 }
 
+/** A port `major.minor`, never a patch: patch releases carry no migrations. */
+export const PORT_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+
 export const configSchema = z
   .strictObject({
     $schema: z.string().optional().meta({ description: 'Optional pointer to this schema, for editor completion and validation.' }),
@@ -248,7 +230,11 @@ export const configSchema = z
     models: rest.models.optional(),
     labels: rest.labels.optional(),
     states: rest.states.optional(),
-    appOnly: z.boolean().default(false).meta({ description: 'Set by `/port:init` when the repository moves to the app vocabulary. The terminal cockpit refuses a repository with this set.' }),
+    portVersion: z.string().regex(PORT_VERSION).optional().meta({
+      description:
+        'The port `major.minor` this config was written for. Set by port on adopt and upgrade; never hand-edited. Absent means a legacy config from before versioning (`0.0`).',
+      examples: ['1.6'],
+    }),
     modules: rest.modules.optional(),
     release: rest.release.optional(),
     reviewCycleCap: z
@@ -303,6 +289,8 @@ export const configSchema = z
     }
   })
 
+export const SCHEMA_ID = 'https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json'
+
 const SCHEMA_DRAFT = 'https://json-schema.org/draft/2020-12/schema'
 
 /** Kept in the published schema so the file stays the cross-language contract for the editors and `check-jsonschema`; the same rule is enforced above by the zod check. */
@@ -345,7 +333,7 @@ export function buildConfigJsonSchema(): Record<string, unknown> {
   const body = foldNullable(Object.fromEntries(entries.filter(([key]) => key !== '$schema'))) as Record<string, unknown>
   return {
     $schema: SCHEMA_DRAFT,
-    $id: 'https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json',
+    $id: SCHEMA_ID,
     title: 'port.config.json',
     description:
       'Per-repository configuration for the port agent pipeline. Committed at `.claude/port.config.json` and read at runtime by every stage agent and skill, so it travels into worktrees and is reviewable in pull requests. Only `repo` is required; every other field has a documented default. Note that `default` here is documentation, not behaviour — JSON Schema does not populate values, so each consumer applies these defaults itself when a key is absent.',

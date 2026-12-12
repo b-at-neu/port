@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { pipelinesModel } from '@/renderer/app/pipelines-model'
-import type { NeedsYouItem } from '@/types/board'
+import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
+import type { Readiness } from '@/renderer/components/readiness'
 import type { HostedSessionSnapshot, PendingPermission } from '@/types/hosting'
 import type { ReconciledItem } from '@/types/state'
-import type { RepoId } from '@/utils/repos'
+import { STAGE_TABLE } from '@/utils/pipeline/stages'
+import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
 import { readyEntry } from '../../../support/repo-config'
 import { stageSession } from '../../../support/session-snapshot'
@@ -12,6 +14,7 @@ import { ticketAt } from '../../../support/tickets'
 const REPO = 'repo-a' as RepoId
 const NUMBER = 7
 const NUMBERS_NONE: readonly NeedsYouItem[] = []
+const READY: Readiness = { kind: 'ready' }
 
 const permission: PendingPermission = {
   permissionId: 'p1',
@@ -23,6 +26,7 @@ const permission: PendingPermission = {
   decisionReason: null,
   blockedPath: null,
   protectedPath: null,
+  agentReason: null,
   agentId: null,
   requestedAt: '2026-01-01T00:00:00Z',
   sessionGrant: null,
@@ -30,6 +34,8 @@ const permission: PendingPermission = {
 }
 
 const stageTag = { agent: 'impl', number: NUMBER, kind: 'issue' } as const
+const blocked = { kind: 'blocked', reason: 'no access', command: null, runId: 'r', at: 1 } as const
+const handedBack = { kind: 'handback', token: 'ready-to-merge', arg: null, runId: 'r', at: 1 } as const
 const result = (text: string) => ({ subtype: 'success', isError: false, text, at: '2026-01-01T00:00:00Z' })
 const activeAgent = { sessionId: 'sdk-1', agentId: 'a1', activity: 'active' } as unknown as ReconciledItem['agents'][number]
 
@@ -38,15 +44,18 @@ function itemWith(ticket: ReconciledItem['ticket'], overrides: Partial<Reconcile
 }
 
 function rowsFor(items: readonly ReconciledItem[], sessions: readonly HostedSessionSnapshot[], needsYou: readonly NeedsYouItem[] = NUMBERS_NONE) {
-  return pipelinesModel([readyEntry({ id: REPO })], boardSnapshot([repositoryState(items)]), needsYou, sessions).repos[0]?.sessions ?? []
+  return pipelinesModel([readyEntry({ id: REPO })], boardSnapshot([repositoryState(items)]), READY, needsYou, sessions).repos[0]?.sessions ?? []
 }
 
 describe('sidebar stage session rows', () => {
   it.each([
     { name: 'streaming session', session: stageSession({ repoId: REPO, stage: stageTag }), present: true, needsYou: false },
     { name: 'pending permission', session: stageSession({ repoId: REPO, stage: stageTag, pendingPermissions: [permission] }), present: true, needsYou: true },
-    { name: 'ready with questions hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('QUESTIONS FOR HUMAN: which?') }), present: true, needsYou: true },
-    { name: 'ready with blocked hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('BLOCKED: no access') }), present: true, needsYou: true },
+    { name: 'ready with blocked report', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('stopped'), recordedHandback: blocked }), present: true, needsYou: true },
+    { name: 'streaming after blocked report', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'streaming', lastResult: result('stopped'), recordedHandback: blocked }), present: true, needsYou: false },
+    { name: 'ready with a handback', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready', lastResult: result('All done.'), recordedHandback: handedBack }), present: true, needsYou: false },
+    { name: 'running with a handback', session: stageSession({ repoId: REPO, stage: stageTag, lastResult: result('All done.'), recordedHandback: handedBack }), present: true, needsYou: false },
+    { name: 'a handback with pending permission', session: stageSession({ repoId: REPO, stage: stageTag, lastResult: result('All done.'), recordedHandback: handedBack, pendingPermissions: [permission] }), present: true, needsYou: true },
     { name: 'ready without hand-back', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ready' }), present: true, needsYou: false },
     { name: 'closing', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'closing' }), present: false, needsYou: false },
     { name: 'ended', session: stageSession({ repoId: REPO, stage: stageTag, phase: 'ended' }), present: false, needsYou: false },
@@ -56,11 +65,68 @@ describe('sidebar stage session rows', () => {
     if (present) expect(rows[0]?.tone.palette === 'needs-you').toBe(needsYou)
   })
 
+  it('names a refresh session after the refresh stage, from its tag or its ticket', () => {
+    const tagged = stageSession({ repoId: REPO, stage: { agent: 'revise', number: NUMBER, kind: 'issue', stage: 'refresh' } })
+    const untagged = stageSession({ repoId: REPO, stage: { agent: 'revise', number: NUMBER, kind: 'issue' } })
+    const ticket = ticketAt('refresh', { kind: 'running', since: '2026-01-01T00:00:00Z' } as never)
+    const [fromTag] = rowsFor([], [tagged])
+    const [fromTicket] = rowsFor([itemWith(ticket)], [untagged])
+    for (const row of [fromTag, fromTicket]) {
+      expect(row?.phaseName).toBe(STAGE_TABLE.refresh.running.name)
+      expect(row?.tone.palette).toBe('refresh')
+    }
+  })
+
   it('lists a waiting stage session of a repository that is not ready', () => {
     const session = stageSession({ repoId: REPO, stage: stageTag, pendingPermissions: [permission] })
     const entry = { id: REPO, path: '/repo', displayName: 'repo', problem: { kind: 'directory-missing' as const }, diagnostics: [] }
-    const row = pipelinesModel([entry], undefined, NUMBERS_NONE, [session]).repos[0]
+    const row = pipelinesModel([entry], undefined, READY, NUMBERS_NONE, [session]).repos[0]
     expect(row?.sessions.map((s) => s.key)).toEqual([session.sessionKey])
+  })
+})
+
+describe('held repository row', () => {
+  it('carries the cause and counts nothing for needs you', () => {
+    const entry = readyEntry({ id: REPO, compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '1.6' } })
+    const needsYou = [{ repoId: REPO, number: NUMBER, ticket: null } as unknown as NeedsYouItem]
+    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), READY, needsYou, []).repos[0]
+    expect(row).toMatchObject({ held: 'upgrade-required', needsYouCount: 0 })
+  })
+})
+
+describe('repository row label', () => {
+  it.each([
+    { repo: 'o/a', label: 'a' },
+    { repo: 'noslash', label: 'noslash' },
+  ])('shows $label for $repo and keeps the identifier', ({ repo, label }) => {
+    const entry = readyEntry({ id: REPO }, { repo })
+    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), READY, NUMBERS_NONE, []).repos[0]
+    expect(row).toMatchObject({ label, name: repo })
+  })
+
+  it('labels a not-ready repository with its display name', () => {
+    const entry: RepositoryEntry = { id: REPO, path: '/repo', displayName: 'folder', problem: { kind: 'directory-missing' }, diagnostics: [] }
+    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), READY, NUMBERS_NONE, []).repos[0]
+    expect(row).toMatchObject({ label: 'folder', name: 'folder' })
+  })
+})
+
+describe('repository pill', () => {
+  const dispatching = boardSnapshot([repositoryState([])], undefined, { runStates: { store: { kind: 'loaded' }, repositories: [{ repoId: REPO, state: 'dispatching', since: null }] } })
+  const unreadableStore = boardSnapshot([repositoryState([])], undefined, { runStates: { store: { kind: 'unreadable', message: 'bad', path: '/p' }, repositories: [] } })
+  const unreadableOwner = boardSnapshot([repositoryState([])], undefined, { dispatch: [{ repoId: REPO, owner: 'unreadable' } as never] })
+
+  it.each([
+    { name: 'loading readiness with a persisted dispatching state', readiness: { kind: 'loading' }, snapshot: dispatching, expected: { kind: 'loading' } },
+    { name: 'timeout', readiness: { kind: 'timeout', reason: 'slow' }, snapshot: dispatching, expected: { kind: 'error', timedOut: true } },
+    { name: 'error', readiness: { kind: 'error', reason: 'boom' }, snapshot: dispatching, expected: { kind: 'error', timedOut: false, reason: 'boom' } },
+    { name: 'ready and dispatching', readiness: READY, snapshot: dispatching, expected: { kind: 'run-state', display: 'dispatching' } },
+    { name: 'ready with an unread store', readiness: READY, snapshot: boardSnapshot([], undefined, { runStates: { store: { kind: 'unread' }, repositories: [] } }), expected: { kind: 'loading' } },
+    { name: 'ready with an unreadable store', readiness: READY, snapshot: unreadableStore, expected: { kind: 'run-state', display: 'stopped', status: 'danger' } },
+    { name: 'ready with an unreadable owner', readiness: READY, snapshot: unreadableOwner, expected: { kind: 'run-state', display: 'stopped', status: 'danger' } },
+  ] satisfies readonly { name: string; readiness: Readiness; snapshot: BoardSnapshot; expected: object }[])('$name', ({ readiness, snapshot, expected }) => {
+    const row = pipelinesModel([readyEntry({ id: REPO })], snapshot, readiness, NUMBERS_NONE, []).repos[0]
+    expect(row?.ready === true ? row.pill : null).toMatchObject(expected)
   })
 })
 

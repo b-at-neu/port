@@ -12,6 +12,7 @@ const GATED = [
   'src/main/pipeline/tick/**',
   'src/main/pipeline/board/reconcile.ts',
   'src/main/pipeline/handback.ts',
+  'src/main/pipeline/denials/model.ts',
   'src/utils/stage/handback-text.ts',
   'src/main/github/budget-ledger.ts',
   'src/main/features/worktrees/classify.ts',
@@ -24,7 +25,7 @@ export default defineConfig({
       '#app-route': fileURLToPath(new URL('./src/main/platform/route.ts', import.meta.url))
     }
   },
-  define: { __PORT_BUILD_COMMIT__: 'null', __PORT_RELEASE_REPO__: JSON.stringify('octo/port'), __PORT_E2E__: 'false' },
+  define: { __PORT_BUILD_COMMIT__: 'null', __PORT_RELEASE_BUILD__: 'true', __PORT_RELEASE_REPO__: JSON.stringify('octo/port'), __PORT_E2E__: 'false', __PORT_TELEMETRY_KEY__: 'null' },
   test: {
     environment: 'node',
     include: ['tests/unit/**/*.test.ts', 'tests/scenarios/**/*.test.ts'],

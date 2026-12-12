@@ -1,4 +1,4 @@
-import { compareVersions, isDevVersion, normalizeVersion, parseVersion, type ParsedVersion } from '@/utils/release/version'
+import { compareVersions, normalizeVersion, parseVersion, type ParsedVersion } from '@/utils/release/version'
 
 import type { AppRelease, UpdateClassification, UpdateGate } from '@/types/update'
 
@@ -27,9 +27,9 @@ export function classifyUpdate(current: ParsedVersion, latest: AppRelease | null
 }
 
 /** Decides before any I/O whether this build checks for updates at all. */
-export function checkGate(params: { readonly isPackaged: boolean; readonly version: string }): UpdateGate {
+export function checkGate(params: { readonly isPackaged: boolean; readonly releaseBuild: boolean; readonly version: string }): UpdateGate {
   if (!params.isPackaged) return { ok: false, reason: 'unpackaged' }
-  if (isDevVersion(params.version)) return { ok: false, reason: 'dev-build' }
+  if (!params.releaseBuild) return { ok: false, reason: 'dev-build' }
   const current = parseVersion(params.version)
   return current === null ? { ok: false, reason: 'unparseable-version' } : { ok: true, current }
 }

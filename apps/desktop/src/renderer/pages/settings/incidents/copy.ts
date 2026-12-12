@@ -9,7 +9,7 @@ export const SHOW_ALL_ACTION = 'Show all incidents'
 export const SHOW_INCIDENTS = 'Show incidents'
 export const HIDE_INCIDENTS = 'Hide incidents'
 export const EMPTY_UNFILTERED = "No incidents recorded. port logs a decision here when it escalates, resets or refuses something."
-export const INVOKE_ERROR = "Couldn't load the incidents. Refresh to try again."
+export const INVOKE_ERROR = "Couldn't load the incidents."
 export const LIST_ERROR = "Couldn't load this group's incidents."
 
 export const BUCKET_LABEL: Readonly<Record<IncidentBucket, string>> = {

@@ -1,31 +1,19 @@
-// DESIGN §4 ContextMeter — a label, a 56×4px track and the percentage; token counts stay in the tooltip.
+// DESIGN §4 ContextMeter — the controls box's label row with the token counts, over a full-width 6px track.
 import { MeterBar } from '@/renderer/components/meter-bar'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
-import { CONTEXT_METER_LABEL, contextMeterLabel } from '@/renderer/session/copy'
-import { contextPercent, type SessionUsage } from '@/utils/hosting/usage'
+import { CONTEXT_CAPTION, NO_READING } from '@/renderer/session/controls-copy'
+import { contextPercent, formatTokens, type SessionUsage } from '@/utils/hosting/usage'
 
 export function ContextMeter({ usage }: { readonly usage: SessionUsage | null }) {
   const percent = contextPercent(usage)
+  const reading = usage !== null && percent !== null ? `${String(percent)}% · ${formatTokens(usage.contextTokens)} of ${formatTokens(usage.contextWindow)}` : NO_READING
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div
-          tabIndex={0}
-          role="meter"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent ?? undefined}
-          aria-label="Context used"
-          data-slot="context-meter"
-          className="flex items-center gap-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          <span className="text-meta text-muted-foreground">{CONTEXT_METER_LABEL}</span>
-          <MeterBar segments={percent === null ? [] : [{ percent, fill: 'primary' }]} />
-          <span className="text-meta text-muted-foreground tabular-nums">{percent !== null ? `${String(percent)}%` : '—'}</span>
-        </div>
-      </TooltipTrigger>
-      <TooltipContent>{contextMeterLabel(usage)}</TooltipContent>
-    </Tooltip>
+    <div role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined} aria-label="Context used" data-slot="context-meter" className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-2 text-meta">
+        <span className="text-muted-foreground">{CONTEXT_CAPTION}</span>
+        <span className="tabular-nums text-foreground-secondary">{reading}</span>
+      </div>
+      <MeterBar size="full" segments={percent === null ? [] : [{ percent, fill: 'primary' }]} />
+    </div>
   )
 }

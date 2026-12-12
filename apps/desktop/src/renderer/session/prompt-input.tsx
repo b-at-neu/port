@@ -15,6 +15,7 @@ import type { FileLike } from '@/types/session'
 import { historyFor, NOT_RECALLING, recallNewer, recallOlder, recallText, recordSent } from '@/renderer/session/prompt-history'
 import type { RecallState } from '@/types/session'
 import {
+  bannerCopy,
   COMMANDS_UNAVAILABLE,
   filesTruncatedNote,
   FILES_UNREADABLE,
@@ -67,6 +68,7 @@ interface PromptInputProps {
   readonly disabled: boolean
   readonly placeholder: string
   readonly sendLabel: string | null
+  readonly stop?: { readonly state: 'enabled' | 'stopping'; readonly onStop: () => void }
   readonly onSend: (text: string, attachments: readonly ComposerAttachment[]) => void
   readonly onEscape?: (event: KeyboardEvent<HTMLTextAreaElement>) => void
   // Shift+Tab cycles the permission mode; left unset, Tab keeps its ordinary focus-move behaviour.
@@ -74,7 +76,7 @@ interface PromptInputProps {
   readonly autoFocus?: boolean
 }
 
-export function PromptInput({ sessionKey, repoId, snapshot, disabled, placeholder, sendLabel, onSend, onEscape, onShiftTab, autoFocus }: PromptInputProps) {
+export function PromptInput({ sessionKey, repoId, snapshot, disabled, placeholder, sendLabel, stop, onSend, onEscape, onShiftTab, autoFocus }: PromptInputProps) {
   const draft = useDraft(sessionKey)
   const attachments = useDraftAttachments(sessionKey)
   const [caret, setCaret] = useState(0)
@@ -113,12 +115,14 @@ export function PromptInput({ sessionKey, repoId, snapshot, disabled, placeholde
     if (trigger.kind === 'command') {
       if (capabilities.kind === 'pending') return { rows: [{ key: '_loading', content: LOADING_COMMANDS }], selectableKeys }
       if (capabilities.kind === 'unavailable') return { rows: [{ key: '_unavailable', content: COMMANDS_UNAVAILABLE }], selectableKeys }
-      if (rankedCommands.length === 0) return { rows: [{ key: '_empty', content: NO_MATCHING_COMMANDS }], selectableKeys }
+      const banner = bannerCopy(capabilities)
+      const pluginRows: SuggestionRow[] = banner === null ? [] : [{ key: '_plugin', content: banner.text }]
+      if (rankedCommands.length === 0) return { rows: [...pluginRows, { key: '_empty', content: NO_MATCHING_COMMANDS }], selectableKeys }
       const rows = rankedCommands.map((command) => {
         selectableKeys.add(command.name)
         return { key: command.name, title: command.argumentHint, content: <CommandRow command={command} /> }
       })
-      return { rows, selectableKeys }
+      return { rows: [...pluginRows, ...rows], selectableKeys }
     }
 
     if (filesQuery.status === 'pending') return { rows: [{ key: '_loading', content: LOADING_FILES }], selectableKeys }
@@ -242,6 +246,7 @@ export function PromptInput({ sessionKey, repoId, snapshot, disabled, placeholde
         disabled={disabled}
         placeholder={placeholder}
         sendLabel={sendLabel}
+        stop={stop}
         autoFocus={autoFocus}
         attachments={attachments.map(toChip)}
         onRemoveAttachment={(key) => setDraftAttachments(sessionKey, attachments.filter((attachment, index) => chipKey(attachment, index) !== key))}

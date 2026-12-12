@@ -97,14 +97,30 @@ export default async function ({ expect }: Reporter) {
   }
   expect(!/^ {2}push:/m.test(read('.github/workflows/desktop-package.yml')), 'desktop-packaging', '.github/workflows/desktop-package.yml must not trigger on push');
 
+  // --- A required check must always report: no workflow-level paths filter, an `if: always()` gate job, and a path-gated heavy job. ---
+  for (const [file, gate] of [['e2e.yml', 'e2e-required'], ['visual.yml', 'visual-required']]) {
+    const rel = `.github/workflows/${file}`;
+    const text = read(rel).replace(/\r\n/g, '\n');
+    const triggers = onTriggers(text);
+    expect(JSON.stringify(triggers) === JSON.stringify(['pull_request']), 'desktop-packaging', `${rel} must trigger on exactly pull_request, got ${JSON.stringify(triggers)}`);
+    const lines = text.split('\n');
+    const start = lines.findIndex((l) => /^on:/.test(l));
+    const end = lines.findIndex((l, i) => i > start && /^\S/.test(l));
+    expect(!lines.slice(start, end === -1 ? undefined : end).some((l) => /^\s+paths:/.test(l)), 'desktop-packaging', `${rel} must not filter its on: block with paths: — a skipped workflow never reports its required check`);
+    const gateJob = new RegExp(`^ {2}${gate}:\\n(?: {4}.*\\n)*? {4}if: always\\(\\)`, 'm');
+    expect(gateJob.test(text), 'desktop-packaging', `${rel} must define the ${gate} job with 'if: always()'`);
+    expect(text.includes('needs.changes.outputs.desktop'), 'desktop-packaging', `${rel} must gate its heavy job on needs.changes.outputs.desktop`);
+  }
+
   // --- The release workflow publishes installers and is the only workflow allowed `contents: write`. ---
   {
     const text = read('.github/workflows/desktop-release.yml');
     const triggers = onTriggers(text);
     expect(JSON.stringify(triggers) === JSON.stringify(['release', 'workflow_dispatch']), 'desktop-packaging', `.github/workflows/desktop-release.yml must trigger on exactly release and workflow_dispatch, got ${JSON.stringify(triggers)}`);
-    for (const needle of ['gh release upload', '--clobber', 'contents: write', 'apps/desktop/dist/latest*.yml', '.blockmap']) {
+    for (const needle of ['gh release upload', '--clobber', 'contents: write', 'apps/desktop/dist/latest*.yml', '.blockmap', 'vars.POSTHOG_PROJECT_TOKEN']) {
       expect(text.includes(needle), 'desktop-packaging', `.github/workflows/desktop-release.yml must include '${needle}'`);
     }
+    expect(!text.includes('secrets.POSTHOG'), 'desktop-packaging', '.github/workflows/desktop-release.yml must read the telemetry token from vars.POSTHOG_PROJECT_TOKEN, not a secret');
     for (const file of readdirSync(join(root, '.github/workflows')).filter((f) => f.endsWith('.yml') && f !== 'desktop-release.yml')) {
       expect(!read(`.github/workflows/${file}`).includes('contents: write'), 'desktop-packaging', `.github/workflows/${file} must not grant contents: write — only desktop-release.yml may`);
     }

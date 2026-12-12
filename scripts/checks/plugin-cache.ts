@@ -10,7 +10,7 @@ import type { Reporter } from '#lib/report.ts';
 import { message } from '#lib/errors.ts';
 
 export default async function ({ expect, fail, note, ok }: Reporter) {
-  const scriptPath = join(root, 'plugins/port/bin/plugin-cache.mjs');
+  const scriptPath = join(root, 'plugins/port/tools/plugin-cache.mjs');
   const { classify, assertFenced }: { classify: (args: any) => any; assertFenced: (path: string, home: string, plugins: string[]) => boolean } = await import(pathToFileURL(scriptPath).href);
 
   // --- classify(): unit cases, no I/O --------------------------------------

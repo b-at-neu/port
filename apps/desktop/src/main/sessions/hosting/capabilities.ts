@@ -4,7 +4,7 @@ import type { AgentInfo, HostedQuery, SlashCommand } from '@/main/platform/sdk'
 import type { AgentSummary, CommandSummary, SessionCapabilities, SlashCommandSummary } from '@/types/hosting'
 import { isRecord } from '@/utils/guards'
 import { sanitize } from '@/main/sessions/transcript-entries'
-import { checkPluginLoad, isBlockedCommand, PLUGIN_NAME, type InitPlugin } from '@/main/sessions/hosting/verify'
+import { isBlockedCommand, PLUGIN_NAME } from '@/main/sessions/hosting/verify'
 
 /** Control requests answered before the first turn, costing no tokens. */
 export const CAPABILITIES_TIMEOUT_MS = 30_000
@@ -72,19 +72,12 @@ function timeoutRejection(ms: number): Promise<never> {
   })
 }
 
-function initPluginsOf(message: Record<string, unknown>): readonly InitPlugin[] | null {
-  const plugins = message['plugins']
-  if (!Array.isArray(plugins)) return null
-  return plugins.filter((entry): entry is InitPlugin => isRecord(entry) && typeof entry['name'] === 'string' && typeof entry['path'] === 'string')
-}
-
 export function createCapabilityTracker(params: CreateCapabilityTrackerParams): CapabilityTracker {
   let state: SessionCapabilities = { kind: 'pending' }
   let rawCommands: readonly SlashCommand[] = []
   let portCommands: CommandSummary[] = []
   let agents: AgentSummary[] = []
   let slashCommands: SlashCommandSummary[] = []
-  let initPlugins: readonly InitPlugin[] | null = null
 
   /** The command strip and the invoke path; empty in a stage session, so neither can run a port command. */
   function exposedCommands(): CommandSummary[] {
@@ -98,7 +91,7 @@ export function createCapabilityTracker(params: CreateCapabilityTrackerParams): 
   }
 
   function recompute(): void {
-    state = { kind: 'ready', commands: exposedCommands(), agents, plugin: checkPluginLoad({ initPlugins }), slashCommands }
+    state = { kind: 'ready', commands: exposedCommands(), agents, slashCommands }
   }
 
   async function start(query: HostedQuery): Promise<void> {
@@ -115,13 +108,6 @@ export function createCapabilityTracker(params: CreateCapabilityTrackerParams): 
 
   function observe(message: unknown): void {
     if (!isRecord(message) || message['type'] !== 'system') return
-
-    if (message['subtype'] === 'init') {
-      initPlugins = initPluginsOf(message)
-      recompute()
-      params.onChange()
-      return
-    }
 
     if (message['subtype'] === 'commands_changed') {
       const changedCommands = message['commands']

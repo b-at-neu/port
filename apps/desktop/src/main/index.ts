@@ -20,9 +20,14 @@ import { menuTemplate } from '@/main/app/shell/menu'
 import { presentWindow, windowPresentation } from '@/main/app/shell/presentation'
 import { chromeSandboxPath, needsNoSandbox } from '@/main/app/shell/sandbox'
 import type { RunStore } from '@/types/stage'
+import type { Telemetry } from '@/types/telemetry'
+import { installMainErrorReporting } from '@/main/features/telemetry/errors'
+import { DURATION_BUCKETS, bucketOf } from '@/utils/telemetry/properties'
 
 // A hung registry write must never block quitting.
 const MARK_ALL_QUIT_TIMEOUT_MS = 2_000
+// Slightly above the sink's own cap, so a dead network never holds quit.
+const TELEMETRY_FLUSH_TIMEOUT_MS = 2_500
 
 function withTimeout(promise: Promise<void>, ms: number): Promise<void> {
   const deadline = new Promise<void>((resolve) => {
@@ -92,6 +97,11 @@ if (fixture.kind === 'invalid') {
     let dispatcher: Dispatcher | null = null
     let shutdownDispatch: (() => void) | null = null
     let runs: RunStore | null = null
+    let telemetry: Telemetry | null = null
+    let tornDown = false
+    let flushed = false
+    // Resolves once the quit marking is written, so its `app_quit` events are tracked before the flush.
+    let marked: Promise<unknown> = Promise.resolve()
 
     // Intercepts `before-quit` and (off darwin) the main window's own `close` while any stage
     // session is still live, naming each one before the operator confirms.
@@ -158,7 +168,7 @@ if (fixture.kind === 'invalid') {
     }
 
     void sandboxConfigured.then(() => app.whenReady()).then(async () => {
-      app.setAboutPanelOptions({ applicationName: 'port', applicationVersion: formatAppVersion(app.getVersion(), __PORT_BUILD_COMMIT__), credits: [ABOUT_POWERED_BY, ABOUT_NOTICE].join('\n') })
+      app.setAboutPanelOptions({ applicationName: 'port', applicationVersion: formatAppVersion(app.getVersion(), __PORT_BUILD_COMMIT__, __PORT_RELEASE_BUILD__), credits: [ABOUT_POWERED_BY, ABOUT_NOTICE].join('\n') })
 
       const dockIconPath = devDockIconPath({ platform: process.platform, isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath })
       if (presentation.activationPolicy !== 'accessory' && dockIconPath !== null && (await pathExists(dockIconPath))) {
@@ -182,6 +192,8 @@ if (fixture.kind === 'invalid') {
         dispatcher = ctx.live.dispatcher
         shutdownDispatch = ctx.live.shutdown
         runs = ctx.stores.runs
+        telemetry = ctx.telemetry
+        installMainErrorReporting(process, ctx.errorReports)
       }
       Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(process.platform, app.isPackaged, [], broadcastAppCommand)))
       void createWindow()
@@ -199,10 +211,22 @@ if (fixture.kind === 'invalid') {
     // convention skips. The quit guard runs first, and shutdown below runs only once it resolves.
     app.on('before-quit', (event) => {
       if (quitGuard.intercept(() => event.preventDefault())) return
+      if (tornDown) return
+      tornDown = true
+      telemetry?.track('app_quit', { uptime: bucketOf(DURATION_BUCKETS, process.uptime()) })
       shutdownDispatch?.()
       watcher?.stop()
-      const marked = runs !== null ? withTimeout(runs.quitAll(), MARK_ALL_QUIT_TIMEOUT_MS) : Promise.resolve()
+      marked = runs !== null ? withTimeout(runs.quitAll(), MARK_ALL_QUIT_TIMEOUT_MS) : Promise.resolve()
       void marked.then(() => hostedStore?.closeAll())
+    })
+
+    // A no-op build never intercepts; otherwise quit waits for the flush, and the second quit passes through.
+    app.on('will-quit', (event) => {
+      if (telemetry === null || !telemetry.enabled || flushed) return
+      event.preventDefault()
+      flushed = true
+      const flushing = telemetry
+      void withTimeout(marked.then(() => flushing.shutdown()), TELEMETRY_FLUSH_TIMEOUT_MS).then(() => app.quit())
     })
   }
 }

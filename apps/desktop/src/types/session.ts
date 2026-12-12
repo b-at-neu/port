@@ -37,8 +37,8 @@ export interface SessionMarkItem {
   readonly disabled: boolean
 }
 
-export interface UsageNotice {
-  readonly status: Extract<SessionRateLimit['status'], 'warning' | 'rejected'>
+export interface UsageMeter {
+  readonly status: SessionRateLimit['status']
   readonly window: SessionRateLimit['window']
   readonly resetsAt: string | null
 }

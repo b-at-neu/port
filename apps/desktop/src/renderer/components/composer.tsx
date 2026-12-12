@@ -2,10 +2,10 @@
 // Attachments, paste/drop/paperclip, and the combobox contract are all optional props.
 import { useRef, useState } from 'react'
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react'
-import { FileText, Image as ImageIcon, Paperclip, Send, X } from 'lucide-react'
+import { FileText, Image as ImageIcon, Loader2, Paperclip, Send, Square, X } from 'lucide-react'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Button } from '@/renderer/components/ui/button'
-import { ATTACH_FILES_TOOLTIP, DROP_TO_ATTACH_HINT, removeAttachmentLabel } from '@/renderer/session/copy'
+import { ATTACH_FILES_TOOLTIP, DROP_TO_ATTACH_HINT, removeAttachmentLabel, STOP_LABEL, STOPPING_LABEL } from '@/renderer/session/copy'
 import type { ComposerAttachmentChip } from '@/types/components'
 
 interface ComposerComboboxProps {
@@ -23,6 +23,8 @@ interface ComposerProps {
   readonly placeholder: string
   /** `null` hides the send button entirely (closing, ended). */
   readonly sendLabel: string | null
+  /** Interrupts the current turn; never disabled by `disabled`, so it still works while a question or plan locks the input. */
+  readonly stop?: { readonly state: 'enabled' | 'stopping'; readonly onStop: () => void }
   readonly autoFocus?: boolean
   // Shift+Tab cycles the permission mode; left unset, Tab keeps its ordinary focus-move behaviour.
   readonly onShiftTab?: () => void
@@ -50,6 +52,7 @@ export function Composer({
   disabled,
   placeholder,
   sendLabel,
+  stop,
   autoFocus,
   onShiftTab,
   attachments = [],
@@ -178,6 +181,12 @@ export function Composer({
           <Button type="submit" size="small" disabled={!canSend} aria-label={sendLabel}>
             <Send aria-hidden="true" className="size-3.5" />
             {sendLabel}
+          </Button>
+        ) : null}
+        {stop !== undefined ? (
+          <Button type="button" variant="outline" size="small" data-slot="composer-stop" disabled={stop.state === 'stopping'} onClick={stop.onStop}>
+            {stop.state === 'stopping' ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : <Square aria-hidden="true" className="size-3.5" />}
+            {stop.state === 'stopping' ? STOPPING_LABEL : STOP_LABEL}
           </Button>
         ) : null}
       </form>

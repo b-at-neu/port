@@ -58,6 +58,8 @@ export interface ThinkingEntry extends TranscriptEntryBase {
 export interface ToolResult {
   readonly isError: boolean
   readonly payload: Payload
+  /** The result record's own timestamp — absent on older shapes, never faked. */
+  readonly at?: string
 }
 
 /** Per-tool structured detail, derived once in `main/sessions/tool-detail.ts` so the live and on-disk views render the same card. */

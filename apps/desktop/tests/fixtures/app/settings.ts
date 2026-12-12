@@ -1,9 +1,36 @@
 // Canned Settings reads for the visual harness: Usage & storage's two channels. Pure, never I/O.
+import type { DenialLedgerRead } from '@/types/denial-ledger'
+import type { FixtureScenario } from '@/types/fixtures'
 import type { StorageReport, UsageSummary } from '@/types/settings'
+import type { DenialHit, DenialLedgerEntry } from '@/utils/pipeline/denial-ledger'
 import { GADGETS_ID, WIDGETS_ID } from './repos'
 
 const GB = 1024 ** 3
 const MB = 1024 ** 2
+const MINUTE = 60 * 1000
+
+function ledgerEntry(now: Date, rule: string, toolName: string, inputSummary: string, count: number, minutesAgo: number): DenialLedgerEntry {
+  const at = (minutes: number): string => new Date(now.getTime() - minutes * MINUTE).toISOString()
+  const hit = (index: number): DenialHit => ({ at: at(minutesAgo + (Math.min(count, 10) - 1 - index)), toolName, inputSummary, agent: 'impl', number: 7 })
+  const recent = Array.from({ length: Math.min(count, 10) }, (_, index) => hit(index))
+  return { rule, count, firstSeenAt: at(minutesAgo + count * 60), lastSeenAt: at(minutesAgo), ...hit(Math.min(count, 10) - 1), recent }
+}
+
+/** Two repositories, three rules; `curl *` is past the recent-hit cap. `empty` holds nothing; `failing` cannot be read. */
+export function fixtureDenialLedger(now: Date, scenario: FixtureScenario): DenialLedgerRead {
+  if (scenario === 'empty') return { unreadable: null, repositories: [] }
+  if (scenario === 'failing') return { unreadable: 'EACCES: permission denied', repositories: [] }
+  return {
+    unreadable: null,
+    repositories: [
+      {
+        repoId: WIDGETS_ID,
+        entries: [ledgerEntry(now, 'Bash(curl *)', 'Bash', 'curl example.com', 14, 5), ledgerEntry(now, 'Bash(docker ps *)', 'Bash', 'docker ps -a', 2, 90)],
+      },
+      { repoId: GADGETS_ID, entries: [ledgerEntry(now, 'WebFetch', 'WebFetch', 'https://example.com', 1, 600)] },
+    ],
+  }
+}
 
 export function fixtureStorageReport(): StorageReport {
   return {

@@ -61,7 +61,8 @@ export interface ReleaseConfig {
   readonly versionSource: ReleaseVersionSource
   readonly versionFiles: readonly string[]
   readonly versionCommand: string | null
-  readonly postPublishHook: string | null
+  /** `docs.release`: the repository's own release-notes guide, or null for none. */
+  readonly notesGuide: string | null
 }
 
 export type ReleaseConfigRead = { readonly ok: true; readonly config: ReleaseConfig } | { readonly ok: false; readonly message: string }
@@ -92,18 +93,21 @@ export type ReleasePhase =
   | { readonly kind: 'off' }
   | { readonly kind: 'single-branch' }
   | { readonly kind: 'misconfigured' }
-  | { readonly kind: 'needs-terminal' }
   | { readonly kind: 'idle' }
   | { readonly kind: 'nothing-to-release' }
   | { readonly kind: 'bumped'; readonly version: string }
   | { readonly kind: 'waiting-bump'; readonly version: string; readonly bumpPr: PullLink | null; readonly releasePr: PullLink | null }
   | { readonly kind: 'waiting-merge'; readonly version: string | null; readonly releasePr: PullLink }
-  | { readonly kind: 'ready-to-publish'; readonly version: string }
+  | { readonly kind: 'ready-to-publish'; readonly version: string; readonly tagged: string | null }
   | { readonly kind: 'abandoned'; readonly version: string; readonly releasePr: PullLink }
   | { readonly kind: 'conflict'; readonly branches: readonly string[] }
 
 export interface BumpBranchInput {
   readonly name: string
+  readonly oid: string
+  /** The branch's pull request was merged, so the bump is done and the branch is only left over. */
+  readonly merged: boolean
+  /** Only an open pull request. */
   readonly pr: PullLink | null
 }
 
@@ -121,11 +125,12 @@ export interface PhaseInput {
   readonly production: string | null
   readonly versionSource: ReleaseVersionSource
   readonly versionFiles: readonly string[]
-  readonly versionCommand: string | null
   readonly bumpBranches: readonly BumpBranchInput[]
   readonly openReleasePr: ReleasePrInput | null
   readonly lastClosedReleasePr: ClosedReleasePrInput | null
   readonly publishedTags: ReadonlySet<string>
+  /** Recent git tags, name to the commit each points at. */
+  readonly tags: ReadonlyMap<string, string>
   readonly integrationVersion: string | null
   readonly productionVersion: string | null
   readonly gatherEmpty: boolean
@@ -142,7 +147,7 @@ export interface ReleaseStatus {
   readonly truncatedNote: string | null
   readonly releases: readonly ReleaseInfo[]
   readonly productionHead: string | null
-  readonly postPublishHook: string | null
+  readonly notesGuide: string | null
   readonly readAt: string
 }
 
@@ -164,19 +169,16 @@ export type ReleaseRunRequest =
   | { readonly repoId: RepoId; readonly step: 'open'; readonly version: string }
   | { readonly repoId: RepoId; readonly step: 'publish'; readonly version: string; readonly notes: string }
 
-export type HookOutcome =
-  | { readonly kind: 'skipped' }
-  | { readonly kind: 'ok'; readonly stdout: string }
-  | { readonly kind: 'failed'; readonly exitCode: number | null; readonly stderr: string }
-  | { readonly kind: 'unrunnable'; readonly message: string }
+/** What the bump did about `bump/v<version>`: made it, kept a leftover that already carried the version, replaced a stale one, or found the integration branch already carrying it. */
+export type BumpOutcome = 'created' | 'reused' | 'recreated' | 'skipped'
 
 export type ReleaseRefusal = 'state-changed' | 'invalid-version' | 'tag-exists' | 'unsupported'
 
 export type ReleaseRunResult =
-  | { readonly kind: 'opened' }
-  | { readonly kind: 'published'; readonly url: string; readonly hook: HookOutcome }
+  | { readonly kind: 'opened'; readonly bump: BumpOutcome | null }
+  | { readonly kind: 'published'; readonly url: string }
   | { readonly kind: 'refused'; readonly reason: ReleaseRefusal; readonly message: string }
-  | { readonly kind: 'failed'; readonly step: 'bump' | 'bump-pr' | 'release-pr' | 'publish'; readonly stderr: string }
+  | { readonly kind: 'failed'; readonly step: 'version' | 'bump' | 'bump-pr' | 'release-pr' | 'publish'; readonly stderr: string }
 
 export type ReleaseAuditAction = 'release-bump' | 'release-pr' | 'release-publish' | 'release-hook'
 
@@ -193,10 +195,11 @@ export interface ReleaseAuditEntry {
 }
 
 /** A group's view, built by `renderer/pages/releases/model.ts` from one repository's query state. */
-export type ReleaseGroupView =
-  | { readonly kind: 'loading'; readonly repoId: RepoId; readonly repo: string }
-  | { readonly kind: 'error'; readonly repoId: RepoId; readonly repo: string; readonly message: string }
-  | { readonly kind: 'loaded'; readonly repoId: RepoId; readonly repo: string; readonly status: ReleaseStatus }
+export interface ReleaseGroupView {
+  readonly repoId: RepoId
+  readonly repo: string
+  readonly status: ReleaseStatus
+}
 
 /** The slice of a TanStack query the model reads; `status` stays `'success'` on a failed refetch over good data, so `isError`/`dataUpdatedAt` say so. */
 export interface ReleaseQueryLike {

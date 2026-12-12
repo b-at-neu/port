@@ -128,6 +128,11 @@ export const RESTRICTIONS = [
     ],
     syntax: [{ selector: syncSelector(FS_SYNC_NAMES), message: 'No synchronous fs call anywhere under src/.' }],
   },
+  {
+    id: 'posthog',
+    except: ['src/main/platform/posthog.ts'],
+    paths: [{ name: 'posthog-node', message: 'Only main/platform/posthog.ts talks to PostHog — send through ctx.telemetry.' }],
+  },
   { id: 'chokidar', paths: [{ name: 'chokidar', message: 'No filesystem watcher — a watch is never the correctness mechanism.' }] },
   {
     id: 'sdk',

@@ -95,7 +95,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
           encoding: 'utf8',
         });
       const readLog = () => {
-        const p = join(fixture, '.agents', 'denials.log');
+        const p = join(fixture, '.port', 'denials.log');
         return existsSync(p) ? readFileSync(p, 'utf8').trim().split('\n').filter(Boolean) : [];
       };
 
@@ -186,7 +186,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
           input: JSON.stringify({ cwd: unmanaged, session_id: 'sess-4', tool_name: 'Bash', tool_input: { command: 'rm -rf /' } }),
           stdio: ['pipe', 'ignore', 'ignore'],
         });
-        if (existsSync(join(unmanaged, '.agents', 'denials.log'))) {
+        if (existsSync(join(unmanaged, '.port', 'denials.log'))) {
           fail('guard-hook-fixture', 'wrote a log file outside a port-managed repository');
         }
         ok();

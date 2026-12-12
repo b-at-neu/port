@@ -33,7 +33,7 @@ interface HeldItem {
 /** What a `gh pr create` or `gh release create` made; the fake keeps no item for them. */
 export type CreatedOnGitHub =
   | { readonly kind: 'pull-request'; readonly base: string; readonly head: string; readonly title: string; readonly body: string; readonly assignee: string | null }
-  | { readonly kind: 'release'; readonly tag: string; readonly target: string; readonly notes: string }
+  | { readonly kind: 'release'; readonly tag: string; readonly target: string | null; readonly notes: string }
 
 /** Answers a transport read the item model does not cover (release state, update feeds); `undefined` falls through to the item model. */
 export type FakeRoute = (request: GitHubRequest, graphql: { readonly query: string; readonly variables: Readonly<Record<string, unknown>> }) => GitHubHttpResult | undefined
@@ -120,7 +120,7 @@ export function createFakeGitHub({ viewer = 'viewer', items, routes }: { readonl
       const flag = (name: string): string => argv[argv.indexOf(name) + 1] ?? ''
       const bodyFile = flag(subcommand === 'pr' ? '--body-file' : '--notes-file')
       const text = readFileSync(bodyFile, 'utf8')
-      created.push(subcommand === 'pr' ? { kind: 'pull-request', base: flag('--base'), head: flag('--head'), title: flag('--title'), body: text, assignee: flag('--assignee') || null } : { kind: 'release', tag: String(rawNumber), target: flag('--target'), notes: text })
+      created.push(subcommand === 'pr' ? { kind: 'pull-request', base: flag('--base'), head: flag('--head'), title: flag('--title'), body: text, assignee: flag('--assignee') || null } : { kind: 'release', tag: String(rawNumber), target: argv.includes('--verify-tag') ? null : flag('--target'), notes: text })
       return Promise.resolve({ ok: true, stdout: subcommand === 'pr' ? `https://github.com/o/r/pull/${String(1000 + created.length)}\n` : `https://github.com/o/r/releases/tag/${String(rawNumber)}\n`, stderr: '' })
     }
     if ((subcommand !== 'issue' && subcommand !== 'pr') || rawNumber === undefined) throw new Error(`fake GitHub does not answer gh ${argv.join(' ')}`)

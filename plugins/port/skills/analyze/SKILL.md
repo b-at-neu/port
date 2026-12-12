@@ -2,7 +2,7 @@
 name: analyze
 description: Read this repository and produce a real ENGINEERING.md — conventions inferred from the code, inconsistencies surfaced as decisions, improvements proposed for approval — and a DESIGN.md when the repository has a real interface, then recommend stack-relevant plugins from the local, org, and public catalogs. Files findings as tickets rather than fixing them. Sets docs.engineering and docs.design. Re-runnable as the codebase evolves. Manual only. Usage: /port:analyze
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, WebSearch, WebFetch, SearchPlugins, Bash(git log *) Bash(git ls-files *) Bash(git diff *) Bash(git rev-parse *) Bash(git check-ignore *) Bash(gh issue create *) Bash(claude plugin list *) Bash(claude plugin details *) Bash(claude plugin install *) Bash(claude plugin marketplace list *) Bash(claude plugin marketplace add *) Bash(claude plugin marketplace update *)
+allowed-tools: Read, Grep, Glob, Write, Edit, AskUserQuestion, WebSearch, WebFetch, SearchPlugins, Bash(node *) Bash(git log *) Bash(git ls-files *) Bash(git diff *) Bash(git rev-parse *) Bash(git check-ignore *) Bash(gh issue create *) Bash(claude plugin list *) Bash(claude plugin details *) Bash(claude plugin install *) Bash(claude plugin marketplace list *) Bash(claude plugin marketplace add *) Bash(claude plugin marketplace update *)
 ---
 
 # Analyze — generate this repository's engineering standards
@@ -24,6 +24,8 @@ You hold `Write` and `Edit` because the files above need them. That means this r
 ## Read the configuration first
 
 Read `.claude/port.config.json` for `repo`, `docs.engineering`, `docs.design`, `branches.integration`, and `commands`. If it is missing, stop — this repository is not port-managed, and `/port:init` comes first.
+
+Then run the version gate, `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check`, and follow `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Config version".
 
 If `docs.engineering` or `docs.design` is already set and that file exists, this is a **re-run**: see "Re-running" at the end before doing anything else.
 

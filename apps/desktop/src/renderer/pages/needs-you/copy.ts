@@ -4,10 +4,11 @@ import type { NeedsYouGroupKey, NeedsYouItem } from '@/types/board'
 import { mirrorReason } from '@/renderer/lib/mirror-reason'
 import { formatAgo, formatShortClock } from '@/renderer/lib/time'
 import type { DecisionRefusal } from '@/types/actions'
+import type { PipelineFailureKind } from '@/types/github'
 import type { InterruptedStage } from '@/types/stage'
 import type { HandoffRefusal } from '@/types/tick'
 import { escalationOf } from '@/utils/actions/decide'
-import { agentStageName } from '@/utils/pipeline/stages'
+import { agentStageName, liveStageName } from '@/utils/pipeline/stages'
 
 export const GROUP_NAMES: Readonly<Record<NeedsYouGroupKey, string>> = {
   'plan-review': 'Plan reviews',
@@ -16,7 +17,7 @@ export const GROUP_NAMES: Readonly<Record<NeedsYouGroupKey, string>> = {
   blocked: 'Blocked',
   questions: 'Questions',
   approvals: 'Edit approvals',
-  denied: 'Denied commands',
+  permissions: 'Permission requests',
   interrupted: 'Interrupted',
   'usage-limit': 'Usage limit',
   held: 'Held',
@@ -104,6 +105,34 @@ function blockedReason(item: Extract<NeedsYouItem, { readonly kind: 'blocked' }>
   return blockedOn?.session?.text ?? blockedOn?.comment?.text ?? null
 }
 
+function flowWaitingCopy(item: Extract<NeedsYouItem, { readonly kind: 'flow-waiting' }>): string {
+  switch (item.waitingOn) {
+    case 'documents':
+      return `${item.flowLabel} has documents for you to review`
+    case 'reading':
+      return `${item.flowLabel} wants you to check its reading`
+    case 'build':
+      return `${item.flowLabel} has a build proposal for you to review`
+    case 'mockups':
+      return 'Check the mockups'
+    case 'proposal':
+      return `${item.flowLabel} has tickets for you to approve`
+    case 'release-notes':
+      return `${item.flowLabel} has release notes for you to approve`
+    case 'plugins':
+      return `${item.flowLabel} has plugins for you to review`
+    case 'plugin-install':
+      return `${item.flowLabel} is asking to install a plugin`
+    case 'skill':
+      return `${item.flowLabel} is asking to write a skill`
+    case 'wrap-up':
+      return `${item.flowLabel} is done — file its findings or finish`
+    case 'plan':
+    case 'question':
+      return item.question === null ? `${item.flowLabel} has a plan for you to approve` : `${item.flowLabel} is asking: ${item.question}`
+  }
+}
+
 function interruptedCopy(item: Extract<NeedsYouItem, { readonly kind: 'stage-interrupted' }>, label: string): string {
   const i = item.interrupted
   const phase = agentStageName(i.agent)
@@ -120,6 +149,12 @@ function interruptedCopy(item: Extract<NeedsYouItem, { readonly kind: 'stage-int
       return `${phase} ${label} finished, but its worktree is still there${i.detail !== null ? ` (${i.detail})` : ''}`
     case 'network':
       return `${phase} ${label} lost its connection${i.resetsAt !== null ? `, retrying at ${formatShortClock(i.resetsAt)}` : ''}`
+    case 'superseded-by-merge':
+      return `${phase} ${label} stopped because its pull request merged`
+    case 'no-handback':
+      return `${phase} ${label} ended without a hand-back`
+    case 'stopped':
+      return `${phase} ${label} was stopped`
   }
 }
 
@@ -134,8 +169,8 @@ export function copyPathFailedToast(path: string): string {
 }
 
 const HANDOFF_REFUSAL_COPY: Readonly<Record<HandoffRefusal, string>> = {
-  'no-handback': 'it ended without a hand-back line',
-  'unknown-handback': "its hand-back line isn't one port knows",
+  'no-handback': 'it ended without a hand-back',
+  'unknown-handback': "its hand-back isn't one port knows",
   'pr-unverified': "the pull request it named isn't open on its branch",
   moved: 'its stage changed while it ran',
   'write-failed': 'GitHub kept refusing the change',
@@ -209,10 +244,10 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
       return `${label} is asking: ${item.questions[0]?.header ?? 'a question'}`
     case 'stage-approval':
       return `${agentStageName(item.agent)} ${label} wants to edit ${item.path}`
-    case 'stage-questions':
-      return `${label} has questions for you — open its session to answer`
-    case 'stage-denial':
-      return `${agentStageName(item.denial.agent)} ${label} was denied ${item.denial.rule}`
+    case 'session-permission':
+      return `${item.session} wants to use ${item.permission.displayName ?? item.permission.toolName}${item.waiting > 1 ? ` · ${String(item.waiting)} waiting` : ''}`
+    case 'flow-waiting':
+      return flowWaitingCopy(item)
     case 'stage-interrupted':
       return interruptedCopy(item, label)
     case 'usage-limit':
@@ -220,27 +255,13 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
     case 'half-labelled':
       return halfLabelledCopy(item, label)
     case 'dispatch-failed':
-      return `${agentStageName(item.record.agent)} ${label} couldn't start${item.attempts > 1 ? ` · ${String(item.attempts)} attempts` : ''}`
+      return `${liveStageName(item.record.agent, item.matchedRow?.view.stage ?? null)} ${label} couldn't start${item.attempts > 1 ? ` · ${String(item.attempts)} attempts` : ''}`
   }
 }
 
 export function refreshedToast(count: number): string {
   return count === 0 ? 'Refreshed. Nothing needs you.' : `Refreshed. ${String(count)} item${count === 1 ? '' : 's'} need${count === 1 ? 's' : ''} you.`
 }
-
-export const PROTECTED_EDIT_DENY_MESSAGE = 'The operator denied this protected edit. Carry on without it, or end with BLOCKED: naming the file.'
-
-export const APPROVAL_GONE_TOAST = 'That edit is no longer waiting — the session moved on.'
-
-export function approvedEditToast(path: string): string {
-  return `Approved the edit to ${path}.`
-}
-
-export function deniedEditToast(path: string): string {
-  return `Denied the edit to ${path}.`
-}
-
-export const ENDED_DENIAL_LINE = 'The session has ended. Allowing it applies to future runs.'
 
 export const NEEDS_YOU_TITLE = 'Needs you'
 
@@ -250,11 +271,29 @@ export const DISMISS_ALL_LABEL = 'Dismiss all'
 
 export const NOTHING_NEEDS_YOU = 'Nothing needs you right now.'
 
-export const NEEDS_YOU_READ_ERROR = "Can't read the pipeline state. Check that gh is signed in."
+export function needsYouGithubFailedCopy(repo: string, kind: PipelineFailureKind, message: string): string {
+  switch (kind) {
+    case 'unauthenticated':
+      return 'gh is signed out. Run `gh auth login`, then try again.'
+    case 'network':
+    case 'timeout':
+      return "Couldn't reach GitHub. Check your connection, then try again."
+    case 'rate-limited':
+      return "GitHub's rate limit is used up. Try again once it resets."
+    default:
+      return `Couldn't read ${repo} from GitHub: ${message}.`
+  }
+}
+
+export function needsYouPartialCopy(reason: string): string {
+  return `${reason} Items from GitHub may be missing.`
+}
+
+export function needsYouCountErrorCopy(reason: string): string {
+  return `Can't count what's waiting on you. ${reason} Open Needs you to try again.`
+}
 
 export const SHARED_FILES_LABEL = 'Shared files:'
-
-export const PROTECTED_PATH_HELP = 'This path is protected by sessionRequiredPaths. Approving lets this one edit through; port asks again for the next one.'
 
 export const OPEN_SESSION_LABEL = 'Open session'
 
@@ -278,9 +317,7 @@ export const ACTION_LABELS = {
   dispatchAnyway: 'Dispatch anyway',
   hold: 'Hold',
   answer: 'Answer',
-  approve: 'Approve edit',
-  deny: 'Deny',
-  allow: 'Allow from now on',
+  review: 'Review',
   copyPath: 'Copy path',
   resume: 'Resume',
   resumeAll: 'Resume all',
@@ -338,42 +375,6 @@ export const FORCE_DISPATCH_WARNING = 'Both will edit these files at once, so wh
 export function forceDispatchPending(number: number): string {
   return `Dispatching #${String(number)}…`
 }
-
-export const ALLOW_TITLE = 'Allow this from now on?'
-
-export const ALLOW_EXPLANATION = 'Opens a PR into the integration branch that adds this rule to .claude/settings.json and extraAllow in .claude/port.config.json. Stage sessions get it once the PR merges.'
-
-export const ALLOW_RULE_LABEL = 'Rule'
-
-export const ALLOW_CONFIRM_LABEL = 'Open allow PR'
-
-export const ALLOW_PENDING = 'Opening the allow PR…'
-
-export const ALLOW_DISMISS_PENDING = 'Dismissing the denial…'
-
-export const ALLOW_DISMISSED_TOAST = 'Dismissed the denial.'
-
-export function allowProposedTitle(number: number, rule: string): string {
-  return `Opened PR#${String(number)} to allow ${rule}. Merge it to apply.`
-}
-
-export function allowAlreadyProposedTitle(number: number, rule: string): string {
-  return `PR#${String(number)} already proposes ${rule}. Merge it to apply.`
-}
-
-export function allowAlreadyAllowedTitle(rule: string, integration: string): string {
-  return `${rule} is already allowed on ${integration}.`
-}
-
-export function allowInvalidTitle(rule: string, reason: string): string {
-  return `Couldn't allow ${rule}: ${reason}.`
-}
-
-export function allowFailedTitle(step: string, message: string): string {
-  return `Couldn't open the allow PR (${step}): ${message}`
-}
-
-export const ALLOW_UNKNOWN_DENIAL = "That denial isn't tracked any more."
 
 export function restartedTitle(number: number | null): string {
   return `Restarted ${ticketRef(number)}.`

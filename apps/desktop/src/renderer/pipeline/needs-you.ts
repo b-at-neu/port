@@ -1,19 +1,36 @@
 // Pure "needs you" derivation, built on `projectBoard`'s own rows so
 // `actions`/`decisions` availability is reused, never re-derived.
 import type { BudgetNote } from '@/types/dispatch'
-import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
-import type { InterruptedStage, StageDenial } from '@/types/stage'
+import type { HostedSessionSnapshot } from '@/types/hosting'
+import type { InterruptedStage } from '@/types/stage'
 import type { RepoId } from '@/utils/repos'
 import type { TickHeld } from '@/types/tick'
+import { isRecord } from '@/utils/guards'
 import { isRunningSession } from '@/utils/stage/live'
+import { sessionTitle } from '@/utils/hosting/label'
+import { folderLabel } from '@/utils/workspace/label'
 import { failingDispatches } from '@/renderer/pipeline/dispatch-failures'
 import { projectBoard } from '@/renderer/pipeline/project'
 import { readyRepositories } from '@/renderer/pipeline/repos'
 import { rowKey } from '@/renderer/pipeline/row-key'
-import { agentStage, ticketViewOfItem } from '@/utils/pipeline/stages'
+import { stageRunsAgent, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { needsYouKindOf, waitsOnYou as stagesWaitsOnYou } from '@/utils/pipeline/stages'
 import type { BoardItemRow, BoardSnapshot, NeedsYouItem } from '@/types/board'
-import { capHandbackText, classifyHandbackText } from '@/utils/stage/handback-text'
+
+function lineCount(value: unknown): number {
+  return typeof value === 'string' && value.length > 0 ? value.replace(/\n$/, '').split('\n').length : 0
+}
+
+/** The `+N −N` of a paused edit, counted from its own input — `null` for a notebook edit or an input of an unexpected shape. */
+export function editCountsOf(toolName: string, input: Readonly<Record<string, unknown>>): { readonly additions: number; readonly deletions: number } | null {
+  if (toolName === 'Write') return { additions: lineCount(input.content), deletions: 0 }
+  if (toolName === 'Edit') return { additions: lineCount(input.new_string), deletions: lineCount(input.old_string) }
+  if (toolName === 'MultiEdit' && Array.isArray(input.edits)) {
+    const edits = input.edits.filter(isRecord)
+    return { additions: edits.reduce((sum, edit) => sum + lineCount(edit.new_string), 0), deletions: edits.reduce((sum, edit) => sum + lineCount(edit.old_string), 0) }
+  }
+  return null
+}
 
 /** A row is the operator's only when its stage is a gate and no auto-approval is about to clear it. */
 export function waitsOnYou(row: BoardItemRow): boolean {
@@ -41,19 +58,6 @@ function compareItems(a: NeedsYouItem, b: NeedsYouItem, displayNameOf: ReadonlyM
   if (atB !== null) return 1
 
   return compareByRepoThenNumber(a, b, displayNameOf)
-}
-
-function stageHandbackText(result: HostedSessionSnapshot['lastResult']): string | null {
-  if (result?.text === null || result?.text === undefined) return null
-  return capHandbackText(result.text)
-}
-
-/** A denial is live only while its own session is still open and idle after it; every other denial still shows, since Allow applies to future runs. */
-function isLiveDenial(denial: StageDenial, sessionByKey: ReadonlyMap<SessionKey, HostedSessionSnapshot>): boolean {
-  if (denial.sessionKey === null) return false
-  const session = sessionByKey.get(denial.sessionKey)
-  if (session === undefined || session.phase !== 'ready' || session.lastResult === null) return false
-  return Date.parse(session.lastResult.at) >= Date.parse(denial.at)
 }
 
 function latest(instants: readonly string[]): string | null {
@@ -87,20 +91,16 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
   const rowByKey = new Map<string, BoardItemRow>(
     rows.flatMap((row) => [row.ticket.issue, row.ticket.pullRequest].filter((member) => member !== null).map((member): [string, BoardItemRow] => [rowKey(row.item.repoId, member.number), row])),
   )
-  const ticketNumberOf = (repoId: RepoId, number: number): number => rowByKey.get(rowKey(repoId, number))?.ticket.ref.number ?? number
   const viewerByRepo = new Map<RepoId, string | null>(readyRepositories(snapshot).map((repo) => [repo.repoId, repo.viewer]))
   const displayNameOf = new Map<RepoId, string>(readyRepositories(snapshot).map((repo) => [repo.repoId, repo.displayName]))
   const ownerByRepo = new Map(snapshot.dispatch.map((d) => [d.repoId, d.owner] as const))
 
   const items: NeedsYouItem[] = []
 
-  // A live stage session with a pending AskUserQuestion never also produces a `stage-questions` item.
-  const stageQuestionNumbers = new Set<string>()
   for (const session of sessions) {
     if (session.stage === null || session.repoId === null) continue
     const oldest = [...session.pendingPermissions].sort((a, b) => a.requestedAt.localeCompare(b.requestedAt))[0]
     if (oldest === undefined || oldest.interaction?.kind !== 'question') continue
-    stageQuestionNumbers.add(rowKey(session.repoId, ticketNumberOf(session.repoId, session.stage.number)))
     const matched = rowByKey.get(rowKey(session.repoId, session.stage.number)) ?? null
     items.push({
       kind: 'stage-question',
@@ -138,56 +138,64 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
         agent: session.stage.agent,
         toolName: permission.toolName,
         path: permission.protectedPath,
+        agentReason: permission.agentReason,
+        counts: editCountsOf(permission.toolName, permission.input),
       })
     }
   }
 
   for (const session of sessions) {
-    if (session.stage === null || session.repoId === null || !isRunningSession(session.phase)) continue
-    if (session.lastResult === null || session.lastResult.isError) continue
-    const handback = classifyHandbackText(session.lastResult.text ?? '')
-    if (handback?.kind !== 'questions') continue
-    if (stageQuestionNumbers.has(rowKey(session.repoId, ticketNumberOf(session.repoId, session.stage.number)))) continue
-    const matched = rowByKey.get(rowKey(session.repoId, session.stage.number)) ?? null
+    if (session.stage !== null || !isRunningSession(session.phase)) continue
+    const plain = session.pendingPermissions.filter((permission) => permission.interaction === null).sort((a, b) => a.requestedAt.localeCompare(b.requestedAt) || a.permissionId.localeCompare(b.permissionId))
+    const oldest = plain[0]
+    if (oldest === undefined) continue
     items.push({
-      kind: 'stage-questions',
+      kind: 'session-permission',
       repoId: session.repoId,
-      repo: matched?.item.repo ?? null,
-      number: session.stage.number,
-      title: matched?.item.title ?? null,
-      url: matched?.item.url ?? null,
-      ticket: matched?.ticket.ref ?? null,
-      at: session.lastResult?.at ?? null,
-      matchedRow: matched,
+      repo: (session.repoId !== null ? displayNameOf.get(session.repoId) : undefined) ?? folderLabel(session.workspace.folder),
+      number: null,
+      title: null,
+      url: null,
+      ticket: null,
+      at: oldest.requestedAt,
+      matchedRow: null,
       sessionKey: session.sessionKey,
-      text: stageHandbackText(session.lastResult),
+      permissionId: oldest.permissionId,
+      session: sessionTitle(session),
+      permission: oldest,
+      root: session.workspace.worktree?.path ?? session.workspace.folder,
+      waiting: plain.length,
     })
   }
 
-  const sessionByKey = new Map(sessions.map((session) => [session.sessionKey, session] as const))
+  for (const session of sessions) {
+    if (session.flow === null || session.repoId === null) continue
+    const oldest = [...session.pendingPermissions].filter((permission) => permission.interaction !== null).sort((a, b) => a.requestedAt.localeCompare(b.requestedAt))[0]
+    if (oldest?.interaction === null || oldest?.interaction === undefined) continue
+    items.push({
+      kind: 'flow-waiting',
+      repoId: session.repoId,
+      repo: null,
+      number: null,
+      title: null,
+      url: null,
+      ticket: null,
+      at: oldest.requestedAt,
+      matchedRow: null,
+      sessionKey: session.sessionKey,
+      permissionId: oldest.permissionId,
+      flowLabel: session.flow.label,
+      waitingOn: oldest.interaction.kind,
+      question: oldest.interaction.kind === 'question' ? (oldest.interaction.questions[0]?.question ?? null) : null,    })
+  }
+
   const usageLimited: InterruptedStage[] = []
 
   for (const dispatch of snapshot.dispatch) {
-    for (const denial of dispatch.denials) {
-      const matched = rowByKey.get(rowKey(dispatch.repoId, denial.number)) ?? null
-      items.push({
-        kind: 'stage-denial',
-        repoId: dispatch.repoId,
-        repo: matched?.item.repo ?? null,
-        number: denial.number,
-        title: matched?.item.title ?? null,
-        url: matched?.item.url ?? null,
-        ticket: matched?.ticket.ref ?? null,
-        at: denial.at,
-        matchedRow: matched,
-        denial,
-        live: isLiveDenial(denial, sessionByKey),
-      })
-    }
     if (dispatch.owner === 'app' && dispatch.state.kind === 'active') {
       for (const { record, attempts } of failingDispatches(dispatch.state.recent)) {
         const matched = rowByKey.get(rowKey(dispatch.repoId, record.number)) ?? null
-        if (matched === null || matched.item.ticket?.stage !== agentStage(record.agent)) continue
+        if (matched === null || matched.item.ticket === null || !stageRunsAgent(matched.item.ticket.stage, record.agent)) continue
         items.push({
           kind: 'dispatch-failed',
           repoId: dispatch.repoId,
@@ -316,9 +324,10 @@ export function needsYouCount(items: readonly NeedsYouItem[]): number {
   return items.length
 }
 
-/** A usage-limit item has no repo of its own, so it belongs to every repository with an entry in it. */
+/** A usage-limit item has no repo of its own, so it belongs to every repository with an entry in it; a folder session's permission belongs to every repository. */
 export function belongsToRepo(item: NeedsYouItem, repoId: RepoId): boolean {
   if (item.kind === 'usage-limit') return item.entries.some((entry) => entry.repoId === repoId)
+  if (item.kind === 'session-permission' && item.repoId === null) return true
   return item.repoId === repoId
 }
 

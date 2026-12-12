@@ -9,7 +9,7 @@ type Run = (bin: string, args: string[]) => { status: number | null; stdout: str
 
 // The vendor-neutral tracker CLI and the /port:scope skill that calls it.
 export default async function ({ expect }: Reporter) {
-  const cliRel = 'plugins/port/bin/tracker.mjs';
+  const cliRel = 'plugins/port/tools/tracker.mjs';
   const cliText = readFileSync(join(root, cliRel), 'utf8');
 
   expect(!/\bexecSync\b/.test(cliText), 'tracker-template', `${cliRel} uses execSync — every child process must use spawnSync with an explicit argv array`);
@@ -17,7 +17,6 @@ export default async function ({ expect }: Reporter) {
   expect(!/['"]--jq['"]/.test(cliText), 'tracker-template', `${cliRel} passes --jq to gh — parse the JSON in Node instead`);
 
   const mod = await import(pathToFileURL(join(root, cliRel)).href);
-  const { ticketKey } = await import(pathToFileURL(join(root, 'apps/desktop/src/utils/tickets/key.ts')).href);
   const { parseKey, renderKey, issueNumberFromUrl, graphqlFailure, backendFor, createGithubBackend, createLinearBackend, execute } = mod;
 
   const keyCases: [string, number | null][] = [['#12', 12], ['12', 12], ['ENG-1', null], ['#0', null], ['', null], ['12a', null], ['#-1', null]];
@@ -28,10 +27,9 @@ export default async function ({ expect }: Reporter) {
   for (const [input, want] of engCases) {
     expect(parseKey(input, 'ENG') === want, 'tracker-parse-key', `parseKey(${JSON.stringify(input)}, 'ENG') should be ${want}, got ${parseKey(input, 'ENG')}`);
   }
-  for (const prefix of ['#', 'ENG']) {
-    for (const n of [1, 12, 4096]) {
-      expect(renderKey(prefix, n) === ticketKey(prefix, n), 'tracker-render-key', `renderKey(${prefix}, ${n}) must equal ticketKey in utils/tickets/key.ts`);
-    }
+  const renderCases: [string, number, string][] = [['#', 1, '#1'], ['#', 12, '#12'], ['#', 4096, '#4096'], ['ENG', 1, 'ENG-1'], ['ENG', 12, 'ENG-12'], ['ENG', 4096, 'ENG-4096']];
+  for (const [prefix, n, want] of renderCases) {
+    expect(renderKey(prefix, n) === want, 'tracker-render-key', `renderKey(${prefix}, ${n}) should be ${want}, got ${renderKey(prefix, n)}`);
   }
 
   expect(issueNumberFromUrl('https://github.com/o/r/issues/42\n') === 42, 'tracker-issue-number', 'issueNumberFromUrl must read the number past a trailing newline');
@@ -170,17 +168,15 @@ export default async function ({ expect }: Reporter) {
   // --- Skill pins ---
   const scopeText = readFileSync(join(root, 'plugins/port/skills/scope/SKILL.md'), 'utf8');
   const scopeFront = /^---\n([\s\S]*?)\n---/.exec(scopeText)?.[1] ?? '';
-  expect(!/(^|[\s`])gh /m.test(scopeText), 'tracker-skill', 'skills/scope/SKILL.md must not invoke gh — tickets go through commands.tracker');
+  expect(!/(^|[\s`])gh /m.test(scopeText), 'tracker-skill', 'skills/scope/SKILL.md must not invoke gh — tickets go through tools/tracker.mjs');
   expect(!scopeText.includes('api.github.com'), 'tracker-skill', 'skills/scope/SKILL.md must not name api.github.com');
   expect(!scopeFront.includes('Bash(gh'), 'tracker-skill', "skills/scope/SKILL.md's frontmatter must not grant Bash(gh …)");
-  expect(scopeText.includes('commands.tracker'), 'tracker-skill', 'skills/scope/SKILL.md must name commands.tracker');
-  const initText = readFileSync(join(root, 'plugins/port/skills/init/SKILL.md'), 'utf8');
-  expect(initText.includes('bin/tracker.mjs') && initText.includes('Bash(node scripts/port-tracker.mjs *)'), 'tracker-install', 'skills/init/SKILL.md must install bin/tracker.mjs and add Bash(node scripts/port-tracker.mjs *)');
+  expect(scopeText.includes('${CLAUDE_PLUGIN_ROOT}/tools/tracker.mjs'), 'tracker-skill', 'skills/scope/SKILL.md must run tools/tracker.mjs in place from the plugin');
+  expect(!scopeText.includes('commands.tracker'), 'tracker-skill', 'skills/scope/SKILL.md names the retired commands.tracker');
 
   // --- Schema and template ---
   const schema = readJson('schema/port.config.schema.json');
-  const prop = schema.properties?.commands?.properties?.tracker;
-  expect(JSON.stringify(prop?.type) === JSON.stringify(['string', 'null']) && prop?.default === null, 'tracker-schema', 'commands.tracker must be string|null defaulting to null in the generated schema');
+  expect(!('tracker' in (schema.properties?.commands?.properties ?? {})), 'tracker-schema', 'the generated schema must not carry a retired commands.tracker');
   const template = readJson('plugins/port/templates/port.config.json');
-  expect(template.commands?.tracker === null, 'tracker-schema', "plugins/port/templates/port.config.json's commands.tracker must be null");
+  expect(!('tracker' in (template.commands ?? {})), 'tracker-schema', "plugins/port/templates/port.config.json must not carry a retired commands.tracker");
 }

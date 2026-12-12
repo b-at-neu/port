@@ -30,11 +30,7 @@ A pull request carries the last four states. Once a pull request exists, its iss
 
 `labels` (`port`, `needsYou`) and `states` (`planning`, `implementing`, `reviewing`, `revising`, `approved`) in `.claude/port.config.json` rename them. The casing is used verbatim and matching is case-insensitive. port never renames a label that already exists.
 
-On an app-only repository, `CLAUDE.md` takes `labels.port`, `labels.needsYou` and `states.*` as well; see `PIPELINE.md` → "CLAUDE.md overrides".
-
-## `appOnly`
-
-`/port:init` sets `appOnly` in `.claude/port.config.json`, on a fresh init and when it migrates a repository from the old labels. `port-tick`, the cockpit's preflight and `/port:implement` refuse a repository with it set.
+`CLAUDE.md` takes `labels.port`, `labels.needsYou` and `states.*` as well; see `PIPELINE.md` → "CLAUDE.md overrides".
 
 ## Reading labels
 
@@ -49,6 +45,6 @@ A layer 1 check in this repository pins the rule. A new label read is added to t
 
 Seeding is label-derived, and four of the old names (`planning`, `reviewing`, `revising`, `approved`) collide with display names. A repository that loses its store file can therefore come back with some tickets at an approximate stage.
 
-## The terminal cockpit is legacy
+## The terminal cockpit runs on the labels
 
-`/port:pipeline`, `port-tick` and `/port:implement` are label-driven and GitHub-only. They run the 17-label vocabulary in `PIPELINE.md` → "Label lifecycle", and they refuse an app-only repository.
+`/port:pipeline` and `/port:implement` are label-driven and GitHub-only. They run the seven labels in `PIPELINE.md` → "Label lifecycle", and they stand down when the cockpit's ownership record at `.port/cockpit.json` says the app owns the repository. The labels are the cockpit's record. The only other state is `.port/dispatch-log.json`, which carries each ticket's `autoPlan` flag and which dispatches belong to the current session.

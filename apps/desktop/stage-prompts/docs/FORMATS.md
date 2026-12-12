@@ -35,7 +35,7 @@ The code review is a **real GitHub pull request review** (`gh api …/pulls/<pr>
 
 - **Review body = title plus one line.** `## Code Review — Cycle <n> · <verdict>`, `<verdict>` one of `approved`, `needs revision`, or `blocked — checks pending` (keep the literal `Code Review` — the cockpit counts it), then a single counts line, e.g. `2 open — 1 🔴 Critical, 1 🟠 Medium (see inline)`. Nothing else. **Two exceptions:** a finding that cannot anchor to a diff line has no thread, so it goes in the body with a `blob/<headRefOid>` permalink; and under `needs revision` only, line 3 is required and is exactly one of two lines: `Blocked only by checks: `<name>`[, `<name>`…]` when every finding at this cycle's bar is a red `blocking` check (the cockpit's zero-diff gate reads it — see `PIPELINE.md` → "Zero-diff review"), or `Blocked by code findings.` otherwise. Neither line ever appears under any other verdict.
 - **Each finding is one inline comment** on a diff line: `**R<n>-<sev><id>** <emoji> — <problem>. Fix: <one line>.` Stable ID `R<cycle>-<sev><id>`; severities 🔴 Critical · 🟠 Medium · 🟡 Low · ⚪ Nit. Inline comments are **new actionable findings only** — never status.
-- **Escalating bar — what blocks rises with the cycle.** Pass 1 polishes everything, later passes converge: **cycle 1** any finding blocks; **cycle 2** Low and above (Nit does not); **cycle 3+** Critical and Medium only. A nit introduced during a revision cannot re-trigger at cycle 2 or later. The cockpit's cap is `reviewCycleCap` cycles, **unconditional** — it fires whatever the latest verdict said, which routes to `needs human`. A red required check, other than the `## Check evidence` carve-out, is **always** Critical, at every cycle — never downgraded to fit a later cycle's bar.
+- **Escalating bar — what blocks rises with the cycle.** Pass 1 polishes everything, later passes converge: **cycle 1** any finding blocks; **cycle 2** Low and above (Nit does not); **cycle 3+** Critical and Medium only. A nit introduced during a revision cannot re-trigger at cycle 2 or later. The cockpit's cap is `reviewCycleCap` cycles, **unconditional** — it fires whatever the latest verdict said, which routes to `needs you`. A red required check, other than the `## Check evidence` carve-out, is **always** Critical, at every cycle — never downgraded to fit a later cycle's bar.
 - **Inline anchoring.** A comment is accepted only on a line **in the diff** — map it from `gh pr diff` hunk headers (added and context lines → `side:"RIGHT"`, new-version line; deletions → `side:"LEFT"`, old-version line). If the reviews API returns 422 for an unresolvable line, **resubmit with `comments:[]`** and list those findings in the body with permalinks, so a review always lands.
 - **Revision replies on every thread, then resolves it — no summary comment.** After pushing fixes, for **every** thread of the addressed review reply `Fixed in <sha> (R<c>-<id>).` or `Not changed — <one-line reason> (R<c>-<id>).`, then resolve it via GraphQL (`addPullRequestReviewThreadReply` then `resolveReviewThread`), matched by ID. The replies and resolved threads are the log. Rebase notes and decisions go in the commit body (`Rebase: <file> (<strategy>)`, `Decisions: D1 B, D2 C`, `Follow-up: <note>`); a re-run with no commit goes only in the agent's final report, and GitHub's rerun attempt is the durable record.
 - **Every reply creates an empty `COMMENTED` review.** That is the cost of `addPullRequestReviewThreadReply`. The cycle counter ignores them because it matches only a body starting `## Code Review`.
@@ -43,7 +43,7 @@ The code review is a **real GitHub pull request review** (`gh api …/pulls/<pr>
 
 ### Approval withdrawn (cockpit writes it via `--body-file`)
 
-Posted the same tick the cockpit routes an approved pull request back to `<labels.needsRevision>` per the `## Check evidence` carve-out. Short, no restated context:
+Posted the same poll port routes an approved pull request back to `<labels.revising>` per the `## Check evidence` carve-out. Short, no restated context:
 
 ```
 ## Approval withdrawn
@@ -54,7 +54,7 @@ Names the check, its conclusion, its link, and the head SHA the conclusion belon
 
 ### Rebase required (cockpit and `review-agent` write it via `--body-file`)
 
-Posted whenever `mergeable` reads `CONFLICTING` — at the cockpit's dispatch gate, at its approved re-verify, or at `review-agent`'s own exit — the moment a pull request is labelled `<labels.refreshBranch>` for this reason. Two lines, no restated context:
+Posted whenever `mergeable` reads `CONFLICTING` — at the cockpit's dispatch gate, at its approved re-verify, or at `review-agent`'s own exit — the moment a pull request is set to `<labels.revising>` for this reason. Two lines, no restated context:
 
 ```
 ## Rebase required
@@ -65,7 +65,7 @@ Names the base branch and the head SHA the conflict was read against — enough 
 
 ### Gate cleared (cockpit writes it via `--body-file`)
 
-Posted at `unblock #N` **only** when the clear carries a `### Cycle grant` or `### Rebase decisions` block, **before** the label swap so the data is durable even if the swap then fails. A plain clear posts no comment: the removed `<labels.needsHuman>` label is the record, and the zero-diff and integration-red gates read the `<labels.needsHuman>` labeled event as the clear. The heading is fixed; what follows names what was decided:
+Posted at Unblock **only** when the clear carries a `### Cycle grant` or `### Rebase decisions` block, **before** the label removal so the data is durable even if the removal then fails. A plain clear posts no comment: the removed `<labels.needsYou>` label is the record, and the zero-diff and integration-red gates read the `<labels.needsYou>` unlabeled event as the clear. The heading is fixed; what follows names what was decided:
 
 ```
 ## Gate cleared
@@ -74,7 +74,7 @@ Posted at `unblock #N` **only** when the clear carries a `### Cycle grant` or `#
 One extra review cycle for this PR only; reviewCycleCap is unchanged.
 ```
 
-A `### Cycle grant` block appears **only** when the escalation being cleared was the cycle cap and the operator picked **Grant one more cycle** — or when the desktop app's **Grant one more cycle** on a PR held at the cap before it escalated posts it with no label change — never on a rebase, zero-diff, or budget clear, and never inferred from anything but that explicit pick. `gates.ts`'s `cycleGrantCount` counts exactly these comments (body starting `## Gate cleared`, containing a line equal to `### Cycle grant`) off the `needsRevision` alias's `comments(last: 20)` to compute the effective cap (`PIPELINE.md` → "Raising `reviewCycleCap` vs. granting one ticket an extra cycle"). A rebase clear instead carries the `### Rebase decisions` block `SKILL.md` → "Gate clear" already describes; the two never appear in the same comment.
+A `### Cycle grant` block appears **only** when the escalation being cleared was the cycle cap and the operator picked **Grant one more cycle** — or when the desktop app's **Grant one more cycle** on a PR held at the cap before it escalated posts it with no label change — never on a rebase, zero-diff, or budget clear, and never inferred from anything but that explicit pick. `gates.ts`'s `cycleGrantCount` counts exactly these comments (body starting `## Gate cleared`, containing a line equal to `### Cycle grant`) off the `revising` alias's `comments(last: 20)` to compute the effective cap (`PIPELINE.md` → "Raising `reviewCycleCap` vs. granting one ticket an extra cycle"). A rebase clear instead carries the `### Rebase decisions` block `SKILL.md` → "Gate clear" already describes; the two never appear in the same comment.
 
 ### Changes requested (cockpit writes it via `--body-file`)
 
@@ -91,7 +91,7 @@ The validator requires the exact heading, a 7-40 character hex SHA, and at least
 
 ### Pull request description (`impl-agent` writes it via `--body-file`)
 
-`Closes <key>` (`Closes #N` on GitHub, `Closes ENG-12` on Linear) · **## Summary** (what was built and the approach) · **## Changes** (notable files and areas) · **## Testing plan** — reproducible **manual** steps as a `- [ ]` checklist a human runs before merge, covering happy path, error and empty and edge cases, and any authorization roles, derived from the issue's testing section · **## Screenshots** — present exactly when the plan has `## UX states`, between `## Testing plan` and `## Automated checks`: labeled images in the shape `artifacts.mjs screenshots` writes (`**<label>**`, a blank line, `![<label>](<url>)`), or one `Not captured — <reason>` line; `No UI-visible change.` is legal when a UX-states plan's diff rendered nothing; images embedded in the description, never a list of flows to click through · **## Automated checks** (the `commands.checks` that were run) · **## Notes** (schema changes, risks, follow-ups).
+`Closes <key>` (`Closes #N` on GitHub, `Closes ENG-12` on Linear) · **## Summary** (what was built and the approach) · **## Changes** (notable files and areas) · **## Testing plan** — reproducible **manual** steps as a `- [ ]` checklist a human runs before merge, covering happy path, error and empty and edge cases, and any authorization roles, derived from the issue's testing section · **## Screenshots** — present exactly when the plan has `## UX states`, between `## Testing plan` and `## Automated checks`: labeled images in the shape the `check_artifact` tool's `screenshots` kind writes (`**<label>**`, a blank line, `![<label>](<url>)`), or one `Not captured — <reason>` line; `No UI-visible change.` is legal when a UX-states plan's diff rendered nothing; images embedded in the description, never a list of flows to click through · **## Automated checks** (the `commands.checks` that were run) · **## Notes** (schema changes, risks, follow-ups).
 
 Any `- [ ] **operator-only**` step in the issue's `## Testing` carries into `## Testing plan` **verbatim** — the prefix is the only thing telling the human which box only they can tick.
 

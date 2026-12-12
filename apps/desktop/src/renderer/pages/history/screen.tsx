@@ -7,7 +7,7 @@ import { Checkbox } from '@/renderer/components/ui/checkbox'
 import { EmptyState } from '@/renderer/components/empty-state'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { Page } from '@/renderer/components/page'
-import { pageState } from '@/renderer/components/page-state'
+import { ReadinessStates } from '@/renderer/components/readiness-states'
 import { ScreenHeader } from '@/renderer/components/screen-header'
 import { useIpcQuery } from '@/renderer/data/query'
 import { ROUTE_IDS } from '@/renderer/app/routes'
@@ -15,7 +15,7 @@ import { relativeTime } from '@/renderer/lib/time'
 import { startFromTranscript } from '@/renderer/session/actions'
 import { useSessionMarks } from '@/renderer/session/marks'
 import { SessionRow } from '@/renderer/components/session-row'
-import { historyView } from '@/renderer/pages/history/model'
+import { historyDependencies, historyView } from '@/renderer/pages/history/model'
 import type { HistoryView } from '@/renderer/pages/history/model'
 import { agentLabel, sessionLabel } from '@/utils/sessions/label'
 import type { SessionMarks } from '@/types/hosting'
@@ -31,7 +31,6 @@ import {
   NO_SESSIONS_EMPTY,
   RESCAN_ACTION,
   RESUME_ACTION,
-  SCAN_UNREACHABLE,
   SHOW_ARCHIVED_ACTION,
 } from '@/renderer/pages/history/copy'
 import { ALL_REPOSITORIES, SEARCH_ACTION } from '@/renderer/lib/copy'
@@ -53,8 +52,7 @@ export function HistoryScreen() {
   const marks = useSessionMarks()
   const readyRepos = repos.data?.ok === true ? repos.data.repositories.filter(isReadyRepo) : []
   const showArchived = search.archived ?? false
-  const view = scan.data === undefined ? undefined : historyView(scan.data, { repo: search.repo ?? null, marks: marks.data, showArchived })
-  const state = pageState({ data: view, status: scan.status }, (v) => v.kind === 'empty' || v.kind === 'all-archived')
+  const view = scan.data?.ok === true ? historyView(scan.data, { repo: search.repo ?? null, marks: marks.data, showArchived }) : undefined
 
   function openTranscript(sessionId: string, agentId: string | null, title: string): void {
     void navigate({ to: ROUTE_IDS.transcript, params: { sessionId }, search: { agentId, from: 'history', focusIndex: null, title, item: null } })
@@ -96,29 +94,32 @@ export function HistoryScreen() {
           </div>
         </ScreenHeader>
       }
-      state={state}
-      errorMessage={SCAN_UNREACHABLE}
-      onRetry={() => void scan.refetch()}
-      empty={
-        view?.kind === 'all-archived' ? (
-          <EmptyState icon={HistoryIcon} message={ALL_ARCHIVED_EMPTY} action={{ label: SHOW_ARCHIVED_ACTION, onClick: () => void navigate({ to: ROUTE_IDS.history, search: { ...search, archived: true } }) }} className="px-4 py-6" />
-        ) : (
-          <EmptyState icon={HistoryIcon} message={NO_SESSIONS_EMPTY} className="px-4 py-6" data-slot="history-empty" />
-        )
-      }
     >
-      {view === undefined ? null : (
-        <>
-          {marks.status === 'error' ? <ErrorBanner message={MARKS_ERROR} className="mx-4 my-2" /> : null}
-          <HistoryBody view={view} repos={readyRepos} marks={marks.data} onOpen={openTranscript} />
-        </>
-      )}
+      <ReadinessStates
+        variant="list"
+        deps={historyDependencies(scan, marks, repos)}
+        retries={[scan.refetch, marks.refetch, repos.refetch]}
+        isEmpty={view?.kind === 'empty' || view?.kind === 'all-archived'}
+        empty={
+          view?.kind === 'all-archived' ? (
+            <EmptyState icon={HistoryIcon} message={ALL_ARCHIVED_EMPTY} action={{ label: SHOW_ARCHIVED_ACTION, onClick: () => void navigate({ to: ROUTE_IDS.history, search: { ...search, archived: true } }) }} className="px-4 py-6" />
+          ) : (
+            <EmptyState icon={HistoryIcon} message={NO_SESSIONS_EMPTY} className="px-4 py-6" data-slot="history-empty" />
+          )
+        }
+      >
+        {view === undefined ? null : (
+          <>
+            {marks.status === 'error' ? <ErrorBanner message={MARKS_ERROR} className="mx-4 my-2" /> : null}
+            <HistoryBody view={view} repos={readyRepos} marks={marks.data} onOpen={openTranscript} />
+          </>
+        )}
+      </ReadinessStates>
     </Page>
   )
 }
 
 function HistoryBody({ view, repos, marks, onOpen }: { readonly view: HistoryView; readonly repos: readonly RepositoryEntry[]; readonly marks: SessionMarks | undefined; readonly onOpen: OpenTranscript }) {
-  if (view.kind === 'failed') return <ErrorBanner message={view.message} className="mx-4 my-2" />
   if (view.kind !== 'list') return null
   return (
     <div className="flex flex-col">

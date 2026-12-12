@@ -2,7 +2,7 @@
 // reasons about a command string's shell syntax alone, with no caller identity or transcript I/O.
 
 /** Tokenizes a shell command, respecting single/double quotes — a quoted span's contents
- *  become one token, so a flag value like `"needs human"` is not split in two. */
+ *  become one token, so a flag value like `"needs you"` is not split in two. */
 export function tokenize(command) {
   const tokens = [];
   let i = 0;
