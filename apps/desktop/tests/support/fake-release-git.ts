@@ -19,7 +19,7 @@ export interface FakeReleaseGit {
   readonly staged: Map<string, string>
   /** Called for `node`; its result is the command's exit. Defaults to success. */
   node: (args: readonly string[], cwd: string | undefined) => CommandResult
-  /** What `git diff --name-only --diff-filter=M` lists after the command ran. */
+  /** What `git diff --name-only -z --diff-filter=M` lists after the command ran. */
   modified: string[]
 }
 
@@ -67,7 +67,7 @@ export function createFakeReleaseGit(): FakeReleaseGit {
           return Promise.resolve(ok())
         }
         case 'diff':
-          return Promise.resolve(ok(fake.modified.map((path) => `${path}\n`).join('')))
+          return Promise.resolve(ok(fake.modified.map((path) => `${path}\0`).join('')))
         case 'write-tree':
           return Promise.resolve(ok('tree-sha\n'))
         case 'commit-tree':

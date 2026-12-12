@@ -64,9 +64,9 @@ export async function runVersionCommand(ctx: VersionContext, params: VersionComm
   try {
     const ran = await ctx.run('node', args, { cwd: worktree, timeoutMs: COMMAND_TIMEOUT_MS })
     if (!ran.ok) return ran.kind === 'not-found' ? refusal("release.versionCommand needs node on PATH, and port couldn't find it.") : { kind: 'failed', stderr: describeFailure(ran) }
-    const modified = await ctx.run('git', ['diff', '--name-only', '--diff-filter=M'], { cwd: worktree })
+    const modified = await ctx.run('git', ['diff', '--name-only', '-z', '--diff-filter=M'], { cwd: worktree })
     if (!modified.ok) return { kind: 'failed', stderr: describeFailure(modified) }
-    const extra = modified.stdout.split('\n').map((line) => line.trim()).filter((line) => line !== '')
+    const extra = modified.stdout.split('\0').filter((line) => line !== '')
     const files: VersionFileWrite[] = []
     for (const path of new Set([...params.versionFiles, ...extra])) {
       const read = await ctx.fs.readText(pathOps.join(worktree, path))
