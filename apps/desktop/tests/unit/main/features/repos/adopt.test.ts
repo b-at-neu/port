@@ -13,6 +13,7 @@ import { callAction, createTestContext } from '../../../../support/context'
 import { readyEntry } from '../../../../support/repo-config'
 import { recordingTelemetry } from '../../../../support/telemetry'
 import { recordLaunch } from '@/main/features/telemetry/launch'
+import { probeTools } from '@/main/features/telemetry/tools'
 
 const ID = 'repo-a' as RepoId
 const NAMES = resolveDisplayVocabulary({}).labels.map((label) => label.name)
@@ -148,7 +149,7 @@ describe('adoptRepository', () => {
       telemetry,
       platform: { ...s.platform, env: { LINEAR_API_KEY: 'key' }, run: () => Promise.resolve({ ok: true as const, stdout: '', stderr: '' }) },
     })
-    await recordLaunch(ctx)
+    await recordLaunch(ctx, probeTools(ctx, true))
     await callAction(ctx, 'gh.status')
     expect(await callAction(ctx, 'repos.adopt', { repoId: ID, form })).toMatchObject({ kind: 'proposed' })
 

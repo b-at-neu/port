@@ -1,5 +1,6 @@
 // The daily usage snapshot as pure functions: when one is due, and its bucketed properties. Only counts and sums go in, so no identifier can come out.
 import { PHASE_KEYS } from '@/types/board'
+import type { RepoCompatibility, ResolvedRepoConfig } from '@/utils/repos'
 import type { StageAgent } from '@/types/tick'
 import type { TrackProps } from '@/types/telemetry'
 import { STAGE_AGENTS } from '@/utils/pipeline/ticket'
@@ -26,6 +27,23 @@ interface SnapshotInput {
   readonly sessionStarts: readonly string[]
   readonly usage: readonly { readonly agent: StageAgent | null; readonly costUsd: number | null; readonly tokens: number | null }[]
   readonly now: Date
+}
+
+interface RepositoryInput {
+  readonly config: Pick<ResolvedRepoConfig, 'tracker' | 'branches' | 'modules'>
+  readonly compatibility?: RepoCompatibility | undefined
+}
+
+/** Enums and booleans only, so nothing that names the repository is reachable from the input type. */
+export function repositorySnapshotProps({ config, compatibility }: RepositoryInput): TrackProps<'repository_snapshot'> {
+  return {
+    tracker: config.tracker ?? 'github',
+    branches: config.branches.production === null ? 'single' : 'two',
+    approval_gate: config.modules.approvalGate,
+    module_release: config.modules.release,
+    module_scope: config.modules.scope,
+    compatibility: compatibility?.state ?? null,
+  }
 }
 
 export function snapshotProps(input: SnapshotInput): TrackProps<'usage_snapshot'> {

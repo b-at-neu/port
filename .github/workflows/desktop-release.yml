@@ -33,6 +33,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
+      - name: Check the telemetry token is set
+        shell: bash
+        env:
+          PORT_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_TOKEN }}
+        run: |
+          if [ -z "$PORT_POSTHOG_KEY" ]; then
+            echo "::error::repository variable POSTHOG_PROJECT_TOKEN is empty, so this release would send no telemetry"
+            exit 1
+          fi
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -65,7 +74,7 @@ jobs:
         env:
           ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder-cache
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          PORT_POSTHOG_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
+          PORT_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_TOKEN }}
       - name: Upload installers to the release
         shell: bash
         env:

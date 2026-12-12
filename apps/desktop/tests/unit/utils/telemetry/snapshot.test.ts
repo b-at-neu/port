@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { snapshotDue, snapshotProps } from '@/utils/telemetry/snapshot'
+import { repositorySnapshotProps, snapshotDue, snapshotProps } from '@/utils/telemetry/snapshot'
 
 const NOW = new Date('2026-03-10T12:00:00.000Z')
 const HOUR = 60 * 60 * 1000
@@ -12,6 +12,18 @@ describe('snapshotDue', () => {
     [new Date(NOW.getTime() + HOUR).toISOString(), true],
   ])('lastSentAt %s is due: %s', (lastSentAt, due) => {
     expect(snapshotDue(lastSentAt, NOW)).toBe(due)
+  })
+})
+
+describe('repositorySnapshotProps', () => {
+  const modules = (approvalGate: boolean) => ({ approvalGate, release: true, scope: false })
+
+  it.each([
+    ['a two-branch GitHub repository', { tracker: 'github' as const, branches: { integration: 'dev', production: 'main' }, modules: modules(true) }, { state: 'ready' as const }, { tracker: 'github', branches: 'two', approval_gate: true, compatibility: 'ready' }],
+    ['a single-branch Linear repository', { tracker: 'linear' as const, branches: { integration: 'main', production: null }, modules: modules(false) }, { state: 'upgrade-required' as const }, { tracker: 'linear', branches: 'single', approval_gate: false, compatibility: 'upgrade-required' }],
+    ['a repository with no tracker or compatibility', { branches: { integration: 'dev', production: 'main' }, modules: modules(true) }, undefined, { tracker: 'github', compatibility: null }],
+  ])('describes %s', (_name, config, compatibility, expected) => {
+    expect(repositorySnapshotProps({ config, compatibility: compatibility as never })).toMatchObject({ module_release: true, module_scope: false, ...expected })
   })
 })
 
