@@ -7,9 +7,17 @@ const MARKER = '/test/userData/telemetry-snapshot.json'
 const HOUR = 60 * 60 * 1000
 const board = { state: { repositories: [{}, {}] } } as unknown as BoardSnapshot
 
-function service(platform: ReturnType<typeof createFakePlatform>, options: { consent?: boolean; enabled?: boolean } = {}) {
+const ready = (tracker: 'github' | 'linear', production: string | null) => ({
+  id: tracker,
+  config: { tracker, branches: { integration: 'dev', production }, modules: { approvalGate: true, release: false, scope: true } },
+  compatibility: { state: 'ready' },
+})
+const problem = { id: 'broken', problem: { kind: 'path-missing' } }
+
+function service(platform: ReturnType<typeof createFakePlatform>, options: { consent?: boolean; enabled?: boolean; repositories?: readonly unknown[] } = {}) {
   const track = vi.fn(() => true)
   const ctx = {
+    repos: { list: () => Promise.resolve({ ok: true, repositories: options.repositories ?? [] }) },
     fs: platform.fs,
     paths: platform.paths,
     clock: platform.clock,
@@ -45,6 +53,16 @@ describe('createUsageSnapshot', () => {
     await second.tick()
     expect(first.track).toHaveBeenCalledTimes(1)
     expect(second.track).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends one repository_snapshot per ready repository after the usage snapshot', async () => {
+    const platform = createFakePlatform()
+    const run = service(platform, { repositories: [ready('github', 'main'), ready('linear', null), problem] })
+    await run.tick()
+    const sent = run.track.mock.calls as unknown as readonly [string, Record<string, unknown>][]
+    expect(sent.map(([event]) => event)).toEqual(['usage_snapshot', 'repository_snapshot', 'repository_snapshot'])
+    expect(sent[1]?.[1]).toEqual({ tracker: 'github', branches: 'two', approval_gate: true, module_release: false, module_scope: true, compatibility: 'ready' })
+    expect(sent[2]?.[1]).toMatchObject({ tracker: 'linear', branches: 'single' })
   })
 
   it('sends nothing and writes no marker with consent off', async () => {

@@ -2,7 +2,7 @@
 import type { CommandResult } from '@/types/platform'
 import type { GhStatus } from '@/types/gh'
 import type { RuntimeDiagnosis } from '@/types/runtime'
-import type { TrackProps } from '@/types/telemetry'
+import type { ToolVersions, TrackProps } from '@/types/telemetry'
 import type { UpdateDownloadErrorKind, UpdateErrorKind } from '@/types/update'
 import { compareVersions, parseVersion } from '@/utils/release/version'
 import { SEMVER } from '@/utils/telemetry/properties'
@@ -18,20 +18,21 @@ export interface LaunchInput {
   readonly unreadable: boolean
   readonly current: string
   readonly hasRegistry: boolean
+  readonly versions: ToolVersions
 }
 
-export function launchEvents({ stored, unreadable, current, hasRegistry }: LaunchInput): readonly LaunchEvent[] {
+export function launchEvents({ stored, unreadable, current, hasRegistry, versions }: LaunchInput): readonly LaunchEvent[] {
   const events: LaunchEvent[] = []
   if (stored === null && !unreadable && !hasRegistry) events.push({ event: 'first_launch', props: {} })
   const previous = stored !== null && !unreadable && stored !== current && SEMVER.test(stored) ? stored : null
-  events.push({ event: 'app_launched', props: { previous_app_version: previous } })
+  events.push({ event: 'app_launched', props: { previous_app_version: previous, ...versions } })
   const from = previous === null ? null : parseVersion(previous)
   const to = parseVersion(current)
   if (from !== null && to !== null && compareVersions(to, from) > 0) events.push({ event: 'update_installed', props: { to_version: current } })
   return events
 }
 
-export type PreflightOutcome = TrackProps<'preflight_finished'>
+export type PreflightOutcome = Pick<TrackProps<'preflight_finished'>, 'check' | 'passed' | 'reason'>
 
 function failed(check: PreflightOutcome['check'], reason: Exclude<PreflightOutcome['reason'], 'ok'>): PreflightOutcome {
   return { check, passed: false, reason }

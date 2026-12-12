@@ -56,6 +56,9 @@ const duration = bucket(DURATION_BUCKETS)
 const sessionKind = oneOf(['stage', 'flow', 'interactive'])
 const toVersion = version(SEMVER)
 
+const toolVersion = () => version(SEMVER).nullable()
+const toolVersions = () => ({ claude_version: toolVersion(), gh_version: toolVersion(), git_version: toolVersion(), plugin_version: toolVersion() })
+
 const countBucket = bucket(COUNT_BUCKETS)
 const costBucket = bucket(COST_BUCKETS)
 const tokenBucket = bucket(TOKEN_BUCKETS)
@@ -111,8 +114,6 @@ export const CATALOG = {
       'app_quit',
       'crash_recovery',
       'budget_gate',
-      'stall_report',
-      'denial_stop',
       'network',
       'superseded',
     ]),
@@ -125,7 +126,8 @@ export const CATALOG = {
     duration,
   }),
   app_launched: event('lifecycle', ['adoption'], {
-    previous_app_version: version(SEMVER).nullable(),
+    previous_app_version: toVersion.nullable(),
+    ...toolVersions(),
   }),
   app_quit: event('lifecycle', ['adoption'], { uptime: duration }),
   first_launch: event('lifecycle', ['adoption'], {}),
@@ -144,11 +146,17 @@ export const CATALOG = {
     check: oneOf(['claude', 'gh', 'git', 'plugin']),
     passed: flag(),
     reason: oneOfOrOther(['ok', 'missing', 'outdated', 'unauthenticated', 'error']),
-  }),
-  plugin_installed: event('adoption', ['adoption'], {
-    outcome: oneOf(['installed', 'updated', 'failed']),
+    ...toolVersions(),
   }),
   usage_snapshot: event('usage', ['usage', 'cost'], snapshotShape()),
+  repository_snapshot: event('usage', ['usage'], {
+    tracker: oneOf(['github', 'linear']),
+    branches: oneOf(['single', 'two']),
+    approval_gate: flag(),
+    module_release: flag(),
+    module_scope: flag(),
+    compatibility: oneOf(['ready', 'upgrade-available', 'upgrade-required', 'update-port']).nullable(),
+  }),
   budget_gate_hit: event('usage', ['cost'], {
     gate: oneOfOrOther(['session_window', 'ticket_budget', 'daily_budget', 'review_cycle_cap']),
   }),

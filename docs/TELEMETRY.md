@@ -15,7 +15,7 @@ The single source of truth for what Port may send. The machine-readable copy is 
 
 ## Delivery
 
-- **Host and key:** events go to PostHog's US host. The project key is compiled in only for a `production` build with `PORT_POSTHOG_KEY` set, which only the release workflow does. Every other build is a no-op and sends nothing.
+- **Host and key:** events go to PostHog's US host. The project key is compiled in only for a `production` build with `PORT_POSTHOG_KEY` set, which only the release workflow does, passing the `POSTHOG_PROJECT_TOKEN` repository variable; the job fails when the variable is empty. Every other build is a no-op and sends nothing. PostHog stores the sender's IP with each event.
 - **Identity:** `install-id.json` holds a random UUID and nothing else. Events carry `$process_person_profile: false` and GeoIP is off.
 - **Quit:** the queue is flushed on quit, capped at 2 s, so a dead network never holds the app open.
 - **Invalid events:** an event that fails validation is dropped, never sent.
@@ -92,12 +92,12 @@ Fires on each hand-back: once when the run closes, and once per `questions` or `
 
 ### `stage_interrupted`
 
-Fires when an open run closes without finishing. `stall_report` and `denial_stop` are reserved: nothing emits them yet. `budget_gate` is emitted only for a usage limit; work held before launch is `budget_gate_hit`. Dashboard: pipeline.
+Fires when an open run closes without finishing. `budget_gate` is emitted only for a usage limit; work held before launch is `budget_gate_hit`. Dashboard: pipeline.
 
 | Property | Type | Values |
 | --- | --- | --- |
 | `stage` | enum | `plan`, `impl`, `review`, `revise` |
-| `reason` | enum | `user_stopped`, `app_quit`, `crash_recovery`, `budget_gate`, `stall_report`, `denial_stop`, `network`, `superseded` |
+| `reason` | enum | `user_stopped`, `app_quit`, `crash_recovery`, `budget_gate`, `network`, `superseded` |
 | `duration` | bucket | duration buckets |
 
 ### `session_started`
@@ -122,11 +122,15 @@ Fires when any agent session ends. Dashboard: usage.
 
 ### `app_launched`
 
-Fires on every app start. `previous_app_version` is `null` unless the version changed since the last launch. Dashboard: adoption.
+Fires on every app start. `previous_app_version` is `null` unless the version changed since the last launch. The tool versions are probed once per launch. Dashboard: adoption.
 
 | Property | Type | Values |
 | --- | --- | --- |
 | `previous_app_version` | version, nullable | semver, `null` on a first run |
+| `claude_version` | version, nullable | semver, `null` when missing or unreadable |
+| `gh_version` | version, nullable | semver, `null` when missing or unreadable |
+| `git_version` | version, nullable | semver, `null` when missing or unreadable |
+| `plugin_version` | version, nullable | semver, `null` when missing or unreadable |
 
 ### `app_quit`
 
@@ -195,21 +199,17 @@ Fires when a repository is adopted. Dashboard: adoption.
 
 ### `preflight_finished`
 
-Fires once per launch per check, and again when its result changes. The `plugin` check is not emitted yet. Dashboard: adoption.
+Fires once per launch per check, and again when its result changes. The `plugin` check is not emitted yet. The tool versions are probed once per launch, so the event is sent once that probe settles. Dashboard: adoption.
 
 | Property | Type | Values |
 | --- | --- | --- |
 | `check` | enum | `claude`, `gh`, `git`, `plugin` |
 | `passed` | boolean | true or false |
 | `reason` | enum or other | `ok`, `missing`, `outdated`, `unauthenticated`, `error` |
-
-### `plugin_installed`
-
-Fires when the plugin install or update finishes. Nothing emits it yet. Dashboard: adoption.
-
-| Property | Type | Values |
-| --- | --- | --- |
-| `outcome` | enum | `installed`, `updated`, `failed` |
+| `claude_version` | version, nullable | semver, `null` when missing or unreadable |
+| `gh_version` | version, nullable | semver, `null` when missing or unreadable |
+| `git_version` | version, nullable | semver, `null` when missing or unreadable |
+| `plugin_version` | version, nullable | semver, `null` when missing or unreadable |
 
 ## usage
 
@@ -224,6 +224,19 @@ Fires at most once per 24 h per install, on the board poll after the window pass
 | `tickets_<phase>` | bucket | count buckets, one per `plan`, `implement`, `review`, `revision`, `merge` |
 | `cost_<agent>` | bucket | cost buckets, one per `plan`, `impl`, `review`, `revise` |
 | `tokens_<agent>` | bucket | token buckets, one per `plan`, `impl`, `review`, `revise` |
+
+### `repository_snapshot`
+
+Fires once per ready repository each time `usage_snapshot` fires. Repositories that aren't ready are skipped. Nothing identifies the repository. Dashboard: usage.
+
+| Property | Type | Values |
+| --- | --- | --- |
+| `tracker` | enum | `github`, `linear` |
+| `branches` | enum | `single`, `two` |
+| `approval_gate` | boolean | true or false |
+| `module_release` | boolean | true or false |
+| `module_scope` | boolean | true or false |
+| `compatibility` | enum, nullable | `ready`, `upgrade-available`, `upgrade-required`, `update-port`; `null` when unknown |
 
 ### `budget_gate_hit`
 
@@ -308,9 +321,10 @@ Description: Who installs, adopts a repository, stays, and which version they ru
 | Retention, by OS | retention | `first_launch` → `app_launched` | none | weekly, 8 periods | `os_family` |
 | Preflight failures by check | trends | `preflight_finished` | `passed = false` | total | `check`, version, OS |
 | App uptime | trends | `app_quit` | none | total | `uptime`, version, OS |
-| Plugin installs | trends | `plugin_installed` | none | total | `outcome`, version, OS |
-
-Nothing emits `plugin_installed` yet, so Plugin installs stays empty until something does.
+| Claude Code versions | trends | `app_launched` | none | unique installs, weekly | `claude_version`, `app_version`, `os_family` |
+| gh versions | trends | `app_launched` | none | unique installs, weekly | `gh_version`, `app_version`, `os_family` |
+| git versions | trends | `app_launched` | none | unique installs, weekly | `git_version`, `app_version`, `os_family` |
+| Plugin versions | trends | `app_launched` | none | unique installs, weekly | `plugin_version`, `app_version`, `os_family` |
 
 ### Usage
 
@@ -325,6 +339,11 @@ Description: What operators use: features, screens, sessions and repositories.
 | Session outcomes | trends | `session_ended` | none | total | `outcome`, version, OS |
 | Repositories per install | trends | `usage_snapshot` | none | unique installs, weekly | `repositories`, version, OS |
 | Sessions per install per day | trends | `usage_snapshot` | none | unique installs, weekly | `sessions_last_day`, version, OS |
+| Repositories by tracker | trends | `repository_snapshot` | none | total, daily | `tracker`, version, OS |
+| Repositories by branch model | trends | `repository_snapshot` | none | total, daily | `branches`, version, OS |
+| Approval gate on | trends | `repository_snapshot` | none | total, daily | `approval_gate`, version, OS |
+| Release and scope modules | trends | `repository_snapshot` | none | total, daily | `module_release`, `module_scope`, version, OS |
+| Repositories by compatibility | trends | `repository_snapshot` | none | total, daily | `compatibility`, version, OS |
 
 ### Cost
 

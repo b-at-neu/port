@@ -65,6 +65,7 @@ import { createUsageSnapshot } from '@/main/features/telemetry/snapshot'
 import { deviceProperties } from '@/utils/telemetry/device'
 import { createFunnel, type Funnel } from '@/main/features/telemetry/funnel'
 import { recordLaunch } from '@/main/features/telemetry/launch'
+import { probeTools } from '@/main/features/telemetry/tools'
 
 export type AppContext = Platform & {
   /** The app's bundled stage-prompts directory; flow prompts live under `flows/`. */
@@ -173,6 +174,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   let live: AppContext['live'] | null = null
   const telemetryConsent = createTelemetryConsent(platform, telemetry)
   const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent }
+  const tools = probeTools(platform, telemetry.enabled)
   const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
   const ctx: AppContext = {
     ...platform,
@@ -184,7 +186,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     linearSetup,
     telemetry,
     errorReports,
-    funnel: createFunnel(telemetry),
+    funnel: createFunnel(telemetry, tools.then((probe) => probe.versions)),
     stores,
     get live() {
       if (live === null) throw new Error('ctx.live read during construction')
@@ -253,7 +255,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   }
 
   void update.service.check('startup')
-  void recordLaunch(ctx)
+  void recordLaunch(ctx, tools)
 
   return ctx
 }

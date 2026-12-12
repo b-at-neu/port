@@ -117,9 +117,10 @@ export default async function ({ expect }: Reporter) {
     const text = read('.github/workflows/desktop-release.yml');
     const triggers = onTriggers(text);
     expect(JSON.stringify(triggers) === JSON.stringify(['release', 'workflow_dispatch']), 'desktop-packaging', `.github/workflows/desktop-release.yml must trigger on exactly release and workflow_dispatch, got ${JSON.stringify(triggers)}`);
-    for (const needle of ['gh release upload', '--clobber', 'contents: write', 'apps/desktop/dist/latest*.yml', '.blockmap']) {
+    for (const needle of ['gh release upload', '--clobber', 'contents: write', 'apps/desktop/dist/latest*.yml', '.blockmap', 'vars.POSTHOG_PROJECT_TOKEN']) {
       expect(text.includes(needle), 'desktop-packaging', `.github/workflows/desktop-release.yml must include '${needle}'`);
     }
+    expect(!text.includes('secrets.POSTHOG'), 'desktop-packaging', '.github/workflows/desktop-release.yml must read the telemetry token from vars.POSTHOG_PROJECT_TOKEN, not a secret');
     for (const file of readdirSync(join(root, '.github/workflows')).filter((f) => f.endsWith('.yml') && f !== 'desktop-release.yml')) {
       expect(!read(`.github/workflows/${file}`).includes('contents: write'), 'desktop-packaging', `.github/workflows/${file} must not grant contents: write — only desktop-release.yml may`);
     }

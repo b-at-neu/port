@@ -4,13 +4,14 @@ import { createJsonStore } from '@/main/platform/json-store'
 import { pathOps } from '@/main/platform/paths'
 import type { AppContext } from '@/main/app/context'
 import type { BoardSnapshot } from '@/types/board'
-import { snapshotDue, snapshotProps, snapshotWindowStart } from '@/utils/telemetry/snapshot'
+import { isReadyEntry } from '@/main/repos'
+import { repositorySnapshotProps, snapshotDue, snapshotProps, snapshotWindowStart } from '@/utils/telemetry/snapshot'
 
 const CURRENT_VERSION = 1
 
 const markerSchema = z.strictObject({ version: z.literal(CURRENT_VERSION), lastSentAt: z.iso.datetime().nullable() })
 
-type SnapshotContext = Pick<AppContext, 'fs' | 'paths' | 'clock' | 'telemetry'> & {
+type SnapshotContext = Pick<AppContext, 'fs' | 'paths' | 'clock' | 'telemetry' | 'repos'> & {
   readonly stores: Pick<AppContext['stores'], 'pipelineState' | 'sessionIndex' | 'usageLedger' | 'telemetryConsent'>
 }
 
@@ -47,6 +48,11 @@ export function createUsageSnapshot(ctx: SnapshotContext, params: { readonly loa
     const written = await store.write({ version: CURRENT_VERSION, lastSentAt: now.toISOString() })
     if (!written.ok) return
     ctx.telemetry.track('usage_snapshot', props)
+    const list = await ctx.repos.list()
+    if (!list.ok) return
+    for (const entry of list.repositories) {
+      if (isReadyEntry(entry)) ctx.telemetry.track('repository_snapshot', repositorySnapshotProps(entry))
+    }
   }
 
   function consider(board: BoardSnapshot): void {

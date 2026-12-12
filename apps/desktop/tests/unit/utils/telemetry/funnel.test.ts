@@ -1,29 +1,38 @@
 import { describe, expect, it } from 'vitest'
+import { NO_TOOL_VERSIONS } from '@/utils/telemetry/versions'
 import { checkFailureReason, claudePreflight, downloadFailureReason, ghPreflight, gitPreflight, launchEvents, type LaunchInput } from '@/utils/telemetry/funnel'
 
 const names = (input: LaunchInput) => launchEvents(input).map((emitted) => emitted.event)
+const versions = NO_TOOL_VERSIONS
 
 describe('launchEvents', () => {
   it('reports a fresh install as a first launch, then the launch', () => {
-    expect(launchEvents({ stored: null, unreadable: false, current: '1.5.0', hasRegistry: false })).toEqual([
+    expect(launchEvents({ stored: null, unreadable: false, current: '1.5.0', hasRegistry: false, versions })).toEqual([
       { event: 'first_launch', props: {} },
-      { event: 'app_launched', props: { previous_app_version: null } },
+      { event: 'app_launched', props: { previous_app_version: null, ...versions } },
+    ])
+  })
+
+  it('carries the tool versions onto app_launched', () => {
+    const probed = { claude_version: '2.1.0', gh_version: '2.63.0', git_version: '2.47.1', plugin_version: null }
+    expect(launchEvents({ stored: '1.5.0', unreadable: false, current: '1.5.0', hasRegistry: true, versions: probed })).toEqual([
+      { event: 'app_launched', props: { previous_app_version: null, ...probed } },
     ])
   })
 
   it('does not call a missing file a first launch when a registry exists', () => {
-    expect(names({ stored: null, unreadable: false, current: '1.5.0', hasRegistry: true })).toEqual(['app_launched'])
+    expect(names({ stored: null, unreadable: false, current: '1.5.0', hasRegistry: true, versions })).toEqual(['app_launched'])
   })
 
   it('records the old and new version on an upgrade', () => {
-    expect(launchEvents({ stored: '1.4.0', unreadable: false, current: '1.5.0', hasRegistry: true })).toEqual([
-      { event: 'app_launched', props: { previous_app_version: '1.4.0' } },
+    expect(launchEvents({ stored: '1.4.0', unreadable: false, current: '1.5.0', hasRegistry: true, versions })).toEqual([
+      { event: 'app_launched', props: { previous_app_version: '1.4.0', ...versions } },
       { event: 'update_installed', props: { to_version: '1.5.0' } },
     ])
   })
 
   it('logs a downgrade but not an install', () => {
-    expect(launchEvents({ stored: '1.6.0', unreadable: false, current: '1.5.0', hasRegistry: true })).toEqual([{ event: 'app_launched', props: { previous_app_version: '1.6.0' } }])
+    expect(launchEvents({ stored: '1.6.0', unreadable: false, current: '1.5.0', hasRegistry: true, versions })).toEqual([{ event: 'app_launched', props: { previous_app_version: '1.6.0', ...versions } }])
   })
 
   it.each([
@@ -31,11 +40,11 @@ describe('launchEvents', () => {
     ['an unreadable file', '1.4.0', true],
     ['a stored value that is not semver', 'next', false],
   ])('sends no previous version for %s', (_name, stored, unreadable) => {
-    expect(launchEvents({ stored, unreadable, current: '1.5.0', hasRegistry: false })).toEqual([{ event: 'app_launched', props: { previous_app_version: null } }])
+    expect(launchEvents({ stored, unreadable, current: '1.5.0', hasRegistry: false, versions })).toEqual([{ event: 'app_launched', props: { previous_app_version: null, ...versions } }])
   })
 
   it('reports neither a first launch nor an upgrade for an unreadable file with no stored value', () => {
-    expect(names({ stored: null, unreadable: true, current: '1.5.0', hasRegistry: false })).toEqual(['app_launched'])
+    expect(names({ stored: null, unreadable: true, current: '1.5.0', hasRegistry: false, versions })).toEqual(['app_launched'])
   })
 })
 
