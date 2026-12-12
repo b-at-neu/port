@@ -3,11 +3,13 @@ import type { AppContext } from '@/main/app/context'
 import { readAllowBase } from '@/main/github/allow'
 import { proposeLinearConnect } from '@/main/github/writes/linear-connect'
 import { linearConnectBranch, mergeTrackerConfig } from '@/main/features/linear/tracker-config'
+import { runConfigChecks } from '@/main/repos/checks/pass'
+import { CONFIG_PATH } from '@/main/repos/config/paths'
 import { readyEntryOf } from '@/main/pipeline/context'
 import type { LinearConnectResult } from '@/types/linear'
 import type { RepoId } from '@/utils/repos'
 
-type ConnectContext = Pick<AppContext, 'repos' | 'paths' | 'githubHttp' | 'ghWrite' | 'git' | 'clock'>
+type ConnectContext = Pick<AppContext, 'repos' | 'paths' | 'githubHttp' | 'ghWrite' | 'git' | 'clock' | 'fs' | 'shell'>
 
 export async function connectLinear(ctx: ConnectContext, input: { readonly repoId: RepoId; readonly teamKey: string }): Promise<LinearConnectResult> {
   const { repoId, teamKey } = input
@@ -23,10 +25,17 @@ export async function connectLinear(ctx: ConnectContext, input: { readonly repoI
   if (merged.kind === 'unparseable') return { kind: 'failed', step: 'read', message: `.claude/port.config.json isn't valid JSON on ${integration}` }
   if (merged.kind === 'invalid') return { kind: 'failed', step: 'read', message: merged.message }
 
+  const checked = await runConfigChecks(ctx, {
+    root: entry.path,
+    integration,
+    headOid: base.head.oid,
+    configText: merged.files.find((file) => file.path === CONFIG_PATH)?.content ?? '',
+    files: merged.files,
+  })
   const proposed = await proposeLinearConnect(
     ctx,
     { repo: entry.config.repo, repoId, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp },
-    { head: base.head, files: merged.files, teamKey, branch, integration },
+    { head: base.head, files: checked.files, teamKey, branch, integration, checks: checked.report },
   )
   if (!proposed.ok) return { kind: 'failed', step: proposed.step, message: proposed.message }
   return { kind: 'proposed', number: proposed.number, url: proposed.url }

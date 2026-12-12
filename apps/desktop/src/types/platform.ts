@@ -128,6 +128,7 @@ interface SpawnParams {
   readonly timeout: number
   readonly maxBuffer: number
   readonly env: NodeJS.ProcessEnv
+  readonly verbatim: boolean
 }
 
 /** Rejects with a plain, duck-typed failure, so a fake spawner in a test needs no real
@@ -139,6 +140,8 @@ export interface RunExecutableOptions {
   readonly timeoutMs?: number
   readonly maxBytes?: number
   readonly env?: NodeJS.ProcessEnv
+  /** Windows only: pass the arguments to the executable without re-quoting them. */
+  readonly verbatim?: boolean
   readonly spawner?: Spawner
 }
 
@@ -163,6 +166,9 @@ export type CommandResult =
 export interface Clock {
   readonly now: () => Date
 }
+
+/** Runs one command line through the operator's login shell. */
+export type ShellRunner = (command: string, options: { readonly cwd: string; readonly timeoutMs: number }) => Promise<CommandResult>
 
 export type CommandRunner = (command: KnownCommand, args: readonly string[], options?: RunCommandOptions) => Promise<CommandResult>
 

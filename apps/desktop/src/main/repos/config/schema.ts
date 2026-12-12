@@ -31,7 +31,7 @@ const stringList = (description: string, example?: readonly string[]) =>
 
 const stateLabel = (description: string, fallback: string) => nonEmpty.default(fallback).meta({ description })
 
-const commandsSchema = z
+export const commandsSchema = z
   .strictObject({
     bootstrap: stringList(
       'Commands that make a fresh checkout workable, run in order, one per shell invocation. Typically a dependency install and any code generation. Empty when a checkout needs no preparation.',

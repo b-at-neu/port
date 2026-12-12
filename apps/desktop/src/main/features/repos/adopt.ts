@@ -1,6 +1,7 @@
 // `repos.adopt`: tracker setup first, then one pull request holding every file adoption needs. Nothing is written until the check, read and build phases have passed; tracker items already created are never rolled back.
 import type { AppContext } from '@/main/app/context'
 import { ADOPT_PATHS, buildAdoptionFiles, labelsToCreate, type AdoptionFiles } from '@/main/repos/adopt/build'
+import { runConfigChecks } from '@/main/repos/checks/pass'
 import { CONFIG_PATH } from '@/main/repos/config/paths'
 import { repoSlugOf } from '@/main/repos/adopt/detect'
 import { originUrl } from '@/main/repos/config/harness'
@@ -16,7 +17,7 @@ import type { AdoptAuditEntry } from '@/types/writes'
 import { ADOPT_BRANCH, isSafeRef, type AdoptForm } from '@/utils/adoption'
 import type { RepoId } from '@/utils/repos'
 
-type AdoptContext = Pick<AppContext, 'repos' | 'git' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'linearSetup' | 'secrets' | 'env' | 'linearHttp' | 'telemetry'>
+type AdoptContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'shell' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'linearSetup' | 'secrets' | 'env' | 'linearHttp' | 'telemetry'>
 
 type Built = Extract<AdoptionFiles, { ok: true }>
 
@@ -69,8 +70,8 @@ async function createLabels(ctx: AdoptContext, params: { readonly repo: { readon
 }
 
 /** The write phase: GitHub labels, then Linear, then the pull request unless one is already open. */
-async function write(ctx: AdoptContext, params: { readonly repoId: RepoId; readonly form: AdoptForm; readonly base: Base; readonly built: Built; readonly attempt: Attempt }): Promise<AdoptResult> {
-  const { repoId, form, base, built, attempt } = params
+async function write(ctx: AdoptContext, params: { readonly repoId: RepoId; readonly root: string; readonly form: AdoptForm; readonly base: Base; readonly built: Built; readonly attempt: Attempt }): Promise<AdoptResult> {
+  const { repoId, root, form, base, built, attempt } = params
   const [owner = '', name = ''] = form.repo.split('/')
 
   const labels = await createLabels(ctx, { repo: { owner, name }, built, attempt })
@@ -87,10 +88,17 @@ async function write(ctx: AdoptContext, params: { readonly repoId: RepoId; reado
     attempt.number = base.openPr.number
     return { kind: 'already-proposed', ...base.openPr, created: createdOf(attempt), linear }
   }
+  const checked = await runConfigChecks(ctx, {
+    root,
+    integration: form.integration,
+    headOid: base.head.oid,
+    configText: built.files.find((file) => file.path === CONFIG_PATH)?.content ?? '',
+    files: built.files.map((file) => ({ path: file.path, content: file.content })),
+  })
   const proposed = await proposeAdoption(
     ctx,
     { repo: form.repo, repoId, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp },
-    { head: base.head, files: built.files, summaries: built.summaries, created: createdOf(attempt), integration: form.integration },
+    { head: base.head, files: checked.files, summaries: built.summaries, created: createdOf(attempt), integration: form.integration, checks: checked.report },
     attempt.calls,
   )
   if (!proposed.ok) return failed(attempt, proposed.step, proposed.message)
@@ -122,7 +130,7 @@ export async function adoptRepository(ctx: AdoptContext, input: { readonly repoI
   if (!built.ok) return refused(built.reason)
 
   const attempt: Attempt = { githubLabels: [], linear: [], calls: [], number: null }
-  const result = await write(ctx, { repoId, form, base, built, attempt })
+  const result = await write(ctx, { repoId, root: entry.path, form, base, built, attempt })
   const audit: AdoptAuditEntry = {
     at: ctx.clock.now().toISOString(),
     repo: form.repo,

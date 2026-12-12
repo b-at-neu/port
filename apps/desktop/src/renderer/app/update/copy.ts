@@ -60,7 +60,7 @@ export const UPDATE_READY_HINT: Readonly<Record<InstallPackage, string>> = {
   dmg: 'Drag port into Applications to replace this version, then reopen port.',
   nsis: 'Follow the installer to finish updating.',
   appimage: 'Make the new AppImage executable and run it in place of this one.',
-  deb: 'Install it with your software installer, then restart port.',
+  deb: 'Finish installing it in your app center, then restart port.',
 }
 
 export const UPDATE_OPEN_FAILED_HINT = "port couldn't open the installer, so it's shown in its folder. Open it from there."

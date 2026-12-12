@@ -37,6 +37,7 @@ const defaultSpawner: Spawner = (absPath, args, params) =>
         encoding: 'utf8',
         windowsHide: true,
         shell: false,
+        windowsVerbatimArguments: params.verbatim,
       },
       (error, stdout, stderr) => {
         if (error) {
@@ -92,6 +93,7 @@ export async function runExecutable(
       timeout: timeoutMs,
       maxBuffer: maxBytes,
       env: options.env ?? process.env,
+      verbatim: options.verbatim ?? false,
     })
     return { ok: true, stdout, stderr }
   } catch (error) {

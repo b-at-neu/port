@@ -41,7 +41,7 @@ export function DownloadControls({ view, release }: { readonly view: UpdateDownl
       {view.hint !== null ? <span className="text-meta text-foreground-secondary">{view.hint}</span> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {view.linkLabel !== null ? <ReleaseNotesLink href={release.notesUrl} label={view.linkLabel} /> : null}
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           {view.buttons.map((button) => (
             <Button key={button.action} size="small" variant={button.variant} onClick={() => runDownloadAction(client, button.action, release.notesUrl)}>
               {button.label}
