@@ -1,4 +1,4 @@
-// Runs `release.versionCommand` in a throwaway detached worktree at the integration head, then reads back the version files it wrote. The operator's checkout, index and HEAD are never touched.
+// Runs `release.versionCommand` in a throwaway detached worktree at the integration head, then reads back the version files and any other tracked file it modified. The operator's checkout, index and HEAD are never touched.
 import type { AppContext } from '@/main/app/context'
 import { parseNodeCommand } from '@/main/features/worktrees/command'
 import { pathOps } from '@/main/platform/paths'
@@ -64,8 +64,11 @@ export async function runVersionCommand(ctx: VersionContext, params: VersionComm
   try {
     const ran = await ctx.run('node', args, { cwd: worktree, timeoutMs: COMMAND_TIMEOUT_MS })
     if (!ran.ok) return ran.kind === 'not-found' ? refusal("release.versionCommand needs node on PATH, and port couldn't find it.") : { kind: 'failed', stderr: describeFailure(ran) }
+    const modified = await ctx.run('git', ['diff', '--name-only', '-z', '--diff-filter=M'], { cwd: worktree })
+    if (!modified.ok) return { kind: 'failed', stderr: describeFailure(modified) }
+    const extra = modified.stdout.split('\0').filter((line) => line !== '')
     const files: VersionFileWrite[] = []
-    for (const path of params.versionFiles) {
+    for (const path of new Set([...params.versionFiles, ...extra])) {
       const read = await ctx.fs.readText(pathOps.join(worktree, path))
       if (!read.ok) return { kind: 'failed', stderr: `Couldn't read ${path} after release.versionCommand ran: ${read.message}` }
       files.push({ path, content: read.value })

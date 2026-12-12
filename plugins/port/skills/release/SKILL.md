@@ -173,10 +173,12 @@ Guard: only run Phase A if the working tree is clean (`git status --porcelain` e
 3. **Commit and push the bump to a remote branch**, no local branch involved. Write `.temp/commit-msg.txt` with the Write tool, exact subject `bump version to v<version>`, including the co-authorship trailer, then:
 
    ```bash
-   git add <versionFiles> <marketplace.json, when rewritten>
+   git add -u
    git commit -F .temp/commit-msg.txt
    git push origin HEAD:refs/heads/bump/v<version>
    ```
+
+   The tree was clean and detached onto `origin/<integration>` (step 1), so `git add -u` stages exactly what step 2 changed, including any other tracked file `versionCommand` wrote.
 
 4. **Restore the entry ref, then assert it:**
 
@@ -187,7 +189,7 @@ Guard: only run Phase A if the working tree is clean (`git status --porcelain` e
 
    The result must equal `<entry-ref>` (or, if `<entry-ref>` was a SHA, `git rev-parse HEAD` must equal it). **If it does not, stop and report loudly** — name both refs and the branch the operator must return to. A silent mismatch is the whole defect this restores.
 5. **Restore on failure too.** If the edit, commit, or push fails, restore `<entry-ref>` first and report second — never end a turn detached or on `bump/v<version>`.
-6. **If the restore itself fails** because `versionCommand` left artifacts outside `versionFiles`, **stop and report** the dirty paths and `<entry-ref>` — never `--force` the checkout, which would discard the operator's files to satisfy this invariant.
+6. **If the restore itself fails** because `versionCommand` left untracked artifacts, **stop and report** the dirty paths and `<entry-ref>` — never `--force` the checkout, which would discard the operator's files to satisfy this invariant.
 7. **Open the bump pull request** against `<integration>` unless one is already open, with a one-line body via `--body-file`.
 
 ### Part 2 — release pull request

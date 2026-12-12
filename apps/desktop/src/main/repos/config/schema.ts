@@ -156,7 +156,7 @@ const rest = {
         ['package.json', 'package-lock.json'],
       ),
       versionCommand: nullableString(
-        'Command that writes the new version into `versionFiles` without committing or tagging, run once, verbatim, from a scratch checkout of the integration head, with `{{version}}` substituted in each argument. The desktop app runs it without a shell and only when it starts with `node`. Null means edit the files directly (JSON, `Cargo.toml`, `pyproject.toml` or `VERSION`). Ignored for `tags`.',
+        'Command that writes the new version into `versionFiles` without committing or tagging, run once, verbatim, from a scratch checkout of the integration head, with `{{version}}` substituted in each argument. The bump commits `versionFiles` plus any other tracked file the command modifies. The desktop app runs it without a shell and only when it starts with `node`. Null means edit the files directly (JSON, `Cargo.toml`, `pyproject.toml` or `VERSION`). Ignored for `tags`.',
         'node scripts/bump-version.mjs {{version}}',
       ),
     })
