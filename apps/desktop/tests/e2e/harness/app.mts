@@ -55,11 +55,11 @@ async function waitForSeed(userDataDir: string, repositories: number, timeoutMs 
   }
 }
 
-/** The app's own `major.minor`, so a sandbox repository is never held as behind or ahead of it. The app is launched on `APP_DIR` so `app.getVersion()` reads this same `package.json`. */
+/** The app's own `major.minor`, so a sandbox repository is never held as behind or ahead of it, but never below the legacy floor, which the app reads as Upgrade required. The app is launched on `APP_DIR` so `app.getVersion()` reads this same `package.json`. */
 function appPortVersion(): string {
   const { version } = createRequire(import.meta.url)('../../../package.json') as { version: string }
-  const [major, minor] = version.split('.')
-  return `${major}.${minor}`
+  const [major, minor] = version.split('.').map(Number)
+  return major < 2 ? '2.0' : `${major}.${minor}`
 }
 
 /** Fails fast with the actual remedy, the same contract as the visual harness's own launcher. */
