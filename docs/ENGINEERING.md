@@ -35,7 +35,7 @@ Every pipeline agent reads this before working. Plans account for it, implementa
 
 - **Broad allow, authoritative deny.** Allow whole dev-command categories; the deny list is the safety surface, and deny beats allow. A permission change updates both `templates/permissions.base.json` and PIPELINE.md's permission model.
 - **The `PreToolUse` guard hook is the enforcement.** `permissionMode: dontAsk` is declared intent only. When a denial matters, change and test the hook.
-- **Some rails apply to every caller,** the cockpit included: no `gh`/`git` in a shell loop, no clearing `<labels.needsHuman>` without a recent operator message naming the item, and no plugin install or marketplace change from inside a worktree.
+- **Some rails apply to every caller,** the cockpit included: no `gh`/`git` in a shell loop, no clearing `<labels.needsYou>` without a recent operator message naming the item, and no plugin install or marketplace change from inside a worktree.
 - **`sessionRequiredPaths` cannot be crossed by a dispatched agent** or granted back by settings. Such plans route to `/port:implement`; in the desktop app, the edit pauses for operator approval.
 - **A hook returns immediately outside a port-managed repository.**
 - **A hook records a harness decision; it never re-derives one.**

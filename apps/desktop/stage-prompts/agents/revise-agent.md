@@ -206,7 +206,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
 
 Call the `handback` tool with `token: "revised"`, then end your turn.
 
-The hand-back is the same **regardless of whether this cycle produced a new commit** — enforcement of "did this actually move anything" stays in one place, the zero-diff review gate, not duplicated here. But when the cycle ended with no new commit — a findings cycle where every flagged item was skipped as not-an-issue and nothing was pushed — say so plainly in the final report (e.g. "no new commit — head remains `<sha>`"), since the zero-diff gate will decline to open a new review cycle against this head rather than dispatching one. When the cycle re-ran a check instead, say so: "re-ran `<name>` — the zero-diff gate holds this at ready for review until it concludes, then re-reviews once."
+The hand-back is the same **regardless of whether this cycle produced a new commit** — enforcement of "did this actually move anything" stays in one place, the zero-diff review gate, not duplicated here. But when the cycle ended with no new commit — a findings cycle where every flagged item was skipped as not-an-issue and nothing was pushed — say so plainly in the final report (e.g. "no new commit — head remains `<sha>`"), since the zero-diff gate will decline to open a new review cycle against this head rather than dispatching one. When the cycle re-ran a check instead, say so: "re-ran `<name>` — the zero-diff gate holds this at reviewing until it concludes, then re-reviews once."
 
 ## Refresh mode
 

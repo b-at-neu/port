@@ -37,7 +37,7 @@ From approval onward it runs on its own: implementation in an isolated worktree,
 
 Then the pull request is labeled `approved` and the cockpit tells you which checks it's asserting are green — a pending check is announced as not merge-ready yet, never glossed over. **You merge on GitHub.** The pipeline never merges — that gate is absolute.
 
-If a check on an approved pull request goes red afterward — the base moved, or the check re-ran — the cockpit routes it back to `needs revision` on its own, comments naming the check, and revision dispatches automatically. That's one case the pipeline touches an approved pull request without you asking first; the other is you asking directly — `revise #142: <the change>` sends it back with your request posted and revision dispatched in the same breath. Everything else about an approved pull request is left alone until you merge it.
+If a check on an approved pull request goes red afterward — the base moved, or the check re-ran — the cockpit routes it back to `revising` on its own, comments naming the check, and revision dispatches automatically. That's one case the pipeline touches an approved pull request without you asking first; the other is you asking directly — `revise #142: <the change>` sends it back with your request posted and revision dispatched in the same breath. Everything else about an approved pull request is left alone until you merge it.
 
 ## Talking to the cockpit
 
@@ -47,9 +47,9 @@ Intent, not syntax. These all work:
 | --- | --- |
 | `work on #142` | Opt a ticket in, claim it, start planning |
 | `status` | Live state — everything in flight, everything waiting on you |
-| `pause #142` | Drop its trigger label; nothing more happens to it |
-| `retry #142` | Re-apply the right trigger for wherever it stalled |
-| `unblock #142` | Clear a `needs human` gate deliberately; nothing else can |
+| `pause #142` | Add `needs you`; nothing more happens to it |
+| `retry #142` | Clear its dispatch-log entry so it dispatches again from wherever it stalled |
+| `unblock #142` | Clear a `needs you` gate deliberately; nothing else can |
 | `revise #142: <the change>` | Send an approved pull request back with your change; it stays approved otherwise |
 | `drain` | Finish what is in flight, start nothing new |
 | `resume` | Start ticking again |
@@ -60,9 +60,9 @@ Intent, not syntax. These all work:
 
 ## Pacing
 
-While anything can move on its own — an agent running, an item about to dispatch — the cockpit polls every ~4.5 minutes and never backs off. Once everything left is waiting on a human (a plan to approve, an `approved` pull request to merge, a `needs human` gate), it backs off a step each tick with nothing new to report: ~4.5, ~9, ~18, then ~30 minutes, and holds there.
+While anything can move on its own — an agent running, an item about to dispatch — the cockpit polls every ~4.5 minutes and never backs off. Once everything left is waiting on a human (a plan to approve, an `approved` pull request to merge, a `needs you` gate), it backs off a step each tick with nothing new to report: ~4.5, ~9, ~18, then ~30 minutes, and holds there.
 
-**This means a label change you make by hand while the cockpit is fully idle can take up to 30 minutes to be noticed**, not 4.5. That is a deliberate trade — a resting cockpit polling every 4.5 minutes forever burns API calls to catch an event that is, by definition, waiting on you anyway — and the cockpit never goes quiet altogether: it keeps scheduling wakeups indefinitely, because it is the only thing that would ever notice a fresh `ready` label. The moment anything changes — a completion, a merge, a new trigger label — it resets to the fast cadence immediately. Say anything to it, or apply the label that unblocks it, and the next tick picks it up without waiting for the backoff to expire.
+**This means a label change you make by hand while the cockpit is fully idle can take up to 30 minutes to be noticed**, not 4.5. That is a deliberate trade — a resting cockpit polling every 4.5 minutes forever burns API calls to catch an event that is, by definition, waiting on you anyway — and the cockpit never goes quiet altogether: it keeps scheduling wakeups indefinitely, because it is the only thing that would ever notice an item back at queued. The moment anything changes — a completion, a merge, a removed `needs you` — it resets to the fast cadence immediately. Say anything to it, or clear the `needs you` that holds it, and the next tick picks it up without waiting for the backoff to expire.
 
 ## When something needs you
 
@@ -71,7 +71,7 @@ Four things come back to you, and only these:
 - **The plan gate** — approve, revise, or discuss.
 - **A blocker.** Implementation hit something the plan did not cover. The cockpit relays the question and sends your answer back to the same agent, which picks up where it stopped.
 - **A question during planning.** Same relay, earlier stage. The planner is instructed never to guess.
-- **`needs human`.** Review and revision failed to converge within the cycle cap (unconditional — it fires however clean the latest review was), a rebase hit a conflict too ambiguous to resolve safely, or a review would grade a diff it already graded (a clean bounce that never moved the head). The pipeline stops and waits.
+- **`needs you`.** Review and revision failed to converge within the cycle cap (unconditional — it fires however clean the latest review was), a rebase hit a conflict too ambiguous to resolve safely, or a review would grade a diff it already graded (a clean bounce that never moved the head). The pipeline stops and waits.
 
 Anything else is reported, not asked.
 
@@ -177,7 +177,7 @@ Run it once. It schedules its own re-checks, so if a session ends, invoking it a
 
 The common causes, in rough order of likelihood:
 
-- **No trigger label.** Paused, mid-flight, or waiting at a gate. `retry #N` re-applies the right one.
+- **Paused, mid-flight, or waiting at a gate.** A `needs you` item waits for you; `retry #N` clears the dispatch-log entry of one that stalled.
 - **Not listed at all.** It is unassigned, or belongs to another operator — every query is filtered to your assignee. The unowned sweep reports these; `work on #N` claims one.
 - **Marked `SESSION REQUIRED`.** Nothing will ever dispatch for it. Run `/port:implement`.
 - **An agent stopped with `BLOCKED:`.** A clean stop by design. Resolve it and retry.

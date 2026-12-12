@@ -75,7 +75,7 @@ Where a status colour says what is happening, a phase colour says which pipeline
 
 - **Queued is a ring, in flight is filled.** A queued trigger label draws its dot as a 1px ring and an in-flight one as a filled dot. The same split holds on GitHub: a trigger is a lighter shade than its in-flight label.
 - **GitHub's label is the light dot.** Each palette's one label uses exactly its light-theme dot colour. `refresh` is an app-only phase, so on GitHub a refresh shows as Revising. The `port` marker stays neutral off the palette, in the app's navy accent.
-- **Waiting on you pulses.** A gate that needs the operator (`planReview`, `approved`) pulses in its own phase colour. In the sidebar, a running pipeline session's dot pulses in its phase colour.
+- **Waiting on you pulses.** A gate that needs the operator (plan review and ready to merge) pulses in its own phase colour. In the sidebar, a running pipeline session's dot pulses in its phase colour.
 - **`needs-you` overrides.** A gate label, a stalled or interrupted item, and a live stage session waiting on a permission prompt, a question or a `BLOCKED:` hand-back show the `needs-you` palette and pulse, whatever phase they are in. Once the operator answers, the dot goes back to its phase colour.
 - **Blocked is held, not waiting.** A `blocked` ticket keeps the `needs-you` palette but does not pulse on the Board, because it is held, not waiting on the operator. Only the sidebar dot of a live session with a `BLOCKED:` hand-back still pulses, since that marks the session, not the ticket's place in a queue.
 - **Pills are solid.** A phase pill is a saturated fill with white or near-black text, the same in both themes; the dot inside it takes the text colour. Tinted pills are for status (`StatusPill`), not phases.
@@ -176,7 +176,7 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 
 | Screen | Content |
 | --- | --- |
-| Needs you | Everything waiting on the operator, newest first, each with its action inline: plan reviews, PRs ready to merge, questions from stage sessions, permission requests from your own sessions, needs-human escalations, blocked tickets with the decision they wait on. An edit approval reads "#N wants to edit <path>", with the agent's reason as a second muted line, the `+N −N` counts and Review |
+| Needs you | Everything waiting on the operator, newest first, each with its action inline: plan reviews, PRs ready to merge, questions from stage sessions, permission requests from your own sessions, escalations, blocked tickets with the decision they wait on. An edit approval reads "#N wants to edit <path>", with the agent's reason as a second muted line, the `+N −N` counts and Review |
 | Board | Grouped list or a read-only kanban (List/Board toggle, `?view=`, remembered), both by phase: Plan, Implement, Review, Revise, Ready to merge. The list shows one bar per phase that has rows. A ticket keeps its phase from claim to merge, and its state (queued, waiting on you, blocked) shows on the row's dot and pill or the card |
 | Backlog | Open tickets not yet in a pipeline, with **Work on**: interactive plan review or auto-plan. Epics have no **Work on**; their sub-tickets do. Child epics nest inside their parent, indented, and wave numbers run on through them. The ticket count and label filter sit in the header |
 | Releases | The repository's upcoming release (the PRs merged since the last release) with the one action its phase allows (**Cut release**, **Open PR**, **Publish**), then every previous release, whose notes open in the detail pane. Its current version sits in the header |
@@ -298,7 +298,7 @@ Scoping epics and analytics are out of scope for the first release.
 
 **Actions:**
 - **Reversible actions apply immediately with a toast:** run, drain, retry. The toast offers Undo where possible.
-- **Actions with consequences open an `AlertDialog`:** closing a session (a stage session confirms that it is interrupted and its worktree is kept), stopping a session, pausing a pipeline (it stops its running agents), clearing needs-human, sending an approved PR back, removing a worktree. The dialog states the consequence, and its confirm button names the action ("Stop session", never "OK").
+- **Actions with consequences open an `AlertDialog`:** closing a session (a stage session confirms that it is interrupted and its worktree is kept), stopping a session, pausing a pipeline (it stops its running agents), clearing needs-you, sending an approved PR back, removing a worktree. The dialog states the consequence, and its confirm button names the action ("Stop session", never "OK").
 - **A dialog asks one question.** Its buttons are the answers, with a top-right X as cancel. Choosing an answer closes the dialog, shows a loading toast, then a success or error toast. The result never renders inside the dialog.
 - **Three dialogs are exceptions.** The plan gate is a review surface, so its reading steps stay in the dialog and only the write moves to a toast. New session and New ticket are forms whose errors are fixed in place.
 - **An action started outside a dialog shows its pending state on its own button.** A failure produces a toast with the reason. Nothing retries on its own, and nothing offers to overwrite a conflicting write.
@@ -324,28 +324,20 @@ Scoping epics and analytics are out of scope for the first release.
 - Another repo's ticket is `#300` plus a repo tag.
 - About: "Powered by Claude", and "port runs your own installed Claude Code under your own account."
 
-**Phase display names come from the label role, never the label string,** so a repository that renames its labels still reads the same. A raw label name appears only on a repo's Overview tab.
+**Display names come from the app's stage and status, never a label string,** so a repository that renames its labels still reads the same. A raw label name appears only on a repo's Overview tab.
 
-| Role (`labels.*`) | Display name |
-| --- | --- |
-| `ready` | Queued |
-| `planning` | Planning |
-| `planReview` | Plan review |
-| `planChangesRequested` | Replanning |
-| `planApproved` | Plan approved |
-| `inProgress` | Implementing |
-| `prOpened` | Not shown. The issue's phase is read from its pull request from here on |
-| `readyForReview` | Waiting for review |
-| `reviewing` | Reviewing |
-| `needsRevision` | Ready to revise |
-| `revising` | Revising |
-| `approved` | Ready to merge |
-| `needsHuman` | Needs you |
-| `blocked` | Blocked |
-| `refreshBranch` | Ready to refresh |
-| `refreshing` | Refreshing |
+| Stage | Queued | Running | Waiting on you | Blocked |
+| --- | --- | --- | --- | --- |
+| plan | Queued | Planning | Plan review | Blocked (changes requested → Replanning) |
+| implement | Plan approved | Implementing | Needs you | Blocked |
+| review | Waiting for review | Reviewing | Needs you | Blocked |
+| revise | Ready to revise | Revising | Needs you | Blocked |
+| refresh | Ready to refresh | Refreshing | Needs you | Blocked |
+| merge | Ready to merge | n/a | n/a | Blocked |
 
-The markers `marker` and `autoPlan` are never shown as phases; `autoPlan` appears as an "Auto-plan" tag on the row. **Paused** is not a label role. It is shown when the app reports an item as paused, using the `idle` status. **Plan auto-approving** is not a label role either. It replaces Plan review on an auto-plan ticket the swap will act on, using the `working` status, and it does not wait on the operator.
+A merged ticket reads Merged. Escalations, questions, permission prompts and interrupted runs read Needs you; plan approval and merge keep their cell name.
+
+Auto-plan is a ticket flag shown as an "Auto-plan" tag on the row, not a marker label. **Paused** is shown when the app reports an item as paused, using the `idle` status. **Plan auto-approving** replaces Plan review on an auto-plan ticket the app will act on, using the `working` status, and it does not wait on the operator.
 
 **Every pipeline item is identified by its ticket.** A ticket is one row, `#464 Title`, and its open pull request follows as muted `(PR#537)` text, never as a row of its own. A pull request that closes no ticket is `PR#35 Title` with a "No ticket" tag. A stage session is titled `#464 Title`, and its phase shows on the status dot.
 
