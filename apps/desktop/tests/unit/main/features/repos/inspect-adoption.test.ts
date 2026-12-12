@@ -95,7 +95,7 @@ describe('inspectAdoption', () => {
 
   it.each<[string, RepositoryEntry, unknown]>([
     ['a ready entry at the app version', readyEntry({ compatibility: { state: 'ready', repoVersion: '2.0', appVersion: '2.0' } }), { kind: 'current' }],
-    ['a legacy entry', readyEntry({ compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '2.0' } }), { kind: 'behind', required: true, migrations: [{ version: 'next', kind: 'breaking', summary: expect.any(String) as string }] }],
+    ['a legacy entry', readyEntry({ compatibility: { state: 'upgrade-required', repoVersion: '0.0', appVersion: '2.0' } }), { kind: 'behind', required: true, migrations: [{ version: expect.stringMatching(/^(next|\d+\.\d+)$/) as string, kind: 'breaking', summary: expect.any(String) as string }] }],
     [
       'a newer config the app cannot read',
       { ...unmanaged, problem: { kind: 'config-invalid', violations: [] }, compatibility: { state: 'update-port', repoVersion: '9.0', appVersion: '1.6' } },

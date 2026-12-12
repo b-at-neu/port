@@ -17,4 +17,6 @@ How this repository writes and publishes a release.
 
 - The versions in `plugins/port/.claude-plugin/plugin.json` and `apps/desktop/package.json` match the tag.
 - The root marketplace entry's `ref` names the tag.
+- `portVersion` in `.claude/port.config.json`, `plugins/port/templates/port.config.json` and every eval scaffold equals the tag's `major.minor` (`scripts/bump-version.ts` writes them).
+- The release bump resolves `next` and the release PR's check confirms it: `scripts/bump-version.ts` re-keys each `next` migration to the tag's `major.minor` and clears the plugin's `NEXT` marker, and `scripts/release-check.ts` (CI, pull requests into `main` only) fails on any leftover `next`.
 - The `desktop-release` workflow is expected to run once the release is published.
