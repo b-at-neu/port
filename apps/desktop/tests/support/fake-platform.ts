@@ -135,6 +135,8 @@ export const fakeGit = (handler?: Platform['git']): Platform['git'] => handler ?
 
 export const fakeRun = (handler?: Platform['run']): Platform['run'] => handler ?? ((command, args) => unscripted(command, args) as Promise<CommandResult>)
 
+export const fakeShell = (handler?: Platform['shell']): Platform['shell'] => handler ?? ((command) => unscripted('shell', [command]) as Promise<CommandResult>)
+
 export const fakeWhich = (handler?: Platform['which']): Platform['which'] => handler ?? ((command) => unscripted('which', [command]) as Promise<WhichResult>)
 
 /** An `Sdk` whose unscripted members throw, so a test names only the calls its scenario makes. */
@@ -211,6 +213,7 @@ export function createFakePlatform(): FakePlatform {
     ghWrite: fakeGh(),
     git: fakeGit(),
     run: fakeRun(),
+    shell: fakeShell(),
     fs,
     sdk: { load: () => unscripted('sdk.load', []) },
     githubHttp: (request) => unscripted('githubHttp', [request.method, request.path]),

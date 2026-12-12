@@ -1,7 +1,8 @@
 // The upgrade pull request: one commit with every changed file (deleted ones included) onto the integration head at `port/upgrade`, then a pull request. No `Closes`, labels or assignee.
 import type { GitHubWriteContext } from '@/main/github/context'
 import { UPGRADE_BRANCH } from '@/main/github/adopt-base'
-import { commitAndOpenPr } from '@/main/github/writes/config-pr'
+import { checksLines, commitAndOpenPr } from '@/main/github/writes/config-pr'
+import type { ConfigChecksReport } from '@/types/config-checks'
 import type { LabelMigrationTally } from '@/types/label-migration'
 import type { BranchHead } from '@/types/release'
 import type { AllowWriteContext, ConfigPrResult } from '@/types/writes'
@@ -13,6 +14,7 @@ export interface ProposeUpgradeParams {
   readonly labels: LabelMigrationTally | null
   readonly integration: string
   readonly to: string
+  readonly checks: ConfigChecksReport
 }
 
 function labelLine(tally: LabelMigrationTally | null): string | null {
@@ -21,7 +23,7 @@ function labelLine(tally: LabelMigrationTally | null): string | null {
 }
 
 function bodyOf(params: ProposeUpgradeParams): string {
-  const lines = [...params.reasons.map((reason) => `- ${reason}`), '', labelLine(params.labels), 'port never merges this pull request. Merge it to finish the upgrade.']
+  const lines = [...params.reasons.map((reason) => `- ${reason}`), '', labelLine(params.labels), ...checksLines(params.checks, params.integration), 'port never merges this pull request. Merge it to finish the upgrade.']
   return `${lines.filter((line) => line !== null).join('\n')}\n`
 }
 

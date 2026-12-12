@@ -1,17 +1,19 @@
 // The adoption pull request: one commit with every built file onto the integration head at `port/adopt`, then a pull request. No `Closes`, labels or assignee.
 import type { GitHubWriteContext } from '@/main/github/context'
 import { ADOPT_BRANCH } from '@/utils/adoption'
-import { commitAndOpenPr } from '@/main/github/writes/config-pr'
+import { checksLines, commitAndOpenPr } from '@/main/github/writes/config-pr'
 import type { AdoptCreated } from '@/types/adoption'
+import type { CheckedFile, ConfigChecksReport } from '@/types/config-checks'
 import type { BranchHead } from '@/types/release'
 import type { AllowWriteContext, ConfigPrResult } from '@/types/writes'
 
 export interface ProposeAdoptionParams {
   readonly head: BranchHead
-  readonly files: readonly { readonly path: string; readonly content: string }[]
+  readonly files: readonly CheckedFile[]
   readonly summaries: readonly string[]
   readonly created: AdoptCreated
   readonly integration: string
+  readonly checks: ConfigChecksReport
 }
 
 function createdLine(created: AdoptCreated): string | null {
@@ -23,7 +25,7 @@ function createdLine(created: AdoptCreated): string | null {
 }
 
 function bodyOf(params: ProposeAdoptionParams): string {
-  const lines = [...params.summaries.map((summary) => `- ${summary}`), '', createdLine(params.created), 'port never merges this pull request. Merge it, and the repository is ready to dispatch.']
+  const lines = [...params.summaries.map((summary) => `- ${summary}`), '', createdLine(params.created), ...checksLines(params.checks, params.integration), 'port never merges this pull request. Merge it, and the repository is ready to dispatch.']
   return `${lines.filter((line) => line !== null).join('\n')}\n`
 }
 
