@@ -11,8 +11,8 @@ const REPO_PATTERN = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const LINEAR_TEAM_KEY = /^[A-Z][A-Z0-9]{0,6}$/;
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const LEGACY = '0.0';
-/** What the unreleased migration needs of the next release: 'breaking' (a major), 'additive' (a minor), or null when none is pending. Mirrors the app's `next` entries in its migration table. */
-export const NEXT = 'breaking';
+/** Configs below this read as legacy `0.0`; from here on every version is a real one. */
+export const LEGACY_FLOOR = '2.0';
 const RETIRED_COMMAND_KEYS = ['worktrees', 'budget', 'tracker', 'tick', 'forensics'];
 const SETUP_COMMAND_KEYS = ['artifacts'];
 const RETIRED_SCRIPTS = ['scripts/port-worktrees.mjs', 'scripts/port-budget.mjs', 'scripts/port-artifacts.mjs'];
@@ -32,19 +32,19 @@ const DEFAULT_ANSWERS = {
 
 export const defaultAnswers = () => structuredClone(DEFAULT_ANSWERS);
 
-/** `semver`'s `major.minor`, or one step past it for a pending `next` migration: a major for 'breaking', a minor for 'additive'. */
-export function deriveVersion(semver, next) {
+/** `semver`'s `major.minor`, or one step past it for an unreleased `next` entry in `table`: a major for a breaking one, a minor for an additive one. */
+export function deriveVersion(semver, table) {
   const match = /^(\d+)\.(\d+)/.exec(semver);
   if (match === null) throw new Error(`plugin version '${semver}' has no leading major.minor`);
   const major = Number(match[1]);
   const minor = Number(match[2]);
-  if (next === 'breaking') return `${major + 1}.0`;
-  if (next === 'additive') return `${major}.${minor + 1}`;
-  return `${major}.${minor}`;
+  const unreleased = table.filter((migration) => migration.version === 'next');
+  if (unreleased.length === 0) return `${major}.${minor}`;
+  return unreleased.some((migration) => migration.kind === 'breaking') ? `${major + 1}.0` : `${major}.${minor + 1}`;
 }
 
-/** The config version this plugin writes and understands, never stored: derived from its own version and `NEXT`. */
-export const portVersionOf = (semver) => deriveVersion(semver, NEXT);
+/** The config version this plugin writes and understands, never stored: derived from its own version and its migration table. */
+export const portVersionOf = (semver, table = MIGRATIONS) => deriveVersion(semver, table);
 
 const parts = (version) => version.split('.').map(Number);
 
@@ -54,14 +54,19 @@ const compare = (a, b) => {
   return aMajor !== bMajor ? aMajor - bMajor : aMinor - bMinor;
 };
 
-/** Configs below the version a pending breaking migration resolves to read as legacy. Without one the floor is `0.0`. */
-const legacyFloor = (pluginSemver) => (NEXT === 'breaking' ? portVersionOf(pluginSemver) : LEGACY);
-
 /** Anything untrustworthy, or below the legacy floor, reads as legacy `0.0`, so a mangled version fails closed toward the upgrade. */
-export function probePortVersion(config, pluginSemver) {
+export function probePortVersion(config) {
   const value = config !== null && typeof config === 'object' ? config.portVersion : undefined;
   if (typeof value !== 'string' || !VERSION_PATTERN.test(value)) return LEGACY;
-  return compare(value, legacyFloor(pluginSemver)) < 0 ? LEGACY : value;
+  return compare(value, LEGACY_FLOOR) < 0 ? LEGACY : value;
+}
+
+/** The entries a config at `from` still needs to reach `to`: an unreleased `next` entry while `from < to`, a released one when `from < key <= to`. */
+export function pendingMigrations(table, from, to) {
+  return table.filter((migration) => {
+    if (migration.version === 'next') return compare(from, to) < 0;
+    return compare(from, migration.version) < 0 && compare(migration.version, to) <= 0;
+  });
 }
 
 /** Mirrors the app's `classifyCompatibility`: ok | newer | upgrade | upgrade-required. `plugin` is the derived config version. */
@@ -116,12 +121,9 @@ export function render(answers, pluginVersion) {
 
 const retiredRules = (command) => (typeof command === 'string' ? [`Bash(${command})`, `Bash(${command} *)`] : []);
 
-/**
- * Removes retired keys and the permission rules that ran them. `settings` is the parsed `.claude/settings.json`, or null.
- * A config with no valid `portVersion` is published-plugin era and also loses `commands.artifacts` and the copied scripts (`scripts`); a stamped one keeps both.
- */
-export function upgradeConfig(config, settings, pluginVersion) {
-  const removed = [];
+/** The legacy migration over `{ config, settings, removed, scripts }`: removes retired keys and their permission rules, without stamping. A config with no valid `portVersion` also loses `commands.artifacts` and the copied scripts. */
+function retireLegacy(state) {
+  const { config, settings, removed } = state;
   const next = { ...config };
   const rules = [];
   const stamped = typeof config.portVersion === 'string' && VERSION_PATTERN.test(config.portVersion);
@@ -175,10 +177,23 @@ export function upgradeConfig(config, settings, pluginVersion) {
     }
   }
 
-  const rest = { ...next };
+  return { config: next, settings: nextSettings, removed: [...removed], scripts: stamped ? [] : RETIRED_SCRIPTS };
+}
+
+/** The plugin's migrations, oldest first, keyed like the app's table; `next` until the release bump re-keys it. */
+export const MIGRATIONS = [
+  { version: 'next', kind: 'breaking', apply: retireLegacy },
+];
+
+/** Folds the migrations pending for `config` over it, then stamps the version this plugin expects. `settings` is the parsed `.claude/settings.json`, or null. */
+export function upgradeConfig(config, settings, pluginVersion, table = MIGRATIONS) {
+  const from = probePortVersion(config);
+  const to = deriveVersion(pluginVersion, table);
+  const state = pendingMigrations(table, from, to).reduce((current, migration) => migration.apply(current), { config: { ...config }, settings, removed: [], scripts: [] });
+  const rest = { ...state.config };
   delete rest.$schema;
   delete rest.portVersion;
-  return { config: { ...(next.$schema === undefined ? {} : { $schema: next.$schema }), portVersion: portVersionOf(pluginVersion), ...rest }, settings: nextSettings, removed, scripts: stamped ? [] : RETIRED_SCRIPTS };
+  return { ...state, config: { ...(state.config.$schema === undefined ? {} : { $schema: state.config.$schema }), portVersion: to, ...rest } };
 }
 
 function pluginVersion() {
@@ -224,7 +239,7 @@ function runWrite(args) {
 
 /** The verdict line and exit code `check` prints for a parsed config against a plugin semver. */
 export function checkLine(config, pluginSemver) {
-  const repo = probePortVersion(config, pluginSemver);
+  const repo = probePortVersion(config);
   const plugin = portVersionOf(pluginSemver);
   const verdict = classify(repo, plugin);
   const [word, code] = VERDICTS[verdict];
@@ -242,7 +257,7 @@ function runUpgrade() {
   const read = readConfig();
   if (read.error !== undefined) return out(`FAIL ${read.error}`, 1);
   const plugin = portVersionOf(pluginVersion());
-  const repo = probePortVersion(read.config, pluginVersion());
+  const repo = probePortVersion(read.config);
   if (classify(repo, plugin) === 'newer') return out(`NEWER ${repo} ${plugin}`, 2);
 
   let settings = null;

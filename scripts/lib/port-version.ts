@@ -59,32 +59,25 @@ export function bumpRefusal(currentSemver: string, next: string, keys: readonly 
   return null;
 }
 
-/** The plugin's `NEXT` marker for these keys: breaking wins over additive, `null` when none is pending. */
-export function nextMarkerOf(keys: readonly MigrationKey[]): 'breaking' | 'additive' | null {
-  const pending = keys.filter((key) => key.version === NEXT_KEY);
-  if (pending.some((key) => key.kind === 'breaking')) return 'breaking';
-  return pending.length > 0 ? 'additive' : null;
-}
-
-const NEXT_MARKER = /^(export const NEXT = )(?:'breaking'|'additive'|null);$/m;
-
-/** The marker as written in `plugins/port/tools/config.mjs`, or `undefined` when the line is missing or unreadable. */
-export function readNextMarker(text: string): 'breaking' | 'additive' | null | undefined {
-  const m = /^export const NEXT = (?:'(breaking|additive)'|(null));$/m.exec(text);
-  if (!m) return undefined;
-  return m[1] === undefined ? null : (m[1] as 'breaking' | 'additive');
-}
-
-/** `text` with the marker set to `null`, or `null` when there is no marker line. */
-export function withNextMarkerCleared(text: string): string | null {
-  return NEXT_MARKER.test(text) ? text.replace(NEXT_MARKER, '$1null;') : null;
+/** The first place the plugin's migration keys differ from the app's, as a one-line reason, or `null` when they are identical. */
+export function keysMismatch(plugin: readonly MigrationKey[], app: readonly MigrationKey[]): string | null {
+  for (let i = 0; i < Math.max(plugin.length, app.length); i++) {
+    const p = plugin[i];
+    const a = app[i];
+    if (p === undefined) return `entry ${i} is missing from the plugin table (the app has ${a!.version} ${a!.kind})`;
+    if (a === undefined) return `entry ${i} (${p.version} ${p.kind}) is not in the app table`;
+    if (p.version !== a.version || p.kind !== a.kind) return `entry ${i} is ${p.version} ${p.kind} in the plugin but ${a.version} ${a.kind} in the app`;
+  }
+  return null;
 }
 
 const NEXT_KEY_JSON = /"version":\s*"next"/g;
 const NEXT_KEY_SOURCE = /\bversion: 'next'/g;
 
+export const PLUGIN_TOOL = 'plugins/port/tools/config.mjs';
+
 /** Migration-table sources whose `next` keys the bump re-keys, besides `migration-keys.json`. */
-export const MIGRATION_SOURCES = ['apps/desktop/src/main/repos/upgrade/legacy.ts'];
+export const MIGRATION_SOURCES = ['apps/desktop/src/main/repos/upgrade/legacy.ts', PLUGIN_TOOL];
 export const MARKETPLACE = '.claude-plugin/marketplace.json';
 const MARKETPLACE_REF = /"ref":\s*"v\d+\.\d+\.\d+"/g;
 
@@ -93,7 +86,6 @@ export function withMarketplaceRef(text: string, semver: string): string | null 
   return new RegExp(MARKETPLACE_REF.source).test(text) ? text.replace(MARKETPLACE_REF, `"ref": "v${semver}"`) : null;
 }
 
-export const PLUGIN_TOOL = 'plugins/port/tools/config.mjs';
 export const MIGRATION_KEYS_JSON = 'apps/desktop/src/main/repos/config/migration-keys.json';
 
 /** Every `next` key in a migration source or the keys JSON re-keyed to `majorMinor`. */
@@ -109,8 +101,6 @@ export interface ReleaseFacts {
   /** `[path, value]` of each `portVersion` pin. */
   readonly pins: readonly (readonly [string, string])[];
   readonly keys: readonly MigrationKey[];
-  /** `undefined`: the marker line is unreadable. */
-  readonly marker: 'breaking' | 'additive' | null | undefined;
   /** Migration sources that still carry a `next` key. */
   readonly sourcesWithNext: readonly string[];
 }
@@ -146,8 +136,6 @@ export function releaseViolations(facts: ReleaseFacts): string[] {
     if (order !== null && order >= 0) out.push(`migration ${key.version} follows ${previous.version} (out-of-order)`);
   });
   for (const path of facts.sourcesWithNext) out.push(`${path} still keys a migration \`next\``);
-  if (facts.marker === undefined) out.push('plugins/port/tools/config.mjs has no readable NEXT marker');
-  else if (facts.marker !== null) out.push(`plugins/port/tools/config.mjs NEXT is '${facts.marker}', expected null`);
   return out;
 }
 

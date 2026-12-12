@@ -10,9 +10,12 @@
 
 ## Migration
 
-There is one migration, from legacy to `2.0`, and the plugin and the app apply the same one. A config whose `portVersion` is below `2.0`, missing or mangled reads as `0.0` and gets it.
+Configs before `2.0` carry no meaningful version, so everything before `2.0` is one legacy version; from `2.0` on, every version is a real one. The plugin and the app apply the same rule, each in its own code:
 
-The migration is unreleased, so the app keys it `next` and the plugin marks it with `NEXT = 'breaking'` in `config.mjs`. The version this code writes and understands is derived, never stored: one major past the manifest's `major.minor` for a breaking `next`, one minor for an additive one, otherwise the manifest's own `major.minor`. `next` is never written to a config.
+- A config whose `portVersion` is missing, malformed or below `2.0` reads as `0.0` and gets the full legacy → `2.0` migration.
+- A config at `2.0` or above keeps its version. Upgrading runs only the migrations keyed above it, up to the version this code expects. With none pending, only `portVersion` changes.
+
+The plugin's `MIGRATIONS` table in `config.mjs` lists each migration as `{ version, kind, apply }`, keyed like the app's. The legacy cleanup is unreleased, so both tables key it `next`; the release bump re-keys it to the tag's `major.minor`. The version this code writes and understands is derived, never stored: one major past the manifest's `major.minor` for a breaking `next`, one minor for an additive one, otherwise the manifest's own `major.minor`. `next` is never written to a config.
 
 The plugin runs `worktrees.mjs`, `budget.mjs`, `tracker.mjs` and `artifacts.mjs` from its own install folder, as `node "${CLAUDE_PLUGIN_ROOT}/tools/<tool>.mjs"`; no repository holds copies.
 

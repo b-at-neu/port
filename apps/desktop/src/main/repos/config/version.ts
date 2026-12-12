@@ -22,12 +22,15 @@ export function compareVersions(a: PortVersion, b: PortVersion): number {
   return aMajor !== bMajor ? aMajor - bMajor : aMinor - bMinor
 }
 
-/** Reads `portVersion` from the raw parsed JSON, before the strict parse, so a newer config's unknown fields cannot hide it. Anything untrustworthy, or below `floor`, reads as legacy `0.0` — a mangled version fails closed toward the hold. */
-export function probePortVersion(value: unknown, floor: PortVersion): PortVersion {
+/** Configs before 2.0 carry no meaningful version: everything below this reads as legacy `0.0`. From here on every version is a real one. */
+export const LEGACY_FLOOR: PortVersion = '2.0'
+
+/** Reads `portVersion` from the raw parsed JSON, before the strict parse, so a newer config's unknown fields cannot hide it. Missing, malformed or below 2.0 reads as legacy `0.0` — a mangled version fails closed toward the hold. */
+export function probePortVersion(value: unknown): PortVersion {
   if (typeof value !== 'object' || value === null || !('portVersion' in value)) return LEGACY
   const { portVersion } = value
   if (typeof portVersion !== 'string' || !PORT_VERSION.test(portVersion)) return LEGACY
-  return compareVersions(portVersion as PortVersion, floor) < 0 ? LEGACY : (portVersion as PortVersion)
+  return compareVersions(portVersion as PortVersion, LEGACY_FLOOR) < 0 ? LEGACY : (portVersion as PortVersion)
 }
 
 /** The leading `major.minor` of the app's semver. Throws on anything else: that is a build defect, not an operator state. */
@@ -44,14 +47,6 @@ export function codeConfigVersion(appSemver: string, table: readonly KeyedMigrat
   if (unreleased.length === 0) return app
   const [major, minor] = parts(app)
   return unreleased.some((migration) => migration.kind === 'breaking') ? `${major + 1}.0` : `${major}.${minor + 1}`
-}
-
-/** Configs below this read as legacy: the version the latest breaking migration resolves to, or `0.0` when none is. */
-export function legacyFloor(appSemver: string, table: readonly KeyedMigration[]): PortVersion {
-  const code = codeConfigVersion(appSemver, table)
-  const breaking = table.filter((migration) => migration.kind === 'breaking')
-  if (breaking.some((migration) => migration.version === 'next')) return code
-  return breaking.reduce<PortVersion>((floor, migration) => (migration.version !== 'next' && compareVersions(migration.version, floor) > 0 ? migration.version : floor), LEGACY)
 }
 
 export function classifyCompatibility(repo: PortVersion, app: PortVersion): CompatibilityState {

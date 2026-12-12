@@ -10,12 +10,10 @@ import {
   MIGRATION_SOURCES,
   PIN,
   PIN_FILES,
-  PLUGIN_TOOL,
   bumpRefusal,
   portVersionOf,
   withManifestVersion,
   withMarketplaceRef,
-  withNextMarkerCleared,
   withNextResolved,
   withPortVersion,
 } from '#lib/port-version.ts';
@@ -75,7 +73,6 @@ function plan(next: string): Plan {
     ...PIN_FILES.map((rel): [string, (text: string) => string | null] => [rel, (text) => withPortVersion(text, majorMinor)]),
     [MIGRATION_KEYS_JSON, (text) => withNextResolved(text, majorMinor, true)],
     ...MIGRATION_SOURCES.map((rel): [string, (text: string) => string | null] => [rel, (text) => withNextResolved(text, majorMinor, false)]),
-    [PLUGIN_TOOL, withNextMarkerCleared],
   ];
   for (const dir of readdirSync(join(root, 'evals'))) {
     const rel = `evals/${dir}/case.yaml`;
