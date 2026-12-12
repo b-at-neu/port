@@ -189,6 +189,21 @@ describe('repairing a release from the app', () => {
       expect(app.releaseGit.calls.some((call) => call.args[0] === 'worktree' && call.args[1] === 'remove')).toBe(true)
     })
 
+    it('commits any other tracked file the command modified beside the version files', async () => {
+      const state: State = { files: { 'int-oid': { VERSION: '1.3.0\n' } }, bumpRefs: [], tags: [], integrationFile: '1.3.0\n', productionFile: '1.3.0\n' }
+      const app = rig(state, { versionFiles: ['VERSION'], versionCommand: command })
+      app.releaseGit.modified = ['VERSION', 'EXTRA.json']
+      app.releaseGit.node = (_args, cwd) => {
+        void app.fs.writeText(join(cwd ?? '', 'VERSION'), '1.4.0\n')
+        void app.fs.writeText(join(cwd ?? '', 'EXTRA.json'), '{"pinned": true}\n')
+        return { ok: true, stdout: '', stderr: '' }
+      }
+
+      expect(await app.run('open')).toEqual({ kind: 'opened', bump: 'created' })
+      expect(app.releaseGit.staged.get('VERSION')).toBe('1.4.0\n')
+      expect(app.releaseGit.staged.get('EXTRA.json')).toBe('{"pinned": true}\n')
+    })
+
     it('reports a non-zero exit with its stderr and still removes the worktree', async () => {
       const state: State = { files: { 'int-oid': { VERSION: '1.3.0\n' } }, bumpRefs: [], tags: [], integrationFile: '1.3.0\n', productionFile: '1.3.0\n' }
       const app = rig(state, { versionFiles: ['VERSION'], versionCommand: command })

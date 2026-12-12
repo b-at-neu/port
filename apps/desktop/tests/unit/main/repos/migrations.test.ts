@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { MIGRATIONS, migrationTableViolations, pendingMigrations } from '@/main/repos/config/migrations'
 import type { Migration } from '@/main/repos/config/migrations'
+import MIGRATION_KEYS from '@/main/repos/config/migration-keys.json'
 import { appPortVersion } from '@/main/repos/config/version'
 import pkg from '../../../../package.json'
 
 type Step = Pick<Migration, 'version' | 'kind'>
 
 const step = (version: Migration['version'], kind: Migration['kind'] = 'additive'): Step => ({ version, kind })
+
+describe('MIGRATION_KEYS', () => {
+  it("mirrors the migration table's version and kind", () => {
+    expect(MIGRATIONS.map(({ version, kind }) => ({ version, kind }))).toEqual(MIGRATION_KEYS)
+  })
+})
 
 describe('migrationTableViolations', () => {
   it.each<[string, readonly Step[], readonly string[]]>([

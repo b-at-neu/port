@@ -19,6 +19,8 @@ export interface FakeReleaseGit {
   readonly staged: Map<string, string>
   /** Called for `node`; its result is the command's exit. Defaults to success. */
   node: (args: readonly string[], cwd: string | undefined) => CommandResult
+  /** What `git diff --name-only --diff-filter=M` lists after the command ran. */
+  modified: string[]
 }
 
 const ok = (stdout = ''): CommandResult => ({ ok: true, stdout, stderr: '' })
@@ -35,6 +37,7 @@ export function createFakeReleaseGit(): FakeReleaseGit {
     moveAfterLookup,
     staged,
     node: () => ok(),
+    modified: [],
     run: (command, args, options) => {
       calls.push({ command, args, cwd: options?.cwd })
       if (command === 'node') return Promise.resolve(fake.node(args, options?.cwd))
@@ -63,6 +66,8 @@ export function createFakeReleaseGit(): FakeReleaseGit {
           staged.set(path, blobs.get(sha) ?? '')
           return Promise.resolve(ok())
         }
+        case 'diff':
+          return Promise.resolve(ok(fake.modified.map((path) => `${path}\n`).join('')))
         case 'write-tree':
           return Promise.resolve(ok('tree-sha\n'))
         case 'commit-tree':
