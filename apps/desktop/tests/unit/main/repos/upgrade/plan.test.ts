@@ -45,7 +45,7 @@ describe('planUpgrade of the frozen 0.0 config', () => {
     expect(config.states).toEqual({ planning: 'in planning' })
     expect(validateConfig(config).violations).toEqual([])
     expect(Object.keys(config.commands as object)).toEqual(expect.not.arrayContaining(['tracker', 'tick', 'forensics']))
-    expect(probePortVersion(config)).toBe('2.0')
+    expect(probePortVersion(config, '2.0')).toBe('2.0')
   })
 
   it('is safe to run twice: the output, stamped 1.7, changes only portVersion', () => {

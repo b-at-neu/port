@@ -55,11 +55,12 @@ async function waitForSeed(userDataDir: string, repositories: number, timeoutMs 
   }
 }
 
-/** The app's own `major.minor`, so a sandbox repository is never held as behind or ahead of it, but never below the legacy floor, which the app reads as Upgrade required. The app is launched on `APP_DIR` so `app.getVersion()` reads this same `package.json`. */
-function appPortVersion(): string {
+/** The config version the app writes and understands, so a sandbox repository is never held as behind or ahead of it. The plugin's `portVersionOf` derives it the same way as the app's `codeConfigVersion` (Playwright cannot resolve the app's `@/` imports). The app is launched on `APP_DIR` so `app.getVersion()` reads this same `package.json`. */
+async function appPortVersion(): Promise<string> {
   const { version } = createRequire(import.meta.url)('../../../package.json') as { version: string }
-  const [major = 0, minor = 0] = version.split('.').map(Number)
-  return major < 2 ? '2.0' : `${major}.${minor}`
+  // @ts-expect-error config.mjs ships without a declaration file
+  const plugin = (await import('../../../../../plugins/port/tools/config.mjs')) as { portVersionOf: (semver: string) => string }
+  return plugin.portVersionOf(version)
 }
 
 /** Fails fast with the actual remedy, the same contract as the visual harness's own launcher. */
@@ -77,7 +78,7 @@ export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
   await mkdir(join(repoDir, '.claude'), { recursive: true })
   await mkdir(userDataDir, { recursive: true })
 
-  const config = { repo: params.state.repo, portVersion: appPortVersion(), ...(params.config ?? {}) }
+  const config = { repo: params.state.repo, portVersion: await appPortVersion(), ...(params.config ?? {}) }
   await writeFile(join(repoDir, '.claude', 'port.config.json'), JSON.stringify(config, null, 2))
   const extraPaths: string[] = []
   for (const [index, repo] of (params.extraRepos ?? []).entries()) {

@@ -21,7 +21,7 @@ function config(overrides: Partial<AdoptForm>) {
 }
 
 describe('parity with the plugin config writer', () => {
-  const pluginVersion = '1.6.0'
+  const pluginVersion = '1.6.3'
   const rows: [string, AdoptForm][] = [
     ['GitHub two-branch', form],
     ['single branch with release off', { ...form, production: null, modules: { ...form.modules, release: false } }],
@@ -31,7 +31,7 @@ describe('parity with the plugin config writer', () => {
     // @ts-expect-error config.mjs ships without a declaration file
     const plugin = (await import('../../../../../../../plugins/port/tools/config.mjs')) as { render: (answers: unknown, version: string) => { ok: boolean; content: string } }
     const { render } = plugin
-    const built = buildConfig(answers, '1.6')
+    const built = buildConfig(answers, '2.0')
     const written = render(answers, pluginVersion)
     expect(written.ok).toBe(true)
     expect(built.ok && built.content).toBe(written.content)

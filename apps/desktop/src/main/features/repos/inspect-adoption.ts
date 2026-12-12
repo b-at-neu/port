@@ -7,7 +7,7 @@ import { GITIGNORE_PATH } from '@/main/repos/adopt/gitignore'
 import { SETTINGS_PATH } from '@/main/repos/adopt/settings'
 import { defaultRefName, listAtDefaultRef, originUrl, readAtDefaultRef, remoteBranches } from '@/main/repos/config/harness'
 import { MIGRATIONS, pendingMigrations } from '@/main/repos/config/migrations'
-import { appPortVersion } from '@/main/repos/config/version'
+import { codeConfigVersion } from '@/main/repos/config/version'
 import type { AdoptionInspectionReply, AdoptionStatus } from '@/types/adoption'
 import { resolveDisplayVocabulary, withTrackerDefaults } from '@/utils/labels/display'
 import type { PortVersion, RepoId, RepositoryEntry } from '@/utils/repos'
@@ -61,7 +61,7 @@ export async function inspectAdoption(ctx: InspectContext, input: { readonly rep
   const entry = list.repositories.find((repository) => repository.id === input.repoId)
   if (entry === undefined) return { ok: false, kind: 'not-registered', message: `no repository is registered with id '${input.repoId}'` }
 
-  const appVersion = entry.compatibility?.appVersion ?? appPortVersion(ctx.info().app)
+  const appVersion = entry.compatibility?.appVersion ?? codeConfigVersion(ctx.info().app, MIGRATIONS)
   const status = statusOf(entry, appVersion)
   if ('ok' in status) return status
 

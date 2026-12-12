@@ -11,8 +11,8 @@ const REPO_PATTERN = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const LINEAR_TEAM_KEY = /^[A-Z][A-Z0-9]{0,6}$/;
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const LEGACY = '0.0';
-/** Every version below this reads as legacy: dev-era versions never shipped, so they take the full migration. */
-const LEGACY_FLOOR = '2.0';
+/** What the unreleased migration needs of the next release: 'breaking' (a major), 'additive' (a minor), or null when none is pending. Mirrors the app's `next` entries in its migration table. */
+export const NEXT = 'breaking';
 const RETIRED_COMMAND_KEYS = ['worktrees', 'budget', 'tracker', 'tick', 'forensics'];
 const SETUP_COMMAND_KEYS = ['artifacts'];
 const RETIRED_SCRIPTS = ['scripts/port-worktrees.mjs', 'scripts/port-budget.mjs', 'scripts/port-artifacts.mjs'];
@@ -32,12 +32,19 @@ const DEFAULT_ANSWERS = {
 
 export const defaultAnswers = () => structuredClone(DEFAULT_ANSWERS);
 
-/** `major.minor` of a plugin semver. */
-export function portVersionOf(semver) {
+/** `semver`'s `major.minor`, or one step past it for a pending `next` migration: a major for 'breaking', a minor for 'additive'. */
+export function deriveVersion(semver, next) {
   const match = /^(\d+)\.(\d+)/.exec(semver);
   if (match === null) throw new Error(`plugin version '${semver}' has no leading major.minor`);
-  return `${match[1]}.${match[2]}`;
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  if (next === 'breaking') return `${major + 1}.0`;
+  if (next === 'additive') return `${major}.${minor + 1}`;
+  return `${major}.${minor}`;
 }
+
+/** The config version this plugin writes and understands, never stored: derived from its own version and `NEXT`. */
+export const portVersionOf = (semver) => deriveVersion(semver, NEXT);
 
 const parts = (version) => version.split('.').map(Number);
 
@@ -47,20 +54,23 @@ const compare = (a, b) => {
   return aMajor !== bMajor ? aMajor - bMajor : aMinor - bMinor;
 };
 
-/** Anything untrustworthy, or below the 2.0 floor, reads as legacy `0.0`, so a mangled version fails closed toward the upgrade. */
-export function probePortVersion(config) {
+/** Configs below the version a pending breaking migration resolves to read as legacy. Without one the floor is `0.0`. */
+const legacyFloor = (pluginSemver) => (NEXT === 'breaking' ? portVersionOf(pluginSemver) : LEGACY);
+
+/** Anything untrustworthy, or below the legacy floor, reads as legacy `0.0`, so a mangled version fails closed toward the upgrade. */
+export function probePortVersion(config, pluginSemver) {
   const value = config !== null && typeof config === 'object' ? config.portVersion : undefined;
   if (typeof value !== 'string' || !VERSION_PATTERN.test(value)) return LEGACY;
-  return compare(value, LEGACY_FLOOR) < 0 ? LEGACY : value;
+  return compare(value, legacyFloor(pluginSemver)) < 0 ? LEGACY : value;
 }
 
-/** Mirrors the app's `classifyCompatibility`: ok | newer | upgrade | upgrade-required. */
+/** Mirrors the app's `classifyCompatibility`: ok | newer | upgrade | upgrade-required. `plugin` is the derived config version. */
 export function classify(repo, plugin) {
   const [repoMajor] = parts(repo);
   const [pluginMajor] = parts(plugin);
   const order = compare(repo, plugin);
   if (order > 0) return 'newer';
-  if (compare(repo, LEGACY_FLOOR) < 0 || repoMajor < pluginMajor) return 'upgrade-required';
+  if (repo === LEGACY || repoMajor < pluginMajor) return 'upgrade-required';
   return order < 0 ? 'upgrade' : 'ok';
 }
 
@@ -214,7 +224,7 @@ function runWrite(args) {
 
 /** The verdict line and exit code `check` prints for a parsed config against a plugin semver. */
 export function checkLine(config, pluginSemver) {
-  const repo = probePortVersion(config);
+  const repo = probePortVersion(config, pluginSemver);
   const plugin = portVersionOf(pluginSemver);
   const verdict = classify(repo, plugin);
   const [word, code] = VERDICTS[verdict];
@@ -232,7 +242,7 @@ function runUpgrade() {
   const read = readConfig();
   if (read.error !== undefined) return out(`FAIL ${read.error}`, 1);
   const plugin = portVersionOf(pluginVersion());
-  const repo = probePortVersion(read.config);
+  const repo = probePortVersion(read.config, pluginVersion());
   if (classify(repo, plugin) === 'newer') return out(`NEWER ${repo} ${plugin}`, 2);
 
   let settings = null;

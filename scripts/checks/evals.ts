@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { root, readJson, walk, relOf, blockScalar, sectionText } from '#lib/files.ts';
 import type { Reporter } from '#lib/report.ts';
 
@@ -87,8 +88,8 @@ export default async function ({ fail, ok }: Reporter) {
     const legacy = entries('plugins/port/data/labels.legacy.json');
     const legacyNames = legacy.map((l) => l.name).filter((n) => !currentNames.has(n) && !verdictNames.has(n));
     const legacyKeys = legacy.map((l) => l.key).filter((k) => !currentKeys.has(k));
-    const version = /^(\d+\.\d+)/.exec(readJson('plugins/port/.claude-plugin/plugin.json').version)?.[1];
-    if (!version) fail('evals-labels', 'plugins/port/.claude-plugin/plugin.json has no major.minor version');
+    const tool = await import(pathToFileURL(join(root, 'plugins/port/tools/config.mjs')).href);
+    const version = tool.portVersionOf(readJson('plugins/port/.claude-plugin/plugin.json').version) as string;
 
     const scan = (rel: string, text: string) => {
       for (const n of legacyNames) {

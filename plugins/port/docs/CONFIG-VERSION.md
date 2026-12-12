@@ -12,6 +12,8 @@
 
 There is one migration, from legacy to `2.0`, and the plugin and the app apply the same one. A config whose `portVersion` is below `2.0`, missing or mangled reads as `0.0` and gets it.
 
+The migration is unreleased, so the app keys it `next` and the plugin marks it with `NEXT = 'breaking'` in `config.mjs`. The version this code writes and understands is derived, never stored: one major past the manifest's `major.minor` for a breaking `next`, one minor for an additive one, otherwise the manifest's own `major.minor`. `next` is never written to a config.
+
 The plugin runs `worktrees.mjs`, `budget.mjs`, `tracker.mjs` and `artifacts.mjs` from its own install folder, as `node "${CLAUDE_PLUGIN_ROOT}/tools/<tool>.mjs"`; no repository holds copies.
 
 - **Every source loses** `appOnly`, `release.postPublishHook`, and `commands.worktrees`, `commands.budget`, `commands.tracker`, `commands.tick` and `commands.forensics`, along with the permission rules that ran them.
