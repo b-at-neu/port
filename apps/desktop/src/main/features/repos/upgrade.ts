@@ -4,6 +4,7 @@ import { labelMigrationPlan, runLabelMigration } from '@/main/features/repos/lab
 import { readAdoptBase, UPGRADE_BRANCH, type AdoptBaseRead } from '@/main/github/adopt-base'
 import { appendAudit } from '@/main/github/writes/audit'
 import { proposeUpgrade } from '@/main/github/writes/upgrade'
+import { runConfigChecks } from '@/main/repos/checks/pass'
 import { SETTINGS_PATH } from '@/main/repos/adopt/settings'
 import { APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH } from '@/main/repos/adopt/workflows'
 import { CONFIG_PATH } from '@/main/repos/config/paths'
@@ -18,7 +19,7 @@ import type { UpgradeAuditEntry } from '@/types/writes'
 import { isSafeRef } from '@/utils/adoption'
 import type { PortVersion, RepoId } from '@/utils/repos'
 
-type UpgradeContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths'>
+type UpgradeContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'shell'>
 
 const UPGRADE_PATHS = [CONFIG_PATH, SETTINGS_PATH, ARTIFACTS_WORKFLOW_PATH, APPROVAL_CHECK_PATH, ...RETIRED_SCRIPTS, CLAUDE_MD_PATH]
 
@@ -135,10 +136,17 @@ async function write(ctx: UpgradeContext, prepared: Prepared, attempt: Attempt):
     attempt.number = base.openPr.number
     return { kind: 'already-proposed', ...base.openPr, labels: tally }
   }
+  const checked = await runConfigChecks(ctx, {
+    root: entry.path,
+    integration: entry.config.branches.integration,
+    headOid: base.head.oid,
+    configText: plan.files.find((file) => file.path === CONFIG_PATH)?.content ?? base.texts[CONFIG_PATH] ?? '',
+    files: plan.files,
+  })
   const proposed = await proposeUpgrade(
     ctx,
     { repo: entry.config.repo, repoId: entry.id, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp },
-    { head: base.head, files: plan.files, reasons: plan.files.map((file) => file.reason), labels: tally, integration: entry.config.branches.integration, to },
+    { head: base.head, files: checked.files, reasons: plan.files.map((file) => file.reason), labels: tally, integration: entry.config.branches.integration, to, checks: checked.report },
     attempt.calls,
   )
   if (!proposed.ok) return { kind: 'failed', step: proposed.step, message: proposed.message, labels: tally }

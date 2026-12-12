@@ -10,6 +10,7 @@ import type { RepoCompatibility, RepoId, RepositoryEntry } from '@/utils/repos'
 import legacyConfig from '../../../../fixtures/port-config/0.0.json'
 import { callAction, createTestContext } from '../../../../support/context'
 import { legacyLabelWorld, type LabelWorldOptions } from '../../../../support/legacy-labels'
+import { createFakeFs } from '../../../../support/fake-platform'
 import { readyEntry } from '../../../../support/repo-config'
 import { APP_SEMVER, CODE_VERSION, majorAbove } from '../../../../support/versions'
 
@@ -36,6 +37,8 @@ interface World extends LabelWorldOptions {
   files?: Record<string, string>
   openPr?: boolean
   failContents?: string
+  shell?: Platform['shell']
+  fs?: Platform['fs']
 }
 
 function scenario(world: World = {}) {
@@ -46,8 +49,12 @@ function scenario(world: World = {}) {
   const trees: { path: string; sha?: null; content?: string }[][] = []
   const files = world.files ?? legacyFiles()
 
-  const git: Platform['git'] = (args) =>
-    args[0] === 'rev-parse' && args.includes('--git-common-dir') ? Promise.resolve({ ok: true as const, stdout: '.git\n', stderr: '' }) : Promise.reject(new Error(`unscripted git ${args.join(' ')}`))
+  const done = { ok: true as const, stdout: '', stderr: '' }
+  const git: Platform['git'] = (args) => {
+    if (args[0] === 'rev-parse' && args.includes('--git-common-dir')) return Promise.resolve({ ok: true as const, stdout: '.git\n', stderr: '' })
+    return ['fetch', 'worktree', 'diff'].includes(args[0] ?? '') ? Promise.resolve(done) : Promise.reject(new Error(`unscripted git ${args.join(' ')}`))
+  }
+  const shell: Platform['shell'] = world.shell ?? (() => Promise.resolve(done))
 
   const githubHttp: Platform['githubHttp'] = (request) => {
     if (request.path === 'graphql') {
@@ -78,7 +85,7 @@ function scenario(world: World = {}) {
     return Promise.resolve(labels.write(argv))
   }
 
-  const platform = { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: APP_SEMVER, electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
+  const platform = { git, shell, fs: world.fs ?? createFakeFs(), githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: APP_SEMVER, electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
   return { platform, state, argvs, trees, labels }
 }
 
@@ -136,6 +143,30 @@ describe('repos.upgrade', () => {
     const s = scenario({ files: { [CONFIG]: JSON.stringify({ repo: 'o/a', portVersion: '1.7' }) } })
     expect(await upgrade(s, legacyEntry())).toMatchObject({ kind: 'proposed', number: 7 })
     expect(Object.keys(treeOf(s))).toEqual([CONFIG])
+    expect(JSON.parse(treeOf(s)[CONFIG] ?? '{}')).toMatchObject({ portVersion: CODE_VERSION })
+  })
+
+  it("commits the repository's own formatting of port's files once its fix makes the check pass", async () => {
+    const fs = createFakeFs()
+    let formatted = false
+    const shell: Platform['shell'] = async (command, options) => {
+      if (command === 'pnpm prettier:fix') {
+        formatted = true
+        await fs.writeText(`${options.cwd}/${CONFIG}`, '{ "pretty": true }\n')
+      }
+      return command === 'pnpm prettier:check' && !formatted ? { ok: false as const, kind: 'nonzero' as const, code: 1, stdout: '', stderr: '' } : { ok: true as const, stdout: '', stderr: '' }
+    }
+    const config = { repo: 'o/a', portVersion: '1.7', commands: { bootstrap: [], checks: [{ run: 'pnpm prettier:check', fix: 'pnpm prettier:fix' }] } }
+    const s = scenario({ files: { [CONFIG]: JSON.stringify(config) }, shell, fs })
+    expect(await upgrade(s, legacyEntry())).toMatchObject({ kind: 'proposed' })
+    expect(treeOf(s)[CONFIG]).toBe('{ "pretty": true }\n')
+  })
+
+  it('still opens the pull request with the generated files when a check stays red', async () => {
+    const shell: Platform['shell'] = () => Promise.resolve({ ok: false as const, kind: 'nonzero' as const, code: 1, stdout: '', stderr: '' })
+    const config = { repo: 'o/a', portVersion: '1.7', commands: { bootstrap: [], checks: [{ run: 'pnpm lint', fix: null }] } }
+    const s = scenario({ files: { [CONFIG]: JSON.stringify(config) }, shell })
+    expect(await upgrade(s, legacyEntry())).toMatchObject({ kind: 'proposed' })
     expect(JSON.parse(treeOf(s)[CONFIG] ?? '{}')).toMatchObject({ portVersion: CODE_VERSION })
   })
 

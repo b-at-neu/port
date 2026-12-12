@@ -49,8 +49,12 @@ function scenario(world: World = {}) {
   const treePaths: string[] = []
   let labelCalls = 0
 
-  const git: Platform['git'] = (args) =>
-    args[0] === 'remote' ? Promise.resolve({ ok: true as const, stdout: `${world.origin ?? 'https://github.com/o/n.git'}\n`, stderr: '' }) : Promise.reject(new Error(`unscripted git ${args.join(' ')}`))
+  const done = { ok: true as const, stdout: '', stderr: '' }
+  const git: Platform['git'] = (args) => {
+    if (args[0] === 'remote') return Promise.resolve({ ok: true as const, stdout: `${world.origin ?? 'https://github.com/o/n.git'}\n`, stderr: '' })
+    return ['fetch', 'worktree'].includes(args[0] ?? '') ? Promise.resolve(done) : Promise.reject(new Error(`unscripted git ${args.join(' ')}`))
+  }
+  const shell: Platform['shell'] = () => Promise.resolve(done)
 
   const githubHttp: Platform['githubHttp'] = (request) => {
     if (request.path === 'graphql') {
@@ -84,7 +88,7 @@ function scenario(world: World = {}) {
     return Promise.resolve({ ok: true as const, stdout: 'https://github.com/o/n/pull/7\n', stderr: '' })
   }
 
-  const platform = { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: '1.6.4', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
+  const platform = { git, shell, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: '1.6.4', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
   return { platform, argvs, treePaths, dir }
 }
 

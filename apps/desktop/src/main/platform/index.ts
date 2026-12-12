@@ -6,6 +6,7 @@ import { defaultSdk, type Sdk } from '@/main/platform/sdk'
 import { githubConditional, githubHttp, githubPublic } from '@/main/platform/github-http'
 import { linearHttp } from '@/main/platform/linear-http'
 import { createSecretStore } from '@/main/platform/secrets'
+import { runShell } from '@/main/platform/shell'
 import {
   appendTextFile,
   ensureDirectory,
@@ -25,7 +26,7 @@ import { pathOps } from '@/main/platform/paths'
 import { which } from '@/main/platform/which'
 import type { LinearTransport, SecretCipher, SecretStore } from '@/types/linear'
 import type { AppInfo } from '@/types/settings'
-import type { Clock, CommandRunner, ConditionalTransport, DirectorySizeResult, GhRunner, GitHubTransport, GitRunner, NativeNotify, PlatformCapture, PlatformDialogs, PlatformFs, PlatformPaths, PlatformUpdates, WhichEnv, WhichResult } from '@/types/platform'
+import type { Clock, CommandRunner, ConditionalTransport, DirectorySizeResult, GhRunner, GitHubTransport, GitRunner, NativeNotify, PlatformCapture, PlatformDialogs, PlatformFs, PlatformPaths, PlatformUpdates, ShellRunner, WhichEnv, WhichResult } from '@/types/platform'
 import type { InstallTargetInput } from '@/types/update'
 
 /** Every host adapter, bound once; an action reaches I/O only through these. */
@@ -34,6 +35,7 @@ export interface Platform {
   readonly ghWrite: GhRunner
   readonly git: GitRunner
   readonly run: CommandRunner
+  readonly shell: ShellRunner
   readonly fs: PlatformFs
   readonly sdk: Sdk
   readonly githubHttp: GitHubTransport
@@ -130,6 +132,7 @@ export function createPlatform(host: PlatformHost): Platform {
     ghWrite: gh,
     git: (args, cwd) => git(args, { cwd }),
     run: runCommand,
+    shell: runShell,
     fs: hostFs,
     sdk: defaultSdk,
     githubHttp,

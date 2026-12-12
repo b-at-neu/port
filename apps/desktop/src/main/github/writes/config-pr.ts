@@ -4,6 +4,7 @@ import { describe } from '@/main/github/release'
 import type { GitHubWriteContext } from '@/main/github/context'
 import { pathOps } from '@/main/platform/paths'
 import { removeFile, writeTextFile } from '@/main/platform/files'
+import type { ConfigChecksReport } from '@/types/config-checks'
 import type { AllowWriteContext, ConfigPrResult } from '@/types/writes'
 
 export type Step = { readonly ok: true; readonly stdout: string } | { readonly ok: false; readonly stderr: string }
@@ -16,6 +17,23 @@ export interface ConfigPrRequest {
   readonly title: string
   readonly body: string
   readonly integration: string
+}
+
+/** The pull request body lines for a checks report; empty when nothing ran. */
+export function checksLines(report: ConfigChecksReport, integration: string): string[] {
+  switch (report.kind) {
+    case 'none':
+      return []
+    case 'passed':
+      return ["port ran this repository's checks with these files in place, and they pass."]
+    case 'skipped':
+      return [`port couldn't run this repository's checks before committing (${report.reason}), so these files are exactly as port generated them.`]
+    case 'failing': {
+      const suffix = { failed: '', 'timed-out': ' (timed out)', 'not-run': ' (not run: time limit reached)' } as const
+      const named = report.checks.map((check) => `\`${check.run}\`${suffix[check.outcome]}`)
+      return [`These checks still fail with these files in place: ${named.join(', ')}. They may already fail on \`${integration}\`; this pull request only changes port's files.`]
+    }
+  }
 }
 
 export async function withScratch(request: AllowWriteContext, name: string, text: string, use: (path: string) => Promise<Step>): Promise<Step> {
