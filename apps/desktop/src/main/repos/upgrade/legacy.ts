@@ -187,7 +187,7 @@ function apply(state: UpgradeState, facts: UpgradeFacts): ReturnType<Migration['
 }
 
 export const legacyMigration: Migration = {
-  version: 'next',
+  version: '2.0',
   kind: 'breaking',
   summary: 'Move a pre-2.0 config to port 2.0',
   labels: true,
