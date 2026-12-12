@@ -26,15 +26,27 @@ export function createUpdateDownloader(ctx: Pick<AppContext, 'updates' | 'clock'
     return { kind: 'failed', version: release.version, notesUrl: release.notesUrl, assetName, reason, detail, failedAt: ctx.clock.now().toISOString() }
   }
 
-  async function handOff(installTarget: InstallTarget, path: string): Promise<Pick<Ready, 'opened' | 'openError'>> {
+  function settleOpen(path: string, openError: string): void {
+    if (openError === '') return
+    ctx.updates.reveal(path)
+    if (state.kind === 'ready' && state.path === path) state = { ...state, opened: 'revealed', openError }
+  }
+
+  // The installer's handler may hold the open until it exits, so the open is launched, never awaited.
+  function handOff(installTarget: InstallTarget, path: string): Pick<Ready, 'opened' | 'openError'> {
     if (openModeOf(installTarget) === 'reveal') {
       ctx.updates.reveal(path)
       return { opened: 'revealed', openError: null }
     }
-    const openError = await ctx.updates.open(path)
-    if (openError === '') return { opened: 'opened', openError: null }
-    ctx.updates.reveal(path)
-    return { opened: 'revealed', openError }
+    ctx.updates.open(path).then(
+      (openError) => settleOpen(path, openError),
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        console.warn('[update] open failed', message)
+        settleOpen(path, message === '' ? 'open failed' : message)
+      },
+    )
+    return { opened: 'opened', openError: null }
   }
 
   async function run(release: AvailableRelease, installTarget: InstallTarget, asset: ReleaseAsset): Promise<UpdateDownloadState> {
@@ -53,7 +65,7 @@ export function createUpdateDownloader(ctx: Pick<AppContext, 'updates' | 'clock'
         return fail(release, asset.name, 'incomplete', `received ${result.receivedBytes} of ${asset.size} bytes`)
       }
       ctx.telemetry.track('update_downloaded', { to_version: release.version })
-      const handed = await handOff(installTarget, result.path)
+      const handed = handOff(installTarget, result.path)
       return { kind: 'ready', ...base, path: result.path, package: installTarget.package, ...handed, finishedAt: ctx.clock.now().toISOString() }
     } catch (error) {
       return fail(release, asset.name, 'unavailable', error instanceof Error ? error.message : String(error))
@@ -88,7 +100,7 @@ export function createUpdateDownloader(ctx: Pick<AppContext, 'updates' | 'clock'
       if (reveal) {
         ctx.updates.reveal(path)
       } else {
-        const handed = await handOff(target, path)
+        const handed = handOff(target, path)
         if (state.kind === 'ready') state = { ...state, ...handed }
       }
     } catch (error) {
