@@ -6,6 +6,7 @@ import { STAGE_PROMPT_NAMES, parseStagePrompt } from '@/utils/stage/prompt'
 import { REPORT_TICKETS_TOOL, parseScopeSummary } from '@/utils/scope/proposal'
 import { SCOPE_CARD_TOOL_NAMES, parseStepResult } from '@/utils/scope/steps'
 import { RUNNING } from '@/renderer/components/conversation-copy'
+import type { LiveBlock } from '@/types/hosting'
 
 export const PROMPT_CLAMP_LINES = 12
 
@@ -98,6 +99,12 @@ export function groupEntries(entries: readonly TranscriptEntry[]): readonly Grou
   }
   // Stable chronological order even once orphans are appended at the end.
   return resolvedRoots.slice().sort((a, b) => entries.indexOf(a.entry) - entries.indexOf(b.entry))
+}
+
+/** What changed below the reader: entry count, the live block's growth, and the tail's identity. */
+export function scrollSignature(entryCount: number, live: LiveBlock | null, tailKey: string | null): string {
+  const liveSig = live === null ? '' : `${live.blockId}:${String(live.text.length)}`
+  return `${String(entryCount)}|${liveSig}|${tailKey ?? ''}`
 }
 
 /** The prompts that can be edited and resent: top-level, not a stage prompt, not truncated, and the first entry of their message — attachment placeholders share its uuid and follow it. */
