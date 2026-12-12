@@ -60,6 +60,7 @@ Counts, durations and costs are sent as ranges (for example "6–20"), never exa
 ## What we never collect
 
 Commands, file paths, repository names, issue or ticket text, error messages, hostnames, usernames, your name, email or GitHub login.
+
 ## The install ID
 
 The install ID is a random identifier made on first launch and stored only on your computer. It is not derived from your hardware or account, and it links events from one install, never to a person. Reinstalling, or deleting the app's data folder, makes a new one.
