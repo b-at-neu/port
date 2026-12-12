@@ -90,6 +90,13 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
     fail('version-pins', `couldn't compare the plugin's NEXT marker with the app's next entries: ${message(e)}`);
   }
 
+  try {
+    const config = JSON.parse(readFileSync(join(root, '.claude/port.config.json'), 'utf8'));
+    expect(config?.release?.versionCommand === 'node scripts/bump-version.ts {{version}}', 'version-pins', "release.versionCommand in .claude/port.config.json must be 'node scripts/bump-version.ts {{version}}', or the release bump skips the migration and NEXT-marker resolution");
+  } catch (e) {
+    fail('version-pins', `couldn't read release.versionCommand from .claude/port.config.json: ${message(e)}`);
+  }
+
   let tracked: string[];
   try {
     tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);

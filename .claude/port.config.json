@@ -15,7 +15,8 @@
   },
   "docs": {
     "engineering": "docs/ENGINEERING.md",
-    "design": "docs/DESIGN.md"
+    "design": "docs/DESIGN.md",
+    "release": "docs/RELEASING.md"
   },
   "models": {
     "plan": "opus",
@@ -32,7 +33,7 @@
   "release": {
     "versionSource": "package",
     "versionFiles": ["plugins/port/.claude-plugin/plugin.json", "apps/desktop/package.json"],
-    "versionCommand": null
+    "versionCommand": "node scripts/bump-version.ts {{version}}"
   },
   "reviewCycleCap": 5,
   "concurrency": {
