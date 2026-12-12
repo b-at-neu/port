@@ -182,7 +182,7 @@ function retireLegacy(state) {
 
 /** The plugin's migrations, oldest first, keyed like the app's table; `next` until the release bump re-keys it. */
 export const MIGRATIONS = [
-  { version: 'next', kind: 'breaking', apply: retireLegacy },
+  { version: '2.0', kind: 'breaking', apply: retireLegacy },
 ];
 
 /** Folds the migrations pending for `config` over it, then stamps the version this plugin expects. `settings` is the parsed `.claude/settings.json`, or null. */
