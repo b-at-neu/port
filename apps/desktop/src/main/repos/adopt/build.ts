@@ -3,7 +3,8 @@ import { buildConfig, CONFIG_PATH } from '@/main/repos/adopt/config'
 import { buildGitignore, GITIGNORE_PATH } from '@/main/repos/adopt/gitignore'
 import { buildSettings, SETTINGS_PATH } from '@/main/repos/adopt/settings'
 import { APPROVAL_CHECK_PATH, ARTIFACTS_WORKFLOW_PATH, buildApprovalCheck, buildArtifactsWorkflow } from '@/main/repos/adopt/workflows'
-import { appPortVersion } from '@/main/repos/config/version'
+import { MIGRATIONS } from '@/main/repos/config/migrations'
+import { codeConfigVersion } from '@/main/repos/config/version'
 import type { FileBuild } from '@/types/adoption'
 import type { AdoptForm } from '@/utils/adoption'
 import { DISPLAY_DEFAULTS, resolveDisplayVocabulary, type DisplayVocabulary } from '@/utils/labels/display'
@@ -33,7 +34,7 @@ export function buildAdoptionFiles(params: {
   const vocabulary = resolveDisplayVocabulary({ tracker: form.tracker })
   const text = (path: string): string | null => texts[path] ?? null
   const builds: FileBuild[] = [
-    buildConfig(form, appPortVersion(params.appVersion)),
+    buildConfig(form, codeConfigVersion(params.appVersion, MIGRATIONS)),
     buildSettings({ existing: text(SETTINGS_PATH), form }),
     buildGitignore(text(GITIGNORE_PATH)),
     ...(form.modules.approvalGate ? [buildApprovalCheck({ existing: text(APPROVAL_CHECK_PATH), integration: form.integration, vocabulary })] : []),

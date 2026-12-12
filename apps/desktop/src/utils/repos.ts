@@ -85,6 +85,9 @@ export interface ResolvedRepoConfig {
 /** A port release's `major.minor` — patch releases never change it. */
 export type PortVersion = `${number}.${number}`
 
+/** A migration's key: the release that introduced it, or `next` while it is unreleased. */
+export type MigrationKey = PortVersion | 'next'
+
 /** How a repository's config version compares with the app's: `upgrade-available` still runs, `upgrade-required` and `update-port` do not. */
 export type CompatibilityState = 'ready' | 'upgrade-available' | 'upgrade-required' | 'update-port'
 

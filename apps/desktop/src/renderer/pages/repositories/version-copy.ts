@@ -30,7 +30,7 @@ export function versionHelp(compatibility: RepoCompatibility): string {
       return `Config ${repoVersion}, app ${appVersion}. Runs as it is; features added since ${repoVersion} stay off until you upgrade.`
     case 'upgrade-required':
       return isLegacyConfig(compatibility)
-        ? `No config version, so this config predates versioning. Dispatch is held until you upgrade it to ${appVersion}.`
+        ? `This config predates port 2.0. Dispatch is held until you upgrade it to ${appVersion}.`
         : `Config ${repoVersion}, app ${appVersion}. Dispatch is held until you upgrade.`
     case 'update-port':
       return `Config ${repoVersion}, app ${appVersion}. This config is newer than port, so dispatch is held. Update port to ${repoVersion} or later.`
@@ -59,7 +59,7 @@ export function heldGateCopy(cause: HoldCause, compatibility: RepoCompatibility 
   }
   const button = 'Review upgrade'
   if (compatibility === undefined) return { title, body: `Dispatch is held until you upgrade this config. ${SESSIONS_FINISH}`, button }
-  if (isLegacyConfig(compatibility)) return { title, body: `This config predates config versions. Dispatch is held until you upgrade it to port ${compatibility.appVersion}. ${SESSIONS_FINISH}`, button }
+  if (isLegacyConfig(compatibility)) return { title, body: `This config predates port 2.0. Dispatch is held until you upgrade it to port ${compatibility.appVersion}. ${SESSIONS_FINISH}`, button }
   return { title, body: `Config ${compatibility.repoVersion}, app ${compatibility.appVersion}. Dispatch is held until you upgrade. ${SESSIONS_FINISH}`, button }
 }
 
@@ -77,7 +77,7 @@ export function upgradeCardTitle(to: string): string {
 }
 
 export function upgradeCardDescription(from: string, to: string, legacy: boolean): string {
-  return legacy ? 'This config has no version.' : `Config ${from} → ${to}.`
+  return legacy ? 'This config predates port 2.0.' : `Config ${from} → ${to}.`
 }
 
 export function upgradeButtonLabel(to: string): string {

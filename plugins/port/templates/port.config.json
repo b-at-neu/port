@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json",
-  "portVersion": "1.7",
+  "portVersion": "2.0",
   "tracker": "github",
   "repo": "OWNER/NAME",
   "branches": {

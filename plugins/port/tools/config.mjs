@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Usage: config.mjs write --answers <file> | check | upgrade — see docs/CONFIG-VERSION.md. Self-contained: no relative imports, Node 18+.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -11,7 +11,11 @@ const REPO_PATTERN = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const LINEAR_TEAM_KEY = /^[A-Z][A-Z0-9]{0,6}$/;
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const LEGACY = '0.0';
+/** What the unreleased migration needs of the next release: 'breaking' (a major), 'additive' (a minor), or null when none is pending. Mirrors the app's `next` entries in its migration table. */
+export const NEXT = 'breaking';
 const RETIRED_COMMAND_KEYS = ['worktrees', 'budget', 'tracker', 'tick', 'forensics'];
+const SETUP_COMMAND_KEYS = ['artifacts'];
+const RETIRED_SCRIPTS = ['scripts/port-worktrees.mjs', 'scripts/port-budget.mjs', 'scripts/port-artifacts.mjs'];
 
 const DEFAULT_ANSWERS = {
   tracker: 'github',
@@ -28,26 +32,43 @@ const DEFAULT_ANSWERS = {
 
 export const defaultAnswers = () => structuredClone(DEFAULT_ANSWERS);
 
-/** `major.minor` of a plugin semver. */
-export function portVersionOf(semver) {
+/** `semver`'s `major.minor`, or one step past it for a pending `next` migration: a major for 'breaking', a minor for 'additive'. */
+export function deriveVersion(semver, next) {
   const match = /^(\d+)\.(\d+)/.exec(semver);
   if (match === null) throw new Error(`plugin version '${semver}' has no leading major.minor`);
-  return `${match[1]}.${match[2]}`;
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  if (next === 'breaking') return `${major + 1}.0`;
+  if (next === 'additive') return `${major}.${minor + 1}`;
+  return `${major}.${minor}`;
 }
+
+/** The config version this plugin writes and understands, never stored: derived from its own version and `NEXT`. */
+export const portVersionOf = (semver) => deriveVersion(semver, NEXT);
 
 const parts = (version) => version.split('.').map(Number);
 
-/** Anything untrustworthy reads as legacy `0.0`, so a mangled version fails closed toward the upgrade. */
-export function probePortVersion(config) {
+const compare = (a, b) => {
+  const [aMajor, aMinor] = parts(a);
+  const [bMajor, bMinor] = parts(b);
+  return aMajor !== bMajor ? aMajor - bMajor : aMinor - bMinor;
+};
+
+/** Configs below the version a pending breaking migration resolves to read as legacy. Without one the floor is `0.0`. */
+const legacyFloor = (pluginSemver) => (NEXT === 'breaking' ? portVersionOf(pluginSemver) : LEGACY);
+
+/** Anything untrustworthy, or below the legacy floor, reads as legacy `0.0`, so a mangled version fails closed toward the upgrade. */
+export function probePortVersion(config, pluginSemver) {
   const value = config !== null && typeof config === 'object' ? config.portVersion : undefined;
-  return typeof value === 'string' && VERSION_PATTERN.test(value) ? value : LEGACY;
+  if (typeof value !== 'string' || !VERSION_PATTERN.test(value)) return LEGACY;
+  return compare(value, legacyFloor(pluginSemver)) < 0 ? LEGACY : value;
 }
 
-/** Mirrors the app's `classifyCompatibility`: ok | newer | upgrade | upgrade-required. */
+/** Mirrors the app's `classifyCompatibility`: ok | newer | upgrade | upgrade-required. `plugin` is the derived config version. */
 export function classify(repo, plugin) {
-  const [repoMajor, repoMinor] = parts(repo);
-  const [pluginMajor, pluginMinor] = parts(plugin);
-  const order = repoMajor !== pluginMajor ? repoMajor - pluginMajor : repoMinor - pluginMinor;
+  const [repoMajor] = parts(repo);
+  const [pluginMajor] = parts(plugin);
+  const order = compare(repo, plugin);
   if (order > 0) return 'newer';
   if (repo === LEGACY || repoMajor < pluginMajor) return 'upgrade-required';
   return order < 0 ? 'upgrade' : 'ok';
@@ -95,11 +116,17 @@ export function render(answers, pluginVersion) {
 
 const retiredRules = (command) => (typeof command === 'string' ? [`Bash(${command})`, `Bash(${command} *)`] : []);
 
-/** Removes retired keys and the permission rules that ran them. `settings` is the parsed `.claude/settings.json`, or null. */
+/**
+ * Removes retired keys and the permission rules that ran them. `settings` is the parsed `.claude/settings.json`, or null.
+ * A config with no valid `portVersion` is published-plugin era and also loses `commands.artifacts` and the copied scripts (`scripts`); a stamped one keeps both.
+ */
 export function upgradeConfig(config, settings, pluginVersion) {
   const removed = [];
   const next = { ...config };
   const rules = [];
+  const stamped = typeof config.portVersion === 'string' && VERSION_PATTERN.test(config.portVersion);
+  const commandKeys = stamped ? RETIRED_COMMAND_KEYS : [...RETIRED_COMMAND_KEYS, ...SETUP_COMMAND_KEYS];
+  if (!stamped) rules.push(...RETIRED_SCRIPTS.flatMap((path) => retiredRules(`node ${path}`)));
 
   if ('appOnly' in next) {
     delete next.appOnly;
@@ -114,7 +141,7 @@ export function upgradeConfig(config, settings, pluginVersion) {
   }
   if (next.commands !== null && typeof next.commands === 'object') {
     const commands = { ...next.commands };
-    for (const key of RETIRED_COMMAND_KEYS) {
+    for (const key of commandKeys) {
       if (!(key in commands)) continue;
       rules.push(...retiredRules(commands[key]));
       delete commands[key];
@@ -151,7 +178,7 @@ export function upgradeConfig(config, settings, pluginVersion) {
   const rest = { ...next };
   delete rest.$schema;
   delete rest.portVersion;
-  return { config: { ...(next.$schema === undefined ? {} : { $schema: next.$schema }), portVersion: portVersionOf(pluginVersion), ...rest }, settings: nextSettings, removed };
+  return { config: { ...(next.$schema === undefined ? {} : { $schema: next.$schema }), portVersion: portVersionOf(pluginVersion), ...rest }, settings: nextSettings, removed, scripts: stamped ? [] : RETIRED_SCRIPTS };
 }
 
 function pluginVersion() {
@@ -195,21 +222,27 @@ function runWrite(args) {
   return out(`WROTE ${CONFIG_PATH}`, 0);
 }
 
+/** The verdict line and exit code `check` prints for a parsed config against a plugin semver. */
+export function checkLine(config, pluginSemver) {
+  const repo = probePortVersion(config, pluginSemver);
+  const plugin = portVersionOf(pluginSemver);
+  const verdict = classify(repo, plugin);
+  const [word, code] = VERDICTS[verdict];
+  return { line: verdict === 'ok' ? `${word} ${plugin}` : `${word} ${repo} ${plugin}`, code };
+}
+
 function runCheck() {
   const read = readConfig();
   if (read.error !== undefined) return out(`FAIL ${read.error}`, 1);
-  const repo = probePortVersion(read.config);
-  const plugin = portVersionOf(pluginVersion());
-  const verdict = classify(repo, plugin);
-  const [word, code] = VERDICTS[verdict];
-  return out(verdict === 'ok' ? `${word} ${plugin}` : `${word} ${repo} ${plugin}`, code);
+  const { line, code } = checkLine(read.config, pluginVersion());
+  return out(line, code);
 }
 
 function runUpgrade() {
   const read = readConfig();
   if (read.error !== undefined) return out(`FAIL ${read.error}`, 1);
   const plugin = portVersionOf(pluginVersion());
-  const repo = probePortVersion(read.config);
+  const repo = probePortVersion(read.config, pluginVersion());
   if (classify(repo, plugin) === 'newer') return out(`NEWER ${repo} ${plugin}`, 2);
 
   let settings = null;
@@ -224,6 +257,11 @@ function runUpgrade() {
   writeFileSync(CONFIG_PATH, `${JSON.stringify(upgraded.config, null, 2)}\n`);
   if (upgraded.settings !== settings) writeFileSync(SETTINGS_PATH, `${JSON.stringify(upgraded.settings, null, 2)}\n`);
   for (const what of upgraded.removed) console.log(`REMOVED ${what}`);
+  for (const path of upgraded.scripts) {
+    if (!existsSync(path)) continue;
+    rmSync(path);
+    console.log(`DELETED ${path}`);
+  }
   return out(`UPGRADED ${repo} ${plugin}`, 0);
 }
 

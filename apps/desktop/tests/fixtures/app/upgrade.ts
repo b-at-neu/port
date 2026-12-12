@@ -7,15 +7,15 @@ const SPROCKETS_PLAN: UpgradePlanReply = {
   ok: true,
   plan: {
     from: '0.0',
-    to: '1.6',
+    to: '2.0',
     required: true,
     migrations: [],
     changes: [
       { target: 'label', badge: 'rename', name: 'ready-for-plan', reason: 'Renamed to port:plan' },
       { target: 'label', badge: 'rename', name: 'ready-for-impl', reason: 'Renamed to port:implement' },
-      { target: 'label', badge: 'create', name: 'port:held', reason: 'New in 1.6' },
+      { target: 'label', badge: 'create', name: 'port:held', reason: 'New in 2.0' },
       { target: 'label', badge: 'delete', name: 'wip', reason: 'No longer used' },
-      { target: 'file', badge: 'edit', name: '.claude/port.config.json', reason: 'Adds portVersion 1.6' },
+      { target: 'file', badge: 'edit', name: '.claude/port.config.json', reason: 'Adds portVersion 2.0' },
     ],
     notes: ['Kept the custom label “triage”.'],
     openPr: null,
@@ -25,11 +25,11 @@ const SPROCKETS_PLAN: UpgradePlanReply = {
 const GADGETS_PLAN: UpgradePlanReply = {
   ok: true,
   plan: {
-    from: '1.4',
-    to: '1.6',
+    from: '2.0',
+    to: '2.1',
     required: false,
     migrations: [],
-    changes: [{ target: 'file', badge: 'edit', name: '.claude/port.config.json', reason: 'Sets portVersion to 1.6' }],
+    changes: [{ target: 'file', badge: 'edit', name: '.claude/port.config.json', reason: 'Sets portVersion to 2.1' }],
     notes: [],
     openPr: null,
   },

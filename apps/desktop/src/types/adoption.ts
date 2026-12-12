@@ -1,7 +1,7 @@
 // What an adoption builder returns, and what an inspection reports. Types only: the builders live in src/main/repos/adopt/.
 import type { AdoptForm } from '@/utils/adoption'
 import type { LinearSetupResult } from '@/types/linear'
-import type { PortVersion } from '@/utils/repos'
+import type { MigrationKey, PortVersion } from '@/utils/repos'
 
 /** How a built file differs from the repository's current one. */
 export type FileChange = 'create' | 'edit' | 'none'
@@ -17,7 +17,7 @@ export type SettingsBuild =
   | { readonly ok: false; readonly path: string; readonly reason: string }
 
 export interface PendingMigration {
-  readonly version: PortVersion
+  readonly version: MigrationKey
   readonly kind: 'additive' | 'breaking'
   readonly summary: string
 }

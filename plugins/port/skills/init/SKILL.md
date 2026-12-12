@@ -40,7 +40,7 @@ Stop if this is not a git repository, or has no GitHub remote.
 Then ask one `AskUserQuestion` (header `Already configured`):
 
 - **Stop here** *(recommended unless the machine drifted)* — ends the run; nothing is written.
-- **Upgrade** *(offered only when `check` printed `UPGRADE` or `UPGRADE-REQUIRED`; recommended whenever offered)* — runs `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" upgrade`, which removes retired keys and their permission rules and sets `portVersion`, and relays its `REMOVED` lines. When the old version was below `1.0`, then runs §5.5. A `NEWER` verdict stops the run before this question, with the copy in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Config version".
+- **Upgrade** *(offered only when `check` printed `UPGRADE` or `UPGRADE-REQUIRED`; recommended whenever offered)* — runs `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" upgrade`, which removes retired keys and their permission rules, deletes the copied scripts of a published-plugin config, and sets `portVersion`, and relays its `REMOVED` and `DELETED` lines. When `check` printed `UPGRADE-REQUIRED 0.0 …`, then runs §5.5. A `NEWER` verdict stops the run before this question, with the copy in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Config version".
 - **Fix this machine only** *(offered only when the machine disagrees with the committed pin and that pin is `main` or a `v<semver>` tag; recommended whenever offered)* — runs §9.5 against the committed ref and writes nothing in the repository.
 - **Recolour labels** *(offered only when the label-colour count is above zero)* — runs only step 5's recolour branch against the labels on GitHub and writes nothing in the repository.
 - **Migrate to the new labels** *(offered only on an old-set repository)* — runs §5.5 and stops.
@@ -236,9 +236,9 @@ Read the existing colours **once**, up front: `gh label list --json name,color -
 
 Moves a repository from the old 17-label set to the seven in `${CLAUDE_PLUGIN_ROOT}/data/labels.json`, in place. The old set is in `${CLAUDE_PLUGIN_ROOT}/data/labels.legacy.json`, frozen for this step. It never removes a label from an item, and it deletes no old label until every item is verified. A run that stops before the delete leaves the old labels in place with the successors added, and re-running is safe because adds are idempotent.
 
-1. **Precondition.** Run `git rev-parse --path-format=absolute --git-common-dir` and Read `.port/cockpit.json` from that directory's parent. `owner` must be `"app"` and `repo` must match the config's. Otherwise stop and write nothing: "Migrating needs the port app to own `<repo>` first, so no ticket loses its stage. Open it in the app, let it finish one poll, then run `/port:init` again." The app must already hold every ticket's stage, because the seven labels cannot be seeded back into 17 stages.
+1. **Precondition: old labels exist.** Read the repository's labels with `gh label list --json name --limit 200`. If none of the old names resolved in step 2 is present, report "No old labels to migrate." and go straight to step 10. The plugin's labels are its own record, so no ownership file is read.
 2. **Resolve names.** The old names are the old defaults with the config's `labels` and the `CLAUDE.md` overrides applied. An old override carries over only to its one-to-one successor: `marker` to `labels.port`, `needsHuman` to `labels.needsYou`, `inProgress` to `states.implementing`, and `planning`, `reviewing`, `revising`, `approved` to the `states` key of the same name. Every other override is dropped, and the report names each one.
-3. **Show the plan and confirm once** with `AskUserQuestion` (header `Migrate labels`): the renames, each old label's open-item count, the deletions, and the config and `CLAUDE.md` edits. Nothing is written before the answer.
+3. **Show the plan and confirm once** with `AskUserQuestion` (header `Migrate labels`): the renames, each old label's open-item count, the deletions, and the config and `CLAUDE.md` edits. Add the line "`auto plan` is removed from #a, #b. Approve their plans by hand after the migration." when any open item carries it. Nothing is written before the answer.
 4. **Rename** with `gh label edit "<old>" --name "<new>"` for each one-to-one pair whose old name exists and whose new name does not, so every attachment follows the label. The pairs are the old marker to `port`, `in progress` to `implementing`, and `needs human` to `needs you`. If the new name already exists, treat the pair as an add in step 6.
 5. **Create** whichever of the seven are still missing, by step 5's own `gh label create` form.
 6. **Add successors** to every open issue and pull request, never removing a label:
@@ -253,15 +253,16 @@ Moves a repository from the old 17-label set to the seven in `${CLAUDE_PLUGIN_RO
    | `needs revision`, `revising`, `refresh branch`, `refreshing` | `revising` |
    | `needs human` | `needs you` |
    | `approved` | `approved` |
-   | `auto plan`, `pr opened` | none: the app's store holds auto plan, and the pull request's own state is mirrored onto its issue |
+   | `auto plan` | none: items lose it, and the report lists them so you can approve their plans by hand |
+   | `pr opened` | none: the pull request's own state is shown on its issue |
 
-   Read each old label's open items with `gh issue list --label "<old>" --state open --json number --limit 500` and the `gh pr list` equivalent. Write one `gh issue edit <numbers> --add-label "<successor>"` per successor, and one `gh pr edit <number> --add-label "<successor>"` per pull request. Every name here is the resolved name from step 2, never a literal.
+   Read each old label's open items with `gh issue list --label "<old>" --state open --json number --limit 500` and the `gh pr list` equivalent. Record `auto plan`'s open issue and pull request numbers from this read, before any delete. Write one `gh issue edit <numbers> --add-label "<successor>"` per successor, and one `gh pr edit <number> --add-label "<successor>"` per pull request. Every name here is the resolved name from step 2, never a literal.
 7. **Verify.** Re-read every old label's open items and confirm each carries its successors. On any miss, stop before deleting and name the items: "Stopped before deleting any old label: #12, #40 don't carry `implementing` yet. Re-run `/port:init` to retry; nothing was removed."
 8. **Delete** each old label that has no same-name survivor with `gh label delete "<old>" --yes`.
 9. **Recolour** the seven by step 5's `previousColors` branch.
 10. **Config.** Write the carried `labels` and `states`, and remove the old keys; the result must validate against the schema before it is written. Rewrite the `port-overrides` block's old `labels.<key>` entries to their successor paths, or drop them and report it.
 11. **Workflows.** Re-render an installed `approval-check.yml` and `artifacts.yml` through steps 6 and 7 on the new names.
-12. **Report** what was renamed, what was added per label and item, what was deleted and recoloured, and which overrides were carried and dropped.
+12. **Report** what was renamed, what was added per label and item, what was deleted and recoloured, and which overrides were carried and dropped. List each item that lost `auto plan` by number so the operator can approve those plans by hand, or say "No items carried `auto plan`."
 
 ## 6. Install the CI gate
 

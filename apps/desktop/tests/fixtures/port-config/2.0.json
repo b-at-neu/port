@@ -1,7 +1,6 @@
 {
+  "portVersion": "2.0",
   "repo": "b-at-neu/portfolio",
-  "portVersion": "1.6",
-  "appOnly": true,
   "branches": { "integration": "dev", "production": "main" },
   "commands": {
     "bootstrap": ["npm ci"],
@@ -13,5 +12,6 @@
   "models": { "plan": "opus", "impl": "sonnet", "review": "sonnet", "revise": "sonnet" },
   "modules": { "approvalGate": false, "release": false, "scope": true },
   "reviewCycleCap": 5,
+  "extraAllow": ["Bash(make *)"],
   "concurrency": { "sharedFiles": ["docs/CHANGELOG.md"], "overlapThreshold": 2 }
 }
