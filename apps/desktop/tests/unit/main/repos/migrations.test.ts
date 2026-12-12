@@ -39,7 +39,8 @@ describe('shipped migration table', () => {
     expect(appPortVersion(pkg.version)).toMatch(/^\d+\.\d+$/)
   })
 
-  it('has no key above the shipped app version', () => {
-    expect(migrationTableViolations(MIGRATIONS, appPortVersion(pkg.version))).toEqual([])
+  it('is the single legacy → 2.0 migration', () => {
+    expect(MIGRATIONS).toHaveLength(1)
+    expect(migrationTableViolations(MIGRATIONS, '2.0')).toEqual([])
   })
 })

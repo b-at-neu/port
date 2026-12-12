@@ -4,6 +4,9 @@ import { PORT_VERSION } from '@/main/repos/config/schema'
 
 const LEGACY: PortVersion = '0.0'
 
+/** Every config below this reads as legacy: dev-era versions never shipped, so they take the full migration. */
+export const LEGACY_FLOOR: PortVersion = '2.0'
+
 function parts(version: PortVersion): readonly [number, number] {
   const [major, minor] = version.split('.')
   return [Number(major), Number(minor)]
@@ -20,7 +23,8 @@ export function compareVersions(a: PortVersion, b: PortVersion): number {
 export function probePortVersion(value: unknown): PortVersion {
   if (typeof value !== 'object' || value === null || !('portVersion' in value)) return LEGACY
   const { portVersion } = value
-  return typeof portVersion === 'string' && PORT_VERSION.test(portVersion) ? (portVersion as PortVersion) : LEGACY
+  if (typeof portVersion !== 'string' || !PORT_VERSION.test(portVersion)) return LEGACY
+  return compareVersions(portVersion as PortVersion, LEGACY_FLOOR) < 0 ? LEGACY : (portVersion as PortVersion)
 }
 
 /** The leading `major.minor` of the app's semver. Throws on anything else: that is a build defect, not an operator state. */
@@ -33,7 +37,7 @@ export function appPortVersion(semver: string): PortVersion {
 export function classifyCompatibility(repo: PortVersion, app: PortVersion): CompatibilityState {
   const order = compareVersions(repo, app)
   if (order > 0) return 'update-port'
-  if (repo === LEGACY) return 'upgrade-required'
+  if (compareVersions(repo, LEGACY_FLOOR) < 0) return 'upgrade-required'
   const [repoMajor] = parts(repo)
   const [appMajor] = parts(app)
   if (repoMajor < appMajor) return 'upgrade-required'

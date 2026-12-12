@@ -5,8 +5,11 @@ import type { CompatibilityState, PortVersion } from '@/utils/repos'
 describe('probePortVersion', () => {
   it.each<[string, unknown, PortVersion]>([
     ['absent', { repo: 'o/n' }, '0.0'],
-    ['valid', { portVersion: '1.6' }, '1.6'],
-    ['patch form', { portVersion: '1.6.2' }, '0.0'],
+    ['valid', { portVersion: '2.0' }, '2.0'],
+    ['newer', { portVersion: '2.3' }, '2.3'],
+    ['dev-era 1.7', { portVersion: '1.7' }, '0.0'],
+    ['dev-era 1.9', { portVersion: '1.9' }, '0.0'],
+    ['patch form', { portVersion: '2.0.2' }, '0.0'],
     ['garbage', { portVersion: 'abc' }, '0.0'],
     ['a number', { portVersion: 1.6 }, '0.0'],
     ['null', null, '0.0'],
@@ -44,13 +47,13 @@ describe('compareVersions', () => {
 
 describe('classifyCompatibility', () => {
   it.each<[PortVersion, PortVersion, CompatibilityState]>([
-    ['1.6', '1.6', 'ready'],
-    ['1.4', '1.6', 'upgrade-available'],
-    ['0.0', '1.6', 'upgrade-required'],
-    ['0.0', '0.3', 'upgrade-required'],
-    ['1.9', '2.3', 'upgrade-required'],
-    ['1.7', '1.6', 'update-port'],
-    ['2.0', '1.6', 'update-port'],
+    ['2.0', '2.0', 'ready'],
+    ['2.0', '2.1', 'upgrade-available'],
+    ['0.0', '2.0', 'upgrade-required'],
+    ['1.7', '2.0', 'upgrade-required'],
+    ['2.0', '3.0', 'upgrade-required'],
+    ['2.1', '2.0', 'update-port'],
+    ['3.0', '2.0', 'update-port'],
     ['0.0', '0.0', 'upgrade-required'],
   ])('repo %s on app %s is %s', (repo, app, expected) => {
     expect(classifyCompatibility(repo, app)).toBe(expected)

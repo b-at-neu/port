@@ -6,20 +6,21 @@ import { probePortVersion } from '@/main/repos/config/version'
 import { labelRows, planUpgrade, type PlannedFile } from '@/main/repos/upgrade/plan'
 import type { LabelMigrationPlan } from '@/types/label-migration'
 import legacy from '../../../../fixtures/port-config/0.0.json'
+import current from '../../../../fixtures/port-config/2.0.json'
 
 const SETTINGS = '.claude/settings.json'
 const WORKFLOW = '.github/workflows/artifacts.yml'
 const APPROVAL = '.github/workflows/approval-check.yml'
 
-const facts = { integration: 'dev', production: 'main', approvalGate: false, tracker: 'github' as const, appVersion: '1.6.4', releaseRepo: 'o/port' }
+const facts = { integration: 'dev', production: 'main', approvalGate: false, tracker: 'github' as const, appVersion: '2.0.0', releaseRepo: 'o/port' }
 
 type Texts = Record<string, string | null>
 
 const legacyTexts = (extra: Texts = {}): Texts => ({ [CONFIG_PATH]: JSON.stringify(legacy), ...extra })
 
-function run(texts: Texts, overrides: { from?: '0.0' | '1.6'; to?: '1.6' | '1.7'; approvalGate?: boolean } = {}) {
-  const { from = '0.0', to = '1.6', approvalGate = false } = overrides
-  return planUpgrade({ texts, facts: { ...facts, approvalGate }, from, to })
+function run(texts: Texts, overrides: { approvalGate?: boolean } = {}) {
+  const { approvalGate = false } = overrides
+  return planUpgrade({ texts, facts: { ...facts, approvalGate }, from: '0.0', to: '2.0' })
 }
 
 function filesOf(texts: Texts, overrides: Parameters<typeof run>[1] = {}): readonly PlannedFile[] {
@@ -33,18 +34,47 @@ const rowFor = (files: readonly PlannedFile[], path: string): PlannedFile | unde
 const configOf = (files: readonly PlannedFile[]): Record<string, unknown> => JSON.parse(rowFor(files, CONFIG_PATH)?.content ?? '{}') as Record<string, unknown>
 
 describe('planUpgrade of the frozen 0.0 config', () => {
-  const planned = run(legacyTexts(), { to: '1.7' })
+  const planned = run(legacyTexts())
   const config = planned.ok ? configOf(planned.files) : {}
 
   it('retires the commands and carries the label names', () => {
     expect(planned).toMatchObject({ ok: true, labels: true })
-    expect(config.portVersion).toBe('1.7')
+    expect(config.portVersion).toBe('2.0')
     expect(Object.keys(config.commands as object)).toEqual(expect.not.arrayContaining(['worktrees', 'budget', 'artifacts']))
     expect(config.labels).toBeUndefined()
     expect(config.states).toEqual({ planning: 'in planning' })
     expect(validateConfig(config).violations).toEqual([])
     expect(Object.keys(config.commands as object)).toEqual(expect.not.arrayContaining(['tracker', 'tick', 'forensics']))
-    expect(probePortVersion(config)).toBe('1.7')
+    expect(probePortVersion(config)).toBe('2.0')
+  })
+
+  it('is safe to run twice: the output, stamped 1.7, changes only portVersion', () => {
+    if (!planned.ok) throw new Error(planned.reason)
+    const texts: Texts = { ...Object.fromEntries(planned.files.map((file) => [file.path, file.content])), [CONFIG_PATH]: JSON.stringify({ ...config, portVersion: '1.7' }) }
+    const rerun = run(texts)
+    expect(rerun).toMatchObject({ ok: true, files: [{ path: CONFIG_PATH, change: 'edit' }] })
+    expect(configOf(rerun.ok ? rerun.files : [])).toEqual(config)
+  })
+})
+
+describe('planUpgrade of a dev-era stamped config', () => {
+  it('changes only portVersion and leaves settings and workflows alone', () => {
+    const settings = JSON.stringify({ permissions: { allow: ['Bash(make *)'], deny: [] } })
+    const texts = { [CONFIG_PATH]: JSON.stringify({ ...current, portVersion: '1.7' }), [SETTINGS]: settings, [WORKFLOW]: 'custom' }
+    const files = filesOf(texts)
+    expect(files.map((file) => file.path)).toEqual([CONFIG_PATH])
+    expect(configOf(files)).toEqual(current)
+  })
+
+  it('keeps commands.artifacts, but removes retired keys and their rules', () => {
+    const stamped = { ...current, portVersion: '1.7', appOnly: true, commands: { ...current.commands, artifacts: 'node a.mjs', tick: 'node t.mjs' }, extraAllow: ['Bash(node t.mjs)', 'Bash(make *)'] }
+    const settings = JSON.stringify({ permissions: { allow: ['Bash(node t.mjs *)', 'Bash(make *)'], deny: [] } })
+    const files = filesOf({ [CONFIG_PATH]: JSON.stringify(stamped), [SETTINGS]: settings })
+    const config = configOf(files)
+    expect(config.appOnly).toBeUndefined()
+    expect(config.commands).toEqual({ ...current.commands, artifacts: 'node a.mjs' })
+    expect(config.extraAllow).toEqual(['Bash(make *)'])
+    expect((JSON.parse(rowFor(files, SETTINGS)?.content ?? '{}') as { permissions: { allow: string[] } }).permissions.allow).toEqual(['Bash(make *)'])
   })
 })
 
@@ -70,12 +100,12 @@ describe('planUpgrade files', () => {
     expect(configOf(filesOf({ [CONFIG_PATH]: JSON.stringify(withAllow) })).extraAllow).toEqual(['Bash(make *)'])
   })
 
-  it('keeps an existing tracker command and adds none', () => {
+  it('retires an existing tracker command and adds none', () => {
     expect(configOf(filesOf(legacyTexts())).commands).not.toHaveProperty('tracker')
 
     const tracked = { ...legacy, commands: { ...legacy.commands, tracker: 'node scripts/port-tracker.mjs' } }
     const files = filesOf({ [CONFIG_PATH]: JSON.stringify(tracked) })
-    expect(configOf(files).commands).toMatchObject({ tracker: 'node scripts/port-tracker.mjs' })
+    expect(configOf(files).commands).not.toHaveProperty('tracker')
     expect(rowFor(files, 'scripts/port-tracker.mjs')).toBeUndefined()
   })
 
@@ -94,13 +124,6 @@ describe('planUpgrade files', () => {
   })
 })
 
-describe('planUpgrade same-major', () => {
-  it('is one config edit and no label step', () => {
-    const planned = run({ [CONFIG_PATH]: JSON.stringify({ repo: 'o/a', portVersion: '1.6' }) }, { from: '1.6', to: '1.7' })
-    expect(planned).toMatchObject({ ok: true, labels: false, files: [{ path: CONFIG_PATH, change: 'edit' }] })
-  })
-})
-
 describe('planUpgrade refusals', () => {
   it.each<[string, Texts]>([
     ['invalid config JSON', { [CONFIG_PATH]: '{' }],
@@ -112,10 +135,10 @@ describe('planUpgrade refusals', () => {
   })
 
   it('refuses a migration that introduces a schema violation, but not one the config already had', () => {
-    const breaking: Migration = { version: '1.7', kind: 'additive', summary: 'x', labels: false, apply: (state) => ({ ok: true, state: { ...state, config: { ...state.config, reviewCycleCap: 'many' } } }) }
-    const base = { texts: { [CONFIG_PATH]: JSON.stringify({ repo: 'o/a', portVersion: '1.6' }) }, facts, from: '1.6' as const, to: '1.7' as const }
+    const breaking: Migration = { version: '2.1', kind: 'additive', summary: 'x', labels: false, apply: (state) => ({ ok: true, state: { ...state, config: { ...state.config, reviewCycleCap: 'many' } } }) }
+    const base = { texts: { [CONFIG_PATH]: JSON.stringify({ repo: 'o/a', portVersion: '2.0' }) }, facts, from: '2.0' as const, to: '2.1' as const }
     expect(planUpgrade({ ...base, table: [breaking] })).toMatchObject({ ok: false })
-    const already = { [CONFIG_PATH]: JSON.stringify({ repo: 'o/a', portVersion: '1.6', reviewCycleCap: 'many' }) }
+    const already = { [CONFIG_PATH]: JSON.stringify({ repo: 'o/a', portVersion: '2.0', reviewCycleCap: 'many' }) }
     expect(planUpgrade({ ...base, texts: already, table: [breaking] })).toMatchObject({ ok: true })
   })
 })

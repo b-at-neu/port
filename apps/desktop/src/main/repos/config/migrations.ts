@@ -1,7 +1,5 @@
 // The migration table, keyed by the `major.minor` that introduced each migration. A breaking one needs a `.0` key.
 import { legacyMigration } from '@/main/repos/upgrade/legacy'
-import { retireAppOnlyMigration } from '@/main/repos/upgrade/retire-app-only'
-import { retirePostPublishHookMigration } from '@/main/repos/upgrade/retire-post-publish-hook'
 import type { PortVersion } from '@/utils/repos'
 import type { OverrideEntry } from '@/utils/pipeline/overrides'
 import { compareVersions } from '@/main/repos/config/version'
@@ -35,7 +33,7 @@ export interface Migration {
   readonly apply: (state: UpgradeState, facts: UpgradeFacts) => { readonly ok: true; readonly state: UpgradeState } | { readonly ok: false; readonly reason: string }
 }
 
-export const MIGRATIONS: readonly Migration[] = [legacyMigration, retirePostPublishHookMigration, retireAppOnlyMigration]
+export const MIGRATIONS: readonly Migration[] = [legacyMigration]
 
 type Keyed = Pick<Migration, 'version' | 'kind'>
 
