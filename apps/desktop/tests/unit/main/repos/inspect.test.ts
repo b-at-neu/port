@@ -114,7 +114,7 @@ describe('inspectRepository — compatibility', () => {
     ['0.0', legacy],
     ['2.0', current],
   ])('loads the frozen %s sample', async (version, sample) => {
-    const entry = await inspect(ctxWith(sample), ROOT, '2.0', '2.0')
+    const entry = await inspect(ctxWith(sample), ROOT, '2.0')
     expect(entry).toMatchObject({ status: 'ready', compatibility: { repoVersion: version } })
     const violations = entry.diagnostics.filter((d) => d.kind === 'schema-violations')
     // The 0.0 sample carries three retired commands, which the 2.0 migration strips.
