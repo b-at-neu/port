@@ -89,6 +89,6 @@ Only after approval, in this order, one tool call each:
 
 The tools write the approved title and body themselves, and refuse anything the proposal does not name. On any refusal or failed write, stop: write nothing more, and never create a ticket that already has a key. Leave every ticket unassigned and unlabelled.
 
-Always finish with `report_tickets`, also after a stop. Then tell the operator, in a sentence or two, what was created and that nothing is opted into the pipeline yet.
+Always finish with `report_tickets`, also after a stop. Then tell the operator, in a sentence or two, what was created and that nothing is opted into the pipeline yet. Once something was created, the session ends after that closing message, so do not ask a follow-up question.
 
 If the session was restored after a restart, first search for tickets it may already have created, then redo the reading and build cards, and propose only what remains.

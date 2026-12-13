@@ -179,3 +179,42 @@ describe('scope tools', () => {
     expect(calls.updateTicket.mock.calls[0]?.[0]).toMatchObject({ number: 12, title: 'Better title' })
   })
 })
+
+describe('scope tools finished', () => {
+  it('is false before report_tickets', async () => {
+    const { toolset, run } = setup()
+    approveProposal(toolset, oneTicket())
+    await run('create_ticket', { ref: 'T1' })
+    expect(toolset.finished?.()).toBe(false)
+  })
+
+  it('is false after report_tickets with nothing created', async () => {
+    const { toolset, run } = setup()
+    await run('report_tickets', {})
+    expect(toolset.finished?.()).toBe(false)
+  })
+
+  it('is false after a stop before any create', async () => {
+    const { toolset, run } = setup([{ ok: false, kind: 'may-exist', message: 'Created, but the key was unreadable.' }])
+    approveProposal(toolset, epicProposal())
+    await run('create_ticket', { ref: 'T2' })
+    await run('report_tickets', {})
+    expect(toolset.finished?.()).toBe(false)
+  })
+
+  it('is false after an update-only proposal', async () => {
+    const { toolset, run } = setup()
+    approveProposal(toolset, oneTicket({ existing: [{ key: '#12', action: 'update', why: 'Same request.', title: 'Better title' }] }))
+    await run('update_ticket', { key: '#12' })
+    await run('report_tickets', {})
+    expect(toolset.finished?.()).toBe(false)
+  })
+
+  it('is true after report_tickets following one successful create', async () => {
+    const { toolset, run } = setup()
+    approveProposal(toolset, oneTicket())
+    await run('create_ticket', { ref: 'T1' })
+    await run('report_tickets', {})
+    expect(toolset.finished?.()).toBe(true)
+  })
+})

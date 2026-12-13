@@ -286,8 +286,10 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       if ((phase === 'streaming' || phase === 'interrupting') && !(typeof queuedTurnCount === 'number' && queuedTurnCount > 0)) {
         phase = 'ready'
       }
+      if (phase === 'ready' && params.flow?.finished?.() === true && sendQueue.size() === 0) phase = 'closing'
       emitStatus()
-      if (phase === 'ready') deliverNextQueued()
+      if (phase === 'closing') input.end()
+      else if (phase === 'ready') deliverNextQueued()
     }
   }
 
