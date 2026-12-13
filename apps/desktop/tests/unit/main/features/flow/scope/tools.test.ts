@@ -56,7 +56,7 @@ describe('scope tools mockups', () => {
     capture: { mockup: vi.fn((request: { theme: string; scrolls: boolean }) => Promise.resolve({ ok: true, dataUrl: `data:image/png;base64,${request.theme}` })) },
     run: vi.fn(() => Promise.resolve(publish)),
     fs: {
-      writeJsonAtomic: vi.fn((_path: string, _value: unknown) => Promise.resolve({ ok: true, value: undefined })),
+      writeJsonAtomic: vi.fn<(path: string, value: unknown) => Promise<{ ok: true; value: undefined }>>(() => Promise.resolve({ ok: true, value: undefined })),
       readJson: vi.fn(() =>
         Promise.resolve({
           ok: true,
