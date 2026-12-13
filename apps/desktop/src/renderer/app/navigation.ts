@@ -18,7 +18,7 @@ export function openSession(key: string): void {
 export function sessionKeyOnScreen(): string | null {
   if (bound === null) throw new Error('sessionKeyOnScreen called before the router was bound')
   const { pathname, search } = bound.state.location
-  return pathname === ROUTE_IDS.session ? sessionSearchFromRaw(search).key : null
+  return pathname === ROUTE_IDS.session ? (sessionSearchFromRaw(search).key ?? null) : null
 }
 
 /** Replaces the current URL, so Back never returns to the page that was just left. */
