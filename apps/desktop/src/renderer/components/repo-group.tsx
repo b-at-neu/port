@@ -136,7 +136,7 @@ interface RepoGroupProps {
 function SessionsList({ row, selectedKey, selection, marks }: Pick<RepoGroupProps, 'row' | 'selectedKey' | 'selection' | 'marks'>) {
   if (row.sessions.length === 0 && row.userSessions.length === 0) return null
   return (
-    <div className="flex flex-col gap-0.5 pb-0.5">
+    <div className="flex flex-col pb-0.5">
       <StageLinks sessions={row.sessions} selectedKey={selectedKey} />
       {row.userSessions.map((session) => (
         <div key={session.sessionKey} className="pl-6">

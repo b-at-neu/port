@@ -65,7 +65,7 @@ Every plan, review, comment and cockpit line is user-facing.
 - **Desktop screens meet WCAG AA,** built to `docs/DESIGN.md`:
   - Text at least 4.5:1; focus rings and status dots at least 3:1 (`DESIGN.md` §1).
   - Every pill and phase carries its name in text; the phase bar has a tooltip.
-  - Everything is keyboard-reachable with a visible focus ring; an icon-only button has a tooltip and an accessible name.
+  - Everything is keyboard-reachable with a visible focus ring (text areas excepted — the caret marks focus); an icon-only button has a tooltip and an accessible name.
   - No text under 11px, no click target under 24px.
   - Reduce-motion turns off every transition and the attention pulse.
 
