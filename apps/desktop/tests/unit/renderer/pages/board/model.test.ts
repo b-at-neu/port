@@ -159,6 +159,8 @@ describe('boardEmptyOf', () => {
     { name: 'scoped repo unavailable', repositories: [loaded(REPO_A), unavailable(REPO_B)], repo: REPO_B, expected: 'repo-unread' },
     { name: 'scoped repo ok', repositories: [loaded(REPO_A), unavailable(REPO_B)], repo: REPO_A, expected: 'nothing-assigned' },
     { name: 'no scope', repositories: [loaded(REPO_A)], repo: null, expected: 'nothing-assigned' },
+    { name: 'only unadopted repos, no scope', repositories: [notReady(REPO_A), notReady(REPO_B)], repo: null, expected: 'none-ready' },
+    { name: 'unadopted and unavailable repos, no scope', repositories: [notReady(REPO_A), unavailable(REPO_B)], repo: null, expected: 'nothing-assigned' },
   ]
 
   it.each(cases)('$name', ({ repositories, repo, expected }) => {
