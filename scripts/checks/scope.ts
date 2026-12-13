@@ -26,16 +26,25 @@ export default async function ({ expect }: Reporter) {
     expect(mod.resolveBrowser(['a', 'b'], (c: string) => c === 'b') === 'b', 'scope-mockups-browser', 'resolveBrowser did not return the first existing candidate');
   }
 
-  // --- Capture arguments: scripts off, network blackholed, size and absolute screenshot path. ---
+  // --- Capture arguments: browser driven over a pipe, network blackholed, size. ---
   {
-    const args: string[] = mod.captureArgs('m/01-a.html', 'm/01-a.png', { width: 900, height: 600 });
+    const args: string[] = mod.captureArgs({ width: 900, height: 600 });
     expect(args.includes('--headless=new'), 'scope-mockups-args', 'captureArgs does not run headless');
-    expect(args.includes('--blink-settings=scriptEnabled=false'), 'scope-mockups-args', 'captureArgs leaves page script enabled');
+    expect(args.includes('--remote-debugging-pipe'), 'scope-mockups-args', 'captureArgs does not open the debugging pipe');
+    expect(!args.some((a) => a.startsWith('--screenshot')), 'scope-mockups-args', 'captureArgs still takes a one-shot --screenshot');
     expect(args.some((a) => a.startsWith('--proxy-server=127.0.0.1:')), 'scope-mockups-args', 'captureArgs does not blackhole the network');
     expect(args.includes('--window-size=900,600'), 'scope-mockups-args', 'captureArgs ignores the requested window size');
-    expect(args.some((a) => /^--screenshot=(\/|[A-Za-z]:)/.test(a)), 'scope-mockups-args', 'captureArgs passes a relative --screenshot path');
-    expect(args.at(-1)!.startsWith('file://'), 'scope-mockups-args', 'captureArgs does not end with a file:// URL');
-    expect(mod.pngFor('a/b.html') === 'a/b.png', 'scope-mockups-args', 'pngFor does not swap .html for .png beside the file');
+    expect(mod.pngFor('a/b.html', 'light') === 'a/b.light.png' && mod.pngFor('a/b.htm', 'dark') === 'a/b.dark.png', 'scope-mockups-args', 'pngFor does not name the light and dark PNGs beside the file');
+  }
+
+  // --- Overflow: sideways always fails, vertical unless the screen scrolls. ---
+  {
+    const fit = { contentWidth: 1280, contentHeight: 800, viewportWidth: 1280, viewportHeight: 800 };
+    expect(mod.overflowFailure(fit, false) === null, 'scope-mockups-overflow', 'overflowFailure fails a page that fits');
+    expect(/sideways/.test(mod.overflowFailure({ ...fit, contentWidth: 1281 }, false) ?? ''), 'scope-mockups-overflow', 'overflowFailure misses content one pixel too wide');
+    expect(/vertically/.test(mod.overflowFailure({ ...fit, contentHeight: 1130 }, false) ?? ''), 'scope-mockups-overflow', 'overflowFailure misses content too tall');
+    expect(mod.overflowFailure({ ...fit, contentHeight: 1130 }, true) === null, 'scope-mockups-overflow', 'overflowFailure refuses a tall page the screen is allowed to scroll');
+    expect(/sideways/.test(mod.overflowFailure({ ...fit, contentWidth: 1500 }, true) ?? ''), 'scope-mockups-overflow', 'overflowFailure lets --scrolls excuse sideways overflow');
   }
 
   // --- The CLI: a browser that is not there is a FAIL line, never a crash or a silent success. ---
@@ -70,6 +79,9 @@ export default async function ({ expect }: Reporter) {
       ['## Mockups', 'the Mockups section'],
       ['## Size', 'the Size section'],
       ['`modules.scope`', 'the modules.scope preflight'],
+      ['prefers-color-scheme: dark', 'the dark-styles rule'],
+      ['--scrolls', 'the scrolling-screen flag'],
+      ['(dark)', 'the dark manifest entry'],
     ];
     for (const [needle, what] of pins) {
       expect(text.includes(needle), 'scope-skill', `${rel} no longer carries ${what}: '${needle}'`);

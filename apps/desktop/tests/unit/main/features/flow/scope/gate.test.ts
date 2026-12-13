@@ -93,7 +93,7 @@ describe('scope gate steps', () => {
 })
 
 describe('scope gate mockups', () => {
-  const shot = (label: string): MockupEntry => ({ label, refs: [], file: `${label}.png`, image: 'data:image/png;base64,AA==' })
+  const shot = (label: string): MockupEntry => ({ label, refs: [], light: { file: `${label}.png`, image: 'data:image/png;base64,AA==' }, dark: { file: `${label}-dark.png`, image: 'data:image/png;base64,AB==' } })
   const uiProposal = (mockups: string[]) => oneTicket({ tickets: [ticket({ ref: 'T1', ui: true, mockups })] })
   const body = (gate: ScopeGate): string => {
     const check = gate.check({ kind: 'create', ref: 'T1' })
@@ -116,7 +116,7 @@ describe('scope gate mockups', () => {
   })
 
   it('writes only the named mockups into a slice and every published one into the epic', () => {
-    const urls = [{ label: 'A', url: 'https://x.test/a.png' }, { label: 'B', url: 'https://x.test/b.png' }]
+    const urls = [{ label: 'A', url: 'https://x.test/a.png', darkUrl: 'https://x.test/a-dark.png' }, { label: 'B', url: 'https://x.test/b.png', darkUrl: 'https://x.test/b-dark.png' }]
     const slice = createScopeGate(keys)
     slice.approve(uiProposal(['A']))
     slice.recordPublished(urls)

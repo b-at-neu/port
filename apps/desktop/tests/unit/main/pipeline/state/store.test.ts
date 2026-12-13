@@ -184,14 +184,6 @@ describe('createPipelineStateStore — runs', () => {
     expect(writes).toHaveLength(1)
   })
 
-  it('hands the boot’s unwritten hand-backs over once', async () => {
-    const done = runOf({ id: 'run-1', endedAt: AT, outcome: 'completed', handback: { token: 'pr-opened', arg: '#8' } })
-    const { store } = memoryStore(REPO, { tickets: [ticketOf({ ticket: 7, repo: REPO, stage: 'implement', status: { kind: 'running', runId: 'run-1' }, runs: [done] })] })
-    await store.ready
-    expect(store.takeReplays(REPO).map((unsettled) => unsettled.run.id)).toEqual(['run-1'])
-    expect(store.takeReplays(REPO)).toEqual([])
-  })
-
   describe('telemetry', () => {
     const handback = { token: 'pr-opened', arg: null }
 

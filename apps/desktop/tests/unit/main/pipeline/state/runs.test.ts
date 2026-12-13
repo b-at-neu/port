@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyRunChange, dispatchRecordOf, interruptedOf, interruptedRuns, isOpen, outcomeOf, recoverRuns, unmatchedClaimOf } from '@/main/pipeline/runs'
+import { applyRunChange, dispatchRecordOf, interruptedOf, interruptedRuns, isOpen, outcomeOf, recoverRuns, strandedRunsOf, unmatchedClaimOf } from '@/main/pipeline/runs'
 import { applyEvent } from '@/main/pipeline/transitions'
 import type { RunChange } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
@@ -146,13 +146,22 @@ describe('recoverRuns', () => {
     expect(recoverRuns(tickets).changes.map((c) => [c.runId, c.change.kind])).toEqual([['open', 'interrupted']])
   })
 
-  it('replays a completed hand-back whose ticket still runs it, but never a plan file or a ticket that moved on', () => {
-    const done = (token: string) => runOf({ id: 'run-1', endedAt: NOW, outcome: 'completed', handback: { token, arg: null } })
-    expect(recoverRuns([running('run-1', [done('pr-opened')])]).replays.map((r) => r.run.id)).toEqual(['run-1'])
-    expect(recoverRuns([running('run-1', [done('plan-written')])]).replays).toEqual([])
-    expect(recoverRuns([ticketOf({ stage: 'review', runs: [done('pr-opened')] })]).replays).toEqual([])
-    expect(recoverRuns([running('other', [done('pr-opened')])]).replays).toEqual([])
-    expect(recoverRuns([running('run-1', [{ ...done('pr-opened'), sessionKey: null }])]).replays).toEqual([])
+})
+
+describe('strandedRunsOf', () => {
+  const done = (overrides: Partial<Run> = {}) => runOf({ id: 'run-1', endedAt: NOW, outcome: 'completed', handback: { token: 'pr-opened', arg: null }, ...overrides })
+
+  it.each<[string, Ticket, string[]]>([
+    ['a completed hand-back its ticket still runs', running('run-1', [done()]), ['run-1']],
+    ['a plan-written hand-back too', running('run-1', [done({ handback: { token: 'plan-written', arg: null } })]), ['run-1']],
+    ['not a ticket that moved on', ticketOf({ stage: 'review', runs: [done()] }), []],
+    ['not a ticket running another run', running('other', [done()]), []],
+    ['not a run that is still open', running('run-1', [done({ endedAt: null })]), []],
+    ['not a run that ended with no hand-back', running('run-1', [done({ handback: null })]), []],
+    ['not a run that never had a session', running('run-1', [done({ sessionKey: null })]), []],
+    ['not a run that ended interrupted', running('run-1', [done({ outcome: 'interrupted' })]), []],
+  ])('finds %s', (_name, ticket, expected) => {
+    expect(strandedRunsOf([ticket]).map(({ run }) => run.id)).toEqual(expected)
   })
 })
 

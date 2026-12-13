@@ -3,7 +3,7 @@ import { mergeApproved, mockupLabelRefusal, showMockupsInput, withMockupsSection
 import type { TicketProposal } from '@/utils/scope/proposal'
 
 function entry(label: string, file = `${label}.png`): MockupEntry {
-  return { label, refs: [], file, image: 'data:image/png;base64,AA==' }
+  return { label, refs: [], light: { file, image: 'data:image/png;base64,AA==' }, dark: { file: `dark-${file}`, image: 'data:image/png;base64,AB==' } }
 }
 
 function fragment(label: string): { label: string; html: string; refs: string[] } {
@@ -27,7 +27,8 @@ describe('showMockupsInput', () => {
   it.each([
     ['width below the floor', { width: 100 }, false],
     ['height above the ceiling', { height: 5_000 }, false],
-    ['in-range size and theme', { width: 800, height: 600, theme: 'dark' }, true],
+    ['in-range size and scrolls', { width: 800, height: 600, scrolls: true }, true],
+    ['an old theme key is stripped', { theme: 'dark' }, true],
   ])('%s', (_name, extra, valid) => {
     expect(showMockupsInput.safeParse({ mockups: [{ ...fragment('A'), ...extra }] }).success).toBe(valid)
   })
@@ -37,7 +38,7 @@ describe('mergeApproved', () => {
   it('replaces a mockup of the same label in place and appends new ones', () => {
     const prior = [entry('A', 'old-1.png'), entry('B')]
     const merged = mergeApproved(prior, { setId: 's2', mockups: [entry('A', 'new-1.png'), entry('C')] })
-    expect(merged.map((item) => [item.label, item.file])).toEqual([
+    expect(merged.map((item) => [item.label, item.light.file])).toEqual([
       ['A', 'new-1.png'],
       ['B', 'B.png'],
       ['C', 'C.png'],
@@ -58,7 +59,7 @@ describe('mockupLabelRefusal', () => {
 })
 
 describe('withMockupsSection', () => {
-  const published = [{ label: 'A', url: 'https://example.test/a.png' }]
+  const published = [{ label: 'A', url: 'https://example.test/a.png', darkUrl: 'https://example.test/a-dark.png' }]
   it('leaves the body alone for no mockups', () => {
     expect(withMockupsSection('Body.', [])).toBe('Body.')
   })
@@ -67,6 +68,7 @@ describe('withMockupsSection', () => {
     expect(body).toContain('## Size')
     expect(body.indexOf('## Mockups')).toBeGreaterThan(body.indexOf('## Size'))
     expect(body).toContain('![A](https://example.test/a.png)')
+    expect(body).toContain('![A (dark)](https://example.test/a-dark.png)')
   })
   it('replaces an existing section up to the next heading and is idempotent', () => {
     const once = withMockupsSection('Body.\n\n## Mockups\n\nold\n\n## Size\n\n3 files.', published)

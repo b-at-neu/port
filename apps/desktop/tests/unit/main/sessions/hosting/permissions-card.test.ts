@@ -16,7 +16,7 @@ const majorBuild = { major: true, why: 'Data model.', components: [{ name: 'Stor
 const minorBuild = { major: false, why: 'One line.' }
 
 const NOTES = flowToolName('propose_release_notes')
-const draft = { notes: '- draft', checks: ['Versions match'] }
+const draft = { notes: '- draft' }
 
 const cards: Record<string, FlowCardTool> = { [READING]: { kind: 'reading' }, [BUILD]: { kind: 'build' }, [PROPOSE]: { kind: 'proposal' }, [NOTES]: { kind: 'release-notes' } }
 
@@ -80,7 +80,7 @@ describe('answerCard', () => {
     const result = ask(NOTES, draft)
     expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', { kind: 'publish', notes: '- edited' })).toEqual({ ok: true })
     await expect(result).resolves.toMatchObject({ behavior: 'allow', updatedInput: { notes: '- edited' } })
-    expect(onCardApproved).toHaveBeenCalledWith({ card: { kind: 'release-notes', input: { notes: '- edited', checks: ['Versions match'] } }, overruled: false })
+    expect(onCardApproved).toHaveBeenCalledWith({ card: { kind: 'release-notes', input: { notes: '- edited' } }, overruled: false })
   })
 
   it('denies keep editing on release notes, naming the tool', async () => {
@@ -112,7 +112,7 @@ describe('prepared cards', () => {
   const MOCKUPS = flowToolName('show_mockups')
   const html = { mockups: [{ label: 'A', html: '<p>a</p>', refs: [] }] }
   const ask = (): { kind: 'ask'; protectedPath: null } => ({ kind: 'ask', protectedPath: null })
-  const set = { setId: 's1', mockups: [{ label: 'A', refs: [], file: 's1-1.png', image: 'data:image/png;base64,AA==' }] }
+  const set = { setId: 's1', mockups: [{ label: 'A', refs: [], light: { file: 's1-1-light.png', image: 'data:image/png;base64,AA==' }, dark: { file: 's1-1-dark.png', image: 'data:image/png;base64,AB==' } }] }
 
   function prepared(prepare: (input: unknown, signal: AbortSignal) => Promise<PreparedCard>) {
     const onCardApproved = vi.fn()
@@ -174,7 +174,7 @@ describe('flowPolicy cards', () => {
     ['a reading without a purpose', READING, { ...reading, purpose: '' }, 'confirm_reading'],
     ['a major build without detail', BUILD, { major: true, why: 'Big.' }, 'propose_build'],
     ['an invalid proposal', PROPOSE, epicProposal({ order: ['T3', 'T2'] }), 'order'],
-    ['blank release notes', NOTES, { notes: '  ', checks: [] }, 'notes'],
+    ['blank release notes', NOTES, { notes: '  ' }, 'notes'],
   ])('denies %s with what is wrong', (_name, tool, input, mention) => {
     expect(policy(tool, input)).toMatchObject({ kind: 'deny', message: expect.stringContaining(mention) as string })
   })

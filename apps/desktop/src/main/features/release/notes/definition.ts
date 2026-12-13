@@ -10,6 +10,7 @@ export const releaseNotesDefinition: FlowDefinition = {
   target: 'main',
   writePaths: [],
   fenceHint: 'Your notes reach the operator through propose_release_notes.',
+  showsPrompt: true,
   tools: (ctx, run) => releaseNotesTools(ctx, run.entry),
   available: async (ctx, entry) => {
     if (!entry.config.modules.release) return { kind: 'hidden' }

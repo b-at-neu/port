@@ -4,14 +4,14 @@ import { useState } from 'react'
 import { Check, ChevronRight, Pencil } from 'lucide-react'
 import { IconButton } from '@/renderer/components/icon-button'
 import { PromptEditor } from '@/renderer/components/prompt-editor'
-import { EDIT_PROMPT_LABEL, EDIT_PROMPT_TOOLTIP, flowStepTick } from '@/renderer/components/conversation-copy'
+import { EDIT_PROMPT_LABEL, EDIT_PROMPT_TOOLTIP, FLOW_INSTRUCTIONS, STAGE_EYEBROW, STAGE_INSTRUCTIONS, flowStepTick } from '@/renderer/components/conversation-copy'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/renderer/components/ui/collapsible'
 import { Markdown } from '@/renderer/components/markdown'
-import { StageCard } from '@/renderer/components/stage-card'
+import { PromptCard } from '@/renderer/components/prompt-card'
 import { FlowSummaryCard } from '@/renderer/components/flow-summary-card'
 import { ToolCallRow } from '@/renderer/components/tool-call-row'
 import { ToolGroupRow } from '@/renderer/components/tool-group-row'
-import { buildRow, PROMPT_CLAMP_LINES } from '@/renderer/components/conversation-model'
+import { buildRow, PROMPT_CLAMP_LINES, stageCardTitle } from '@/renderer/components/conversation-model'
 import { groupToolCalls } from '@/renderer/components/conversation-groups'
 import type { ConversationItem, GroupedNode, PromptEditInfo, PromptEditing, RowMarks, RowView } from '@/types/components'
 
@@ -86,7 +86,9 @@ function EntryBody({ node, marks, editing }: EntryProps) {
     case 'user-text':
       return <PromptText row={row} editInfo={editing?.editable.get(node.entry) ?? null} onSubmit={editing?.onSubmit ?? null} />
     case 'stage-prompt':
-      return <StageCard row={row} />
+      return <PromptCard eyebrow={STAGE_EYEBROW} title={stageCardTitle(row)} instructionsLabel={STAGE_INSTRUCTIONS} instructions={row.instructions} source={row.source} />
+    case 'flow-prompt':
+      return <PromptCard eyebrow={row.label} title={row.message} instructionsLabel={FLOW_INSTRUCTIONS} instructions={row.instructions} source={null} />
     case 'assistant-text':
       return (
         <div>

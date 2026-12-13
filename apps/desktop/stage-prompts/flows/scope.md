@@ -41,7 +41,10 @@ Call `propose_build` every time, after the reading is confirmed. It states how y
 Call `show_mockups` only when the work changes what the operator sees on screen. Skip this step for anything else, and go on to the tracker search.
 
 - Draw one mockup per distinct screen or state, with a plain `label`, and list the ticket refs it applies to in `refs`.
+- Draw the screen inside the app. Read `docs/DESIGN.md` (or the repository's design document) and the screen's real components first, then draw the whole window at the capture size: sidebar, screen header and the screen's body, with the change in place. Never draw a lone component on a blank page.
 - Each `html` is a static fragment with inline styles that use the app's design tokens as `var(--background)`, `var(--foreground)`, `var(--border)` and the like. Class names and Tailwind do not apply, and script and remote images never load.
+- The call captures every fragment in light and dark by setting `data-theme` on `<html>`, and port's tokens already switch. Put any value of the repository's own in a `<style>` block, with the dark values under `[data-theme="dark"]`.
+- Nothing may scroll at the capture size unless the finished screen scrolls (then pass `scrolls: true`), and nothing may ever scroll sideways. An overflowing capture is refused with the sizes in the message; fix it and call again.
 - The call captures the fragments and shows the operator the screenshots. It returns only if they approved; otherwise the message holds their feedback. Revise the fragments and call `show_mockups` again until they approve. A new call replaces the set on the card, and a label you approved earlier is replaced by the new drawing of that label.
 
 ## 6. Search the tracker before proposing

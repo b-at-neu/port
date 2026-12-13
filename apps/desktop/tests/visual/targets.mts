@@ -227,7 +227,16 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'build-major', hash: '#/session?key=fixture-session-build-major', ready: '[data-slot="build-card"]' },
       { name: 'build-skip', hash: '#/session?key=fixture-session-build-skip', ready: '[data-slot="build-card"]' },
       { name: 'mockups', hash: '#/session?key=fixture-session-mockups', ready: '[data-slot="mockup-card"]' },
+      {
+        name: 'mockups-dark',
+        hash: '#/session?key=fixture-session-mockups',
+        click: '[data-slot="mockup-card"] [role="tab"]:has-text("Dark")',
+        ready: '[data-slot="mockup-card"] [role="tab"][data-state="active"]:has-text("Dark")',
+      },
+      { name: 'mockups-viewer', hash: '#/session?key=fixture-session-mockups', click: '[data-slot="mockup-preview"]', ready: '[data-slot="mockup-viewer"]' },
       { name: 'proposal', hash: '#/session?key=fixture-session-proposal', ready: '[data-slot="proposal-card"]' },
+      { name: 'release-notes-prompt', hash: '#/session?key=fixture-session-release-notes', ready: '[data-slot="prompt-card"]' },
+      { name: 'release-notes-prompt-open', hash: '#/session?key=fixture-session-release-notes', click: '[data-slot="prompt-card"] button', ready: '[data-slot="prompt-card"] [data-state="open"]' },
       { name: 'new-session', click: '[data-slot="session-empty"] button', ready: '[data-slot="new-session-dialog"]' },
       { name: 'activity', hash: '#/session?key=fixture-stage-impl-38&pane=activity', ready: '[data-slot="activity-todos"]' },
       { name: 'activity-no-todos', hash: '#/session?key=fixture-stage-plan-44&pane=activity', ready: '[data-slot="activity-running"]' },
@@ -283,6 +292,7 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
     variants: [
       { name: 'pane', click: '[data-release="fixture-acme-widgets:v0.2.0"]', ready: '[data-slot="release-issue-row"]' },
       { name: 'pane-empty', click: '[data-release="fixture-acme-widgets:v0.1.1"]', ready: '[data-slot="release-issues-empty"]' },
+      { name: 'blocked', hash: '#/releases?repo=fixture-acme-gadgets', ready: '[data-slot="prepublish-blocked"]' },
     ],
   },
   // `audit` is a redirect into Settings; this capture proves an old link still lands filtered.

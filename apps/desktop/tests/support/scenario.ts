@@ -15,11 +15,10 @@ import type { LinearSetupGate } from '@/types/linear'
 import type { PlatformFs } from '@/types/platform'
 import type { TrackerVendor } from '@/utils/tickets/key'
 import type { SessionKey } from '@/types/hosting'
-import type { StagePlanFile } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
 import type { ReconciledItem } from '@/types/state'
 import type { TickReport } from '@/types/tick'
-import type { Ticket } from '@/utils/pipeline/ticket'
+import type { StagePlanFile, Ticket } from '@/utils/pipeline/ticket'
 import type { RepoCompatibility, RepoId } from '@/utils/repos'
 import { boardSnapshot, reconciledItem, repositoryState } from './board-snapshot'
 import { createTestContext, freshMemos } from './context'
@@ -114,7 +113,7 @@ export async function scenarioRig(options: ScenarioOptions = {}) {
     /** The session ends with a hand-back: the run records its outcome and the dispatcher settles the stage. */
     finish: async (key: SessionKey, outcome: StageOutcome, plan: StagePlanFile | null = null) => {
       await stage.handBack(key, outcome)
-      dispatcher.recordOutcome(SCENARIO_REPO, key, outcome, plan)
+      dispatcher.recordOutcome(SCENARIO_REPO, `run-${key.slice('hosted-'.length)}`, outcome, plan)
     },
     tickOver,
     /** The `owner` the repository's ownership record holds now, `null` when there is none. */

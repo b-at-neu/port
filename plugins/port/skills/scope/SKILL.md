@@ -59,17 +59,21 @@ State the call the same way: **"This changes what users see — drawing mockups.
 Pick a `<slug>`: the feature's kebab-case name, at most 40 characters. Write one HTML file per distinct screen or state with Write, at `.temp/mockups/<slug>/<nn>-<state>.html`:
 
 - A full document with inline styles, and no script, remote font or remote image.
-- Values come from the `docs.design` tokens when it is set, otherwise from the repository's own styles.
+- **Draw the screen inside the app.** First read the screen's real layout shell, its components and the `docs.design` tokens (or the repository's own styles). Reproduce the surrounding chrome (navigation, header, page layout) at the capture size and change only what the feature changes. Never draw a lone component on a blank page.
+- Define colours as custom properties on `:root`, with the dark values under `@media (prefers-color-scheme: dark)`. Every mockup is captured in both schemes.
+- Nothing may scroll at the capture size unless the finished screen scrolls. Capture those screens in a separate call with `--scrolls`. Nothing may ever scroll sideways.
 
 Name every path. If the session has a tool that renders HTML inline (an Artifact or visual-widget tool), show each mockup there too.
 
-Capture the current set, then `Read` each PNG to check it rendered:
+Capture the current set. Each file yields `<nn>-<state>.light.png` and `<nn>-<state>.dark.png`:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/tools/mockups.mjs" capture .temp/mockups/<slug>/01-<state>.html .temp/mockups/<slug>/02-<state>.html
 ```
 
-On `NO-BROWSER` (exit 3), say **"No Chrome, Chromium or Edge was found, so I can't capture these myself. Open each HTML file in a browser and save a screenshot to:"**, then list the `SAVE` paths. Wait, then `Read` each one. A missing PNG means asking again, never skipping it.
+Every `FAIL` line (overflow, or a dark capture identical to the light one) gets fixed and recaptured before you show anything. Then `Read` both PNGs of each mockup to check it rendered in both schemes.
+
+On `NO-BROWSER` (exit 3), say **"No Chrome, Chromium or Edge was found, so I can't capture these myself. Open each HTML file in a browser, once in light and once in dark (DevTools > Rendering > Emulate CSS prefers-color-scheme), and save a screenshot to:"**, then list the `SAVE` paths. Wait, then `Read` each one. A missing PNG means asking again, never skipping it.
 
 Iterate until approved. Each approved mockup keeps a label, which becomes its alt text.
 
@@ -89,7 +93,7 @@ Every UI row lists at least one approved mockup label. A UI row with none is not
 
 Only after step 5's approval.
 
-When there are mockups, write `.temp/mockups/<slug>/manifest.json` — a JSON array of the approved `{ "file": "<repo-relative png>", "label": "<label>" }` entries — then publish:
+When there are mockups, write `.temp/mockups/<slug>/manifest.json` — a JSON array of `{ "file": "<repo-relative png>", "label": "<label>" }` entries, two per approved mockup: `<label>` for the light PNG, then `<label> (dark)` for the dark PNG — then publish:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/tools/artifacts.mjs" screenshots .temp/mockups/<slug>/manifest.json --key <slug> --out .temp/mockups/<slug>/published.md

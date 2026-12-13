@@ -25,6 +25,7 @@ import type { RecordedHandback, SessionResult, StageTag } from '@/types/stage-se
 import { ASK_HUMAN_TOOL, type AskHuman } from '@/main/sessions/hosting/ask-human-tool'
 import type { RecordHandback } from '@/main/sessions/hosting/handback-tools'
 import type { AskQuestion } from '@/utils/hosting/controls'
+import { flowPromptOf } from '@/utils/flow/prompt'
 import { createHostedInput } from '@/main/sessions/hosting/input'
 import { buildSessionOptions } from '@/main/sessions/hosting/options'
 import { classifyEnd } from '@/main/sessions/hosting/classify'
@@ -169,7 +170,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
     env: params.env,
   })
   const startedAt = new Date(params.now()).toISOString()
-  const projector = createSessionProjector({ cwd: params.cwd, stageInstructions: params.stage?.agent.selfContained === true ? params.stage.agent.definition.prompt : null })
+  const projector = createSessionProjector({ cwd: params.cwd, savedPrompt: params.stage?.agent.selfContained === true ? params.stage.agent.definition.prompt : flowPromptOf(params.flow, params.mode) })
   const capabilities = createCapabilityTracker({ onChange: () => emitStatus(), stage: params.stage !== null })
   const tasks = createTaskTracker()
   const sendQueue = createSendQueue()

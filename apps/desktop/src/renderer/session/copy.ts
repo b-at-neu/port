@@ -203,12 +203,10 @@ export function cardAnswerFailed(kind: string): string {
 }
 
 export const RELEASE_NOTES_LABEL = 'Release notes'
-export const RELEASE_NOTES_CHECKS_HEADING = 'Before publishing'
 export const RELEASE_NOTES_FEEDBACK_PLACEHOLDER = 'What should change?'
 export const RELEASE_NOTES_ASK = 'Ask for changes'
 export const RELEASE_NOTES_SENDING = 'Sending…'
 export const RELEASE_NOTES_BLANK_TOOLTIP = 'Write some notes first.'
-export const RELEASE_NOTES_CHECKS_TOOLTIP = 'Tick every check first.'
 
 export function releaseNotesHeading(subject: string): string {
   return `Release notes for ${subject}`
@@ -264,6 +262,13 @@ export const MOCKUPS_KEEP_EDITING = 'Keep editing'
 export const MOCKUPS_APPROVE = 'Looks right'
 export const MOCKUPS_KEEP_EDITING_TIP = 'Write what should change first'
 
+export const MOCKUPS_THEME_LIGHT = 'Light'
+export const MOCKUPS_THEME_DARK = 'Dark'
+
+export function mockupAlt(label: string, theme: 'dark'): string {
+  return `${label}, ${theme}`
+}
+
 export function mockupsCount(count: number): string {
   return `${String(count)} ${count === 1 ? 'screen' : 'screens'}`
 }
@@ -272,8 +277,19 @@ export function mockupCovers(refs: readonly string[]): string {
   return `Covers ${refs.join(', ')}`
 }
 
-export function mockupShow(label: string): string {
-  return `Show ${label}`
+export function mockupOpen(label: string): string {
+  return `Open ${label} full screen`
+}
+
+export const MOCKUP_PREVIOUS = 'Previous mockup'
+export const MOCKUP_NEXT = 'Next mockup'
+
+export function mockupKeyHint(name: string, key: string): string {
+  return `${name} (${key})`
+}
+
+export function mockupPosition(index: number, total: number): string {
+  return `${String(index + 1)} of ${String(total)}`
 }
 
 export function proposalMockups(labels: readonly string[]): string {

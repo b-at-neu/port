@@ -4,12 +4,11 @@ import type { StageLaunchRequest, StageLaunchResult } from '@/types/dispatch'
 import type { HostedSessionSnapshot, SessionDismissResult, SessionKey, SessionStartResult } from '@/types/hosting'
 
 import type { StageOutcome, StageOutcomeKind } from '@/types/stage-session'
-import type { StagePlanFile } from '@/types/stage-labels'
 import type { StageAgent } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import type { AskQuestion } from '@/utils/hosting/controls'
 import type { StageResumeRequest } from '@/types/stage'
-import type { InterruptedReason, Run } from '@/utils/pipeline/ticket'
+import type { InterruptedReason, Run, StagePlanFile } from '@/utils/pipeline/ticket'
 import type { StageLaunchContext } from '@/main/dispatch/context'
 import { resumePromptOf } from '@/main/dispatch/stage/recover'
 import { loadStageLaunch } from '@/main/dispatch/stage/instructions'
@@ -250,6 +249,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       interruption: null,
       networkRetries: 0,
       asking: null,
+      plan: null,
     }
     await runs.start(request.entry.id, run)
     return { ok: true, sessionKey }
@@ -273,7 +273,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       else if (entry.blockedIdle) {
         entry.lastOutcome = null
         entry.blockedIdle = false
-        ctx.live.dispatcher.recordResumedTurn(entry.repoId, snapshot.sessionKey)
+        ctx.live.dispatcher.recordResumedTurn(entry.repoId, entry.runId)
       }
       return
     }
@@ -358,13 +358,14 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       if (outcome.kind === 'questions' || outcome.kind === 'blocked') {
         // The session is still open — the run stays open.
         await runs.handback(repoId, runId, outcome)
-        ctx.live.dispatcher.recordOutcome(repoId, sessionKey, outcome, null)
+        ctx.live.dispatcher.recordOutcome(repoId, runId, outcome, null)
         return
       }
 
       if (outcome.kind === 'completed') {
         await ctx.live.hostedStore.close(sessionKey)
         const plan = await readPlanFile(sessionKey, outcome)
+        if (plan !== null) await runs.plan(repoId, runId, plan)
         const heldPath = tracked.get(sessionKey)?.path
         const pushedHead = outcome.handback?.token === 'refreshed' && heldPath !== undefined ? await headSha(ctx.git, heldPath) : null
         const dismissResult = await dismissAndRelease(sessionKey)
@@ -373,7 +374,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         const finished = { ...outcome, worktree }
         if (dismissResult.ok) await runs.ended(repoId, runId, finished)
         else await runs.interrupt(repoId, runId, { reason: 'cleanup-failed', detail: cleanupFailureDetail(dismissResult), resetsAt: null, costUsd: outcome.costUsd, outcome: finished })
-        ctx.live.dispatcher.recordOutcome(repoId, sessionKey, finished, plan, pushedHead)
+        ctx.live.dispatcher.recordOutcome(repoId, runId, finished, plan, pushedHead)
         return
       }
 
@@ -384,13 +385,13 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       const reason = interruption ?? (outcome.kind === 'usage-limit' ? 'usage-limit' : outcome.kind === 'interrupted' && isTransientNetworkFailure(outcome.detail) ? 'network' : 'error')
       if (outcome.kind === 'usage-limit') ctx.telemetry.track('budget_gate_hit', { gate: 'session_window' })
       await runs.interrupt(repoId, runId, { reason, detail: outcome.detail, resetsAt: outcome.resetsAt, costUsd: outcome.costUsd, outcome })
-      ctx.live.dispatcher.recordOutcome(repoId, sessionKey, outcome, null)
+      ctx.live.dispatcher.recordOutcome(repoId, runId, outcome, null)
     } catch (error) {
       tracked.delete(sessionKey)
       const detail = `${SETTLE_FAILED_DETAIL}: ${error instanceof Error ? error.message : String(error)}`
       const failed: StageOutcome = { kind: 'error', detail, costUsd: outcome.costUsd, resetsAt: null, worktree: 'remove-failed', operatorJoined: outcome.operatorJoined, handback: null }
       await runs.interrupt(repoId, runId, { reason: 'error', detail, resetsAt: null, costUsd: outcome.costUsd, outcome: failed })
-      ctx.live.dispatcher.recordOutcome(repoId, sessionKey, failed, null)
+      ctx.live.dispatcher.recordOutcome(repoId, runId, failed, null)
     }
   }
 

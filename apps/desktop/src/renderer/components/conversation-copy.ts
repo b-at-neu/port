@@ -13,6 +13,10 @@ export const EDIT_SEND = 'Send as new session'
 export const EDIT_SENDING = 'Starting…'
 export const EDIT_EMPTY_TOOLTIP = 'Type a prompt to send'
 
+export const STAGE_EYEBROW = 'Stage'
+export const STAGE_INSTRUCTIONS = 'Stage instructions'
+export const FLOW_INSTRUCTIONS = 'Flow instructions'
+
 export const FLOW_SUMMARY_HEADING = 'Tickets created'
 export const FLOW_SUMMARY_STOPPED_HEADING = 'Stopped after a failed write'
 export const FLOW_SUMMARY_EPIC_TAG = 'Epic'

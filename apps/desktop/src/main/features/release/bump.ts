@@ -5,12 +5,11 @@ import { readFileAtRef } from '@/main/github/release'
 import type { BumpOutcome, ReleaseConfig, ReleaseRunResult, VersionFileWrite } from '@/types/release'
 import { bumpBranchName } from '@/utils/release/format'
 import { withMarketplaceRef } from '@/utils/release/marketplace'
+import { MARKETPLACE_PATH } from '@/utils/release/prepublish'
 import { readVersionIn, writeVersionIn } from '@/utils/release/version-file'
 import type { GitHubRepoRef } from '@/types/github'
 
 type BumpContext = Pick<AppContext, 'githubHttp' | 'clock' | 'run' | 'fs' | 'paths'>
-
-const MARKETPLACE_PATH = '.claude-plugin/marketplace.json'
 
 type Problem = Extract<ReleaseRunResult, { kind: 'refused' | 'failed' }>
 

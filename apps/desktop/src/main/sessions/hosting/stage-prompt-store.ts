@@ -5,7 +5,7 @@ type PromptFs = Pick<PlatformFs, 'readText' | 'writeText' | 'ensureDir'>
 
 const SESSION_ID = /^[\w-]+$/
 
-/** The folder under the app's data directory that holds each stage session's system prompt. */
+/** The folder under the app's data directory that holds each stage session's system prompt and each prompt-showing flow session's prompt record. */
 export function stagePromptsDir(userData: string): string {
   return pathOps.join(userData, 'stage-prompts')
 }

@@ -8,6 +8,7 @@ import { WIDGETS_ID } from './repos'
 import { analyzeCardSnapshots } from './analyze-sessions'
 import { scopeCardSnapshots } from './scope-sessions'
 import { LONG_QUESTION_KEY, longQuestionSnapshot } from './question-sessions'
+import { RELEASE_NOTES_KEY, releaseNotesEntries, releaseNotesSnapshot } from './release-notes-session'
 import { fixtureAttachEntries, fixtureHistoryEntries, fixtureStageEntries } from './entries'
 
 /** Matches the board fixture's `fixture-stage-impl-38` dispatch record, so that item's current-phase line shows live elapsed time and cost. */
@@ -487,13 +488,13 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
     },
   ]
   const documents = snapshots.find((snapshot) => snapshot.sessionKey === DOCUMENTS_KEY)
-  return documents === undefined ? snapshots : [...snapshots, ...analyzeCardSnapshots(documents), ...scopeCardSnapshots(documents), ...longQuestionSnapshot(documents)]
+  return documents === undefined ? snapshots : [...snapshots, ...analyzeCardSnapshots(documents), ...scopeCardSnapshots(documents), ...longQuestionSnapshot(documents), releaseNotesSnapshot(documents)]
 }
 
 export function fixtureSessionAttach(sessionKey: SessionKey, now: Date, scenario: FixtureScenario = 'populated'): SessionAttachResult {
   const snapshot = [...fixtureSessionSnapshots(now, scenario), ...fixturePermissionSnapshots(now)].find((candidate) => candidate.sessionKey === sessionKey)
   if (snapshot === undefined) return { ok: false, kind: 'unknown-session' }
-  const entries = sessionKey === STREAMING_KEY || sessionKey === LONG_QUESTION_KEY ? fixtureAttachEntries(now) : sessionKey === STAGE_IMPL_38_KEY ? fixtureStageEntries(now) : []
+  const entries = sessionKey === STREAMING_KEY || sessionKey === LONG_QUESTION_KEY ? fixtureAttachEntries(now) : sessionKey === STAGE_IMPL_38_KEY ? fixtureStageEntries(now) : sessionKey === RELEASE_NOTES_KEY ? releaseNotesEntries(now) : []
   const history: SessionHistory = sessionKey === RESUMED_KEY ? { kind: 'loaded', entries: fixtureHistoryEntries(now), omittedBefore: 0, sourceSessionId: 'fixture-history-1' } : { kind: 'none' }
   return { ok: true, snapshot, replay: [], droppedBefore: 0, entries, firstIndex: 0, partial: null, pendingSends: [], revision: entries.length, history }
 }

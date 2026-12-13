@@ -50,6 +50,7 @@ import { readHistory } from '@/main/sessions/hosting/history'
 import { forkPoint, forkTitle, titleFork } from '@/main/sessions/hosting/fork'
 import { readStageEditAllow } from '@/main/sessions/hosting/stage-allow'
 import { readStageDisabledPlugins, readStageSkills } from '@/main/sessions/hosting/stage-plugins'
+import { flowPromptOf } from '@/utils/flow/prompt'
 import { stagePromptsDir, writeStagePrompt } from '@/main/sessions/hosting/stage-prompt-store'
 import { resolveStartTitle } from '@/main/sessions/hosting/title'
 import { resolveClaudeExecutable } from '@/main/sessions/runtime/locate'
@@ -69,8 +70,8 @@ export interface HostedStoreOptions {
   readonly telemetry: Pick<Telemetry, 'track'>
 }
 
-function toSessionKey(n: number): SessionKey {
-  return `hosted-${String(n)}` as SessionKey
+function toSessionKey(bootToken: string, n: number): SessionKey {
+  return `hosted-${bootToken}-${String(n)}` as SessionKey
 }
 
 export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 'git' | 'fs' | 'clock' | 'claudeHome' | 'paths'>, options: HostedStoreOptions): HostedStore {
@@ -80,6 +81,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
   const onEvent = options.onEvent ?? (() => undefined)
   const onStatus = options.onStatus ?? (() => undefined)
   const onEntries = options.onEntries ?? (() => undefined)
+  const bootToken = globalThis.crypto.randomUUID().slice(0, 8)
   let nextId = 1
   const ended = new Set<SessionKey>()
 
@@ -137,7 +139,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
       skillsRead,
       options.sessionEnv(cwd),
     ])
-    const sessionKey = toSessionKey(nextId)
+    const sessionKey = toSessionKey(bootToken, nextId)
     nextId += 1
     const mode = params.mode
     const queryFn: HostedQueryFn = (queryParams) => sdk.query(queryParams)
@@ -159,6 +161,12 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
       if (stage?.agent.selfContained === true && mode.kind === 'fresh') {
         void writeStagePrompt(ctx.fs, promptsDir, claudeSessionId, stage.agent.definition.prompt).then((failure) => {
           if (failure !== null) console.error(`[hosting] could not save the system prompt of stage session ${sessionKey}: ${failure}`)
+        })
+      }
+      const flowRecord = flowPromptOf(flowParams, mode)
+      if (flowRecord !== null) {
+        void writeStagePrompt(ctx.fs, promptsDir, claudeSessionId, flowRecord).then((failure) => {
+          if (failure !== null) console.error(`[hosting] could not save the prompt of flow session ${sessionKey}: ${failure}`)
         })
       }
       if (mode.kind === 'fork' || mode.kind === 'fork-at') {

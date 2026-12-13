@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HostedSessionSnapshot, PlanUsage, SessionRateLimit } from '@/types/hosting'
-import { sessionElapsedMs, usageMeterOf } from '@/renderer/session/controls-model'
+import type { SessionModels } from '@/utils/hosting/controls'
+import { modelDisplayName, readableModelId, sessionElapsedMs, usageMeterOf } from '@/renderer/session/controls-model'
 
 const NOW = new Date('2026-01-01T12:00:00.000Z')
 const iso = (minutesFromNow: number) => new Date(NOW.getTime() + minutesFromNow * 60_000).toISOString()
@@ -107,5 +108,46 @@ describe('sessionElapsedMs', () => {
 
   it('is null for an ended session with neither', () => {
     expect(sessionElapsedMs(elapsedInput('ended', {}), NOW)).toBeNull()
+  })
+})
+
+describe('readableModelId', () => {
+  it.each([
+    ['claude-opus-5-5', 'Opus 5.5'],
+    ['claude-sonnet-5-5', 'Sonnet 5.5'],
+    ['claude-haiku-5-5', 'Haiku 5.5'],
+    ['claude-haiku-4-5-20251001', 'Haiku 4.5'],
+    ['claude-3-5-haiku-20241022', 'Haiku 3.5'],
+    ['claude-opus-5-5[1m]', 'Opus 5.5 (1M context)'],
+    ['opus', 'Opus'],
+    ['my-proxy-model', 'my-proxy-model'],
+    ['claude-5-5', 'claude-5-5'],
+  ])('reads %s as %s', (id, expected) => {
+    expect(readableModelId(id)).toBe(expected)
+  })
+})
+
+describe('modelDisplayName', () => {
+  const ready: SessionModels = {
+    kind: 'ready',
+    models: [{ value: 'opus', displayName: 'Opus (latest)', efforts: [] }],
+  } as unknown as SessionModels
+  const pending = { kind: 'pending' } as SessionModels
+  const unavailable = { kind: 'unavailable', message: 'offline' } as SessionModels
+
+  it('reads no model as Default', () => {
+    expect(modelDisplayName(ready, null)).toBe('Default')
+  })
+
+  it('prefers the list display name on an exact match', () => {
+    expect(modelDisplayName(ready, 'opus')).toBe('Opus (latest)')
+  })
+
+  it.each([
+    ['ready', ready],
+    ['pending', pending],
+    ['unavailable', unavailable],
+  ])('falls back to the readable form when the list is %s', (_kind, models) => {
+    expect(modelDisplayName(models, 'claude-opus-5-5')).toBe('Opus 5.5')
   })
 })

@@ -1,5 +1,5 @@
 // The one door every run write and run read goes through: each write is one `RunChange` on the pipeline state, each read a projection of `Ticket.runs`.
-import { dispatchRecordOf, interruptedRuns, openRuns, outcomeOf } from '@/main/pipeline/runs'
+import { dispatchRecordOf, interruptedRuns, openRuns, outcomeOf, strandedRunsOf } from '@/main/pipeline/runs'
 import type { StageRecord } from '@/types/dispatch'
 import type { PipelineStateStore } from '@/types/pipeline-state'
 import type { RunStore, UnsettledStage } from '@/types/stage'
@@ -50,6 +50,7 @@ export function createRunStore({ store, newId, now }: CreateRunStoreParams): Run
         interruption: null,
         networkRetries: 0,
         asking: null,
+        plan: null,
       }
       return log(`failed launch of #${String(failure.number)}`, store.startRun(repoId, run))
     },
@@ -66,10 +67,11 @@ export function createRunStore({ store, newId, now }: CreateRunStoreParams): Run
     running: () => openRuns(store.allTickets()),
     records: (repoId): readonly StageRecord[] => repoRuns(repoId).map(({ run }) => dispatchRecordOf(run)).sort((a, b) => a.at.localeCompare(b.at)),
     runsOf: (repoId, kind, number) => store.ticket(repoId, { kind, number })?.runs ?? [],
+    plan: (repoId, runId, plan) => change(repoId, runId, { kind: 'plan', plan }),
     unsettled: (repoId): readonly UnsettledStage[] =>
-      store.takeReplays(repoId).flatMap(({ run }) => {
+      strandedRunsOf(store.tickets(repoId) ?? []).flatMap(({ run }) => {
         const outcome = outcomeOf(run)
-        return run.sessionKey === null || outcome === null ? [] : [{ record: { ...dispatchRecordOf(run), sessionKey: run.sessionKey }, outcome }]
+        return outcome === null ? [] : [{ record: { ...dispatchRecordOf(run), sessionKey: run.sessionKey }, outcome, plan: run.plan, endedAt: run.endedAt }]
       }),
   }
 }

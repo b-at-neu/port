@@ -26,8 +26,6 @@ export interface RepoDispatcherState {
   observedWriteAt: Map<number, string>
   /** Launches between their claim and the launcher's return, as description → ticket number; the run record that proves the session is written inside that window. */
   launching: Map<string, number>
-  /** Whether this boot's unwritten hand-backs were settled; they are, once, on the first owned pass. */
-  replayed: boolean
 }
 
 export function emptyRepoState(): RepoDispatcherState {
@@ -43,7 +41,6 @@ export function emptyRepoState(): RepoDispatcherState {
     observed: [],
     observedWriteAt: new Map(),
     launching: new Map(),
-    replayed: false,
   }
 }
 
@@ -128,11 +125,11 @@ export function settlingDescriptions(prefix: string, records: readonly StageReco
 }
 
 /** This repository's own ended stage-session records, newest per number — `main/pipeline/tick/repair.ts`'s session-shape evidence. */
-export function endedStagesOf(records: readonly StageRecord[], resultFor: (sessionKey: SessionKey) => StageLabelResult | null): readonly EndedStage[] {
+export function endedStagesOf(records: readonly StageRecord[], resultFor: (runId: string) => StageLabelResult | null): readonly EndedStage[] {
   const newestByNumber = new Map<number, EndedStage>()
   for (const record of records) {
     if (record.state === 'started' || record.outcome === null) continue
-    const labels = record.sessionKey === null ? null : resultFor(record.sessionKey)
+    const labels = resultFor(record.runId)
     const candidate: EndedStage = { agent: record.agent, number: record.number, outcome: record.outcome.kind, at: record.at, labels }
     const existing = newestByNumber.get(record.number)
     if (existing === undefined || Date.parse(candidate.at) > Date.parse(existing.at)) newestByNumber.set(record.number, candidate)

@@ -59,6 +59,8 @@ export interface FlowLaunch {
   readonly writePaths: readonly string[]
   /** Appended to the edit-deny message when the flow may not edit at all. */
   readonly fenceHint?: string
+  /** The session shows its bundled prompt on a card at the top of the conversation. */
+  readonly showsPrompt?: true
   /** Built-in SDK tools the flow may call beyond the read tools, e.g. `WebSearch`. */
   readonly builtInTools?: readonly string[]
   readonly tools: readonly FlowTool[]
