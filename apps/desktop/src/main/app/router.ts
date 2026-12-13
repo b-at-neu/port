@@ -62,6 +62,7 @@ import { sessionMarks } from '@/main/features/session/actions/marks'
 import { sessionPinSet } from '@/main/features/session/actions/pin-set'
 import { sessionArchiveSet } from '@/main/features/session/actions/archive-set'
 import { sessionTaskStop } from '@/main/features/session/actions/task-stop'
+import { sessionPlanUsage } from '@/main/features/session/actions/plan-usage'
 import { sessionQueueCancel } from '@/main/features/session/actions/queue-cancel'
 import { sessionQueueEdit } from '@/main/features/session/actions/queue-edit'
 import { ghStatus } from '@/main/features/gh/actions/status'
@@ -168,6 +169,7 @@ export const actions = [
   sessionPinSet,
   sessionArchiveSet,
   sessionTaskStop,
+  sessionPlanUsage,
   sessionQueueCancel,
   sessionQueueEdit,
   ghStatus,

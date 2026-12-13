@@ -1,6 +1,6 @@
 // Pure option lists, the mode cycle and the usage and time readings for the controls box — no DOM, no IPC.
 import type { SessionControls, SessionEffort, SessionModels } from '@/utils/hosting/controls'
-import type { HostedSessionSnapshot, SessionPermissionMode, SessionRateLimit } from '@/types/hosting'
+import type { HostedSessionSnapshot, PlanUsage, SessionPermissionMode, SessionRateLimit } from '@/types/hosting'
 import type { UsageMeter } from '@/types/session'
 import { EFFORT_NONE_REASON } from '@/renderer/session/controls-copy'
 
@@ -83,8 +83,8 @@ export function controlsBoxState(controls: SessionControls, models: SessionModel
   }
 }
 
-/** The newest rate-limit reading across every session — one subscription limit, so one reading speaks for all. `null` once its reset time has passed. */
-export function usageMeterOf(snapshots: readonly Pick<HostedSessionSnapshot, 'rateLimit'>[], now: Date): UsageMeter | null {
+/** The newest unexpired rate-limit reading across every session — one subscription limit, so one reading speaks for all. */
+function newestRateLimit(snapshots: readonly Pick<HostedSessionSnapshot, 'rateLimit'>[], now: Date): SessionRateLimit | null {
   let newest: SessionRateLimit | null = null
   for (const snapshot of snapshots) {
     const reading = snapshot.rateLimit
@@ -93,7 +93,23 @@ export function usageMeterOf(snapshots: readonly Pick<HostedSessionSnapshot, 'ra
   }
   if (newest === null) return null
   if (newest.resetsAt !== null && new Date(newest.resetsAt).getTime() <= now.getTime()) return null
-  return { status: newest.status, window: newest.window, resetsAt: newest.resetsAt }
+  return newest
+}
+
+/** The 5-hour plan reading wins when it is usable and no weekly or overage limit binds; otherwise the event reading alone, as before. `null` hides the meter. */
+export function usageMeterOf(snapshots: readonly Pick<HostedSessionSnapshot, 'rateLimit'>[], plan: PlanUsage | null, now: Date): UsageMeter | null {
+  const event = newestRateLimit(snapshots, now)
+  const eventOnly: UsageMeter | null = event === null ? null : { status: event.status, window: event.window, resetsAt: event.resetsAt, bar: null }
+  if (plan === null || new Date(plan.fiveHour.resetsAt).getTime() <= now.getTime()) return eventOnly
+  if (event !== null && event.status !== 'allowed' && event.window !== 'five-hour') return eventOnly
+
+  const percent = Math.min(100, Math.max(0, Math.round(plan.fiveHour.percent)))
+  const reached = percent >= 100 || (event?.status === 'rejected' && event.window === 'five-hour')
+  if (percent < plan.meter.showFrom && !reached) return null
+
+  const level = percent >= plan.meter.critical ? 'critical' : percent >= plan.meter.warning ? 'warning' : 'normal'
+  const status = reached ? 'rejected' : level === 'critical' ? 'warning' : 'allowed'
+  return { status, window: 'five-hour', resetsAt: plan.fiveHour.resetsAt, bar: { percent, level } }
 }
 
 /** A running session counts to `now`; an ended one to its last result or usage reading, or `null` when neither exists. */

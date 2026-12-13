@@ -34,6 +34,8 @@ export interface HostedQuery extends AsyncIterable<unknown> {
   supportedModels(): Promise<ModelInfo[]>
   stopTask(taskId: string): Promise<void>
   getContextUsage(options?: { readonly detail?: 'summary' | 'full' }): Promise<unknown>
+  // Optional so an SDK that drops it still typechecks and the plan-usage adapter reads `null`.
+  usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?(options?: { readonly skipBehaviors?: boolean }): Promise<unknown>
 }
 
 export interface SdkModule {

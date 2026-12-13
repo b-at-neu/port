@@ -41,4 +41,6 @@ export interface UsageMeter {
   readonly status: SessionRateLimit['status']
   readonly window: SessionRateLimit['window']
   readonly resetsAt: string | null
+  /** Present only while the plan-usage reading is usable; the meter then draws a track. */
+  readonly bar: { readonly percent: number; readonly level: 'normal' | 'warning' | 'critical' } | null
 }

@@ -243,7 +243,7 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'queued', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="queued-send"]' },
       { name: 'queued-edit', hash: `#/session?key=${FIXTURE_SESSION_ID}`, click: '[data-slot="queued-send"] button[aria-label="Edit queued message"]', ready: 'textarea[aria-label="Edit queued message text"]' },
       { name: 'composer-stop', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="composer-stop"]' },
-      { name: 'controls-box', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="usage-meter"][data-status="warning"]' },
+      { name: 'controls-box', hash: `#/session?key=${FIXTURE_SESSION_ID}`, ready: '[data-slot="usage-meter"][role="meter"]' },
       { name: 'controls-stage-hover', hash: '#/session?key=fixture-stage-impl-38', click: '[data-slot="controls-model"]', ready: '[role="tooltip"]' },
     ],
   },
