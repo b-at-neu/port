@@ -170,12 +170,12 @@ export function Composer({
           onPaste={onFiles !== undefined ? handlePaste : undefined}
           disabled={disabled}
           placeholder={dragging ? DROP_TO_ATTACH_HINT : placeholder}
-          rows={2}
+          rows={1}
           role={combobox !== undefined ? 'combobox' : undefined}
           aria-expanded={combobox?.expanded}
           aria-controls={combobox?.listId}
           aria-activedescendant={combobox?.activeDescendantId ?? undefined}
-          className="min-h-9 flex-1 resize-none border-0 bg-transparent px-2 py-1.5 focus-visible:ring-0"
+          className="field-sizing-content max-h-60 min-h-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-1.5"
         />
         {sendLabel !== null ? (
           <Button type="submit" size="small" disabled={!canSend} aria-label={sendLabel}>
