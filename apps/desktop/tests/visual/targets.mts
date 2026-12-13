@@ -109,7 +109,7 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'session-permission-protected', scenario: 'attention', target: { hash: '#/session?key=fixture-session-protected-permission', container: '#app', ready: '[data-slot="permission-card"] [data-slot="permission-reason"]' } },
   { name: 'needs-you-approval', scenario: 'attention', target: { hash: '#/needs-you', container: '#app', ready: 'section[aria-label="Edit approvals"]' } },
   { name: 'board-attention', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: 'text=Normalize currency rounding' } },
-  { name: 'board-linear-setup', scenario: 'attention', target: { hash: '#/board', container: '#app', ready: "text=isn't set up for port" } },
+  { name: 'board-linear-setup', scenario: 'attention', target: { hash: '#/board?repo=fixture-acme-gadgets', container: '#app', ready: "text=isn't set up for port" } },
   { name: 'settings-repo-problem', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-legacy-site', container: '#app', ready: '[role="alert"]' } },
   { name: 'settings-repo-adopt', scenario: 'attention', target: { hash: '#/settings/repositories/fixture-acme-gizmos', container: '#app', ready: '[data-slot="adopt-page"] [data-slot="settings-card"]' } },
   {
