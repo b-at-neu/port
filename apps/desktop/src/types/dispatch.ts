@@ -213,10 +213,10 @@ export interface Dispatcher {
   liveStageSessions(): readonly StageSessionSummary[]
   /** Stops new launches — called before `closeAll()` on quit. */
   shutdown(): void
-  /** Records a stage launcher's hand-back classification against its matching record, by session key, and plans the label move it implies. A no-op if the key is not tracked. */
-  recordOutcome(repoId: RepoId, sessionKey: SessionKey, outcome: StageOutcome, plan: StagePlanFile | null, pushedHead?: string | null): void
-  /** A blocked stage session's next turn began — the app clears the block. A no-op if the key is not tracked. */
-  recordResumedTurn(repoId: RepoId, sessionKey: SessionKey): void
+  /** Records a stage launcher's hand-back classification against its matching record, by run id, and plans the label move it implies. A no-op if the run id is not tracked. */
+  recordOutcome(repoId: RepoId, runId: string, outcome: StageOutcome, plan: StagePlanFile | null, pushedHead?: string | null): void
+  /** A blocked stage session's next turn began — the app clears the block. A no-op if the run id is not tracked. */
+  recordResumedTurn(repoId: RepoId, runId: string): void
   /** `true` unless this app currently owns `repoId` — an unread repository (`'none'`) holds, the fail direction for `SESSION REQUIRED`. */
   holdsSessionRequired(repoId: RepoId): boolean
 }

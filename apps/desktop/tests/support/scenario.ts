@@ -114,7 +114,7 @@ export async function scenarioRig(options: ScenarioOptions = {}) {
     /** The session ends with a hand-back: the run records its outcome and the dispatcher settles the stage. */
     finish: async (key: SessionKey, outcome: StageOutcome, plan: StagePlanFile | null = null) => {
       await stage.handBack(key, outcome)
-      dispatcher.recordOutcome(SCENARIO_REPO, key, outcome, plan)
+      dispatcher.recordOutcome(SCENARIO_REPO, `run-${key.slice('hosted-'.length)}`, outcome, plan)
     },
     tickOver,
     /** The `owner` the repository's ownership record holds now, `null` when there is none. */

@@ -67,7 +67,7 @@ describe('restart and sleep during an active run', () => {
     expect(app.tickOver(app.claimedItem(52), app.ctx.clock.now().toISOString()).claims).toMatchObject([{ number: 52, class: 'matched' }])
 
     await app.stage.handBack('hosted-1' as SessionKey, COMPLETED)
-    app.dispatcher.recordOutcome(SCENARIO_REPO, 'hosted-1' as SessionKey, COMPLETED, null)
+    app.dispatcher.recordOutcome(SCENARIO_REPO, 'run-1', COMPLETED, null)
     await vi.waitFor(() => expect(app.ticket(52)).toMatchObject({ stage: 'review', status: { kind: 'queued' } }))
     const landed = app.ticket(52)
     await app.consider(tickReport())

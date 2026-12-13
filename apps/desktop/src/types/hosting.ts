@@ -18,7 +18,7 @@ import type { FlowLaunch, FlowTag } from '@/types/flow'
 
 declare const sessionKeyBrand: unique symbol
 
-/** App-local (`hosted-<n>`) and never persisted, so a stale key from a previous run can never name a live handle. Distinct from `claudeSessionId`: every IPC call names a session by this key. */
+/** App-local (`hosted-<boot token>-<n>`) and unique across launches, so a key persisted on an old run can never name a live handle. Distinct from `claudeSessionId`: every IPC call names a session by this key. */
 export type SessionKey = string & { readonly [sessionKeyBrand]: true }
 
 /** Every phase a hosted session's handle can report, driven entirely by what the stream itself says — never a guess. */

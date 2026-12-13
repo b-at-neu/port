@@ -71,10 +71,11 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     ctx.live.watcher.republish()
   }
 
-  function recordOutcome(repoId: RepoId, sessionKey: SessionKey, outcome: StageOutcome, plan: StagePlanFile | null, pushedHead: string | null = null): void {
+  function recordOutcome(repoId: RepoId, runId: string, outcome: StageOutcome, plan: StagePlanFile | null, pushedHead: string | null = null): void {
     const records = runs.records(repoId)
-    const existing = records.find((r) => r.sessionKey === sessionKey)
-    if (existing === undefined) return
+    const existing = records.find((r) => r.runId === runId)
+    if (existing === undefined || existing.sessionKey === null) return
+    const sessionKey = existing.sessionKey
     for (const intent of endedIntents(existing, outcome, ctx.clock.now().getTime())) raise(repoId, existing, intent, { kind: outcome.kind })
     ctx.live.watcher.republish()
     // A newer session on the same ticket owns it now, so this older outcome writes no label.
@@ -82,9 +83,9 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     if (pushedHead !== null) ctx.live.memos.refreshMemo.landed(repoId, existing.number, pushedHead, ctx.clock.now().getTime())
     handoff.settle(repoId, { ...existing, sessionKey }, outcome, plan)
   }
-  function recordResumedTurn(repoId: RepoId, sessionKey: SessionKey): void {
-    const record = runs.records(repoId).find((r) => r.sessionKey === sessionKey)
-    if (record !== undefined) handoff.resumedTurn(repoId, { ...record, sessionKey })
+  function recordResumedTurn(repoId: RepoId, runId: string): void {
+    const record = runs.records(repoId).find((r) => r.runId === runId)
+    if (record !== undefined && record.sessionKey !== null) handoff.resumedTurn(repoId, { ...record, sessionKey: record.sessionKey })
   }
   function holdsSessionRequired(repoId: RepoId): boolean {
     return stateFor(repoId).owner !== 'app'
@@ -270,7 +271,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     return stageLivenessOf(prefixOf(repoId), stateFor(repoId), runs.records(repoId), handoff.pendingNumbers(repoId), runs.list(repoId), ctx.clock.now())
   }
   function endedStages(repoId: RepoId): readonly EndedStage[] {
-    return endedStagesOf(runs.records(repoId), (sessionKey) => handoff.resultFor(sessionKey))
+    return endedStagesOf(runs.records(repoId), (runId) => handoff.resultFor(runId))
   }
   function liveStageSessions() {
     return liveStageSessionsOf([...repoStates.keys()], (repoId) => runs.records(repoId), (repoId) => repoNames.get(repoId) ?? String(repoId))
