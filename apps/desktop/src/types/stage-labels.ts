@@ -18,8 +18,6 @@ export function modeOfStage(agent: StageAgent, stage: Stage): StageMode {
   return stage === 'refresh' ? 'refresh' : agent
 }
 
-export type { StagePlanFile }
-
 export type StageEvent =
   /** `stackedOn` is written onto an implement claim: the ticket it stacks on, or `null` to start from the integration branch. */
   | { readonly kind: 'claim'; readonly stackedOn?: number | null }

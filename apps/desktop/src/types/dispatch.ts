@@ -1,7 +1,7 @@
 import type { BoardSnapshot } from '@/types/board'
 import type { ReadyEntry } from '@/types/actions'
 import type { EndedStage, TickObservation } from '@/types/tick'
-import type { StagePlanFile } from '@/types/stage-labels'
+import type { StagePlanFile } from '@/utils/pipeline/ticket'
 import type { StageMode } from '@/utils/stage/prompt'
 import type { ReconciledItem } from '@/types/state'
 
