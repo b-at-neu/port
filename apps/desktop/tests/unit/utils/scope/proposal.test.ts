@@ -23,7 +23,7 @@ describe('ticketProposal', () => {
     ['a tickets proposal with an epic', ticketSet({ tickets: [ticket({ ref: 'T1', epic: true, estimate: null }), ticket({ ref: 'T2' })], order: ['T2'] })],
     ['a tickets proposal with a parent', ticketSet({ tickets: [ticket({ ref: 'T1' }), ticket({ ref: 'T2', parent: 'T1' })], order: ['T1', 'T2'] })],
     ['a tickets proposal whose order leaves out a ticket', ticketSet({ order: ['T1', 'T2'] })],
-    ['a duplicate ref',oneTicket({ tickets: [ticket({ ref: 'T1' }), ticket({ ref: 'T1' })] })],
+    ['a duplicate ref', oneTicket({ tickets: [ticket({ ref: 'T1' }), ticket({ ref: 'T1' })] })],
     ['an order that puts a blocker after its dependent', epicProposal({ order: ['T3', 'T2'] })],
     ['a blockedBy that is not transitive', epicProposal({ tickets: [ticket({ ref: 'T1', epic: true }), ticket({ ref: 'T2', parent: 'T1' }), ticket({ ref: 'T3', parent: 'T1', blockedBy: ['T2'] }), ticket({ ref: 'T4', parent: 'T1', blockedBy: ['T3'] })], order: ['T2', 'T3', 'T4'] })],
     ['a body without a Size section', oneTicket({ tickets: [ticket({ ref: 'T1', body: 'No size here.' })] })],
