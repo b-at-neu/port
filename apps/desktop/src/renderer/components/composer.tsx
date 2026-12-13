@@ -175,7 +175,7 @@ export function Composer({
           aria-expanded={combobox?.expanded}
           aria-controls={combobox?.listId}
           aria-activedescendant={combobox?.activeDescendantId ?? undefined}
-          className="field-sizing-content max-h-60 min-h-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-1.5"
+          className="field-sizing-content max-h-60 min-h-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-1"
         />
         {sendLabel !== null ? (
           <Button type="submit" size="small" disabled={!canSend} aria-label={sendLabel}>
