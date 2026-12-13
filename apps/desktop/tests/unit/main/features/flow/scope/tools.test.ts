@@ -53,10 +53,10 @@ describe('scope tools mockups', () => {
   const fragments = { mockups: [{ label: 'Export button', html: '<button>Export</button>', refs: ['T1'] }, { label: 'Month picker', html: '<select></select>', refs: [] }] }
   const uiProposal = (): TicketProposal => oneTicket({ tickets: [{ ...oneTicket().tickets[0], ref: 'T1', ui: true, mockups: ['Export button'] } as TicketProposal['tickets'][number]] })
   const controls = (publish: unknown = { ok: true, stdout: '', stderr: '' }) => ({
-    capture: { mockup: vi.fn((request: { theme: string }) => Promise.resolve({ ok: true, dataUrl: `data:image/png;base64,${request.theme}` })) },
+    capture: { mockup: vi.fn((request: { theme: string; scrolls: boolean }) => Promise.resolve({ ok: true, dataUrl: `data:image/png;base64,${request.theme}` })) },
     run: vi.fn(() => Promise.resolve(publish)),
     fs: {
-      writeJsonAtomic: vi.fn(() => Promise.resolve({ ok: true, value: undefined })),
+      writeJsonAtomic: vi.fn((_path: string, _value: unknown) => Promise.resolve({ ok: true, value: undefined })),
       readJson: vi.fn(() =>
         Promise.resolve({
           ok: true,
