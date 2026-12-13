@@ -10,7 +10,7 @@ import { createRunTelemetry, type RunTransition } from '@/main/pipeline/run-tele
 import { applyEvent } from '@/main/pipeline/transitions'
 import { pathOps } from '@/main/platform/paths'
 import type { Platform } from '@/main/platform'
-import type { DispatchEntry, PipelineStateFile, PipelineStateStore, RepoRecord, StoreApplyResult, UnsettledRun } from '@/types/pipeline-state'
+import type { DispatchEntry, PipelineStateFile, PipelineStateStore, RepoRecord, StoreApplyResult } from '@/types/pipeline-state'
 import type { FileResult } from '@/types/platform'
 import type { TicketEvent } from '@/types/stage-labels'
 import type { Telemetry } from '@/types/telemetry'
@@ -52,7 +52,6 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
     fs: { readJson: fs.readJson, writeJsonAtomic: fs.writeJsonAtomic },
   })
   let file: PipelineStateFile = emptyFile()
-  const replays = new Map<RepoId, UnsettledRun[]>()
   // One serialized chain, so two transitions never interleave their check and commit.
   let chain: Promise<unknown> = Promise.resolve()
 
@@ -101,11 +100,10 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
     runTelemetry.observe({ change, before: before?.runs.find((candidate) => candidate.id === runId) ?? null, after: run, reviewCycles: after.reviewCycles })
   }
 
-  /** Marks every run a lost process left open `crash`, in one write, and keeps the hand-backs that never reached their labels. */
+  /** Marks every run a lost process left open `crash`, in one write. */
   async function recover(): Promise<void> {
     const tickets = Object.values(file.repositories).flatMap((record) => Object.values(record.tickets))
-    const { changes, replays: found } = recoverRuns(tickets)
-    for (const unsettled of found) replays.set(unsettled.ticket.repo, [...(replays.get(unsettled.ticket.repo) ?? []), unsettled])
+    const { changes } = recoverRuns(tickets)
     if (changes.length === 0) return
     const at = params.now().toISOString()
     let next = file
@@ -265,11 +263,6 @@ export function createPipelineStateStore(ctx: Pick<Platform, 'fs' | 'clock' | 'p
         }
         for (const observe of observed) observe()
       }),
-    takeReplays: (repoId) => {
-      const found = replays.get(repoId) ?? []
-      replays.delete(repoId)
-      return found
-    },
     runStates: () => file.dispatch,
     writeRunStates: (next: Readonly<Record<string, DispatchEntry>>) =>
       serialize(async () => {

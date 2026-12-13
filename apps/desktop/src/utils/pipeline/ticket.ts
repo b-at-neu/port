@@ -73,6 +73,14 @@ export const STAGE_AGENTS = ['plan', 'impl', 'review', 'revise'] as const
 
 const askingSchema = z.object({ questions: z.array(z.object({ header: z.string(), question: z.string() })).min(1), at: timestamp })
 
+/** The plan file a completed `plan-written` hand-back left behind, kept on the run because it is read after the worktree is gone. */
+export const planFileSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('read'), body: z.string() }),
+  z.object({ kind: z.literal('missing'), detail: z.string().nullable() }),
+  z.object({ kind: z.literal('empty') }),
+])
+export type StagePlanFile = z.infer<typeof planFileSchema>
+
 export const runSchema = z.object({
   id: z.string().min(1),
   stage: stageSchema,
@@ -95,6 +103,8 @@ export const runSchema = z.object({
   networkRetries: z.int().min(0),
   /** The `ask_human` questions the live session is waiting on; never answers. */
   asking: askingSchema.nullable().default(null),
+  /** Written before the run ends, so a `plan-written` hand-back can settle later without the transcript. */
+  plan: planFileSchema.nullable().default(null),
 })
 export type Run = z.infer<typeof runSchema>
 export type RunAsking = z.infer<typeof askingSchema>

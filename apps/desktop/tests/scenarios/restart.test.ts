@@ -42,6 +42,7 @@ describe('restart and sleep during an active run', () => {
     await before.stage.handBack('hosted-1' as SessionKey, COMPLETED)
 
     const after = await scenarioRig({ fs, items: ITEMS })
+    after.ctx.clock.advance(61_000)
     await after.consider(tickReport())
     await vi.waitFor(() => expect(after.ticket(52)).toMatchObject({ stage: 'review', status: { kind: 'queued' } }))
     const settledTicket = after.ticket(52)

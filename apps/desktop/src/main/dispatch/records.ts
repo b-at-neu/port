@@ -26,8 +26,6 @@ export interface RepoDispatcherState {
   observedWriteAt: Map<number, string>
   /** Launches between their claim and the launcher's return, as description → ticket number; the run record that proves the session is written inside that window. */
   launching: Map<string, number>
-  /** Whether this boot's unwritten hand-backs were settled; they are, once, on the first owned pass. */
-  replayed: boolean
 }
 
 export function emptyRepoState(): RepoDispatcherState {
@@ -43,7 +41,6 @@ export function emptyRepoState(): RepoDispatcherState {
     observed: [],
     observedWriteAt: new Map(),
     launching: new Map(),
-    replayed: false,
   }
 }
 

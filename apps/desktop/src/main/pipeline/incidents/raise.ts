@@ -59,6 +59,11 @@ export function budgetIntent(stage: string, headRefOid: string | null): Incident
   return { bucket: 'escalation', stage: 'needsHuman', condition: 'budget', decision: { action: 'budget-escalate', detail: 'budget', intended: null }, inputs: { stage, observedHead: headRefOid, snapshotAt: null } }
 }
 
+/** A run that ended with a hand-back its ticket never settled, and that no write can repair. */
+export function strandedRunIntent(run: { readonly runId: string; readonly sessionKey: string; readonly endedAt: string }, token: string | null, reason: string, detail: string | null): IncidentIntent {
+  return { bucket: 'escalation', stage: ESCALATED_STAGE, condition: `stranded-${reason}`, decision: { action: 'observe-stranded-run', detail: reason, intended: null }, inputs: { ...run, token, detail } }
+}
+
 /** A stage's hand-back write that leaves the ticket `blocked` or `needsHuman`. */
 export function stageHandbackIntent(landed: { readonly key: 'blocked' | 'needsHuman'; readonly action: string }, agent: StageAgent, ticket: number, snapshotItem: ReconciledItem | null, snapshotAt: string | null, prefix: string): IncidentIntent {
   const stage = landed.key

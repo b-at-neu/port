@@ -2,6 +2,7 @@ import type { StageLauncher, StageLaunchRequest } from '@/types/dispatch'
 import type { HostedSessionSnapshot, HostedStore, SessionKey } from '@/types/hosting'
 import type { RunStore, StageLauncherHandle } from '@/types/stage'
 import type { StageOutcome } from '@/types/stage-session'
+import type { StagePlanFile } from '@/utils/pipeline/ticket'
 import type { RepoId } from '@/utils/repos'
 import { sessionSnapshot } from './session-snapshot'
 
@@ -56,6 +57,7 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
         interruption: null,
         networkRetries: 0,
         asking: null,
+        plan: null,
       })
       return { ok: true, sessionKey }
     },
@@ -82,10 +84,12 @@ export function scriptedStage(runs: RunStore, repoId: RepoId, now: () => Date) {
       if (held !== undefined) sessions.set(key, { ...held, phase: 'ended' })
     },
     /** A completed hand-back as the launcher records it: the run ends with its outcome. */
-    handBack: (key: SessionKey, outcome: StageOutcome) => {
+    handBack: async (key: SessionKey, outcome: StageOutcome, plan?: StagePlanFile) => {
       const held = sessions.get(key)
       if (held !== undefined) sessions.set(key, { ...held, phase: 'ended' })
-      return runs.ended(repoId, `run-${key.slice('hosted-'.length)}`, outcome)
+      const runId = `run-${key.slice('hosted-'.length)}`
+      if (plan !== undefined) await runs.plan(repoId, runId, plan)
+      await runs.ended(repoId, runId, outcome)
     },
   }
 }

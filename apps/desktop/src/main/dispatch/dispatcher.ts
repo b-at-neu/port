@@ -5,11 +5,11 @@ import type { BoardSnapshot } from '@/types/board'
 import type { Dispatcher, DispatchOwner, DispatcherState, RepoDispatchStatus, RunState, StageRecord } from '@/types/dispatch'
 import { RUN_TARGET } from '@/types/dispatch'
 import type { SessionKey } from '@/types/hosting'
-import type { StagePlanFile } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
 import type { EndedStage } from '@/types/tick'
 import type { ItemRef } from '@/types/tracker'
 import { refKey } from '@/utils/pipeline/item-ref'
+import type { StagePlanFile } from '@/utils/pipeline/ticket'
 import { holdOf } from '@/utils/repo-hold'
 import type { RepoId } from '@/utils/repos'
 import { isReadyEntry } from '@/main/repos'
@@ -22,6 +22,7 @@ import type { DispatchContext } from '@/main/dispatch/context'
 import { createStageHandoff } from '@/main/dispatch/handoff'
 import { budgetGated, launchGated, survived } from '@/main/dispatch/launch'
 import { runObservationPass } from '@/main/dispatch/observe'
+import { reconcileStranded } from '@/main/dispatch/reconcile'
 import { stackBasePr } from '@/main/dispatch/stack-base'
 import { activeOrIdle, boundRecords, emptyRepoState, endedStagesOf, liveStageSessionsOf, liveStagesOf, ownerOf, selectDispatches, stageLivenessOf, statusOf, syncChanges } from '@/main/dispatch/records'
 import type { RepoDispatcherState } from '@/main/dispatch/records'
@@ -162,12 +163,8 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
       }
 
       handoff.remember(entry)
-      // A hand-back the last boot found finished but unwritten settles once, from the run alone.
-      if (!state.replayed) {
-        state.replayed = true
-        for (const unsettled of runs.unsettled(entry.id)) handoff.settle(entry.id, unsettled.record, unsettled.outcome, null)
-      }
       await handoff.retryPending(entry.id)
+      await reconcileStranded(ctx, runs, entry, handoff, viewer)
 
       if (tick === undefined || tick.blind !== null || viewer === null) {
         report(entry.id, owner, activeOrIdle(records), runState)

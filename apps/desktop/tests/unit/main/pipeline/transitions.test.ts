@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { accepts, actionOf, applyEvent, eventWrites, handbackRefusal, itemKindFor, ticketEventOf, type TableContext } from '@/main/pipeline/transitions'
 import { HANDBACK_TOKENS, pullRequestNumberOf } from '@/utils/stage/handback-tokens'
-import { stageOfMode, type StageEvent, type StageMode, type StagePlanFile, type StateEvent, type TicketEvent } from '@/types/stage-labels'
-import type { Stage, Status, Ticket } from '@/utils/pipeline/ticket'
+import { stageOfMode, type StageEvent, type StageMode, type StateEvent, type TicketEvent } from '@/types/stage-labels'
+import type { Stage, StagePlanFile, Status, Ticket } from '@/utils/pipeline/ticket'
 import { NOW, REPO, ticketOf } from '../../../support/tickets'
 
 const LATER = '2026-11-24T00:00:00.000Z'
