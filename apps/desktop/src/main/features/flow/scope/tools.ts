@@ -12,7 +12,7 @@ import type { FlowTool, FlowToolset, PreparedCard } from '@/types/flow'
 import type { TicketWriteResult, TicketWriteTarget } from '@/types/ticket-writes'
 import { parseTicketKey, ticketKey } from '@/utils/tickets/key'
 import { proposalShape, type TicketProposal } from '@/utils/scope/proposal'
-import { showMockupsShape, type MockupEntry, type ShowMockupsInput } from '@/utils/scope/mockups'
+import { showMockupsShape, type MockupEntry, type MockupShot, type ShowMockupsInput } from '@/utils/scope/mockups'
 import { SCOPE_CARD_TOOLS, buildShape, readingShape, type StepResult } from '@/utils/scope/steps'
 import { publishMockups } from '@/main/features/flow/scope/publish'
 import { pathOps } from '@/main/platform/paths'
@@ -83,15 +83,26 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     })
   }
 
+  async function captureTheme(mockup: ShowMockupsInput['mockups'][number], theme: 'light' | 'dark', file: string, signal: AbortSignal): Promise<{ ok: true; shot: MockupShot } | { ok: false; message: string }> {
+    const request = { html: mockup.html, theme, width: mockup.width ?? 1_200, height: mockup.height ?? 800, scrolls: mockup.scrolls ?? false, file: pathOps.join(mockupDir, file) }
+    const result = await ctx.capture.mockup(request, signal)
+    if (!result.ok) return { ok: false, message: `Capture failed for "${mockup.label}" (${theme}): ${result.message}. Fix the fragment and call show_mockups again.` }
+    return { ok: true, shot: { file, image: result.dataUrl } }
+  }
+
   async function captureMockups(input: unknown, signal: AbortSignal): Promise<PreparedCard> {
     const setId = globalThis.crypto.randomUUID().slice(0, 8)
     const captured: MockupEntry[] = []
     for (const [index, mockup] of (input as ShowMockupsInput).mockups.entries()) {
-      const file = `${setId}-${String(index + 1)}.png`
-      const request = { html: mockup.html, theme: mockup.theme ?? 'light', width: mockup.width ?? 1_200, height: mockup.height ?? 800, file: pathOps.join(mockupDir, file) }
-      const result = await ctx.capture.mockup(request, signal)
-      if (!result.ok) return { ok: false, message: `Capture failed for "${mockup.label}": ${result.message}. Fix the fragment and call show_mockups again.` }
-      captured.push({ label: mockup.label, refs: mockup.refs, file, image: result.dataUrl })
+      const name = `${setId}-${String(index + 1)}`
+      const light = await captureTheme(mockup, 'light', `${name}-light.png`, signal)
+      if (!light.ok) return light
+      const dark = await captureTheme(mockup, 'dark', `${name}-dark.png`, signal)
+      if (!dark.ok) return dark
+      if (light.shot.image === dark.shot.image) {
+        return { ok: false, message: `The dark capture of "${mockup.label}" is identical to the light one. Use the theme tokens (var(--background) and the like) instead of fixed colours, and call show_mockups again.` }
+      }
+      captured.push({ label: mockup.label, refs: mockup.refs, light: light.shot, dark: dark.shot })
     }
     return { ok: true, card: { kind: 'mockups', input: { setId, mockups: captured } } }
   }

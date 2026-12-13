@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowCaptureRequest, mockupDocument } from '@/main/platform/capture-document'
+import { allowCaptureRequest, mockupDocument, overflowFailure } from '@/main/platform/capture-document'
 
 describe('allowCaptureRequest', () => {
   it.each([
@@ -10,6 +10,21 @@ describe('allowCaptureRequest', () => {
     ['blob:https://example.test/id', false],
   ])('%s', (url, allowed) => {
     expect(allowCaptureRequest(url)).toBe(allowed)
+  })
+})
+
+describe('overflowFailure', () => {
+  const fit = { contentWidth: 1200, contentHeight: 800, viewportWidth: 1200, viewportHeight: 800 }
+  it.each([
+    ['fits', fit, false, null],
+    ['one pixel too wide', { ...fit, contentWidth: 1201 }, false, 'sideways'],
+    ['too tall', { ...fit, contentHeight: 1130 }, false, 'vertically'],
+    ['too tall on a scrolling screen', { ...fit, contentHeight: 1130 }, true, null],
+    ['too wide on a scrolling screen', { ...fit, contentWidth: 1500 }, true, 'sideways'],
+  ])('%s', (_name, metrics, scrolls, expected) => {
+    const failure = overflowFailure(metrics, scrolls)
+    if (expected === null) expect(failure).toBeNull()
+    else expect(failure).toContain(expected)
   })
 })
 

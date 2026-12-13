@@ -112,7 +112,7 @@ describe('prepared cards', () => {
   const MOCKUPS = flowToolName('show_mockups')
   const html = { mockups: [{ label: 'A', html: '<p>a</p>', refs: [] }] }
   const ask = (): { kind: 'ask'; protectedPath: null } => ({ kind: 'ask', protectedPath: null })
-  const set = { setId: 's1', mockups: [{ label: 'A', refs: [], file: 's1-1.png', image: 'data:image/png;base64,AA==' }] }
+  const set = { setId: 's1', mockups: [{ label: 'A', refs: [], light: { file: 's1-1-light.png', image: 'data:image/png;base64,AA==' }, dark: { file: 's1-1-dark.png', image: 'data:image/png;base64,AB==' } }] }
 
   function prepared(prepare: (input: unknown, signal: AbortSignal) => Promise<PreparedCard>) {
     const onCardApproved = vi.fn()

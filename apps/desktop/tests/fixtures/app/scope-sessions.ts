@@ -1,6 +1,7 @@
 // The scope flow's reading, build and proposal cards as pending interactions on a session that would otherwise look like the documents one.
 import type { HostedSessionSnapshot, PendingPermission, SessionKey } from '@/types/hosting'
 import type { PendingInteraction } from '@/utils/hosting/controls'
+import type { MockupEntry } from '@/utils/scope/mockups'
 import type { ProposedTicket, TicketProposal } from '@/utils/scope/proposal'
 
 export const READING_KEY = 'fixture-session-reading' as SessionKey
@@ -13,6 +14,15 @@ export const MOCKUPS_KEY = 'fixture-session-mockups' as SessionKey
 function screen(label: string, colour: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><rect width="480" height="300" fill="${colour}"/><text x="240" y="155" font-size="24" text-anchor="middle" fill="#ffffff">${label}</text></svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+}
+
+function shots(label: string, refs: readonly string[], n: number, light: string, dark: string): MockupEntry {
+  return {
+    label,
+    refs,
+    light: { file: `fixture1-${String(n)}-light.png`, image: screen(label, light) },
+    dark: { file: `fixture1-${String(n)}-dark.png`, image: screen(label, dark) },
+  }
 }
 
 function ticket(overrides: Partial<ProposedTicket> & Pick<ProposedTicket, 'ref'>): ProposedTicket {
@@ -80,9 +90,9 @@ const CARDS: readonly { readonly key: SessionKey; readonly title: string; readon
       input: {
         setId: 'fixture1',
         mockups: [
-          { label: 'Export button', refs: ['T3'], file: 'fixture1-1.png', image: screen('Export button', '#3b82f6') },
-          { label: 'Month picker', refs: ['T2', 'T3'], file: 'fixture1-2.png', image: screen('Month picker', '#10b981') },
-          { label: 'Empty month', refs: [], file: 'fixture1-3.png', image: screen('Empty month', '#f59e0b') },
+          shots('Export button', ['T3'], 1, '#3b82f6', '#1e3a8a'),
+          shots('Month picker', ['T2', 'T3'], 2, '#10b981', '#064e3b'),
+          shots('Empty month', [], 3, '#f59e0b', '#78350f'),
         ],
       },
     },
