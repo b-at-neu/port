@@ -91,7 +91,7 @@ export function prePublishFixHint(production: string): string {
   return `Merge a fix into ${production}, then refresh.`
 }
 
-export const DRAFT_NOTES ='Draft release notes'
+export const DRAFT_NOTES = 'Draft release notes'
 export const DRAFT_NOTES_STARTING = 'Starting…'
 export const WRITE_NOTES_HERE = 'Write notes here instead'
 
