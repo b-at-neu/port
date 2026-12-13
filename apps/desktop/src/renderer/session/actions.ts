@@ -2,7 +2,11 @@
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
-import { openSession } from '@/renderer/app/navigation'
+import { openBoard, openSession, sessionKeyOnScreen } from '@/renderer/app/navigation'
+import { shellPrefs } from '@/renderer/app/prefs'
+import { closeLandingOf } from '@/renderer/session/model'
+import { isReadyRepo } from '@/utils/repos'
+import type { ActionOutput } from '@/types/ipc'
 import { ipcQueryOptions } from '@/renderer/data/query'
 import { forgetTranscript } from '@/renderer/data/transcript'
 import { perform } from '@/renderer/data/perform'
@@ -123,6 +127,20 @@ export function isStageSession(key: SessionKey): boolean {
   return snapshot !== undefined && snapshot.stage !== null
 }
 
+/** Moves a user who is looking at the closed session to a Board; any other page stays put. */
+function leaveClosedSession(client: QueryClient, key: SessionKey): void {
+  const sessions = client.getQueryData<readonly HostedSessionSnapshot[]>(sessionListKey()) ?? []
+  const repos = client.getQueryData<ActionOutput<'repos.list'>>(ipcQueryOptions('repos.list').queryKey)
+  const landing = closeLandingOf({
+    closedKey: key,
+    onScreenKey: sessionKeyOnScreen(),
+    closedRepo: sessions.find((entry) => entry.sessionKey === key)?.repoId ?? null,
+    lastRepo: shellPrefs().lastRepo,
+    readyRepoIds: repos?.ok === true ? repos.repositories.filter(isReadyRepo).map((entry) => entry.id) : [],
+  })
+  if (landing !== null) openBoard(landing.repo)
+}
+
 /** Ends the session if it is live, then forgets it, with the given worktree choice; local state is cleared only on `ok`. */
 export function useCloseSession() {
   const client = useQueryClient()
@@ -131,7 +149,10 @@ export function useCloseSession() {
   })
   async function close(key: SessionKey, choice: WorktreeChoice) {
     const result = await run({ sessionKey: key, worktree: choice })
-    if (result !== 'unreachable' && result.ok) forgetSession(client, key)
+    if (result !== 'unreachable' && result.ok) {
+      leaveClosedSession(client, key)
+      forgetSession(client, key)
+    }
     return result
   }
   return { close }

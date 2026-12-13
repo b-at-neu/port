@@ -1,6 +1,7 @@
 // Pure page, composer and controls decisions for the Session screen — no DOM, no IPC.
 import type { HostedSessionSnapshot, PendingPermission, SessionPhase } from '@/types/hosting'
-import type { RepositoryEntry } from '@/utils/repos'
+import type { RepoId, RepositoryEntry } from '@/utils/repos'
+import { firstReadyRepo } from '@/renderer/app/repo-nav-model'
 import type { PhaseTone } from '@/types/components'
 import type { PendingInteraction } from '@/utils/hosting/controls'
 import { agentStage, stageRowOf } from '@/utils/pipeline/stages'
@@ -100,6 +101,18 @@ export function closeFlowOf(snapshot: Pick<HostedSessionSnapshot, 'stage' | 'pha
   if (snapshot.stage !== null) return snapshot.phase === 'ended' ? 'immediate' : 'stage-confirm'
   if (snapshot.workspace.worktree !== null) return 'worktree-choice'
   return isWorking(snapshot.phase) ? 'working-confirm' : 'immediate'
+}
+
+/** Where a finished close sends the user: the Board of a ready repository, or `null` to stay put because the closed session was not on screen. */
+export function closeLandingOf(input: {
+  readonly closedKey: string
+  readonly onScreenKey: string | null
+  readonly closedRepo: string | null
+  readonly lastRepo: string | null
+  readonly readyRepoIds: readonly RepoId[]
+}): { readonly repo: RepoId | null } | null {
+  if (input.onScreenKey !== input.closedKey) return null
+  return { repo: firstReadyRepo([input.closedRepo, input.lastRepo], input.readyRepoIds) }
 }
 
 interface ComposerState {
