@@ -1,6 +1,6 @@
 import { join, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { flowPolicy } from '@/main/sessions/hosting/flow-policy'
+import { flowPolicy, hiddenFlowTools } from '@/main/sessions/hosting/flow-policy'
 import { pathOps } from '@/main/platform/paths'
 
 const root = resolve('work', 'wt')
@@ -8,6 +8,22 @@ const outside = resolve('elsewhere')
 const policy = flowPolicy({ cwd: root, writePaths: ['docs/**', 'notes/*.md'], toolNames: ['save', 'propose'], pauseToolNames: ['propose'], pathOps })
 const readOnly = flowPolicy({ cwd: root, writePaths: [], toolNames: [], pauseToolNames: [], pathOps })
 const hinted = flowPolicy({ cwd: root, writePaths: [], fenceHint: 'Write through review.', toolNames: [], pauseToolNames: [], pathOps })
+
+describe('hiddenFlowTools', () => {
+  const agent = { description: 'd', prompt: 'p' }
+  const params = { toolNames: ['save', 'propose'], builtInTools: ['WebSearch'] }
+  const all = ['Read', 'Bash', 'ToolSearch', 'WebSearch', 'mcp__port_flow__save', 'mcp__port_flow__propose']
+
+  it.each([
+    ['no tools list', agent, []],
+    ['the old analyze list', { ...agent, tools: ['Read', 'Grep', 'Glob', 'AskUserQuestion', 'WebSearch'] }, ['Bash', 'ToolSearch', 'mcp__port_flow__save', 'mcp__port_flow__propose']],
+    ['a complete list', { ...agent, tools: all }, []],
+    ['a disallowed tool', { ...agent, disallowedTools: ['Bash'] }, ['Bash']],
+    ['a missing built-in tool', { ...agent, tools: all.filter((name) => name !== 'WebSearch') }, ['WebSearch']],
+  ])('reports %s', (_name, definition, expected) => {
+    expect(hiddenFlowTools(definition, params)).toEqual(expected)
+  })
+})
 
 describe('flowPolicy', () => {
   it.each([

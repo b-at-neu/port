@@ -30,13 +30,14 @@ function churnOf(nameOnlyLog: string): string[] {
 function gitHistory(ctx: AppContext, run: FlowRun): FlowTool {
   return {
     name: 'git_history',
-    description: 'Read-only history of this repository: the recent commit subjects and the most-churned paths. Use it instead of running git.',
-    shape: { limit: z.number().int().min(1).max(HISTORY_MAX).optional() },
+    description: 'Read-only history of this repository: the recent commit subjects and the most-churned paths, optionally only since a commit (the last analyze).',
+    shape: { limit: z.number().int().min(1).max(HISTORY_MAX).optional(), since: z.string().regex(/^[0-9a-f]{7,40}$/).optional() },
     handler: async (args) => {
       const limit = typeof args['limit'] === 'number' ? Math.min(Math.max(1, Math.trunc(args['limit'])), HISTORY_MAX) : HISTORY_DEFAULT
-      const log = await ctx.git(['log', '--oneline', `-${String(limit)}`], run.cwd)
+      const since = typeof args['since'] === 'string' && /^[0-9a-f]{7,40}$/.test(args['since']) ? [`${args['since']}..HEAD`] : []
+      const log = await ctx.git(['log', '--oneline', `-${String(limit)}`, ...since], run.cwd)
       if (!log.ok) return text("Couldn't read the history.", true)
-      const files = await ctx.git(['log', '--name-only', '--format=', `-${String(limit)}`], run.cwd)
+      const files = await ctx.git(['log', '--name-only', '--format=', `-${String(limit)}`, ...since], run.cwd)
       const churn = files.ok ? churnOf(files.stdout) : []
       return text(`${log.stdout.trim()}\n\nMost-churned paths:\n${churn.join('\n')}`)
     },
