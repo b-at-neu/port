@@ -70,13 +70,6 @@ export interface PipelineStateFile {
 /** What the file is: readable, or empty because it could not be read, in which case `run` and `drain` are refused until a write lands. */
 export type PipelineStateStatus = { readonly kind: 'loaded' } | { readonly kind: 'unreadable'; readonly message: string; readonly path: string }
 
-/** A completed hand-back whose label write never landed before the app stopped. */
-export interface UnsettledRun {
-  readonly ticket: Ticket
-  readonly run: Run
-}
-
-
 /** `unseeded` means the repository has no record yet and reseeds once from labels; `store` means the stored items decide stage; `labels` means the terminal cockpit owns the repository, so the board reads its labels and persists nothing. */
 export type PipelineView = { readonly kind: 'unseeded' } | { readonly kind: 'labels' } | { readonly kind: 'store'; readonly items: readonly TrackedItem[] }
 
@@ -125,8 +118,6 @@ export interface PipelineStateStore {
   readonly applyRun: (repoId: RepoId, runId: string, change: RunChange) => Promise<StoreApplyResult>
   /** Marks every open run `quit` in one write. */
   readonly quitRuns: () => Promise<void>
-  /** The hand-backs the last boot found unwritten, once: a second call for the same repository is empty. */
-  readonly takeReplays: (repoId: RepoId) => readonly UnsettledRun[]
   readonly runStates: () => Readonly<Record<string, DispatchEntry>>
   readonly writeRunStates: (next: Readonly<Record<string, DispatchEntry>>) => Promise<FileResult<void>>
 }

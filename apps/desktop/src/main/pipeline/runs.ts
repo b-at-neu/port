@@ -46,12 +46,14 @@ function changed(run: Run, change: RunChange, at: string): Run {
     case 'asking':
       if (change.asking === null) return run.asking === null ? run : { ...run, asking: null }
       return isOpen(run) ? { ...run, asking: change.asking } : run
+    case 'plan':
+      return JSON.stringify(run.plan) === JSON.stringify(change.plan) ? run : { ...run, plan: change.plan }
     case 'interrupted':
       return interrupt(run, change, at)
     case 'quit':
       return isOpen(run) ? interrupt(run, { kind: 'interrupted', reason: 'quit', detail: null, resetsAt: null, costUsd: null, outcome: null }, at) : run
     case 'resumed':
-      return { ...run, sessionKey: change.sessionKey, endedAt: null, asking: null, interruption: null, outcome: null, handback: null, failure: null, networkRetries: run.interruption?.reason === 'network' ? run.networkRetries + 1 : run.networkRetries }
+      return { ...run, sessionKey: change.sessionKey, endedAt: null, asking: null, interruption: null, outcome: null, handback: null, failure: null, plan: null, networkRetries: run.interruption?.reason === 'network' ? run.networkRetries + 1 : run.networkRetries }
     case 'cleared': {
       if (run.interruption === null) return run
       const open = run.outcome === null || run.outcome === 'questions' || run.outcome === 'blocked'
@@ -160,21 +162,31 @@ export function dispatchRecordOf(run: Run): StageRecord {
 
 export interface RecoveredRuns {
   readonly changes: readonly { readonly repo: Ticket['repo']; readonly ticket: number; readonly runId: string; readonly change: RunChange }[]
-  readonly replays: readonly { readonly ticket: Ticket; readonly run: Run }[]
 }
 
-/** What a restart makes of the runs on disk: a run open at boot lost its process and is `crash`; a finished hand-back whose label write never landed is replayed, unless it carried a plan file that went with its worktree. */
+/** What a restart makes of the runs on disk: a run open at boot lost its process and is `crash`. */
 export function recoverRuns(tickets: readonly Ticket[]): RecoveredRuns {
   const changes: RecoveredRuns['changes'][number][] = []
-  const replays: RecoveredRuns['replays'][number][] = []
   for (const ticket of tickets) {
     for (const run of ticket.runs) {
       if (isOpen(run)) changes.push({ repo: ticket.repo, ticket: ticket.ticket, runId: run.id, change: { kind: 'interrupted', reason: 'crash', detail: null, resetsAt: null, costUsd: null, outcome: null } })
-      const unwritten = run.outcome === 'completed' && run.handback !== null && run.handback.token !== 'plan-written' && run.sessionKey !== null
-      if (unwritten && ticket.status.kind === 'running' && ticket.status.runId === run.id) replays.push({ ticket, run })
     }
   }
-  return { changes, replays }
+  return { changes }
+}
+
+export interface StrandedRun {
+  readonly ticket: Ticket
+  readonly run: Run & { readonly sessionKey: NonNullable<Run['sessionKey']>; readonly endedAt: string; readonly handback: NonNullable<Run['handback']> }
+}
+
+/** Runs that ended `completed` with a hand-back while their ticket still runs them: the settle never landed. A run that ended with no hand-back belongs to the interrupted and stall paths. */
+export function strandedRunsOf(tickets: readonly Ticket[]): readonly StrandedRun[] {
+  return tickets.flatMap((ticket) => {
+    if (ticket.status.kind !== 'running') return []
+    const { runId } = ticket.status
+    return ticket.runs.flatMap((run) => (run.id === runId && run.endedAt !== null && run.outcome === 'completed' && run.handback !== null && run.sessionKey !== null ? [{ ticket, run: { ...run, endedAt: run.endedAt, handback: run.handback, sessionKey: run.sessionKey } }] : []))
+  })
 }
 
 export type UnmatchedClaim = 'no-record' | 'suspect' | 'reset' | 'capped'

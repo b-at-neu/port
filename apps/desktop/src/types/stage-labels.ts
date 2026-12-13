@@ -3,7 +3,7 @@ import type { OperatorMove } from '@/types/actions'
 import type { SessionKey } from '@/types/hosting'
 import type { StageHandback, StageOutcome, StageOutcomeKind } from '@/types/stage-session'
 import type { HandoffRefusal, StageAgent } from '@/types/tick'
-import type { InterruptedReason, Run, RunAsking, Stage, Ticket } from '@/utils/pipeline/ticket'
+import type { InterruptedReason, Run, RunAsking, Stage, StagePlanFile, Ticket } from '@/utils/pipeline/ticket'
 
 /** `revise` split by its trigger: a refresh runs the same agent against a different set of labels and tokens. */
 export type StageMode = StageAgent | 'refresh'
@@ -18,8 +18,7 @@ export function modeOfStage(agent: StageAgent, stage: Stage): StageMode {
   return stage === 'refresh' ? 'refresh' : agent
 }
 
-/** The plan file a completed `plan-written` hand-back left behind, read before the worktree was removed. */
-export type StagePlanFile = { readonly kind: 'read'; readonly body: string } | { readonly kind: 'missing'; readonly detail: string | null } | { readonly kind: 'empty' }
+export type { StagePlanFile }
 
 export type StageEvent =
   /** `stackedOn` is written onto an implement claim: the ticket it stacks on, or `null` to start from the integration branch. */
@@ -40,6 +39,7 @@ export type RunChange =
   | { readonly kind: 'interrupted'; readonly reason: InterruptedReason; readonly detail: string | null; readonly resetsAt: string | null; readonly costUsd: number | null; readonly outcome: StageOutcome | null }
   | { readonly kind: 'resumed'; readonly sessionKey: SessionKey }
   | { readonly kind: 'asking'; readonly asking: RunAsking | null }
+  | { readonly kind: 'plan'; readonly plan: StagePlanFile }
   | { readonly kind: 'cleared' }
   | { readonly kind: 'quit' }
 

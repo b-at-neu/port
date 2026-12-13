@@ -250,6 +250,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       interruption: null,
       networkRetries: 0,
       asking: null,
+      plan: null,
     }
     await runs.start(request.entry.id, run)
     return { ok: true, sessionKey }
@@ -365,6 +366,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       if (outcome.kind === 'completed') {
         await ctx.live.hostedStore.close(sessionKey)
         const plan = await readPlanFile(sessionKey, outcome)
+        if (plan !== null) await runs.plan(repoId, runId, plan)
         const heldPath = tracked.get(sessionKey)?.path
         const pushedHead = outcome.handback?.token === 'refreshed' && heldPath !== undefined ? await headSha(ctx.git, heldPath) : null
         const dismissResult = await dismissAndRelease(sessionKey)

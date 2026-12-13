@@ -1,7 +1,7 @@
 import type { StageLauncher, StageLaunchResult, StageRecord } from '@/types/dispatch'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { StageOutcome } from '@/types/stage-session'
-import type { InterruptedReason, Run, RunAsking, Stage } from '@/utils/pipeline/ticket'
+import type { InterruptedReason, Run, RunAsking, Stage, StagePlanFile } from '@/utils/pipeline/ticket'
 import type { GitHubRepoRef } from '@/types/github'
 import type { BranchHead } from '@/types/release'
 
@@ -111,10 +111,12 @@ export interface ResolvedStageRoot {
   readonly ticketPrefix: string
 }
 
-/** A hand-back the last boot found unwritten, ready for the dispatcher to settle again. */
+/** An ended run whose ticket still runs it: its hand-back never settled. */
 export interface UnsettledStage {
   readonly record: StageRecord & { readonly sessionKey: SessionKey }
   readonly outcome: StageOutcome
+  readonly plan: StagePlanFile | null
+  readonly endedAt: string
 }
 
 /** What a launch that never produced a session records, so the attempt still shows as a run. */
@@ -154,6 +156,8 @@ export interface RunStore {
   /** Every run of the repository as a dispatch record, oldest first. */
   records(repoId: RepoId): readonly StageRecord[]
   runsOf(repoId: RepoId, kind: PipelineItemKind, number: number): readonly Run[]
-  /** The hand-backs the last boot found unwritten, once. */
+  /** Ended runs whose ticket still runs them, read from the stored tickets on every call. */
   unsettled(repoId: RepoId): readonly UnsettledStage[]
+  /** The plan file a completed `plan-written` run left, stored before the run ends. */
+  plan(repoId: RepoId, runId: string, plan: StagePlanFile): Promise<void>
 }
