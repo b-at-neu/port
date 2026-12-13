@@ -12,10 +12,10 @@ import {
   PROPOSAL_FEEDBACK_PLACEHOLDER,
   PROPOSAL_HEADING,
   PROPOSAL_HIDE_BODY,
-  PROPOSAL_KEEP_EDITING,
   PROPOSAL_MAKE_EPIC,
   PROPOSAL_MAKE_ONE_TICKET,
   PROPOSAL_NEW_TICKETS,
+  PROPOSAL_REVISE,
   PROPOSAL_SENDING,
   PROPOSAL_SHOW_BODY,
   PROPOSAL_SIZE_FLAG,
@@ -88,7 +88,9 @@ function ExistingTicketRow({ entry }: { readonly entry: ExistingTicketProposal }
 
 export function ProposalCard({ proposal, sending, error, onDecide }: ProposalCardProps) {
   const [feedback, setFeedback] = useState('')
-  const otherShape = proposal.shape === 'epic' ? 'one-ticket' : 'epic'
+  const revision = feedback.trim()
+  const revising = revision !== ''
+  const otherShape =proposal.shape === 'epic' ? 'one-ticket' : 'epic'
 
   return (
     <div data-slot="proposal-card" className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
@@ -123,12 +125,15 @@ export function ProposalCard({ proposal, sending, error, onDecide }: ProposalCar
         <Button variant="outline" size="small" disabled={sending} onClick={() => onDecide({ kind: 'recut', shape: otherShape })}>
           {otherShape === 'epic' ? PROPOSAL_MAKE_EPIC : PROPOSAL_MAKE_ONE_TICKET}
         </Button>
-        <Button variant="outline" size="small" disabled={feedback.trim() === '' || sending} onClick={() => onDecide({ kind: 'keep-editing', feedback: feedback.trim() })}>
-          {sending ? PROPOSAL_SENDING : PROPOSAL_KEEP_EDITING}
-        </Button>
-        <Button size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
-          {PROPOSAL_CREATE}
-        </Button>
+        {revising ? (
+          <Button size="small" disabled={sending} onClick={() => onDecide({ kind: 'keep-editing', feedback: revision })}>
+            {sending ? PROPOSAL_SENDING : PROPOSAL_REVISE}
+          </Button>
+        ) : (
+          <Button size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
+            {PROPOSAL_CREATE}
+          </Button>
+        )}
       </div>
     </div>
   )

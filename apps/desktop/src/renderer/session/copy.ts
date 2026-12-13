@@ -185,7 +185,7 @@ export const PROPOSAL_HIDE_BODY = 'Hide body'
 export const PROPOSAL_FEEDBACK_PLACEHOLDER = 'What should change?'
 export const PROPOSAL_MAKE_EPIC = 'Make it an epic'
 export const PROPOSAL_MAKE_ONE_TICKET = 'Make it one ticket'
-export const PROPOSAL_KEEP_EDITING = 'Keep editing'
+export const PROPOSAL_REVISE = 'Revise'
 export const PROPOSAL_CREATE = 'Create tickets'
 export const PROPOSAL_SENDING = 'Sending…'
 
