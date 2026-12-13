@@ -90,7 +90,7 @@ export function SessionPane({ snapshot, tab, entries, live, firstIndex, onReveal
             })}
           </TabsList>
           {PANE_TABS.map(({ key }) => (
-            <TabsContent key={key} value={key}>
+            <TabsContent key={key} value={key} className="flex min-h-0 flex-col">
               <PaneBody snapshot={snapshot} tab={key} checks={checks} activity={activity} onReveal={onReveal} />
             </TabsContent>
           ))}

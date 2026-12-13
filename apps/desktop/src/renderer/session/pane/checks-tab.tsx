@@ -20,7 +20,7 @@ const EMPTY_COPY: Readonly<Record<Exclude<ChecksState, 'rows'>, string>> = {
 export function ChecksTab({ rows, state, onReveal }: { readonly rows: readonly CheckRow[]; readonly state: ChecksState; readonly onReveal: (uuid: string) => void }) {
   if (state !== 'rows') return <EmptyState data-slot="checks-empty" icon={ListChecks} message={EMPTY_COPY[state]} />
   return (
-    <ul data-slot="checks-tab" className="flex flex-col gap-3">
+    <ul data-slot="checks-tab" className="flex min-h-0 flex-col gap-3 overflow-y-auto">
       {rows.map((row) => (
         <CheckRowView key={row.run} row={row} onReveal={onReveal} />
       ))}
