@@ -1,10 +1,10 @@
 // The Ctrl/Cmd+Enter shortcut for a needs-you card: the scope clicks whichever primary button the card currently draws.
 import type { KeyboardEvent, ReactNode } from 'react'
-import { CornerDownLeft } from 'lucide-react'
+import { Command, CornerDownLeft } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { isMacPlatform } from '@/renderer/lib/platform'
 import { isPrimaryChord } from '@/renderer/session/card-shortcut'
-import { CARD_SHORTCUT_CMD, CARD_SHORTCUT_CTRL } from '@/renderer/session/copy'
+import { CARD_SHORTCUT_CTRL } from '@/renderer/session/copy'
 
 const PRIMARY_SELECTOR = '[data-card-primary]'
 
@@ -20,7 +20,7 @@ export function CardPrimaryButton({ disabled, onClick, children }: CardPrimaryBu
     <Button size="small" disabled={disabled} onClick={onClick} data-card-primary="" aria-keyshortcuts={mac ? 'Meta+Enter' : 'Control+Enter'}>
       {children}
       <kbd aria-hidden="true" className="inline-flex items-center gap-0.5 rounded-sm border border-current px-1 font-sans text-meta">
-        {mac ? CARD_SHORTCUT_CMD : CARD_SHORTCUT_CTRL}
+        {mac ? <Command className="size-3" /> : CARD_SHORTCUT_CTRL}
         <CornerDownLeft className="size-3" />
       </kbd>
     </Button>

@@ -151,7 +151,6 @@ export const PIPELINE_SEND_BLOCKED = "The terminal pipeline runs in a terminal s
 export const STAGE_COMMAND_BLOCKED = "port commands don't run inside a stage session. Start them from a new session."
 
 export const CARD_SHORTCUT_CTRL = 'Ctrl'
-export const CARD_SHORTCUT_CMD = '⌘'
 
 export const QUESTION_HEADING = 'Claude is asking'
 export const QUESTION_SEND = 'Send answers'
