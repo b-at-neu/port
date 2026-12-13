@@ -19,6 +19,8 @@ export interface FlowDefinition {
   /** `main` works in the repository's own folder and may not edit; `worktree` gets its own branch and may edit `writePaths`. */
   readonly target: 'main' | 'worktree'
   readonly writePaths: readonly string[]
+  /** Several sessions of this flow may run in one repository at once. Absent means a second start opens the running one. */
+  readonly concurrent?: true
   /** Appended to the edit-deny message of a flow with no write paths, saying where its writes go instead. */
   readonly fenceHint?: string
   /** Built-in SDK tools the flow may call beyond the read tools. */

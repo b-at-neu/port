@@ -269,7 +269,7 @@ export type NeedsYouItem =
   /** One row per non-stage session, for its oldest plain permission; `waiting` counts that session's plain permissions and `root` is its worktree root (else folder). */
   | (NeedsYouItemBase & { readonly kind: 'session-permission'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly session: string; readonly permission: PendingPermission; readonly root: string; readonly waiting: number })
   /** `question` is the first question's text, `null` for a plan approval. */
-  | (NeedsYouItemBase & { readonly kind: 'flow-waiting'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly flowLabel: string; readonly waitingOn: PendingInteraction['kind']; readonly question: string | null })
+  | (NeedsYouItemBase & { readonly kind: 'flow-waiting'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly flowLabel: string; readonly subject: string; readonly waitingOn: PendingInteraction['kind']; readonly question: string | null })
   /** `live` is true while the denial's own session is still open and idle after it; otherwise the session has ended and Allow applies to future runs. */
   | (NeedsYouItemBase & { readonly kind: 'stage-interrupted'; readonly interrupted: InterruptedStage })
   /** Every usage-limit interruption across all repositories, collapsed into one row — `resetsAt` is the latest known reset, `null` when none is. */

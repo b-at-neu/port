@@ -53,7 +53,7 @@ export async function startFlow(ctx: AppContext, input: FlowStartInput, definiti
 
   const { hostedStore } = ctx.live
   const findRunning = () => hostedStore.list().find((snapshot) => snapshot.repoId === input.repoId && snapshot.flow?.name === input.flow && snapshot.phase !== 'ended')
-  const running = findRunning()
+  const running = definition.concurrent === true ? undefined : findRunning()
   if (running !== undefined) return { ok: true, snapshot: running, reused: true }
 
   const tag: FlowTag = { name: definition.name, label: definition.label, subject: input.subject }
@@ -75,7 +75,7 @@ export async function startFlow(ctx: AppContext, input: FlowStartInput, definiti
     if (created !== null) await discardWorktree(ctx, created.root, created.path, created.branch)
   }
 
-  const raced = findRunning()
+  const raced = definition.concurrent === true ? undefined : findRunning()
   if (raced !== undefined) {
     await discard()
     return { ok: true, snapshot: raced, reused: true }
