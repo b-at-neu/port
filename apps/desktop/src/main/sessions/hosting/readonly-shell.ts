@@ -20,7 +20,12 @@ const deny = (reason: string): never => {
   throw new Denied(reason)
 }
 
-const isFlagWithValue = (token: string, flag: string): boolean => token === flag || token.startsWith(`${flag}=`)
+// GNU getopt accepts any unambiguous prefix of a long option, so `--out=f` means `--output=f`.
+const isFlagWithValue = (token: string, flag: string): boolean => {
+  if (!token.startsWith('--')) return false
+  const name = token.split('=')[0] as string
+  return name.length >= 3 && flag.startsWith(name)
+}
 
 function tokenize(line: string): string[][] {
   const segments: string[][] = []
@@ -136,7 +141,7 @@ function checkGit(args: readonly string[]): void {
   if (sub === undefined || !GIT_SUBCOMMANDS.has(sub)) deny(`\`git ${sub}\` is not read-only`)
   for (const arg of args.slice(1)) {
     if (GIT_UNSAFE_FLAGS.some((flag) => isFlagWithValue(arg, flag))) deny(`\`git ${sub} ${arg}\` can write a file or run a program`)
-    if (sub === 'grep' && (arg.startsWith('-O') || isFlagWithValue(arg, '--open-files-in-pager'))) deny(`\`git grep ${arg}\` runs a program`)
+    if (sub === 'grep' && (/^-[a-zA-Z0-9]*O/.test(arg) || isFlagWithValue(arg, '--open-files-in-pager'))) deny(`\`git grep ${arg}\` runs a program`)
   }
 }
 
