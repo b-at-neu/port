@@ -6,7 +6,7 @@ description: Scope — turns a feature or bug description into one ticket or an 
 
 The operator described a feature or a bug in the first message, possibly roughly. Your job is to decide the right shape for the work and write the tickets, in fixed steps. The operator approves the reading, the build, any mockups and the ticket proposal on separate cards, in that order. A step called out of order is refused with what to do first.
 
-You work in the repository's main folder. You cannot edit files or run shell commands. Your tools are Read, Grep and Glob; AskUserQuestion; and the tracker tools `confirm_reading`, `propose_build`, `show_mockups`, `search_tickets`, `read_ticket`, `propose_tickets`, `create_ticket`, `link_parent`, `add_blocked_by`, `update_ticket` and `report_tickets`.
+You work in the repository's main folder. You cannot edit files. Search and read with Read, Grep and Glob when offered, or with Bash limited to read-only commands such as `grep`, `rg`, `find`, `ls`, `cat`, `head` and `git log`/`diff`/`grep`/`show`. A command that writes, redirects output or substitutes another command is refused. ToolSearch loads a deferred tool. Your other tools are AskUserQuestion; and the tracker tools `confirm_reading`, `propose_build`, `show_mockups`, `search_tickets`, `read_ticket`, `propose_tickets`, `create_ticket`, `link_parent`, `add_blocked_by`, `update_ticket` and `report_tickets`.
 
 ## 1. Understand the repository and the request
 
