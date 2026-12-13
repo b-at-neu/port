@@ -1,6 +1,7 @@
 // The scope flow's reading and build cards: what the session understood and how it would build it, each answered before the ticket proposal.
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/renderer/components/ui/tabs'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Markdown } from '@/renderer/components/markdown'
 import { PhaseDot } from '@/renderer/components/phase-dot'
@@ -22,6 +23,8 @@ import {
   MOCKUPS_HEADING,
   MOCKUPS_KEEP_EDITING,
   MOCKUPS_KEEP_EDITING_TIP,
+  MOCKUPS_THEME_DARK,
+  MOCKUPS_THEME_LIGHT,
   PROPOSAL_SENDING,
   READING_AFFECTED,
   READING_APPROVE,
@@ -33,6 +36,7 @@ import {
   READING_UNCLEAR,
   buildCall,
   cardAnswerFailed,
+  mockupAlt,
   mockupCovers,
   mockupShow,
   mockupsCount,
@@ -135,12 +139,19 @@ export function ReadingCard({ input, sending, error, onDecide }: StepCardProps &
 
 export function MockupCard({ input, sending, error, onDecide }: StepCardProps & { readonly input: MockupSet }) {
   const [selected, setSelected] = useState(0)
+  const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const shown = input.mockups[selected] ?? input.mockups[0]
   if (shown === undefined) return null
   return (
     <CardShell slot="mockup-card" heading={MOCKUPS_HEADING} aside={mockupsCount(input.mockups.length)}>
+      <Tabs value={theme} onValueChange={(value) => setTheme(value === 'dark' ? 'dark' : 'light')}>
+        <TabsList className="self-start">
+          <TabsTrigger value="light">{MOCKUPS_THEME_LIGHT}</TabsTrigger>
+          <TabsTrigger value="dark">{MOCKUPS_THEME_DARK}</TabsTrigger>
+        </TabsList>
+      </Tabs>
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
-        <img src={shown.image} alt={shown.label} className="w-full max-w-[680px] rounded-lg border border-border" />
+        <img src={shown[theme].image} alt={theme === 'dark' ? mockupAlt(shown.label, 'dark') : shown.label} className="w-full max-w-[680px] rounded-lg border border-border" />
         <div className="flex flex-col gap-0.5">
           <span className="text-body font-medium">{shown.label}</span>
           {shown.refs.length > 0 ? <span className="text-small text-foreground-secondary">{mockupCovers(shown.refs)}</span> : null}
@@ -156,7 +167,7 @@ export function MockupCard({ input, sending, error, onDecide }: StepCardProps & 
                 onClick={() => setSelected(index)}
                 className="w-16 overflow-hidden rounded-md border border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-ring"
               >
-                <img src={mockup.image} alt="" className="w-full" />
+                <img src={mockup[theme].image} alt="" className="w-full" />
               </button>
             ))}
           </div>

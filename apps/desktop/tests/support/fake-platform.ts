@@ -123,7 +123,8 @@ function createSlashFs(clock: Clock): PlatformFs {
   }
 }
 
-export const ONE_PIXEL_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+export const DARK_PIXEL_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNkAAIAAAoAAv/lxKUAAAAASUVORK5CYII='
+export const ONE_PIXEL_PNG ='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 
 function unscripted(tool: string, args: readonly unknown[]): never {
   throw new Error(`unscripted ${tool} call: ${args.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' ')}`)
@@ -230,7 +231,7 @@ export function createFakePlatform(): FakePlatform {
       chooseSavePath: (defaultName) => unscripted('dialogs.chooseSavePath', [defaultName]),
     },
     notify: { focused: () => unscripted('notify.focused', []), show: (notice) => unscripted('notify.show', [notice.title]) },
-    capture: { mockup: () => Promise.resolve({ ok: true, dataUrl: ONE_PIXEL_PNG }) },
+    capture: { mockup: (request) => Promise.resolve({ ok: true, dataUrl: request.theme === 'dark' ? DARK_PIXEL_PNG : ONE_PIXEL_PNG }) },
     which: fakeWhich(),
     env: {},
     claudeHome: '/test/claude',

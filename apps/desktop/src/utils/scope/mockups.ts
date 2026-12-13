@@ -18,7 +18,7 @@ const mockupInput = z.object({
   refs: z
     .array(z.string().refine(isRef, 'a ref looks like T1'))
     .max(20),
-  theme: z.enum(['light', 'dark']).optional(),
+  scrolls: z.boolean().optional(),
   width: z.number().int().min(320).max(1_600).optional(),
   height: z.number().int().min(240).max(1_600).optional(),
 })
@@ -35,12 +35,18 @@ export const showMockupsInput = showMockupsObject.superRefine((value, ctx) => {
 
 export type ShowMockupsInput = z.infer<typeof showMockupsInput>
 
-/** One captured screen: `file` is relative to the run's folder, `image` the PNG as a data URL. */
+/** One capture: `file` is relative to the run's folder, `image` the PNG as a data URL. */
+export interface MockupShot {
+  readonly file: string
+  readonly image: string
+}
+
+/** One captured screen, in both colour schemes. */
 export interface MockupEntry {
   readonly label: string
   readonly refs: readonly string[]
-  readonly file: string
-  readonly image: string
+  readonly light: MockupShot
+  readonly dark: MockupShot
 }
 
 export interface MockupSet {
@@ -72,10 +78,11 @@ export function mockupLabelRefusal(proposal: TicketProposal, approved: readonly 
 export interface PublishedMockup {
   readonly label: string
   readonly url: string
+  readonly darkUrl: string
 }
 
 export function mockupsSection(entries: readonly PublishedMockup[]): string {
-  return ['## Mockups', '', ...entries.map((entry) => `**${entry.label}**\n\n![${entry.label}](${entry.url})\n`)].join('\n')
+  return ['## Mockups', '', ...entries.map((entry) => `**${entry.label}**\n\n![${entry.label}](${entry.url})\n![${entry.label} (dark)](${entry.darkUrl})\n`)].join('\n')
 }
 
 /** Replaces an existing `## Mockups` section, up to the next `## ` heading or the end, and otherwise appends one. */

@@ -224,6 +224,8 @@ export interface MockupCaptureRequest {
   readonly theme: 'light' | 'dark'
   readonly width: number
   readonly height: number
+  /** The screen scrolls in the finished app, so content taller than the window is allowed. */
+  readonly scrolls: boolean
   readonly file: string
 }
 

@@ -52,13 +52,20 @@ const approveProposal = (toolset: FlowToolset, input: TicketProposal): void => {
 describe('scope tools mockups', () => {
   const fragments = { mockups: [{ label: 'Export button', html: '<button>Export</button>', refs: ['T1'] }, { label: 'Month picker', html: '<select></select>', refs: [] }] }
   const uiProposal = (): TicketProposal => oneTicket({ tickets: [{ ...oneTicket().tickets[0], ref: 'T1', ui: true, mockups: ['Export button'] } as TicketProposal['tickets'][number]] })
-  const png = { ok: true, dataUrl: 'data:image/png;base64,AA==' } as const
   const controls = (publish: unknown = { ok: true, stdout: '', stderr: '' }) => ({
-    capture: { mockup: vi.fn(() => Promise.resolve(png)) },
+    capture: { mockup: vi.fn((request: { theme: string }) => Promise.resolve({ ok: true, dataUrl: `data:image/png;base64,${request.theme}` })) },
     run: vi.fn(() => Promise.resolve(publish)),
     fs: {
       writeJsonAtomic: vi.fn(() => Promise.resolve({ ok: true, value: undefined })),
-      readJson: vi.fn(() => Promise.resolve({ ok: true, value: [{ label: 'Export button', url: 'https://example.test/a.png' }] })),
+      readJson: vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          value: [
+            { label: 'Export button', url: 'https://example.test/a.png' },
+            { label: 'Export button (dark)', url: 'https://example.test/a-dark.png' },
+          ],
+        }),
+      ),
     },
   })
   const prepare = (toolset: FlowToolset, input: unknown) => toolset.tools.find((tool) => tool.name === 'show_mockups')?.card?.prepare?.(input, new AbortController().signal)
@@ -73,7 +80,35 @@ describe('scope tools mockups', () => {
     expect(toolset.tools.find((tool) => tool.name === 'show_mockups')?.card?.ready?.(fragments)).toContain('confirm_reading')
     const result = await prepare(toolset, fragments)
     expect(result).toMatchObject({ ok: true, card: { kind: 'mockups', input: { mockups: [{ label: 'Export button', refs: ['T1'] }, { label: 'Month picker' }] } } })
-    expect(extra.capture.mockup).toHaveBeenCalledTimes(2)
+    expect(extra.capture.mockup).toHaveBeenCalledTimes(4)
+    expect(extra.capture.mockup.mock.calls.map(([request]) => [request.theme, request.scrolls])).toEqual([['light', false], ['dark', false], ['light', false], ['dark', false]])
+  })
+
+  it('passes scrolls through to every capture', async () => {
+    const extra = controls()
+    const { toolset } = setup([], extra)
+    await prepare(toolset, { mockups: [{ ...fragments.mockups[0], scrolls: true }] })
+    expect(extra.capture.mockup.mock.calls.map(([request]) => request.scrolls)).toEqual([true, true])
+  })
+
+  it('refuses a dark capture identical to the light one', async () => {
+    const extra = controls()
+    extra.capture.mockup = vi.fn(() => Promise.resolve({ ok: true, dataUrl: 'data:image/png;base64,AA==' }))
+    const { toolset } = setup([], extra)
+    expect(await prepare(toolset, fragments)).toMatchObject({ ok: false, message: expect.stringContaining('identical') as string })
+  })
+
+  it('publishes both captures of a mockup, light then dark, and folds them back', async () => {
+    const extra = controls()
+    const { toolset, calls, run } = setup([], extra)
+    settle(toolset)
+    const result = await prepare(toolset, fragments)
+    if (result?.ok !== true) throw new Error('capture failed')
+    approve(toolset, result.card)
+    approve(toolset, { kind: 'proposal', input: uiProposal() })
+    await run('create_ticket', { ref: 'T1' })
+    expect(extra.fs.writeJsonAtomic.mock.calls[0]?.[1]).toMatchObject([{ label: 'Export button' }, { label: 'Export button (dark)' }])
+    expect(calls.createTicket.mock.calls[0]?.[0]).toMatchObject({ body: expect.stringContaining('https://example.test/a-dark.png') as string })
   })
 
   it('names the fragment whose capture failed and returns no card', async () => {

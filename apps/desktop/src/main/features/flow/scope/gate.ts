@@ -61,7 +61,7 @@ export function createScopeGate(keys: GateKeys): ScopeGate {
   let readingConfirmed = false
   let build: Build | null = null
   let approvedMockups: readonly MockupEntry[] = []
-  let published: ReadonlyMap<string, string> = new Map()
+  let published: ReadonlyMap<string, { readonly url: string; readonly darkUrl: string }> = new Map()
   let stopped: string | null = null
   let linked = 0
   const created = new Map<string, number>()
@@ -108,8 +108,8 @@ export function createScopeGate(keys: GateKeys): ScopeGate {
         const withBuild = build?.kind === 'approved' && (ticket.epic || proposal.shape === 'one-ticket') ? withBuildSection(ticket.body, build.input) : ticket.body
         const labels = ticket.epic ? [...published.keys()] : ticket.mockups
         const shown = labels.flatMap((name) => {
-          const url = published.get(name)
-          return url === undefined ? [] : [{ label: name, url }]
+          const urls = published.get(name)
+          return urls === undefined ? [] : [{ label: name, ...urls }]
         })
         return { ok: true, granted: { title: ticket.title, body: withMockupsSection(withBuild, shown) } }
       }
@@ -165,7 +165,7 @@ export function createScopeGate(keys: GateKeys): ScopeGate {
     },
 
     recordPublished(urls) {
-      published = new Map(urls.map((entry) => [entry.label, entry.url]))
+      published = new Map(urls.map((entry) => [entry.label, { url: entry.url, darkUrl: entry.darkUrl }]))
     },
 
     halt(reason) {

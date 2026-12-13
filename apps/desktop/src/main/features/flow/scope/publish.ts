@@ -21,7 +21,13 @@ export interface PublishParams {
 export async function publishMockups(ctx: Pick<AppContext, 'run' | 'fs' | 'artifactsScript'>, params: PublishParams): Promise<PublishResult> {
   const manifest = pathOps.join(params.dir, 'manifest.json')
   const out = pathOps.join(params.dir, 'published.json')
-  const wrote = await ctx.fs.writeJsonAtomic(manifest, params.entries.map((entry) => ({ file: entry.file, label: entry.label })))
+  const wrote = await ctx.fs.writeJsonAtomic(
+    manifest,
+    params.entries.flatMap((entry) => [
+      { file: entry.light.file, label: entry.label },
+      { file: entry.dark.file, label: `${entry.label} (dark)` },
+    ]),
+  )
   if (!wrote.ok) return { ok: false, reason: wrote.message }
   const result = await ctx.run('node', [ctx.artifactsScript, 'mockups', manifest, '--dir', params.dir, '--key', params.key, '--out', out], { cwd: params.cwd, timeoutMs: PUBLISH_TIMEOUT_MS })
   if (!result.ok) {
@@ -32,5 +38,19 @@ export async function publishMockups(ctx: Pick<AppContext, 'run' | 'fs' | 'artif
   const read = await ctx.fs.readJson(out)
   if (!read.ok) return { ok: false, reason: read.message }
   const parsed = published.safeParse(read.value)
-  return parsed.success ? { ok: true, urls: parsed.data } : { ok: false, reason: 'the publisher returned an unreadable result' }
+  const urls = parsed.success ? foldPairs(parsed.data) : null
+  return urls === null ? { ok: false, reason: 'the publisher returned an unreadable result' } : { ok: true, urls }
+}
+
+/** The publisher returns light then dark per mockup; a count or label that doesn't pair up is unreadable. */
+function foldPairs(items: readonly { label: string; url: string }[]): readonly PublishedMockup[] | null {
+  if (items.length % 2 !== 0) return null
+  const folded: PublishedMockup[] = []
+  for (let index = 0; index < items.length; index += 2) {
+    const light = items[index]
+    const dark = items[index + 1]
+    if (light === undefined || dark === undefined || dark.label !== `${light.label} (dark)`) return null
+    folded.push({ label: light.label, url: light.url, darkUrl: dark.url })
+  }
+  return folded
 }

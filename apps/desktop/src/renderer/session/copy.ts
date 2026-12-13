@@ -264,6 +264,13 @@ export const MOCKUPS_KEEP_EDITING = 'Keep editing'
 export const MOCKUPS_APPROVE = 'Looks right'
 export const MOCKUPS_KEEP_EDITING_TIP = 'Write what should change first'
 
+export const MOCKUPS_THEME_LIGHT = 'Light'
+export const MOCKUPS_THEME_DARK = 'Dark'
+
+export function mockupAlt(label: string, theme: 'dark'): string {
+  return `${label}, ${theme}`
+}
+
 export function mockupsCount(count: number): string {
   return `${String(count)} ${count === 1 ? 'screen' : 'screens'}`
 }
