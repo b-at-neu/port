@@ -203,12 +203,10 @@ export function cardAnswerFailed(kind: string): string {
 }
 
 export const RELEASE_NOTES_LABEL = 'Release notes'
-export const RELEASE_NOTES_CHECKS_HEADING = 'Before publishing'
 export const RELEASE_NOTES_FEEDBACK_PLACEHOLDER = 'What should change?'
 export const RELEASE_NOTES_ASK = 'Ask for changes'
 export const RELEASE_NOTES_SENDING = 'Sending…'
 export const RELEASE_NOTES_BLANK_TOOLTIP = 'Write some notes first.'
-export const RELEASE_NOTES_CHECKS_TOOLTIP = 'Tick every check first.'
 
 export function releaseNotesHeading(subject: string): string {
   return `Release notes for ${subject}`

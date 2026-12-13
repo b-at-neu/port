@@ -291,6 +291,7 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
     variants: [
       { name: 'pane', click: '[data-release="fixture-acme-widgets:v0.2.0"]', ready: '[data-slot="release-issue-row"]' },
       { name: 'pane-empty', click: '[data-release="fixture-acme-widgets:v0.1.1"]', ready: '[data-slot="release-issues-empty"]' },
+      { name: 'blocked', hash: '#/releases?repo=fixture-acme-gadgets', ready: '[data-slot="prepublish-blocked"]' },
     ],
   },
   // `audit` is a redirect into Settings; this capture proves an old link still lands filtered.

@@ -136,6 +136,16 @@ export interface PhaseInput {
   readonly gatherEmpty: boolean
 }
 
+export type PrePublishFailure =
+  | { readonly kind: 'version-mismatch'; readonly path: string; readonly found: string }
+  | { readonly kind: 'no-version'; readonly path: string }
+  | { readonly kind: 'unreadable'; readonly path: string; readonly message: string }
+  | { readonly kind: 'marketplace-mismatch'; readonly path: string; readonly plugin: string; readonly found: string }
+  | { readonly kind: 'marketplace-invalid'; readonly path: string }
+
+/** What port's built-in pre-publish checks found on the commit about to be published. */
+export type PrePublishReport = { readonly kind: 'passed' } | { readonly kind: 'failed'; readonly commit: string; readonly failures: readonly PrePublishFailure[] }
+
 export interface ReleaseStatus {
   readonly phase: ReleasePhase
   readonly versionSource: ReleaseVersionSource
@@ -148,6 +158,8 @@ export interface ReleaseStatus {
   readonly releases: readonly ReleaseInfo[]
   readonly productionHead: string | null
   readonly notesGuide: string | null
+  /** Non-null only in `ready-to-publish` with a commit to check. */
+  readonly prePublish: PrePublishReport | null
   readonly readAt: string
 }
 
@@ -172,7 +184,7 @@ export type ReleaseRunRequest =
 /** What the bump did about `bump/v<version>`: made it, kept a leftover that already carried the version, replaced a stale one, or found the integration branch already carrying it. */
 export type BumpOutcome = 'created' | 'reused' | 'recreated' | 'skipped'
 
-export type ReleaseRefusal = 'state-changed' | 'invalid-version' | 'tag-exists' | 'unsupported'
+export type ReleaseRefusal = 'state-changed' | 'invalid-version' | 'tag-exists' | 'unsupported' | 'checks-failed'
 
 export type ReleaseRunResult =
   | { readonly kind: 'opened'; readonly bump: BumpOutcome | null }

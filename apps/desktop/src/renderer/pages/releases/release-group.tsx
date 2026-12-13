@@ -18,6 +18,7 @@ import type { RepoId } from '@/utils/repos'
 import { CutDialog } from '@/renderer/pages/releases/cut-dialog'
 import { MergedPrs } from '@/renderer/pages/releases/merged-prs'
 import { GuidedPublish } from '@/renderer/pages/releases/guided-publish'
+import { PrePublishBlocked } from '@/renderer/pages/releases/prepublish-blocked'
 import { PublishCard } from '@/renderer/pages/releases/publish-card'
 import {
   LATEST_TAG,
@@ -144,6 +145,9 @@ function Upcoming({ repoId, status, now, pending, onCut, onRun }: UpcomingProps)
         </Waiting>
       )
     case 'ready-to-publish': {
+      if (status.prePublish?.kind === 'failed' && status.production !== null) {
+        return <PrePublishBlocked version={phase.version} production={status.production} commit={status.prePublish.commit} failures={status.prePublish.failures} />
+      }
       const plain = <PublishCard key={phase.version} status={status} version={phase.version} tagged={phase.tagged} pending={pending} onPublish={(notes) => onRun({ step: 'publish', version: phase.version, notes })} />
       return status.notesGuide === null ? plain : <GuidedPublish key={phase.version} repoId={repoId} status={status} version={phase.version} notesGuide={status.notesGuide} fallback={plain} />
     }
