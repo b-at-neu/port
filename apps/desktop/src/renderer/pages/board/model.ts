@@ -30,10 +30,11 @@ export function boardGithubRead(snapshot: BoardSnapshot): BoardGithubRead {
   return { kind: 'settled' }
 }
 
-export type BoardEmpty = 'no-repositories' | 'nothing-assigned' | 'repo-unread'
+export type BoardEmpty = 'no-repositories' | 'none-ready' | 'nothing-assigned' | 'repo-unread'
 
 export function boardEmptyOf(snapshot: BoardSnapshot, repo: RepoId | null): BoardEmpty {
   if (snapshot.state.repositories.length === 0) return 'no-repositories'
+  if (repo === null && snapshot.state.repositories.every((state) => !state.ok && state.reason === 'not-ready')) return 'none-ready'
   const scoped = repo !== null ? snapshot.state.repositories.find((state) => state.repoId === repo) : undefined
   if (scoped !== undefined && !scoped.ok && scoped.reason === 'github-unavailable') return 'repo-unread'
   return 'nothing-assigned'
