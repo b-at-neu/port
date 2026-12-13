@@ -11,7 +11,7 @@ import type { ReconciledItem } from '@/types/state'
 import type { TickClaim, TickHeld, TickObservation } from '@/types/tick'
 import { approvedReverify, capRefreshes, refreshDecision } from '@/utils/pipeline/gates'
 
-import { actionsJobOf, historyDerivedChecks, rollupVerdict } from '@/utils/pipeline/checks'
+import { actionsJobOf, rollupVerdict } from '@/utils/pipeline/checks'
 import type { Disposition } from '@/utils/pipeline/checks'
 
 interface ObservationsOfParams {
@@ -174,11 +174,11 @@ function withdrawApprovalObservations(items: readonly ReconciledItem[], viewer: 
     if (!approvedOn(item) || !eligible(item, viewer)) continue
     if (item.headRefOid === null) continue
     const verdict = rollupVerdict(item.checkRollup, dispositions)
-    const reverify = approvedReverify({ verdict, mergeable: item.mergeable, historyDerived: historyDerivedChecks(dispositions) })
-    if (reverify.action !== 'withdraw' && reverify.action !== 'escalate') continue
+    const reverify = approvedReverify({ verdict, mergeable: item.mergeable })
+    if (reverify.action !== 'withdraw') continue
     // Enriches each red check with its own url, looked up from the item's own rollup by name.
     const red = reverify.red.map((r) => ({ ...r, url: (item.checkRollup ?? []).find((c) => c.name === r.name)?.url ?? null }))
-    out.push({ kind: 'withdraw-approval', number: item.number, itemKind: item.kind, route: reverify.action === 'escalate' ? 'human' : 'revise', red, headRefOid: item.headRefOid })
+    out.push({ kind: 'withdraw-approval', number: item.number, itemKind: item.kind, red, headRefOid: item.headRefOid })
   }
   return out
 }

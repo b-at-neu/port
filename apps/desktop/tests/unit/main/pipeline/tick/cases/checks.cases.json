@@ -157,12 +157,6 @@
     },
     {
       "function": "preReviewRerun",
-      "name": "a red history-derived check is never rerun — proceed",
-      "input": { "contexts": [{ "__typename": "CheckRun", "name": "audit-artifacts", "status": "COMPLETED", "conclusion": "FAILURE", "startedAt": "2026-01-01T00:00:00Z", "detailsUrl": "https://github.com/o/r/actions/runs/111/job/222" }], "dispositions": { "audit-artifacts": { "disposition": "blocking", "source": "artifacts-audit" } }, "headRefOid": "sha1", "now": "2026-01-01T01:00:00Z" },
-      "expected": { "action": "proceed" }
-    },
-    {
-      "function": "preReviewRerun",
       "name": "a red infrastructure check is never rerun — proceed",
       "input": { "contexts": [{ "__typename": "CheckRun", "name": "approval-check", "status": "COMPLETED", "conclusion": "FAILURE", "startedAt": "2026-01-01T00:00:00Z", "detailsUrl": "https://github.com/o/r/actions/runs/111/job/222" }], "dispositions": { "approval-check": { "disposition": "infrastructure", "source": "approval-gate" } }, "headRefOid": "sha1", "now": "2026-01-01T01:00:00Z" },
       "expected": { "action": "proceed" }
@@ -172,12 +166,6 @@
       "name": "all green — proceed",
       "input": { "contexts": [{ "__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-01-01T00:00:00Z", "detailsUrl": "https://github.com/o/r/actions/runs/111/job/222" }], "dispositions": {}, "headRefOid": "sha1", "now": "2026-01-01T01:00:00Z" },
       "expected": { "action": "proceed" }
-    },
-    {
-      "function": "historyDerivedChecks",
-      "name": "only blocking artifacts-audit entries are history-derived",
-      "input": { "audit-artifacts": { "disposition": "blocking", "source": "artifacts-audit" }, "approval-check": { "disposition": "infrastructure", "source": "approval-gate" }, "audit-x": { "disposition": "infrastructure", "source": "artifacts-audit" } },
-      "expected": ["audit-artifacts"]
     }
   ]
 }

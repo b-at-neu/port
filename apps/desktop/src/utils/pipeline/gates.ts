@@ -336,22 +336,18 @@ export interface ApprovedReverifyVerdict {
 
 export type ApprovedReverifyResult =
   | { readonly action: 'withdraw'; readonly red: ApprovedReverifyVerdict['red'] }
-  | { readonly action: 'escalate'; readonly red: ApprovedReverifyVerdict['red'] }
   | { readonly action: 'refresh-in-place' }
   | { readonly action: 'wait' }
   | { readonly action: 'announce-ready'; readonly green: ApprovedReverifyVerdict['green'] }
 
-/** A red check withdraws approval, or escalates when it is history-derived; `CONFLICTING` only adds the refresh label. */
+/** A red check withdraws approval; `CONFLICTING` only adds the refresh label. */
 export function approvedReverify({
   verdict,
   mergeable,
-  historyDerived = [],
 }: {
   readonly verdict: ApprovedReverifyVerdict
   readonly mergeable: string | null
-  readonly historyDerived?: readonly string[]
 }): ApprovedReverifyResult {
-  if (verdict.red.some((r) => r.name !== null && historyDerived.includes(r.name))) return { action: 'escalate', red: verdict.red }
   if (verdict.red.length > 0) return { action: 'withdraw', red: verdict.red }
   if (mergeable === 'CONFLICTING') return { action: 'refresh-in-place' }
   if (verdict.pending || mergeable === 'UNKNOWN') return { action: 'wait' }

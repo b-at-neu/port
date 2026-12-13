@@ -92,14 +92,7 @@ export function integrationChecksOf(history: readonly IntegrationCommit[] | null
 /** `blocking` (default) forms a finding and blocks; `infrastructure` is reported and never blocks. */
 export interface Disposition {
   readonly disposition: 'blocking' | 'infrastructure'
-  readonly source: 'approval-gate' | 'CLAUDE.md' | 'artifacts-audit'
-}
-
-/** The blocking checks that grade the pull request's own review history, which no revision can change. */
-export function historyDerivedChecks(dispositions: Readonly<Record<string, Disposition>>): string[] {
-  return Object.entries(dispositions)
-    .filter(([, d]) => d.source === 'artifacts-audit' && d.disposition === 'blocking')
-    .map(([name]) => name)
+  readonly source: 'approval-gate' | 'CLAUDE.md'
 }
 
 /** Minutes a requested rerun may stay invisible in the rollup before review is dispatched anyway. */
@@ -130,7 +123,6 @@ export function preReviewRerun({
   readonly reran: RerunRecord | undefined
   readonly now: string | null
 }): PreReviewRerun {
-  const excluded = new Set(historyDerivedChecks(dispositions))
   const recorded = reran?.sha === headRefOid ? reran.checks : {}
   const nowMs = now === null ? Number.NaN : Date.parse(now)
   const candidates: { check: string; runId: string }[] = []
@@ -138,7 +130,7 @@ export function preReviewRerun({
 
   for (const c of reduceRollup(contexts ?? undefined)) {
     const name = nameOf(c)
-    if (name === null || excluded.has(name) || dispositions[name]?.disposition === 'infrastructure') continue
+    if (name === null || dispositions[name]?.disposition === 'infrastructure') continue
     const at = recorded[name]
     if (at === undefined) {
       const job = isConcluded(c) && !GREEN.has(conclusionOf(c) ?? '') ? actionsJobOf(c.detailsUrl ?? c.url) : null

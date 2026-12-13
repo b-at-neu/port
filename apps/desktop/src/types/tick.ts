@@ -137,8 +137,6 @@ export type TickObservation =
   | (TickObservationBase & { readonly kind: 'refresh-deferred' })
   | (TickObservationBase & {
       readonly kind: 'withdraw-approval'
-      /** `'human'` is a red check that grades the pull request's own review history, which no revision can clear. */
-      readonly route: 'revise' | 'human'
       readonly red: readonly { readonly name: string | null; readonly conclusion: string | null; readonly url: string | null }[]
       readonly headRefOid: string
     })
