@@ -70,7 +70,7 @@ export function QuestionCard({ questions, sending, error, onSend, onSkip }: Ques
             questionIndex={index}
             state={state}
             onToggle={(label) => setState((prev) => toggleOption(prev, index, question.multiSelect, label))}
-            onOther={(value) => setState((prev) => setOther(prev, index, value))}
+            onOther={(value) => setState((prev) => setOther(prev, index, question.multiSelect, value))}
           />
         ))}
       </div>
