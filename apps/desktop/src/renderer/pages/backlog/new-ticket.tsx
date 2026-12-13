@@ -25,7 +25,6 @@ import type { RepoId } from '@/utils/repos'
 
 interface NewTicketProps {
   readonly repoId: RepoId
-  readonly repo: string
 }
 
 function subjectOf(text: string): string {
@@ -33,7 +32,7 @@ function subjectOf(text: string): string {
   return firstLine.slice(0, NEW_TICKET_SUBJECT_MAX)
 }
 
-function NewTicketDialog({ repoId, repo, onClose }: NewTicketProps & { readonly onClose: () => void }) {
+function NewTicketDialog({ repoId, onClose }: NewTicketProps & { readonly onClose: () => void }) {
   const [text, setText] = useState('')
   const [failure, setFailure] = useState<string | null>(null)
   const start = useActionMutation('flow.start')
@@ -81,7 +80,7 @@ function NewTicketDialog({ repoId, repo, onClose }: NewTicketProps & { readonly 
   )
 }
 
-export function NewTicket({ repoId, repo }: NewTicketProps) {
+export function NewTicket({ repoId }: NewTicketProps) {
   const availability = useIpcQuery('flow.availability', { repoId, flow: 'scope' }).data
   const [open, setOpen] = useState(false)
 
@@ -108,7 +107,7 @@ export function NewTicket({ repoId, repo }: NewTicketProps) {
         {NEW_TICKET_BUTTON}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        {open ? <NewTicketDialog repoId={repoId} repo={repo} onClose={() => setOpen(false)} /> : null}
+        {open ? <NewTicketDialog repoId={repoId} onClose={() => setOpen(false)} /> : null}
       </Dialog>
     </>
   )

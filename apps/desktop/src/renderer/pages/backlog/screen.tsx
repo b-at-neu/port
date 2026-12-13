@@ -315,7 +315,7 @@ export function BacklogScreen() {
       <Page
         ref={navigatorRef}
         onMouseDown={onSurfaceMouseDown}
-        header={<BacklogHeader count={count} stale={stale} now={now} labelFilter={labelFilter} newTicket={body.kind === 'repo' ? <NewTicket repoId={body.repo.id} repo={body.repo.repo} /> : null} isFetching={isFetching} onRefresh={refreshAll} />}
+        header={<BacklogHeader count={count} stale={stale} now={now} labelFilter={labelFilter} newTicket={body.kind === 'repo' ? <NewTicket repoId={body.repo.id} /> : null} isFetching={isFetching} onRefresh={refreshAll} />}
         variant="list"
         state={pageStateOf(readiness, body.kind !== 'repo')}
         errorMessage={readiness.kind === 'error' || readiness.kind === 'timeout' ? readiness.reason : ''}
