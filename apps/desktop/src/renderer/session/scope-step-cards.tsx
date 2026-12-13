@@ -1,6 +1,7 @@
 // The scope flow's reading and build cards: what the session understood and how it would build it, each answered before the ticket proposal.
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { CardPrimaryButton } from '@/renderer/session/card-primary'
 import { Tabs, TabsList, TabsTrigger } from '@/renderer/components/ui/tabs'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Markdown } from '@/renderer/components/markdown'
@@ -127,9 +128,9 @@ export function ReadingCard({ input, sending, error, onDecide }: StepCardProps &
             <Button variant="outline" size="small" disabled={feedback === '' || sending} onClick={() => onDecide({ kind: 'keep-editing', feedback })}>
               {sending ? PROPOSAL_SENDING : READING_CORRECT}
             </Button>
-            <Button size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
+            <CardPrimaryButton disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
               {READING_APPROVE}
-            </Button>
+            </CardPrimaryButton>
           </>
         )}
       </FeedbackFooter>
@@ -191,9 +192,9 @@ export function MockupCard({ input, sending, error, onDecide }: StepCardProps & 
             <Button variant="outline" size="small" disabled={feedback === '' || sending} title={feedback === '' ? MOCKUPS_KEEP_EDITING_TIP : undefined} onClick={() => onDecide({ kind: 'keep-editing', feedback })}>
               {sending ? PROPOSAL_SENDING : MOCKUPS_KEEP_EDITING}
             </Button>
-            <Button size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
+            <CardPrimaryButton disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
               {MOCKUPS_APPROVE}
-            </Button>
+            </CardPrimaryButton>
           </>
         )}
       </FeedbackFooter>
@@ -244,9 +245,9 @@ export function BuildCard({ input, sending, error, onDecide }: StepCardProps & {
             <Button variant="outline" size="small" disabled={feedback === '' || sending} onClick={() => onDecide({ kind: 'keep-editing', feedback })}>
               {sending ? PROPOSAL_SENDING : BUILD_KEEP_EDITING}
             </Button>
-            <Button size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
+            <CardPrimaryButton disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
               {input.major ? BUILD_APPROVE_MAJOR : BUILD_APPROVE_SKIP}
-            </Button>
+            </CardPrimaryButton>
           </>
         )}
       </FeedbackFooter>

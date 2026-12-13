@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { ConfirmDialog } from '@/renderer/components/confirm-dialog'
 import { Button } from '@/renderer/components/ui/button'
+import { CardPrimaryButton } from '@/renderer/session/card-primary'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import {
@@ -47,9 +48,9 @@ export function ReleaseNotesCard({ input, subject, sending, error, onDecide }: R
         <Tooltip>
           <TooltipTrigger asChild>
             <span>
-              <Button size="small" disabled={blank || sending} onClick={() => setConfirming(true)}>
+              <CardPrimaryButton disabled={blank || sending} onClick={() => setConfirming(true)}>
                 {releaseNotesPublish(subject)}
-              </Button>
+              </CardPrimaryButton>
             </span>
           </TooltipTrigger>
           {blank ? <TooltipContent>{RELEASE_NOTES_BLANK_TOOLTIP}</TooltipContent> : null}
