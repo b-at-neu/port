@@ -16,7 +16,7 @@ import type { HostedSessionSnapshot, SessionKey, SessionMarks, SessionStartResul
 import { orderSessions } from '@/utils/shell/session-order'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
 import type { FolderId } from '@/types/workspace'
-import { CLOSE_PENDING, EDIT_SEND_FAILED, folderMissingToast } from '@/renderer/session/copy'
+import { CLOSE_PENDING, EDIT_SEND_FAILED, folderMissingToast, repoUnavailableToast } from '@/renderer/session/copy'
 import { clearDraft, clearDraftAttachments, setDraft } from '@/renderer/session/drafts'
 import { closeToast, editResendError, sendOutcome, startOutcome } from '@/renderer/session/outcomes'
 import type { SendOutcome, StartInFolderOutcome } from '@/renderer/session/outcomes'
@@ -165,6 +165,10 @@ export async function startFromTranscript(repoId: RepoId, sessionId: string, kin
   if (result === 'unreachable') return
   if (!result.ok && result.kind === 'folder-missing') {
     toast(folderMissingToast(result.path))
+    return
+  }
+  if (!result.ok && result.kind === 'repo-unavailable') {
+    toast(repoUnavailableToast(result.reason))
     return
   }
   afterStart(result)
