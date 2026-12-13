@@ -65,8 +65,15 @@ export function startFailureCopy(result: RenderableStartFailure): StartFailureCo
   if (result.kind === 'worktree-failed') {
     return { title: "Couldn't create the worktree", body: `Couldn't create the worktree: ${result.message}.`, detail: null }
   }
+  if (result.kind === 'repo-unavailable') {
+    return { title: 'Repository not ready', body: repoUnavailableToast(result.reason), detail: null }
+  }
   const copy = RUNTIME_COPY[result.diagnosis]
   return { title: copy.title, body: copy.body, detail: result.detail }
+}
+
+export function repoUnavailableToast(reason: string): string {
+  return `This repository isn't ready — ${reason}`
 }
 
 export function interruptNote(queuedAfterInterrupt: number | null): string | null {

@@ -24,4 +24,6 @@ export interface SessionIndex {
   load(): Promise<void>
   observe(snapshot: HostedSessionSnapshot): void
   list(): readonly SessionIndexEntry[]
+  /** Waits for the file to load, then returns the entry, or `null` when the session was never indexed. */
+  find(claudeSessionId: string): Promise<SessionIndexEntry | null>
 }

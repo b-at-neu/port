@@ -1,10 +1,10 @@
-import { FLOW_DEFINITIONS } from '@/main/features/flow/definitions'
+import { FLOW_DEFINITIONS, type FlowDefinition } from '@/main/features/flow/definitions'
 import { buildFlowLaunch } from '@/main/features/flow/launch'
-import type { FlowLaunch } from '@/types/flow'
+import type { FlowLaunch, FlowTag } from '@/types/flow'
 import type { HostedStore, SessionCloseResult, SessionKey, WorktreeChoice, RestorableSession, SessionStartMode, SessionStartTarget } from '@/types/hosting'
 import type { SessionFilesResult } from '@/types/session-results'
 import type { ReposListResponse } from '@/types/ipc'
-import type { RepoId, RepoProblem } from '@/utils/repos'
+import type { RepoId, RepoProblem, RepositoryEntry } from '@/utils/repos'
 import type { SessionChanges } from '@/types/workspace'
 
 import type { AppContext } from '@/main/app/context'
@@ -21,7 +21,7 @@ type WithLive<K extends keyof AppContext['live']> = { readonly live: Pick<AppCon
 type WithStores<K extends keyof AppContext['stores']> = { readonly stores: Pick<AppContext['stores'], K> }
 
 export async function startSession(
-  ctx: Pick<Platform, 'git' | 'fs' | 'clock'> & WithRepos & WithStores<'recents'> & WithLive<'hostedStore' | 'engine'>,
+  ctx: AppContext,
   input: { readonly target: SessionStartTarget; readonly mode: SessionStartMode },
 ): ReturnType<HostedStore['start']> {
   const list = await ctx.repos.list()
@@ -29,7 +29,11 @@ export async function startSession(
   const resolved = await resolveStartTarget(ctx, input.target, input.mode, { repositories, recents: ctx.stores.recents, readSessions: () => ctx.live.engine.listSessions() })
   if (!resolved.ok) return resolved
 
-  const result = await ctx.live.hostedStore.start({ repoId: resolved.repoId, mode: input.mode, workspace: resolved.workspace })
+  const { mode } = input
+  const tag = mode.kind === 'resume' || mode.kind === 'resume-at' ? ((await ctx.stores.sessionIndex.find(mode.sessionId))?.flow ?? null) : null
+  const rebuilt = tag === null ? null : await rebuildFlow(ctx, tag, resolved.repoId, resolved.workspace.folder, repositories)
+  const result: Awaited<ReturnType<HostedStore['start']>> =
+    rebuilt !== null && !rebuilt.ok ? rebuilt : await ctx.live.hostedStore.start({ repoId: resolved.repoId, mode, workspace: resolved.workspace, flow: rebuilt?.launch ?? null })
 
   if (!result.ok && resolved.createdWorktree !== null) {
     const { path } = resolved.createdWorktree
@@ -103,9 +107,25 @@ function availabilityFor(repoId: RepoId, list: ReposListResponse): RestorableSes
   return { ok: true }
 }
 
-/** A listing failure marks every registry-backed entry unavailable with its message, never an empty
- *  list. An entry carrying `cwd` restores by folder instead — its availability is just `exists(cwd)`. */
-export async function restoreList(ctx: Pick<Platform, 'fs'> & WithRepos & WithLive<'hostedStore'>): Promise<{ readonly entries: readonly RestorableSession[] }> {
+/** Rebuilds a flow session's launch as a value, never a throw — the definition may be gone and the repository may not be ready. `folder` falls back to the repository's own path. */
+async function rebuildFlow(
+  ctx: AppContext,
+  tag: FlowTag,
+  repoId: string | null,
+  folder: string | null,
+  repositories: readonly RepositoryEntry[],
+  definitions: Readonly<Record<string, FlowDefinition>> = FLOW_DEFINITIONS,
+): Promise<{ readonly ok: true; readonly launch: FlowLaunch } | { readonly ok: false; readonly kind: 'repo-unavailable'; readonly reason: string }> {
+  const unavailable = { ok: false, kind: 'repo-unavailable', reason: 'This flow is no longer available.' } as const
+  const definition = definitions[tag.name]
+  const repository = repositories.find((candidate) => candidate.id === repoId)
+  if (definition === undefined || repository === undefined || !isReadyEntry(repository)) return unavailable
+  const built = await buildFlowLaunch(ctx, definition, tag, { entry: repository, cwd: folder ?? repository.path })
+  return built.ok ? { ok: true, launch: built.launch } : unavailable
+}
+
+/** A listing failure marks every registry-backed entry unavailable, never an empty list; an entry with `cwd` is available when it exists. Never waits for the launch step. */
+export async function listRestorable(ctx: Pick<Platform, 'fs'> & WithRepos & WithLive<'hostedStore'>): Promise<{ readonly entries: readonly RestorableSession[] }> {
   const [entries, list] = await Promise.all([ctx.live.hostedStore.restorable(), ctx.repos.list()])
   const availability = await Promise.all(
     entries.map(async (entry) =>
@@ -127,6 +147,12 @@ export async function restoreList(ctx: Pick<Platform, 'fs'> & WithRepos & WithLi
   }
 }
 
+/** The banner's list, once the launch step has restored what it can so it never lists an entry that is being restored. */
+export async function restoreList(ctx: Pick<Platform, 'fs'> & WithRepos & WithLive<'hostedStore' | 'autoRestore'>): Promise<{ readonly entries: readonly RestorableSession[] }> {
+  await ctx.live.autoRestore.settled()
+  return listRestorable(ctx)
+}
+
 /** Returns `repo-unavailable`/`folder-missing` as values rather than throwing — an operator can hit either in normal use. */
 export async function restoreSession(ctx: AppContext, input: { readonly restoreId: string }): ReturnType<HostedStore['restore']> {
   const { hostedStore } = ctx.live
@@ -138,13 +164,11 @@ export async function restoreSession(ctx: AppContext, input: { readonly restoreI
   const repositories = list.ok ? list.repositories : []
 
   let flow: FlowLaunch | undefined
-  if (entry.flow !== undefined) {
-    const definition = FLOW_DEFINITIONS[entry.flow.name]
-    const repository = repositories.find((candidate) => candidate.id === entry.repoId)
-    const folder = entry.cwd ?? repository?.path
-    const built = definition === undefined || repository === undefined || !isReadyEntry(repository) || folder === undefined ? null : await buildFlowLaunch(ctx, definition, entry.flow, { entry: repository, cwd: folder })
-    if (built === null || !built.ok) return { ok: false, kind: 'repo-unavailable', reason: 'This flow is no longer available.' }
-    flow = built.launch
+  const tag = entry.flow ?? (await ctx.stores.sessionIndex.find(entry.claudeSessionId))?.flow ?? null
+  if (tag !== null) {
+    const rebuilt = await rebuildFlow(ctx, tag, entry.repoId, entry.cwd ?? null, repositories)
+    if (!rebuilt.ok) return rebuilt
+    flow = rebuilt.launch
   }
 
   if (entry.cwd !== undefined) {

@@ -138,6 +138,8 @@ export type SessionStartResult =
   | { readonly ok: false; readonly kind: 'not-git' }
   /** `worktree: true` whose `git worktree add` failed. */
   | { readonly ok: false; readonly kind: 'worktree-failed'; readonly message: string }
+  /** A flow session's repository or flow definition is not available — `hostedStore.start` itself never returns it. */
+  | { readonly ok: false; readonly kind: 'repo-unavailable'; readonly reason: string }
 
 /** `'session:send'`'s response — `queued` when port holds the message until the running turn ends, never a refusal mid-turn. `blocked-command` is `/port:pipeline` (or bare `pipeline`, when this session reports no unqualified command of its own) sent by hand, or any port command sent into a stage session — an operator action, not a bug, so it is a typed value rather than a thrown refusal. */
 export type SessionSendResult =
@@ -306,7 +308,6 @@ export type SessionDismissResult =
 export type SessionRestoreResult =
   | SessionStartResult
   | { readonly ok: false; readonly kind: 'unknown-restore' }
-  | { readonly ok: false; readonly kind: 'repo-unavailable'; readonly reason: string }
 
 /** `'session:restore:discard'`'s response — always `{ ok: true }`, idempotent by design. */
 export type SessionRestoreDiscardResult = { readonly ok: true }

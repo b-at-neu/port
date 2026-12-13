@@ -18,6 +18,7 @@ import { createDispatcher } from '@/main/dispatch/dispatcher'
 import { bundledArtifactsScript, stageBundleRoot } from '@/main/dispatch/stage/bundle'
 import { createStageLauncher } from '@/main/dispatch/stage/launcher'
 import { createInterruptedSweeper } from '@/main/dispatch/stage/sweep'
+import { createAutoRestore } from '@/main/features/session/auto-restore'
 import type { StateEngine } from '@/main/pipeline/context'
 import { createGithubTracker } from '@/main/github/tracker'
 import { createViewerReader } from '@/main/github/viewer'
@@ -103,6 +104,7 @@ export type AppContext = Platform & {
     readonly autoPlanner: AutoPlanner
     readonly memos: PipelineMemos
     readonly stageSweeper: ReturnType<typeof createInterruptedSweeper>
+    readonly autoRestore: ReturnType<typeof createAutoRestore>
     /** Stops the dispatcher and closes the worker. */
     readonly shutdown: () => void
   }
@@ -219,6 +221,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const dispatcher = createDispatcher(ctx)
   const autoPlanner = createAutoPlanner(ctx)
   const stageSweeper = createInterruptedSweeper(ctx)
+  const autoRestore = createAutoRestore(ctx)
   const usageSnapshot = createUsageSnapshot(ctx, { loaded: Promise.allSettled([sessionIndexLoaded, usageLedgerLoaded]) })
 
   // One watcher for the process lifetime. `onTick` fires only on a fresh poll, never awaited.
@@ -248,12 +251,14 @@ export function createAppContext(restart: RestartSeams): AppContext {
     autoPlanner,
     memos,
     stageSweeper,
+    autoRestore,
     shutdown: () => {
       dispatcher.shutdown()
       void closeOffload()
     },
   }
 
+  void autoRestore.run()
   void update.service.check('startup')
   void recordLaunch(ctx, tools)
 
