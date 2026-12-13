@@ -159,7 +159,7 @@ describe('session index find', () => {
   it('keeps an entry flow across a later snapshot without one', async () => {
     const index = indexOf(() => Promise.resolve({ ok: true, value: { version: 1, entries: [row] } }))
     await index.load()
-    index.observe({ ...snapshot('ready'), claudeSessionId: 's', flow: null } as HostedSessionSnapshot)
+    index.observe({ ...snapshot('ready'), claudeSessionId: 's', flow: null })
     expect((await index.find('s'))?.flow).toEqual(tag)
   })
 })

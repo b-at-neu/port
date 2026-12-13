@@ -18,7 +18,6 @@ import { resolveWorkspace } from '@/main/repos/worktree/resolve'
 
 type WithRepos = { readonly repos: Pick<Repos, 'list'> }
 type WithLive<K extends keyof AppContext['live']> = { readonly live: Pick<AppContext['live'], K> }
-type WithStores<K extends keyof AppContext['stores']> = { readonly stores: Pick<AppContext['stores'], K> }
 
 export async function startSession(
   ctx: AppContext,
