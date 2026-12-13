@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
 import type { HostedQueryFn, SDKUserMessage } from '@/main/platform/sdk'
-import type { FlowLaunch } from '@/types/flow'
 import { baseParams, fakeQuery, flush } from '@/../tests/fixtures/hosting/handle'
+
+type FlowParam = NonNullable<Parameters<typeof baseParams>[0]['flow']>
 
 const INIT = { type: 'system', subtype: 'init', session_id: 'sdk-1', permissionMode: 'default' }
 const RESULT = { type: 'result', subtype: 'success', is_error: false, result: 'done' }
@@ -18,7 +19,7 @@ function setup(finished: boolean) {
     })()
     return fake.query
   }) as unknown as HostedQueryFn
-  const flow = { tag: 'scope', agent: 'scope', definition: {}, writePaths: [], tools: [], finished: () => state.finished } as unknown as FlowLaunch
+  const flow = { tag: 'scope', agent: 'scope', definition: {}, writePaths: [], tools: [], mcpServer: null, finished: () => state.finished } as unknown as FlowParam
   const handle = createHostedHandle(baseParams({ flow }), queryFn)
   return { fake, state, handle }
 }
