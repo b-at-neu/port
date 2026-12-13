@@ -277,8 +277,19 @@ export function mockupCovers(refs: readonly string[]): string {
   return `Covers ${refs.join(', ')}`
 }
 
-export function mockupShow(label: string): string {
-  return `Show ${label}`
+export function mockupOpen(label: string): string {
+  return `Open ${label} full screen`
+}
+
+export const MOCKUP_PREVIOUS = 'Previous mockup'
+export const MOCKUP_NEXT = 'Next mockup'
+
+export function mockupKeyHint(name: string, key: string): string {
+  return `${name} (${key})`
+}
+
+export function mockupPosition(index: number, total: number): string {
+  return `${String(index + 1)} of ${String(total)}`
 }
 
 export function proposalMockups(labels: readonly string[]): string {

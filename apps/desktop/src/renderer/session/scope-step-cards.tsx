@@ -36,11 +36,11 @@ import {
   READING_UNCLEAR,
   buildCall,
   cardAnswerFailed,
-  mockupAlt,
   mockupCovers,
-  mockupShow,
+  mockupOpen,
   mockupsCount,
 } from '@/renderer/session/copy'
+import { MockupViewer } from '@/renderer/session/mockup-viewer'
 import type { CardDecision } from '@/utils/flow/cards'
 import type { MockupSet } from '@/utils/scope/mockups'
 import type { BuildInput, ReadingInput } from '@/utils/scope/steps'
@@ -140,6 +140,7 @@ export function ReadingCard({ input, sending, error, onDecide }: StepCardProps &
 export function MockupCard({ input, sending, error, onDecide }: StepCardProps & { readonly input: MockupSet }) {
   const [selected, setSelected] = useState(0)
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const [viewing, setViewing] = useState(false)
   const shown = input.mockups[selected] ?? input.mockups[0]
   if (shown === undefined) return null
   return (
@@ -151,7 +152,15 @@ export function MockupCard({ input, sending, error, onDecide }: StepCardProps & 
         </TabsList>
       </Tabs>
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
-        <img src={shown[theme].image} alt={theme === 'dark' ? mockupAlt(shown.label, 'dark') : shown.label} className="w-full max-w-[680px] rounded-lg border border-border" />
+        <button
+          type="button"
+          data-slot="mockup-preview"
+          aria-label={mockupOpen(shown.label)}
+          onClick={() => setViewing(true)}
+          className="w-full max-w-[680px] cursor-zoom-in rounded-lg hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <img src={shown[theme].image} alt="" className="w-full rounded-lg border border-border" />
+        </button>
         <div className="flex flex-col gap-0.5">
           <span className="text-body font-medium">{shown.label}</span>
           {shown.refs.length > 0 ? <span className="text-small text-foreground-secondary">{mockupCovers(shown.refs)}</span> : null}
@@ -162,10 +171,13 @@ export function MockupCard({ input, sending, error, onDecide }: StepCardProps & 
               <button
                 key={mockup.label}
                 type="button"
-                aria-pressed={index === selected}
-                aria-label={mockupShow(mockup.label)}
-                onClick={() => setSelected(index)}
-                className="w-16 overflow-hidden rounded-md border border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-ring"
+                data-selected={index === selected}
+                aria-label={mockupOpen(mockup.label)}
+                onClick={() => {
+                  setSelected(index)
+                  setViewing(true)
+                }}
+                className="w-16 overflow-hidden rounded-md border border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected=true]:ring-2 data-[selected=true]:ring-ring"
               >
                 <img src={mockup[theme].image} alt="" className="w-full" />
               </button>
@@ -185,6 +197,7 @@ export function MockupCard({ input, sending, error, onDecide }: StepCardProps & 
           </>
         )}
       </FeedbackFooter>
+      <MockupViewer set={input} theme={theme} index={selected} open={viewing} onIndexChange={setSelected} onOpenChange={setViewing} />
     </CardShell>
   )
 }

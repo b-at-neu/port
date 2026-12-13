@@ -233,6 +233,7 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
         click: '[data-slot="mockup-card"] [role="tab"]:has-text("Dark")',
         ready: '[data-slot="mockup-card"] [role="tab"][data-state="active"]:has-text("Dark")',
       },
+      { name: 'mockups-viewer', hash: '#/session?key=fixture-session-mockups', click: '[data-slot="mockup-preview"]', ready: '[data-slot="mockup-viewer"]' },
       { name: 'proposal', hash: '#/session?key=fixture-session-proposal', ready: '[data-slot="proposal-card"]' },
       { name: 'release-notes-prompt', hash: '#/session?key=fixture-session-release-notes', ready: '[data-slot="prompt-card"]' },
       { name: 'release-notes-prompt-open', hash: '#/session?key=fixture-session-release-notes', click: '[data-slot="prompt-card"] button', ready: '[data-slot="prompt-card"] [data-state="open"]' },
