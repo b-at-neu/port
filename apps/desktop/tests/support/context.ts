@@ -11,6 +11,7 @@ import { FILE_VERSION } from '@/main/pipeline/state/model'
 import { createPipelineStateStore, PIPELINE_STATE_FILE } from '@/main/pipeline/state/store'
 import { createForceDispatch, createRefreshMemo, createRerunMemo, createStackLinkMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
 import { createRecentsStore } from '@/main/features/folders/recents'
+import { createScopeSnapshots } from '@/main/features/flow/scope/snapshot-store'
 import { createSessionIndex } from '@/main/sessions/hosting/session-index'
 import { createUsageLedger } from '@/main/sessions/hosting/usage-ledger'
 import { vi, type Mock } from 'vitest'
@@ -124,6 +125,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     denialLedger: createDenialLedger(platform),
     incidentLog: createIncidentLog(platform),
     sessionIndex: createSessionIndex({ path: path('session-index.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now }),
+    scopeSnapshots: createScopeSnapshots(platform),
     usageLedger: createUsageLedger({ path: path('usage-ledger.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now, bootId: 'test-boot' }),
     recents: createRecentsStore(platform, { dir: platform.paths.userData }),
     ...options.stores,

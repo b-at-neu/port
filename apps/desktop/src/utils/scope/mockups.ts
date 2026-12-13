@@ -54,8 +54,17 @@ export interface MockupSet {
   readonly mockups: readonly MockupEntry[]
 }
 
+const approvedShot = z.object({ file: z.string().min(1) })
+
+/** An approved screen without its image data: the files stay in the run's folder, which is all publishing reads. */
+export const approvedMockup = z.object({ label: z.string().min(1), refs: z.array(z.string()), light: approvedShot, dark: approvedShot })
+
+export type ApprovedMockup = z.infer<typeof approvedMockup>
+
+export const toApproved = (entry: MockupEntry): ApprovedMockup => ({ label: entry.label, refs: [...entry.refs], light: { file: entry.light.file }, dark: { file: entry.dark.file } })
+
 /** The set replaces any prior mockup of the same label and adds the rest, keeping the prior order. */
-export function mergeApproved(prior: readonly MockupEntry[], set: MockupSet): readonly MockupEntry[] {
+export function mergeApproved<T extends { readonly label: string }>(prior: readonly T[], set: { readonly mockups: readonly T[] }): readonly T[] {
   const incoming = new Map(set.mockups.map((entry) => [entry.label, entry]))
   const kept = prior.map((entry) => incoming.get(entry.label) ?? entry)
   const known = new Set(prior.map((entry) => entry.label))
@@ -63,7 +72,7 @@ export function mergeApproved(prior: readonly MockupEntry[], set: MockupSet): re
 }
 
 /** Why the proposal can't go to the operator: a ticket names a mockup that was never approved. `null` when every name is known. */
-export function mockupLabelRefusal(proposal: TicketProposal, approved: readonly MockupEntry[]): string | null {
+export function mockupLabelRefusal(proposal: TicketProposal, approved: readonly { readonly label: string }[]): string | null {
   const known = new Set(approved.map((entry) => entry.label))
   for (const ticket of proposal.tickets) {
     const unknown = ticket.mockups.find((name) => !known.has(name))

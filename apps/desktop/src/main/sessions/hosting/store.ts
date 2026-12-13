@@ -158,6 +158,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
 
     function onSessionId(claudeSessionId: string): void {
       settings.dropAdopted(claudeSessionId)
+      flowParams?.onSessionId?.(claudeSessionId)
       if (stage?.agent.selfContained === true && mode.kind === 'fresh') {
         void writeStagePrompt(ctx.fs, promptsDir, claudeSessionId, stage.agent.definition.prompt).then((failure) => {
           if (failure !== null) console.error(`[hosting] could not save the system prompt of stage session ${sessionKey}: ${failure}`)

@@ -95,4 +95,4 @@ The tools write the approved title and body themselves, and refuse anything the 
 
 Always finish with `report_tickets`, also after a stop. Then tell the operator, in a sentence or two, what was created and that nothing is opted into the pipeline yet. Once something was created, the session ends after that closing message, so do not ask a follow-up question.
 
-If the session was restored after a restart, first search for tickets it may already have created, then redo the reading and build cards, and propose only what remains.
+If the session was resumed after a restart, its confirmed reading, build, mockups, approved proposal and created tickets carry over, and the tools refuse what is already done. Still search the tracker for tickets this scope may have created before writing. If a card tool says the reading is not confirmed, the saved state was lost: redo the reading and build cards, and propose only what remains.
