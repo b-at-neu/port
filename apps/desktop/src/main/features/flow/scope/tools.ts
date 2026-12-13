@@ -118,6 +118,8 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
 
   const stepText = (step: StepResult['step']): ToolResult => text(JSON.stringify(gate.stepResult(step)))
 
+  let filed = false
+
   const tools: FlowTool[] = [
     tool('search_tickets', "Searches this repository's tickets, open and closed. Each result says whether port has already taken the ticket up.", searchShape, (args) => reads.search(args as SearchInput)),
     tool('read_ticket', 'Reads one ticket in any state, with its comments, parent, children and blockers.', readShape, (args) => reads.read(args as ReadInput)),
@@ -149,11 +151,16 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     tool('update_ticket', 'Applies the approved update to an existing ticket. Refused for a ticket port has taken up.', { key: z.string().min(1) }, (args) =>
       gated({ kind: 'update', key: args.key }, (granted) => writers.update({ key: ticketKey(prefix, granted.number), title: granted.title ?? undefined, body: granted.body ?? undefined })),
     ),
-    tool('report_tickets', 'Ends the session: returns the summary of what was created, updated and linked. Always call it last, also after a stop.', {}, () => Promise.resolve(text(JSON.stringify(gate.summary(entry.id))))),
+    tool('report_tickets', 'Returns the summary of what was created, updated and linked. Always call it last, also after a stop. Once a ticket was created, the session ends after your reply.', {}, () => {
+      const summary = gate.summary(entry.id)
+      filed = summary.created.length > 0
+      return Promise.resolve(text(JSON.stringify(summary)))
+    }),
   ]
 
   return {
     tools,
+    finished: () => filed,
     onApproved: ({ card, overruled }) => {
       if (card.kind === 'reading') gate.confirmReading()
       else if (card.kind === 'build') gate.settleBuild(card.input, overruled)

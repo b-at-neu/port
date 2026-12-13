@@ -21,6 +21,7 @@ export async function buildFlowLaunch(ctx: AppContext, definition: FlowDefinitio
       ...(definition.builtInTools !== undefined ? { builtInTools: definition.builtInTools } : {}),
       tools: toolset.tools,
       ...(toolset.onApproved !== undefined ? { onApproved: toolset.onApproved } : {}),
+      ...(toolset.finished !== undefined ? { finished: toolset.finished } : {}),
     },
   }
 }

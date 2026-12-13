@@ -47,6 +47,8 @@ export interface CardApproval {
 export interface FlowToolset {
   readonly tools: readonly FlowTool[]
   readonly onApproved?: (approval: CardApproval) => void
+  /** True once the flow has nothing left to do; the session ends at the next turn end. */
+  readonly finished?: () => boolean
 }
 
 /** What a flow session runs with: its identity, the inline agent, the edit globs it may write and the in-process tools it declares. */
@@ -61,4 +63,5 @@ export interface FlowLaunch {
   readonly builtInTools?: readonly string[]
   readonly tools: readonly FlowTool[]
   readonly onApproved?: (approval: CardApproval) => void
+  readonly finished?: () => boolean
 }
