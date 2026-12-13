@@ -35,17 +35,20 @@ interface Patch {
   readonly effort?: SessionEffort | null
 }
 
-const TRIGGER_CLASS = 'h-7 w-full min-w-0 text-small [&>span]:truncate'
+const PLAN_USAGE_POLL_MS = 60_000
+
+const TRIGGER_CLASS ='h-7 w-full min-w-0 text-small [&>span]:truncate'
 
 export function ControlsBox({ snapshot }: { readonly snapshot: HostedSessionSnapshot }) {
   const [pending, setPending] = useState<ControlField | null>(null)
   const setControls = useActionMutation('session.controlsSet')
   const sessions = useIpcQuery('session.list')
+  const planUsage = useIpcQuery('session.planUsage', undefined, { refetchInterval: PLAN_USAGE_POLL_MS })
   const now = useNow()
   const { controls, models, usage } = snapshot
   const state = controlsBoxState(controls, models)
   const reason = controlsDisabledReason(snapshot.phase, snapshot.stage)
-  const usageMeter = usageMeterOf(sessions.data ?? [snapshot], now)
+  const usageMeter = usageMeterOf(sessions.data ?? [snapshot], planUsage.data ?? null, now)
   const elapsed = sessionElapsedMs(snapshot, now)
 
   async function apply(patch: Patch, field: ControlField): Promise<void> {

@@ -1,4 +1,4 @@
-const FILL = { primary: 'bg-primary-text', success: 'bg-success-dot', progress: 'bg-phase-review-dot' } as const
+const FILL = { primary: 'bg-primary-text', success: 'bg-success-dot', progress: 'bg-phase-review-dot', attention: 'bg-attention-dot', danger: 'bg-danger-dot' } as const
 
 const SIZE = { compact: 'h-1 w-14', full: 'h-1.5 w-full' } as const
 

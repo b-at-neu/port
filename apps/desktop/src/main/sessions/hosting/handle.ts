@@ -43,6 +43,7 @@ import { readRateLimit } from '@/main/sessions/hosting/rate-limit'
 import { readResult } from '@/main/sessions/hosting/result'
 import { readUsage, withContextWindow, type UsageReading } from '@/main/sessions/hosting/usage'
 import { readContextWindow } from '@/main/sessions/hosting/context-window'
+import { readPlanUsage } from '@/main/sessions/hosting/plan-usage'
 
 import { promptTitle } from '@/main/sessions/hosting/title'
 import { buildUserContent } from '@/main/sessions/hosting/content'
@@ -484,5 +485,6 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
         return { ok: false, kind: 'stop-failed', message: error instanceof Error ? error.message : String(error) }
       }
     },
+    planUsage: () => (phase === 'closing' || phase === 'ended' || claudeSessionId === null ? Promise.resolve(null) : readPlanUsage(stream, params.sessionKey)),
   }
 }

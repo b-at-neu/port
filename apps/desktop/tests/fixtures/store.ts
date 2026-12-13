@@ -38,6 +38,7 @@ export function storeStub(overrides: Partial<HostedStore> = {}): HostedStore {
     marks: unexpected('marks'),
     setMark: unexpected('setMark'),
     stopTask: unexpected('stopTask'),
+    planUsage: unexpected('planUsage'),
     cancelQueued: unexpected('cancelQueued'),
     editQueued: unexpected('editQueued'),
     editResend: unexpected('editResend'),

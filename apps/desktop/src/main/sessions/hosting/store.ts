@@ -16,6 +16,7 @@ import type {
   HostedSessionSnapshot,
   MintedRestorable,
   PermissionDecision,
+  PlanUsage,
   SessionAttachResult,
   HostedCloseResult,
   SessionDismissResult,
@@ -368,7 +369,16 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     return result
   }
 
+  function planUsage(): Promise<PlanUsage | null> {
+    const live = handles.all().find((handle) => {
+      const snapshot = handle.snapshot()
+      return snapshot.phase !== 'closing' && snapshot.phase !== 'ended' && snapshot.claudeSessionId !== null
+    })
+    return live === undefined ? Promise.resolve(null) : live.planUsage()
+  }
+
   return {
+    planUsage,
     start,
     send,
     interrupt,
