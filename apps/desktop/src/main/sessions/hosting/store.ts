@@ -50,6 +50,7 @@ import { readHistory } from '@/main/sessions/hosting/history'
 import { forkPoint, forkTitle, titleFork } from '@/main/sessions/hosting/fork'
 import { readStageEditAllow } from '@/main/sessions/hosting/stage-allow'
 import { readStageDisabledPlugins, readStageSkills } from '@/main/sessions/hosting/stage-plugins'
+import { flowPromptOf } from '@/utils/flow/prompt'
 import { stagePromptsDir, writeStagePrompt } from '@/main/sessions/hosting/stage-prompt-store'
 import { resolveStartTitle } from '@/main/sessions/hosting/title'
 import { resolveClaudeExecutable } from '@/main/sessions/runtime/locate'
@@ -159,6 +160,12 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
       if (stage?.agent.selfContained === true && mode.kind === 'fresh') {
         void writeStagePrompt(ctx.fs, promptsDir, claudeSessionId, stage.agent.definition.prompt).then((failure) => {
           if (failure !== null) console.error(`[hosting] could not save the system prompt of stage session ${sessionKey}: ${failure}`)
+        })
+      }
+      const flowRecord = flowPromptOf(flowParams, mode)
+      if (flowRecord !== null) {
+        void writeStagePrompt(ctx.fs, promptsDir, claudeSessionId, flowRecord).then((failure) => {
+          if (failure !== null) console.error(`[hosting] could not save the prompt of flow session ${sessionKey}: ${failure}`)
         })
       }
       if (mode.kind === 'fork' || mode.kind === 'fork-at') {

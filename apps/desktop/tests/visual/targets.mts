@@ -228,6 +228,8 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'build-skip', hash: '#/session?key=fixture-session-build-skip', ready: '[data-slot="build-card"]' },
       { name: 'mockups', hash: '#/session?key=fixture-session-mockups', ready: '[data-slot="mockup-card"]' },
       { name: 'proposal', hash: '#/session?key=fixture-session-proposal', ready: '[data-slot="proposal-card"]' },
+      { name: 'release-notes-prompt', hash: '#/session?key=fixture-session-release-notes', ready: '[data-slot="prompt-card"]' },
+      { name: 'release-notes-prompt-open', hash: '#/session?key=fixture-session-release-notes', click: '[data-slot="prompt-card"] button', ready: '[data-slot="prompt-card"] [data-state="open"]' },
       { name: 'new-session', click: '[data-slot="session-empty"] button', ready: '[data-slot="new-session-dialog"]' },
       { name: 'activity', hash: '#/session?key=fixture-stage-impl-38&pane=activity', ready: '[data-slot="activity-todos"]' },
       { name: 'activity-no-todos', hash: '#/session?key=fixture-stage-plan-44&pane=activity', ready: '[data-slot="activity-running"]' },

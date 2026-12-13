@@ -2,7 +2,7 @@
 import type { DiffHunk, DiffLine, DiffSign, EntryPatch, FileDiff, MetaEntry, Payload, ToolCallEntry, TranscriptEntry } from '@/utils/sessions/transcript'
 import { MAX_PAYLOAD_CHARS } from '@/utils/sessions/transcript'
 import { isRecord } from '@/utils/guards'
-import { withStageInstructions } from '@/utils/stage/prompt'
+import { withSavedPrompt } from '@/utils/flow/prompt'
 import { toolDetailFor } from '@/main/sessions/tool-detail'
 import type { Deriver, DerivedChunk } from '@/types/sessions'
 
@@ -12,8 +12,8 @@ export const TOOL_USE_ID_FIELD = 'tool_use_id'
 export interface DeriveEntriesOptions {
   /** Used only to shorten a headline path, never to resolve or open anything. */
   readonly cwd: string | null
-  /** A stage session's saved system prompt, appended to a dispatch line that carries no instructions block of its own. */
-  readonly stageInstructions?: string | null
+  /** A stage or flow session's saved prompt, appended to a first message that carries no instructions block of its own. */
+  readonly savedPrompt?: string | null
 }
 
 const DEFAULT_OPTIONS: DeriveEntriesOptions = { cwd: null }
@@ -257,7 +257,7 @@ export function createDeriver(options: DeriveEntriesOptions = DEFAULT_OPTIONS): 
   function userText(text: string): Payload {
     const first = firstUserText
     firstUserText = false
-    return capPayload(first && options.stageInstructions != null ? withStageInstructions(text, options.stageInstructions) : text)
+    return capPayload(first && options.savedPrompt != null ? withSavedPrompt(text, options.savedPrompt) : text)
   }
 
   function push(records: readonly unknown[]): DerivedChunk {
