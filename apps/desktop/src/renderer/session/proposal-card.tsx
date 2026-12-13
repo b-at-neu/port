@@ -90,7 +90,7 @@ export function ProposalCard({ proposal, sending, error, onDecide }: ProposalCar
   const [feedback, setFeedback] = useState('')
   const revision = feedback.trim()
   const revising = revision !== ''
-  const otherShape =proposal.shape === 'epic' ? 'one-ticket' : 'epic'
+  const otherShape = proposal.shape === 'epic' ? 'one-ticket' : 'epic'
 
   return (
     <div data-slot="proposal-card" className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
