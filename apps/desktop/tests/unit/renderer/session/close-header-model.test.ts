@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HostedSessionSnapshot } from '@/types/hosting'
-import { closeFlowOf, headerPillOf } from '@/renderer/session/model'
+import { closeFlowOf, closeLandingOf, headerPillOf } from '@/renderer/session/model'
 import { NEEDS_YOU_PILL } from '@/renderer/session/copy'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
 
@@ -36,6 +36,29 @@ describe('closeFlowOf', () => {
     expect(closeFlowOf(closeInput('interrupting', {}))).toBe('working-confirm')
     expect(closeFlowOf(closeInput('ready', {}))).toBe('immediate')
     expect(closeFlowOf(closeInput('ended', {}))).toBe('immediate')
+  })
+})
+
+describe('closeLandingOf', () => {
+  const base = { closedKey: 's1', onScreenKey: 's1', closedRepo: 'a/one', lastRepo: 'a/two', readyRepoIds: ['a/one', 'a/two'] as never[] }
+
+  it('lands on the closed session repo when it is on screen', () => {
+    expect(closeLandingOf(base)).toEqual({ repo: 'a/one' })
+  })
+
+  it('stays put when another session or no session is on screen', () => {
+    expect(closeLandingOf({ ...base, onScreenKey: 's2' })).toBeNull()
+    expect(closeLandingOf({ ...base, onScreenKey: null })).toBeNull()
+  })
+
+  it('falls back to the last repo when the session repo is not ready or absent', () => {
+    expect(closeLandingOf({ ...base, readyRepoIds: ['a/two'] as never[] })).toEqual({ repo: 'a/two' })
+    expect(closeLandingOf({ ...base, closedRepo: null })).toEqual({ repo: 'a/two' })
+  })
+
+  it('falls back to the first ready repo, or none', () => {
+    expect(closeLandingOf({ ...base, closedRepo: null, lastRepo: null, readyRepoIds: ['a/three'] as never[] })).toEqual({ repo: 'a/three' })
+    expect(closeLandingOf({ ...base, readyRepoIds: [] })).toEqual({ repo: null })
   })
 })
 
