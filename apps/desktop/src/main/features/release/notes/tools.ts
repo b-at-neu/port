@@ -55,7 +55,7 @@ export function releaseNotesTools(ctx: AppContext, entry: ReadyEntry): FlowTools
       { name: 'read_release', description: 'Reads the release that is ready to publish: its version, the previous tag, the merged pull requests and the repository\'s release guide.', shape: {}, handler: readRelease },
       {
         name: 'propose_release_notes',
-        description: "Shows the operator your draft notes and the guide's pre-publish checks. It returns only after the operator published the release; otherwise you get their feedback.",
+        description: "Shows the operator your draft notes. It returns only after the operator published the release; otherwise you get their feedback. port runs the pre-publish checks itself; don't list them.",
         shape: releaseNotesShape,
         card: { kind: 'release-notes', ready: () => gate.ready() },
         handler: publish,

@@ -17,10 +17,15 @@ const MERGED = { number: 12, title: 'Add dark mode', url: 'https://github.com/o/
 const reply = (data: unknown): GitHubHttpResult => ({ ok: true, status: 200, headers: {}, body: JSON.stringify({ data }) })
 const configOf = (release: string | null) => JSON.stringify({ docs: { release }, release: { versionSource: 'tags', versionFiles: [], versionCommand: null } })
 
-async function rig(options: { readonly guide: string | null; readonly files?: Record<string, string>; readonly mergedVersion?: string }) {
+async function rig(options: { readonly guide: string | null; readonly files?: Record<string, string>; readonly served?: Record<string, string>; readonly mergedVersion?: string }) {
   const dir = mkdtempSync(join(tmpdir(), 'port-notes-'))
   const state = { mergedVersion: options.mergedVersion ?? '0.3.0' }
-  const route: FakeRoute = (_request, { query }) => {
+  const route: FakeRoute = (request, { query }) => {
+    if (request.path.includes('/contents/')) {
+      const path = decodeURIComponent(request.path.slice(request.path.indexOf('/contents/') + '/contents/'.length).split('?')[0] ?? '')
+      const text = options.served?.[path]
+      return text === undefined ? { ok: false, kind: 'http-not-found', status: 404, body: '', message: 'Not Found' } : { ok: true, status: 200, headers: {}, body: text }
+    }
     if (query.includes('pageInfo')) return reply({ repository: { pullRequests: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [MERGED] } } })
     if (!query.includes('openReleasePr')) return undefined
     return reply({
@@ -50,7 +55,7 @@ async function rig(options: { readonly guide: string | null; readonly files?: Re
   return { ctx, entry, github, set, tool, state }
 }
 
-const approve = (app: Awaited<ReturnType<typeof rig>>, notes: string): void => app.set.onApproved?.({ card: { kind: 'release-notes', input: { notes, checks: [] } }, overruled: false })
+const approve = (app: Awaited<ReturnType<typeof rig>>, notes: string): void => app.set.onApproved?.({ card: { kind: 'release-notes', input: { notes } }, overruled: false })
 
 describe('release notes flow', () => {
   const GUIDE = { 'docs/RELEASING.md': '# Guide\nWrite bullets.' }
@@ -63,7 +68,7 @@ describe('release notes flow', () => {
     expect(JSON.parse(read.content[0]?.text ?? '')).toMatchObject({ version: '0.3.0', previousTag: 'v0.2.0', pullRequests: [{ number: 12 }], guide: { path: 'docs/RELEASING.md', text: '# Guide\nWrite bullets.' } })
 
     approve(app, '- edited by the operator')
-    const published = await app.tool('propose_release_notes').handler({ notes: '- the agent draft', checks: [] })
+    const published = await app.tool('propose_release_notes').handler({ notes: '- the agent draft' })
     expect(published.isError).toBeUndefined()
     expect(app.github.created).toEqual([{ kind: 'release', tag: 'v0.3.0', target: 'prod-oid', notes: '- edited by the operator' }])
   })
@@ -72,7 +77,7 @@ describe('release notes flow', () => {
     const app = await rig({ guide: 'docs/RELEASING.md', files: GUIDE })
     await app.tool('read_release').handler({})
 
-    expect((await app.tool('propose_release_notes').handler({ notes: '- draft', checks: [] })).isError).toBe(true)
+    expect((await app.tool('propose_release_notes').handler({ notes: '- draft' })).isError).toBe(true)
     expect(app.github.created).toHaveLength(0)
   })
 
@@ -82,7 +87,19 @@ describe('release notes flow', () => {
     approve(app, '- notes')
     app.state.mergedVersion = '0.4.0'
 
-    expect((await app.tool('propose_release_notes').handler({ notes: '- notes', checks: [] })).isError).toBe(true)
+    expect((await app.tool('propose_release_notes').handler({ notes: '- notes' })).isError).toBe(true)
+    expect(app.github.created).toHaveLength(0)
+  })
+
+  it('relays a failed pre-publish check to the agent and publishes nothing', async () => {
+    const marketplace = JSON.stringify({ plugins: [{ name: 'port', source: { source: 'git-subdir', ref: 'v0.2.0' } }] })
+    const app = await rig({ guide: 'docs/RELEASING.md', files: GUIDE, served: { '.claude-plugin/marketplace.json': marketplace } })
+    await app.tool('read_release').handler({})
+    approve(app, '- notes')
+
+    const result = await app.tool('propose_release_notes').handler({ notes: '- notes' })
+    expect(result.isError).toBe(true)
+    expect(result.content[0]?.text).toContain('pins port to v0.2.0, not v0.3.0')
     expect(app.github.created).toHaveLength(0)
   })
 

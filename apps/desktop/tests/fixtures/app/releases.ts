@@ -3,7 +3,7 @@ import type { FixtureScenario } from '@/types/fixtures'
 import type { BacklogLabel } from '@/types/backlog'
 import type { ReleaseEntry, ReleaseInfo, ReleaseIssue, ReleaseIssuesRequest, ReleaseIssuesResponse, ReleaseStatus, ReleaseStatusResponse } from '@/types/release'
 import type { RepoId } from '@/utils/repos'
-import { WIDGETS_ID } from './repos'
+import { GADGETS_ID, WIDGETS_ID } from './repos'
 
 const BUG: BacklogLabel = { name: 'bug', color: 'd73a4a' }
 const ENHANCEMENT: BacklogLabel = { name: 'enhancement', color: 'a2eeef' }
@@ -76,9 +76,26 @@ function releasesOf(now: Date): readonly ReleaseInfo[] {
 
 export function fixtureReleaseStatus(now: Date, scenario: FixtureScenario, repoId: RepoId): ReleaseStatusResponse {
   const populated = scenario === 'populated' && repoId === WIDGETS_ID
-  const base = { versionSource: 'package' as const, production: 'main', integration: 'dev', readAt: now.toISOString(), notesGuide: null, productionHead: 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0' }
+  const blocked = scenario === 'populated' && repoId === GADGETS_ID
+  const productionHead = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0'
+  const base = { versionSource: 'package' as const, production: 'main', integration: 'dev', readAt: now.toISOString(), notesGuide: null, productionHead, prePublish: null }
+  const quiet = { currentVersion: null, sinceTag: null, entries: [], truncatedNote: null, releases: [] }
   const status: ReleaseStatus = populated
     ? { ...base, phase: { kind: 'idle' }, currentVersion: '0.2.0', sinceTag: 'v0.2.0', entries: entriesOf(now), truncatedNote: null, releases: releasesOf(now) }
-    : { ...base, phase: { kind: 'nothing-to-release' }, currentVersion: null, sinceTag: null, entries: [], truncatedNote: null, releases: [] }
+    : blocked
+      ? {
+          ...base,
+          ...quiet,
+          phase: { kind: 'ready-to-publish', version: '0.4.0', tagged: null },
+          prePublish: {
+            kind: 'failed',
+            commit: productionHead,
+            failures: [
+              { kind: 'version-mismatch', path: 'apps/desktop/package.json', found: '0.3.0' },
+              { kind: 'marketplace-mismatch', path: '.claude-plugin/marketplace.json', plugin: 'port', found: 'v0.3.0' },
+            ],
+          },
+        }
+      : { ...base, ...quiet, phase: { kind: 'nothing-to-release' } }
   return { ok: true, status }
 }

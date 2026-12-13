@@ -83,7 +83,15 @@ export function readyToPublishCopy(version: string, production: string): string 
   return `v${version} is merged into ${production}. Review the notes, then publish.`
 }
 
-export const DRAFT_NOTES = 'Draft release notes'
+export function prePublishBlockedCopy(version: string, production: string, oid: string): string {
+  return `v${version} can't be published yet. These checks failed on ${production} at ${oid.slice(0, 7)}:`
+}
+
+export function prePublishFixHint(production: string): string {
+  return `Merge a fix into ${production}, then refresh.`
+}
+
+export const DRAFT_NOTES ='Draft release notes'
 export const DRAFT_NOTES_STARTING = 'Starting…'
 export const WRITE_NOTES_HERE = 'Write notes here instead'
 

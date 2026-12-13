@@ -65,6 +65,12 @@ function writeToml(name: string, text: string, version: string): string | null {
   return lines.join('\n')
 }
 
+/** Whether `readVersionIn` knows this file's format. */
+export function isReadableVersionFile(path: string): boolean {
+  const name = basenameOf(path)
+  return name === 'VERSION' || name === 'Cargo.toml' || name === 'pyproject.toml' || name.endsWith('.json')
+}
+
 export function readVersionIn(path: string, text: string): string | null {
   const name = basenameOf(path)
   if (name === 'VERSION') return text.trim() === '' ? null : text.trim()

@@ -3,6 +3,9 @@ import type { AppContext } from '@/main/app/context'
 import type { BumpOutcome, ReleaseIssuesRequest, ReleaseRunRequest, ReleaseConfig, ReleaseIssuesResponse, ReleaseRead, ReleaseRunResult, ReleaseStatus, ReleaseStatusResponse, ReleaseWriteContext, ReleaseWriteResult } from '@/types/release'
 import { fetchReleaseStatus } from '@/main/github/release'
 import { planBump } from '@/main/features/release/bump'
+import { runPrePublishChecks } from '@/main/features/release/prepublish'
+import { describePrePublishFailure } from '@/utils/release/prepublish'
+import type { GitHubRepoRef } from '@/types/github'
 import { fetchReleaseIssues } from '@/main/github/release-issues'
 import { readAtDefaultRef } from '@/main/repos/config/harness'
 import { readyEntryOf } from '@/main/pipeline/context'
@@ -36,8 +39,18 @@ async function readState(ctx: ReleaseContext, entry: ReadyEntry): Promise<Resolv
 
 export async function releaseStatusOf(ctx: ReleaseContext, input: { readonly repoId: RepoId }): Promise<ReleaseStatusResponse> {
   const entry = await readyEntryOf(ctx, "'release:status'", input.repoId, unlistable("'release:status'"))
-  const { read } = await readState(ctx, entry)
-  return read.ok ? { ok: true, status: read.status } : read
+  const { read, config } = await readState(ctx, entry)
+  if (!read.ok) return read
+  const { status } = read
+  if (config === null || status.phase.kind !== 'ready-to-publish') return { ok: true, status }
+  const commit = status.phase.tagged ?? status.productionHead
+  if (commit === null) return { ok: true, status }
+  const prePublish = await runPrePublishChecks(ctx, { repo: repoOf(entry), commit, version: status.phase.version, config })
+  return { ok: true, status: { ...status, prePublish } }
+}
+
+function repoOf(entry: ReadyEntry): GitHubRepoRef {
+  return { owner: entry.config.owner, name: entry.config.name }
 }
 
 export async function releaseIssuesOf(ctx: ReleaseContext, input: ReleaseIssuesRequest): Promise<ReleaseIssuesResponse> {
@@ -88,7 +101,7 @@ async function runOpen(ctx: RunContext, version: string): Promise<ReleaseRunResu
   const needsBump = config.versionSource === 'package' && (phase.kind === 'idle' || (phase.kind === 'waiting-bump' && phase.bumpPr === null))
   if (needsBump) {
     if (ctx.integrationHead === null) return refused('state-changed', `${integration} has no head to bump from.`)
-    const plan = await planBump(ctx.platform, { repo: { owner: ctx.entry.config.owner, name: ctx.entry.config.name }, root: ctx.entry.path, integration, head: ctx.integrationHead.oid, version, config })
+    const plan = await planBump(ctx.platform, { repo: repoOf(ctx.entry), root: ctx.entry.path, integration, head: ctx.integrationHead.oid, version, config })
     if (plan.kind === 'refused' || plan.kind === 'failed') return plan
     outcome = plan.kind === 'push' ? plan.outcome : plan.kind === 'reuse' ? 'reused' : 'skipped'
     if (plan.kind === 'push') {
@@ -112,12 +125,20 @@ async function runOpen(ctx: RunContext, version: string): Promise<ReleaseRunResu
 }
 
 async function runPublish(ctx: RunContext, version: string, notes: string): Promise<ReleaseRunResult> {
-  const { status } = ctx
-  if (status.phase.kind !== 'ready-to-publish' || status.phase.version !== version) return stateChanged(status)
+  const { status } = ctx  if (status.phase.kind !== 'ready-to-publish' || status.phase.version !== version) return stateChanged(status)
   if (status.releases.some((release) => release.tagName === releaseTag(version))) return refused('tag-exists', `v${version} is already released.`)
   // An existing tag is published as it is; a tag is only ever made at the production head.
   const target = status.phase.tagged === null ? status.productionHead : null
   if (status.phase.tagged === null && target === null) return refused('state-changed', `${status.production ?? 'The production branch'} has no head to tag.`)
+
+  const commit = status.phase.tagged ?? target
+  if (commit !== null) {
+    const report = await runPrePublishChecks(ctx.platform, { repo: repoOf(ctx.entry), commit, version, config: ctx.config })
+    if (report.kind === 'failed') {
+      const reasons = report.failures.map((failure) => describePrePublishFailure(failure, version)).join(' ')
+      return refused('checks-failed', `v${version} can't be published: ${reasons} Fix it on ${status.production ?? 'the production branch'}, then publish again.`)
+    }
+  }
 
   const published = await publishRelease(ctx.platform, ctx.write, { target, notes })
   if (!published.ok) return { kind: 'failed', step: 'publish', stderr: published.stderr }

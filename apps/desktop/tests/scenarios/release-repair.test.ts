@@ -80,6 +80,7 @@ function shipped(state: State): void {
   state.integrationFile = cargo('1.4.0')
   state.productionFile = cargo('1.4.0')
   state.closedPr = pull('MERGED', true, '1.4.0')
+  for (const commit of ['prod-oid', 'tagged-oid']) state.files[commit] = { 'Cargo.toml': cargo('1.4.0') }
 }
 
 describe('repairing a release from the app', () => {
