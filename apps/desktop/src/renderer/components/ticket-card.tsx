@@ -76,7 +76,7 @@ export function TicketCard({ row, operatorJoined = false, rowProps }: TicketCard
           </span>
         ) : null}
       </div>
-      <div title={ref.title} className="line-clamp-2 text-foreground">
+      <div title={ref.title} className="line-clamp-2 break-words text-foreground">
         {ref.title}
       </div>
       <div className="flex flex-wrap items-center gap-2">

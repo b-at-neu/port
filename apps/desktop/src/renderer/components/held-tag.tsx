@@ -15,7 +15,7 @@ export function HeldTag({ held }: { readonly held: RowHeld }) {
           tabIndex={0}
           data-slot="held-tag"
           aria-label={lines.join(' ')}
-          className={`max-w-48 shrink-0 truncate rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary ${FOCUS_RING}`}
+          className={`max-w-[min(12rem,100%)] shrink-0 truncate rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary ${FOCUS_RING}`}
         >
           {first === undefined ? null : heldTagLabel(first)}
         </span>
