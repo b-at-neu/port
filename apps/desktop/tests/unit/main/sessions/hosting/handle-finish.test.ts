@@ -3,7 +3,7 @@ import { createHostedHandle } from '@/main/sessions/hosting/handle'
 import type { HostedQueryFn, SDKUserMessage } from '@/main/platform/sdk'
 import { baseParams, fakeQuery, flush } from '@/../tests/fixtures/hosting/handle'
 
-type FlowParam = NonNullable<Parameters<typeof baseParams>[0]['flow']>
+type FlowParam = NonNullable<Parameters<typeof baseParams>[0]>['flow']
 
 const INIT = { type: 'system', subtype: 'init', session_id: 'sdk-1', permissionMode: 'default' }
 const RESULT = { type: 'result', subtype: 'success', is_error: false, result: 'done' }
