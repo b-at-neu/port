@@ -1,6 +1,6 @@
 // Pure option lists, the mode cycle and the usage and time readings for the controls box — no DOM, no IPC.
 import type { SessionControls, SessionEffort, SessionModels } from '@/utils/hosting/controls'
-import type { HostedSessionSnapshot, PlanUsage, SessionPermissionMode, SessionRateLimit } from '@/types/hosting'
+import { SESSION_MODELS, type HostedSessionSnapshot, type PlanUsage, type SessionPermissionMode, type SessionRateLimit } from '@/types/hosting'
 import type { UsageMeter } from '@/types/session'
 import { EFFORT_NONE_REASON } from '@/renderer/session/controls-copy'
 
@@ -44,10 +44,36 @@ export function effortOptions(models: SessionModels, model: string | null): read
   return models.models.find((candidate) => candidate.value === model)?.efforts ?? []
 }
 
+const LONG_CONTEXT_SUFFIX = '[1m]'
+const DATE_SEGMENT = /^\d{8}$/
+const VERSION_SEGMENT = /^\d+$/
+
+function titleCase(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1)
+}
+
+export function readableModelId(id: string): string {
+  const longContext = id.endsWith(LONG_CONTEXT_SUFFIX)
+  const base = longContext ? id.slice(0, -LONG_CONTEXT_SUFFIX.length) : id
+  const name = readableBaseId(base)
+  return longContext && name !== base ? `${name} (1M context)` : name
+}
+
+function readableBaseId(id: string): string {
+  if ((SESSION_MODELS as readonly string[]).includes(id)) return titleCase(id)
+  if (!id.startsWith('claude-')) return id
+  const segments = id.slice('claude-'.length).split('-').filter((segment) => !DATE_SEGMENT.test(segment))
+  const words = segments.filter((segment) => !VERSION_SEGMENT.test(segment)).map(titleCase)
+  if (words.length === 0) return id
+  const version = segments.filter((segment) => VERSION_SEGMENT.test(segment)).join('.')
+  return version === '' ? words.join(' ') : `${words.join(' ')} ${version}`
+}
+
 export function modelDisplayName(models: SessionModels, value: string | null): string {
   if (value === null) return 'Default'
-  if (models.kind !== 'ready') return value
-  return models.models.find((candidate) => candidate.value === value)?.displayName ?? value
+  // Init reports resolved IDs while the supported list holds aliases, so a miss is common.
+  const listed = models.kind === 'ready' ? models.models.find((candidate) => candidate.value === value) : undefined
+  return listed?.displayName ?? readableModelId(value)
 }
 
 export function modeLabel(mode: SessionPermissionMode): string {
