@@ -4,7 +4,7 @@ import { stackedOnLabel, stackedOnTooltip } from '@/renderer/pipeline/stack-copy
 import type { RowStack } from '@/types/board'
 import { cn } from '@/renderer/lib/utils'
 
-const TAG_CLASS = 'shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+const TAG_CLASS = 'max-w-full shrink-0 truncate rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
 
 export function StackedOnTag({ stack }: { readonly stack: RowStack }) {
   return (
