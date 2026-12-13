@@ -1,13 +1,13 @@
 // Pinned to the bottom while near it, a floating "N new below" button
 // otherwise, and rows above 500 reveal in chunks across animation frames.
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/renderer/components/ui/collapsible'
 import { Separator } from '@/renderer/components/ui/separator'
 import { ConversationItems } from '@/renderer/components/conversation-entry'
 import { Markdown } from '@/renderer/components/markdown'
-import { editablePrompts, groupEntries } from '@/renderer/components/conversation-model'
+import { editablePrompts, groupEntries, scrollSignature } from '@/renderer/components/conversation-model'
 import { groupToolCalls, NO_MARKS, rowMarks } from '@/renderer/components/conversation-groups'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { ROUTE_IDS } from '@/renderer/app/routes'
@@ -21,10 +21,6 @@ const CHUNK_SIZE = 200
 
 function isNearBottom(el: HTMLElement): boolean {
   return el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR_BOTTOM_PX
-}
-
-function liveSignature(block: LiveBlock | null): string {
-  return block === null ? '' : `${block.blockId}:${String(block.text.length)}`
 }
 
 function LiveRow({ block }: { readonly block: LiveBlock }) {
@@ -109,9 +105,13 @@ interface ConversationListProps {
   readonly historyDividerLabel?: string
   /** Offers Edit on the session's own prompts; resolves to an error message, or `null` once the fork opened. Earlier-conversation entries never get it. */
   readonly onEditPrompt?: PromptEditing['onSubmit']
+  /** Rendered inside the scroll container after the live block, so it scrolls with the conversation. */
+  readonly tail?: ReactNode
+  /** The identity of what `tail` shows — read only by the scroll signature, so a new tail counts as new content. */
+  readonly tailKey?: string | null
 }
 
-export function ConversationList({ entries, baseIndex, live, focusIndex, reveal = null, working = false, jumpSignal, history = { kind: 'none' }, historyDividerLabel = 'Resumed here', onEditPrompt }: ConversationListProps) {
+export function ConversationList({ entries, baseIndex, live, focusIndex, reveal = null, working = false, jumpSignal, history = { kind: 'none' }, historyDividerLabel = 'Resumed here', onEditPrompt, tail, tailKey = null }: ConversationListProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const wasNearBottomRef = useRef(true)
   const hasScrolledOnceRef = useRef(false)
@@ -175,7 +175,7 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, reveal 
     if (!hasScrolledOnceRef.current) {
       hasScrolledOnceRef.current = true
       if (focusIndex === null) node.scrollTop = node.scrollHeight
-      signatureRef.current = `${String(entries.length)}|${liveSignature(live)}`
+      signatureRef.current = scrollSignature(entries.length, live, tailKey)
       return
     }
 
@@ -194,7 +194,7 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, reveal 
       return
     }
 
-    const signature = `${String(entries.length)}|${liveSignature(live)}`
+    const signature = scrollSignature(entries.length, live, tailKey)
     if (signature === signatureRef.current) return
     signatureRef.current = signature
 
@@ -210,7 +210,7 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, reveal 
     if (node === null || hasScrolledOnceRef.current) return
     hasScrolledOnceRef.current = true
     node.scrollIntoView({ block: 'center' })
-    signatureRef.current = `${String(entries.length)}|${liveSignature(live)}`
+    signatureRef.current = scrollSignature(entries.length, live, tailKey)
   }
 
   return (
@@ -234,6 +234,7 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, reveal 
           )
         })}
         {live !== null ? <LiveRow block={live} /> : null}
+        {tail}
       </div>
       {pendingBelow > 0 ? (
         <button

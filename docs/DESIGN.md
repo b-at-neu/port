@@ -221,7 +221,7 @@ Scoping epics and analytics are out of scope for the first release.
   - Never grouped: edits, a failed or non-zero Bash, a running call, TodoWrite and subagents.
   - Every edit is its own row with a green `+N` and red `-M` line count. Only the newest edit shows its diff open.
   - The call in flight is one highlighted row that updates in place when its result arrives.
-- **Composer:** only attach, the input and its action buttons. The needs-you card and queued chips sit above it. The `/` menu lists every command the session reports (blocked ones are absent), with a plugin problem as a non-selectable first row.
+- **Composer:** only attach, the input and its action buttons. The needs-you card is the conversation's last item and scrolls with it; queued chips sit above the composer. The `/` menu lists every command the session reports (blocked ones are absent), with a plugin problem as a non-selectable first row.
   - Idle shows Send. While Claude works with an empty input, Send becomes Stop; with text typed it reads Queue, with Stop beside it. Stop shows a spinner and "Stopping…" until the turn ends.
 - **Controls box:** a separate `card` at the bottom of the pane, outside the tabs, with no heading.
   - Model, Mode and Effort selects with 12px captions. On a stage session they are disabled and hovering shows "Set by the pipeline for this stage".
