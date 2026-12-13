@@ -15,6 +15,8 @@ describe('flowPolicy', () => {
     ['a search', 'Grep', {}, { kind: 'allow' }],
     ['a declared flow tool', 'mcp__port_flow__save', {}, { kind: 'allow' }],
     ['a paused flow tool', 'mcp__port_flow__propose', {}, { kind: 'ask', protectedPath: null }],
+    ['a tool search', 'ToolSearch', {}, { kind: 'allow' }],
+    ['a read-only shell search', 'Bash', { command: 'grep -rn foo apps/' }, { kind: 'allow' }],
     ['a question', 'AskUserQuestion', {}, { kind: 'ask', protectedPath: null }],
     ['a plan approval', 'ExitPlanMode', {}, { kind: 'ask', protectedPath: null }],
     ['an edit under a write glob', 'Write', { file_path: join(root, 'docs', 'a', 'b.md') }, { kind: 'allow' }],
@@ -26,6 +28,7 @@ describe('flowPolicy', () => {
 
   it.each([
     ['Bash', {}],
+    ['Bash', { command: 'rm x' }],
     ['WebFetch', {}],
     ['mcp__port_flow__undeclared', {}],
     ['mcp__other__save', {}],
