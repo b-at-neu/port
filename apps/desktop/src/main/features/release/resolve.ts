@@ -125,7 +125,8 @@ async function runOpen(ctx: RunContext, version: string): Promise<ReleaseRunResu
 }
 
 async function runPublish(ctx: RunContext, version: string, notes: string): Promise<ReleaseRunResult> {
-  const { status } = ctx  if (status.phase.kind !== 'ready-to-publish' || status.phase.version !== version) return stateChanged(status)
+  const { status } = ctx
+  if (status.phase.kind !== 'ready-to-publish' || status.phase.version !== version) return stateChanged(status)
   if (status.releases.some((release) => release.tagName === releaseTag(version))) return refused('tag-exists', `v${version} is already released.`)
   // An existing tag is published as it is; a tag is only ever made at the production head.
   const target = status.phase.tagged === null ? status.productionHead : null
