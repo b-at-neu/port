@@ -37,8 +37,8 @@ describe('needsYouItems — flow sessions', () => {
     const first = sessionSnapshot({ sessionKey: 'hosted-1' as SessionKey, repoId: 'repo-a' as RepoId, flow: { ...FLOW, subject: 'Add dark mode' }, pendingPermissions: [permission('p1', '2026-01-01T00:00:00Z', QUESTION)] })
     const second = sessionSnapshot({ sessionKey: 'hosted-2' as SessionKey, repoId: 'repo-a' as RepoId, flow: { ...FLOW, subject: 'Fix login redirect' }, pendingPermissions: [permission('p2', '2026-01-01T00:01:00Z', QUESTION)] })
     expect(flowItems([first, second])).toMatchObject([
-      { sessionKey: 'hosted-1', subject: 'Add dark mode' },
       { sessionKey: 'hosted-2', subject: 'Fix login redirect' },
+      { sessionKey: 'hosted-1', subject: 'Add dark mode' },
     ])
   })
 
