@@ -18,7 +18,7 @@ export function PromptCard({ eyebrow, title, instructionsLabel, instructions, so
       <p className="text-body font-medium">{title}</p>
       {instructions === null ? null : (
         <Collapsible>
-          <CollapsibleTrigger className="mt-1 flex h-7 items-center gap-1.5 rounded-md text-left text-small text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+          <CollapsibleTrigger className="-ml-2 mt-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-left text-small text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
             <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground transition-transform [[data-state=open]_&]:rotate-90" />
             {instructionsLabel}
           </CollapsibleTrigger>
