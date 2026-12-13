@@ -214,6 +214,7 @@ Scoping epics and analytics are out of scope for the first release.
 - hold footer, only when the ticket is held or waiting: a `border-t` block with a labelled group per reason, in this order: **Blocked on** (the dependencies, the agent's answer box, the ticket's reason), **Waiting on you** (the gate, leading with the action), **Held** (the record's hold, then each tick hold), **Pipeline** (unchecked, cycle, stalled and observation notes). It never uses a `muted` surface.
 
 **Conversation:** document flow, not chat bubbles.
+- **Prompt card:** a stage session's first message, and the first message of a flow that shows its prompt, is a `PromptCard`: a `muted` block with an eyebrow, a title, and the instructions folded into a `Collapsible`. It is never editable.
 - **Your messages:** `muted` blocks. Hovering or focusing one shows Edit, which opens an inline editor that sends the edited prompt as a new session forked from just before it; the original session stays as it is. Not offered on stage sessions, earlier-conversation history, subagent prompts or truncated prompts.
 - **Claude's text:** full width, rendered markdown.
 - **Tool calls:** a one-line `ToolCallRow` (icon, verb, mono path or command, result summary) that expands.

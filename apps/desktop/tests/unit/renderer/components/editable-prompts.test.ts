@@ -12,6 +12,7 @@ describe('editablePrompts', () => {
   it.each([
     ['a plain prompt', [user('u1', 'hello')], 1],
     ['a stage prompt', [user('u1', 'Plan stage for issue #12.')], 0],
+    ['a flow prompt', [user('u1', 'Draft it.\n\n<port-flow-instructions label="Release notes">\nbody\n</port-flow-instructions>')], 0],
     ['a truncated prompt', [user('u1', 'hello', { omitted: 5 })], 0],
     ['a subagent prompt', [user('u1', 'hello', { parent: 'tool-1' })], 0],
   ] as const)('%s', (_name, entries, count) => {

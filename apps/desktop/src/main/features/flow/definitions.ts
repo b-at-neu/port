@@ -23,6 +23,8 @@ export interface FlowDefinition {
   readonly concurrent?: true
   /** Appended to the edit-deny message of a flow with no write paths, saying where its writes go instead. */
   readonly fenceHint?: string
+  /** The session shows its bundled prompt on a card at the top of the conversation. */
+  readonly showsPrompt?: true
   /** Built-in SDK tools the flow may call beyond the read tools. */
   readonly builtInTools?: readonly string[]
   readonly tools: (ctx: AppContext, run: FlowRun) => FlowToolset

@@ -117,8 +117,8 @@ export async function openTranscript(ctx: Pick<Platform, 'fs' | 'claudeHome'>, p
   }
 
   const cwd = firstCwdOf(rawRecords)
-  const stageInstructions = params.stagePromptsDir !== undefined && agentId === null ? await readStagePrompt(ctx.fs, params.stagePromptsDir, sessionId) : null
-  const deriver = createDeriver({ cwd, stageInstructions })
+  const savedPrompt = params.stagePromptsDir !== undefined && agentId === null ? await readStagePrompt(ctx.fs, params.stagePromptsDir, sessionId) : null
+  const deriver = createDeriver({ cwd, savedPrompt })
   const { appended, patched } = deriver.push(rawRecords)
   const entries: TranscriptEntry[] = appended.slice()
   for (const patch of patched) entries[patch.index] = patch.entry

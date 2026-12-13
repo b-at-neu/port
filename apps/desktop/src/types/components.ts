@@ -23,6 +23,7 @@ export type ToolResultView = { readonly kind: 'none' } | { readonly kind: 'ok'; 
 
 export type RowView =
   | { readonly kind: 'user-text'; readonly uuid: string; readonly text: PayloadView }
+  | { readonly kind: 'flow-prompt'; readonly uuid: string; readonly label: string; readonly message: string; readonly instructions: PayloadView }
   | { readonly kind: 'stage-prompt'; readonly uuid: string; readonly stage: StageAgent | 'refresh'; readonly itemKind: PipelineItemKind; readonly number: number; readonly instructions: PayloadView | null; readonly source: string | null }
   | { readonly kind: 'assistant-text'; readonly uuid: string; readonly text: PayloadView }
   | { readonly kind: 'thinking'; readonly uuid: string; readonly wordCount: number; readonly text: PayloadView }

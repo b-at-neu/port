@@ -2,6 +2,7 @@
 // view and the on-disk transcript view.
 import type { DiffHunk, FileDiff, Payload, TranscriptEntry } from '@/utils/sessions/transcript'
 import type { GroupedNode, PayloadView, PromptEditInfo, RowMarks, RowView, ToolResultView } from '@/types/components'
+import { parseFlowPrompt } from '@/utils/flow/prompt'
 import { STAGE_PROMPT_NAMES, parseStagePrompt } from '@/utils/stage/prompt'
 import { REPORT_TICKETS_TOOL, parseScopeSummary } from '@/utils/scope/proposal'
 import { SCOPE_CARD_TOOL_NAMES, parseStepResult } from '@/utils/scope/steps'
@@ -33,7 +34,11 @@ export function buildRow(entry: TranscriptEntry): RowView {
   switch (entry.type) {
     case 'user-text': {
       const stagePrompt = parseStagePrompt(entry.text.text)
-      if (stagePrompt === null) return { kind: 'user-text', uuid: entry.uuid, text: payloadView(entry.text) }
+      if (stagePrompt === null) {
+        const flowPrompt = parseFlowPrompt(entry.text.text)
+        if (flowPrompt === null) return { kind: 'user-text', uuid: entry.uuid, text: payloadView(entry.text) }
+        return { kind: 'flow-prompt', uuid: entry.uuid, label: flowPrompt.label, message: flowPrompt.message, instructions: { text: flowPrompt.instructions, omittedChars: entry.text.omittedChars } }
+      }
       const instructions = stagePrompt.instructions === null ? null : { text: stagePrompt.instructions, omittedChars: entry.text.omittedChars }
       return { kind: 'stage-prompt', uuid: entry.uuid, stage: stagePrompt.stage, itemKind: stagePrompt.kind, number: stagePrompt.number, instructions, source: stagePrompt.source }
     }
@@ -119,7 +124,7 @@ export function editablePrompts(entries: readonly TranscriptEntry[]): ReadonlyMa
 
   const editable = new Map<TranscriptEntry, PromptEditInfo>()
   for (const [uuid, entry] of firstByUuid) {
-    if (entry.type !== 'user-text' || entry.text.omittedChars > 0 || parseStagePrompt(entry.text.text) !== null) continue
+    if (entry.type !== 'user-text' || entry.text.omittedChars > 0 || parseStagePrompt(entry.text.text) !== null || parseFlowPrompt(entry.text.text) !== null) continue
     editable.set(entry, { withAttachments: (countByUuid.get(uuid) ?? 0) > 1 })
   }
   return editable
