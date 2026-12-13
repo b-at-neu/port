@@ -6,11 +6,11 @@ export function initialState(questions: readonly AskQuestion[]): QuestionsState 
   return questions.map(() => ({ selected: new Set<string>(), other: '' }))
 }
 
-/** Single-select replaces the selection; multi-select toggles membership. */
+/** Single-select replaces the selection and clears Other; multi-select toggles membership. */
 export function toggleOption(state: QuestionsState, questionIndex: number, multiSelect: boolean, label: string): QuestionsState {
   return state.map((entry, index) => {
     if (index !== questionIndex) return entry
-    if (!multiSelect) return { ...entry, selected: new Set([label]) }
+    if (!multiSelect) return { selected: new Set([label]), other: '' }
     const next = new Set(entry.selected)
     if (next.has(label)) next.delete(label)
     else next.add(label)
@@ -18,8 +18,13 @@ export function toggleOption(state: QuestionsState, questionIndex: number, multi
   })
 }
 
-export function setOther(state: QuestionsState, questionIndex: number, value: string): QuestionsState {
-  return state.map((entry, index) => (index === questionIndex ? { ...entry, other: value } : entry))
+/** In single-select, typed text takes over from the picked option; multi-select keeps both. */
+export function setOther(state: QuestionsState, questionIndex: number, multiSelect: boolean, value: string): QuestionsState {
+  return state.map((entry, index) => {
+    if (index !== questionIndex) return entry
+    if (!multiSelect && value.trim() !== '') return { selected: new Set<string>(), other: value }
+    return { ...entry, other: value }
+  })
 }
 
 function answerFor(question: AskQuestion, entry: QuestionState): string {
