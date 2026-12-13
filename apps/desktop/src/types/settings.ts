@@ -57,7 +57,7 @@ export interface StorageReport {
   readonly worktrees: readonly (StorageEntry & { readonly repoId: RepoId })[]
 }
 
-/** One hosted handle's cumulative reading, keyed `<bootId>:<sessionKey>` — a `SessionKey` restarts at `hosted-1` every launch. */
+/** One hosted handle's cumulative reading, keyed `<bootId>:<sessionKey>` — the boot id scopes the cumulative reading to one launch. */
 export interface UsageRecord {
   readonly id: string
   readonly repoId: RepoId | null

@@ -128,11 +128,11 @@ export function settlingDescriptions(prefix: string, records: readonly StageReco
 }
 
 /** This repository's own ended stage-session records, newest per number — `main/pipeline/tick/repair.ts`'s session-shape evidence. */
-export function endedStagesOf(records: readonly StageRecord[], resultFor: (sessionKey: SessionKey) => StageLabelResult | null): readonly EndedStage[] {
+export function endedStagesOf(records: readonly StageRecord[], resultFor: (runId: string) => StageLabelResult | null): readonly EndedStage[] {
   const newestByNumber = new Map<number, EndedStage>()
   for (const record of records) {
     if (record.state === 'started' || record.outcome === null) continue
-    const labels = record.sessionKey === null ? null : resultFor(record.sessionKey)
+    const labels = resultFor(record.runId)
     const candidate: EndedStage = { agent: record.agent, number: record.number, outcome: record.outcome.kind, at: record.at, labels }
     const existing = newestByNumber.get(record.number)
     if (existing === undefined || Date.parse(candidate.at) > Date.parse(existing.at)) newestByNumber.set(record.number, candidate)
