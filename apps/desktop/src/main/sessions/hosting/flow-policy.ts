@@ -2,6 +2,7 @@
 import type { PathOps } from '@/types/platform'
 import type { StagePolicyDecision } from '@/types/hosting'
 import type { FlowCardSpec } from '@/types/flow'
+import type { StageAgentDefinition } from '@/types/stage'
 import { validateCardInput } from '@/utils/flow/cards'
 import { readOnlyShell } from '@/main/sessions/hosting/readonly-shell'
 import { EDIT_TOOLS, INTERACTION_TOOLS, editPathOf, globToRegExp } from '@/main/sessions/hosting/stage-policy'
@@ -10,7 +11,16 @@ export const FLOW_MCP_SERVER = 'port_flow'
 
 export const FLOW_READ_TOOLS: ReadonlySet<string> = new Set(['Read', 'Glob', 'Grep', 'TodoWrite', 'ToolSearch'])
 
+/** What every flow needs to read the repository and load its own tools; Grep and Glob are not defined in this build. */
+export const FLOW_REQUIRED_TOOLS: readonly string[] = ['Read', 'Bash', 'ToolSearch']
+
 export const flowToolName = (name: string): string => `mcp__${FLOW_MCP_SERVER}__${name}`
+
+/** The tools a flow needs that its agent definition hides, in the order they are needed. */
+export function hiddenFlowTools(definition: StageAgentDefinition, params: { readonly toolNames: readonly string[]; readonly builtInTools?: readonly string[] }): string[] {
+  const needed = [...FLOW_REQUIRED_TOOLS, ...(params.builtInTools ?? []), ...params.toolNames.map(flowToolName)]
+  return needed.filter((name) => (definition.tools !== undefined && !definition.tools.includes(name)) || (definition.disallowedTools ?? []).includes(name))
+}
 
 export const flowShellDenyMessage = (reason: string): string => `This flow can only run read-only search commands: ${reason}.`
 
