@@ -1,7 +1,7 @@
 // The process-scoped memos of the tick: each starts empty after a restart.
 import type { RepoId } from '@/utils/repos'
 import type { RefreshMemoEntry } from '@/utils/pipeline/gates'
-import type { RefreshMemo, RerunMemo, StackLinkMemo, UnknownStreaks, ForceDispatch } from '@/types/tick'
+import type { RefreshMemo, RerunMemo, StackLinkFailure, StackLinkMemo, UnknownStreaks, ForceDispatch } from '@/types/tick'
 
 /** The app's own equivalent of the cockpit's `tickState.unknownStreak` — a process-scoped map
  *  counting consecutive UNKNOWN mergeability ticks. `get` defaults to 0 for an item never recorded. */
@@ -61,22 +61,43 @@ export function createRefreshMemo(): RefreshMemo {
 
 /** The base pull request each stacked pull request was linked above — a process-scoped map, same restart behaviour as `createRerunMemo`. */
 export function createStackLinkMemo(): StackLinkMemo {
-  const rows = new Map<RepoId, Map<number, number>>()
+  interface Entry {
+    readonly base: number
+    readonly failure: StackLinkFailure | null
+  }
+  const rows = new Map<RepoId, Map<number, Entry>>()
 
-  function bucket(repoId: RepoId): Map<number, number> {
+  function bucket(repoId: RepoId): Map<number, Entry> {
     const existing = rows.get(repoId)
     if (existing) return existing
-    const created = new Map<number, number>()
+    const created = new Map<number, Entry>()
     rows.set(repoId, created)
     return created
   }
 
   return {
     get(repoId, number) {
-      return bucket(repoId).get(number)
+      return bucket(repoId).get(number)?.base
     },
-    set(repoId, number, base) {
-      bucket(repoId).set(number, base)
+    set(repoId, number, base, failure) {
+      bucket(repoId).set(number, { base, failure })
+    },
+    failures(repoId) {
+      const found: StackLinkFailure[] = []
+      for (const entry of bucket(repoId).values()) {
+        if (entry.failure !== null) found.push(entry.failure)
+      }
+      return found
+    },
+    clear(repoId, number) {
+      bucket(repoId).delete(number)
+    },
+    prune(repoId, keep) {
+      const map = rows.get(repoId)
+      if (map === undefined) return
+      for (const number of map.keys()) {
+        if (!keep.has(number)) map.delete(number)
+      }
     },
   }
 }

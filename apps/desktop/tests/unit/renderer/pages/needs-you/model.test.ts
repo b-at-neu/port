@@ -1,8 +1,37 @@
 import { describe, expect, it } from 'vitest'
 import type { ItemOverrideResult } from '@/types/actions'
 import type { WriteOutcome } from '@/types/writes'
-import { emptyStateOf, overrideToastOf } from '@/renderer/pages/needs-you/model'
+import type { NeedsYouItem } from '@/types/board'
+import { actionFor, emptyStateOf, intentOf, overrideToastOf, retryLinkToastOf } from '@/renderer/pages/needs-you/model'
 import { overrideRestartedTitle } from '@/renderer/pages/needs-you/copy'
+
+describe('stack-unlinked row', () => {
+  const item = {
+    kind: 'stack-unlinked',
+    repoId: 'repo-a',
+    repo: 'o/r',
+    number: 9,
+    title: null,
+    url: 'https://example.test/pr/9',
+    ticket: null,
+    at: null,
+    matchedRow: null,
+    failure: { number: 9, base: 8, cause: 'extension-missing', message: 'm', at: 'then' },
+  } as NeedsYouItem
+
+  it('offers a retry as the primary action', () => {
+    expect(actionFor(item).kind).toBe('retry-link')
+    expect(intentOf(item)).toEqual({ kind: 'retry-link', repoId: 'repo-a', number: 9 })
+  })
+
+  it.each([
+    ['ok', 'success'],
+    ['not-failed', 'info'],
+    ['not-owned', 'error'],
+  ] as const)('reads a %s result as %s', (kind, tone) => {
+    expect(retryLinkToastOf(9, { kind }).tone).toBe(tone)
+  })
+})
 
 describe('emptyStateOf', () => {
   it.each([

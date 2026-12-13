@@ -256,7 +256,11 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
   }
 
   function status(): readonly RepoDispatchStatus[] {
-    return statusOf(repoStates, (repoId) => runs.list(repoId))
+    return statusOf(
+      repoStates,
+      (repoId) => runs.list(repoId),
+      (repoId) => ctx.live.memos.stackLinkMemo.failures(repoId),
+    )
   }
   function liveStages(repoId: RepoId): readonly string[] {
     return liveStagesOf(runs.records(repoId), prefixOf(repoId), stateFor(repoId).launching.keys())

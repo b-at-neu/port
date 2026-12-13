@@ -95,8 +95,23 @@ describe('observationsOf — stack links', () => {
   it('links a chained pair once', () => {
     const memo = createStackLinkMemo()
     expect(link(memo)).toEqual([{ kind: 'stack-link', number: 900, itemKind: 'pull-request', base: 800, bottomBase: 'dev' }])
-    memo.set(REPO, 900, 800)
+    memo.set(REPO, 900, 800, null)
     expect(link(memo)).toEqual([])
+  })
+
+  it('links again once the operator clears a failure', () => {
+    const memo = createStackLinkMemo()
+    memo.set(REPO, 900, 800, { number: 900, base: 800, cause: 'write-failed', message: 'boom', at: 'then' })
+    expect(link(memo)).toEqual([])
+    memo.clear(REPO, 900)
+    expect(link(memo)).toHaveLength(1)
+  })
+
+  it('drops the memo entry of a pull request that is no longer open', () => {
+    const memo = createStackLinkMemo()
+    memo.set(REPO, 999, 800, { number: 999, base: 800, cause: 'write-failed', message: 'boom', at: 'then' })
+    link(memo)
+    expect(memo.failures(REPO)).toEqual([])
   })
 })
 

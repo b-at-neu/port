@@ -215,11 +215,19 @@ function clearResolvedRefreshMemos(items: readonly ReconciledItem[], repoId: Rep
   }
 }
 
+/** A stack-link entry outlives its pull request only until the next pass: a merged or closed one drops its failure row. */
+function pruneStackLinkMemo(items: readonly ReconciledItem[], repoId: RepoId, stackLinkMemo: StackLinkMemo | undefined): void {
+  if (stackLinkMemo === undefined) return
+  const open = new Set(items.filter((item) => item.kind === 'pull-request').map((item) => item.number))
+  stackLinkMemo.prune(repoId, open)
+}
+
 export function observationsOf(params: ObservationsOfParams): readonly TickObservation[] {
   const { repoId, items, claims, held, viewer, refreshMemo, checkDispositions, adopted, rerunMemo, stackLinkMemo, now } = params
   const itemByNumber = new Map(items.map((item) => [item.number, item] as const))
 
   clearResolvedRefreshMemos(items, repoId, refreshMemo)
+  pruneStackLinkMemo(items, repoId, stackLinkMemo)
 
   return [
     ...livenessResetObservations(claims, itemByNumber, viewer, adopted),

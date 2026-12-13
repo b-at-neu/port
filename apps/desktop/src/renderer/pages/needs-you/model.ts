@@ -3,7 +3,7 @@ import type { DecisionRefusal, ItemActionResult, ItemOverrideResult, OverrideSta
 import type { NeedsYouItem } from '@/types/board'
 import type { SessionKey } from '@/types/hosting'
 import type { ActionInput } from '@/types/ipc'
-import type { HeldForceDispatchResult } from '@/types/dispatch'
+import type { HeldForceDispatchResult, StackRetryLinkResult } from '@/types/dispatch'
 import type { InterruptedStage, StageRestartResult, StageResumeResult } from '@/types/stage'
 import type { ActionToast } from '@/types/toast'
 import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
@@ -44,9 +44,12 @@ import {
   restartTitle,
   restartedTitle,
   refreshedToast,
+  stackLinkNotFailedTitle,
+  stackLinkNotOwnedTitle,
+  stackLinkRetriedTitle,
 } from '@/renderer/pages/needs-you/copy'
 
-type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'force' | 'copy-path'
+type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'force' | 'retry-link' | 'copy-path'
 
 export interface NeedsYouAction {
   readonly label: string
@@ -141,6 +144,8 @@ export function actionFor(item: NeedsYouItem, now: Date = new Date()): NeedsYouA
       return { label: ACTION_LABELS.openOnGitHub, kind: 'open', disabledReason: null }
     case 'dispatch-failed':
       return { label: ACTION_LABELS.openTicket, kind: 'open', disabledReason: null }
+    case 'stack-unlinked':
+      return { label: ACTION_LABELS.retryLink, kind: 'retry-link', disabledReason: null, secondaryLabel: ACTION_LABELS.openPr, secondaryDisabledReason: null }
   }
 }
 
@@ -157,6 +162,7 @@ export type NeedsYouIntent =
   | { readonly kind: 'restart'; readonly id: string }
   | { readonly kind: 'copy-path'; readonly path: string; readonly label: string }
   | { readonly kind: 'force'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
+  | { readonly kind: 'retry-link'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
   | { readonly kind: 'label'; readonly action: 'hold' | 'refresh'; readonly input: ActionInput<'item.action'>; readonly shown: string }
   | { readonly kind: 'override'; readonly input: ActionInput<'item.override'> }
 
@@ -215,6 +221,8 @@ export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIn
       return item.kind === 'stage-interrupted' ? { kind: 'copy-path', path: item.interrupted.worktree.path, label: labelOf(item) } : null
     case 'force':
       return item.kind === 'held' && item.repoId !== null && item.number !== null ? { kind: 'force', repoId: item.repoId, number: item.number } : null
+    case 'retry-link':
+      return item.kind === 'stack-unlinked' && item.repoId !== null && item.number !== null ? { kind: 'retry-link', repoId: item.repoId, number: item.number } : null
     case 'override':
       return overrideIntent(item)
     case 'hold':
@@ -234,6 +242,8 @@ export function secondaryIntentOf(item: NeedsYouItem, now: Date = new Date()): N
       return action.kind === 'grant' && item.url !== null ? { kind: 'url', url: item.url } : null
     case 'ready-to-merge':
       return decisionIntent(item, 'revise')
+    case 'stack-unlinked':
+      return item.url === null ? null : { kind: 'url', url: item.url }
     default:
       return null
   }
@@ -247,6 +257,8 @@ export function hasDetail(item: NeedsYouItem): boolean {
     case 'stage-question':
     case 'dispatch-failed':
       return true
+    case 'stack-unlinked':
+      return item.failure.cause === 'write-failed'
     case 'stage-interrupted':
       return item.interrupted.reason === 'cleanup-failed'
     case 'session-permission':
@@ -308,6 +320,17 @@ export function forceDispatchToastOf(number: number, result: HeldForceDispatchRe
       return toast('info', notHeldTitle(number))
     case 'not-owned':
       return toast('error', notOwnedTitle(number))
+  }
+}
+
+export function retryLinkToastOf(number: number, result: StackRetryLinkResult): ActionToast {
+  switch (result.kind) {
+    case 'ok':
+      return toast('success', stackLinkRetriedTitle(number))
+    case 'not-failed':
+      return toast('info', stackLinkNotFailedTitle(number))
+    case 'not-owned':
+      return toast('error', stackLinkNotOwnedTitle(number))
   }
 }
 
