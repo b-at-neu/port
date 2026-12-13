@@ -8,7 +8,7 @@ import { runOf, ticketOf } from '../support/tickets'
 const AT = '2026-01-01T00:00:00.000Z'
 const PLAN = '## Plan\n\n- [ ] do the thing\n'
 const KEY = 'hosted-1' as SessionKey
-const handback = (kind: StageOutcome['kind'], token: string, arg: string | null): StageOutcome => ({ kind, detail: null, costUsd: 1, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: { token, arg } }) as StageOutcome
+const handback = (kind: StageOutcome['kind'], token: string, arg: string | null): StageOutcome => ({ kind, detail: null, costUsd: 1, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: { token, arg } })
 const ITEMS = [
   { number: 51, title: 'old', labels: ['port'], assignees: ['op'] },
   { number: 52, title: 'new', labels: ['port'], assignees: ['op'] },

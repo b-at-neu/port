@@ -46,7 +46,7 @@ export interface StageHandoff {
   /** Retries every pending write for the repository; resolves once each has been attempted. */
   retryPending(repoId: RepoId): Promise<void>
   /** `null` means pending, or that this outcome writes nothing. */
-  resultFor(runId: string):StageLabelResult | null
+  resultFor(runId: string): StageLabelResult | null
   /** The tickets with a write still being attempted for the repository — their session is settling, not dead. */
   pendingNumbers(repoId: RepoId): ReadonlySet<number>
 }
