@@ -105,7 +105,7 @@ export function createScopeGate(keys: GateKeys): ScopeGate {
         if (epic !== undefined && !ticket.epic && !created.has(epic.ref)) return refuse(`Create the epic ${epic.ref} before its sub-tickets.`)
         const waiting = ticket.blockedBy.find((by) => isRef(by) && !created.has(by))
         if (waiting !== undefined) return refuse(`Create ${waiting} before ${op.ref}, which is blocked by it.`)
-        const withBuild = build?.kind === 'approved' && (ticket.epic || proposal.shape === 'one-ticket') ? withBuildSection(ticket.body, build.input) : ticket.body
+        const withBuild = build?.kind === 'approved' && (ticket.epic || proposal.shape !== 'epic') ? withBuildSection(ticket.body, build.input) : ticket.body
         const labels = ticket.epic ? [...published.keys()] : ticket.mockups
         const shown = labels.flatMap((name) => {
           const urls = published.get(name)

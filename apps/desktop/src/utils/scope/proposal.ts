@@ -56,7 +56,7 @@ const existingTicket = z.object({
 })
 
 const proposalObject = z.object({
-  shape: z.enum(['one-ticket', 'epic']),
+  shape: z.enum(['one-ticket', 'epic', 'tickets']),
   why: z.string().min(1).max(200),
   tickets: z.array(newTicket).min(1).max(20),
   existing: z.array(existingTicket).max(20),
@@ -75,13 +75,26 @@ export const ticketProposal = proposalObject
     const known = new Set(refs)
     if (known.size !== refs.length) issue('Refs must be unique.')
     const epics = value.tickets.filter((ticket) => ticket.epic)
-    if (value.shape === 'one-ticket') {
-      if (value.tickets.length !== 1 || epics.length !== 0) issue('A one-ticket proposal has exactly one ticket, and it is not an epic.')
-    } else if (epics.length !== 1) {
-      issue('An epic proposal has exactly one ticket with epic: true.')
-    } else {
-      const epicRef = epics[0]?.ref
-      for (const ticket of value.tickets) if (!ticket.epic && ticket.parent !== epicRef) issue(`${ticket.ref} must have the epic ${String(epicRef)} as its parent.`)
+    switch (value.shape) {
+      case 'one-ticket':
+        if (value.tickets.length !== 1 || epics.length !== 0) issue('A one-ticket proposal has exactly one ticket, and it is not an epic.')
+        break
+      case 'epic': {
+        if (epics.length !== 1) {
+          issue('An epic proposal has exactly one ticket with epic: true.')
+          break
+        }
+        const epicRef = epics[0]?.ref
+        for (const ticket of value.tickets) if (!ticket.epic && ticket.parent !== epicRef) issue(`${ticket.ref} must have the epic ${String(epicRef)} as its parent.`)
+        break
+      }
+      case 'tickets':
+        if (value.tickets.length < 2) issue('A tickets proposal has at least two tickets; use one-ticket for a single one.')
+        for (const ticket of value.tickets) {
+          if (ticket.epic) issue(`${ticket.ref} is an epic, but a tickets proposal has none; use the epic shape when the tickets share one goal.`)
+          if (ticket.parent !== null) issue(`${ticket.ref} has a parent, but a tickets proposal has none; set parent to null.`)
+        }
+        break
     }
 
     const mustExist = (name: string, text: string): void => {

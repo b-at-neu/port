@@ -150,7 +150,7 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
       ...tool(SCOPE_CARD_TOOLS.tickets, 'Asks the operator to approve the tickets you plan to write. Call it before any write. It returns only if the operator approved; otherwise you get their feedback.', proposalShape, () => Promise.resolve(stepText('tickets'))),
       card: { kind: 'proposal', ready: (input) => gate.stepRefusal('tickets') ?? gate.mockupRefusal(input as TicketProposal) },
     },
-    tool('create_ticket', 'Creates one approved ticket by its ref (T1, T2, …) and returns its key. Create the epic first.', { ref: z.string().min(1) }, (args) =>
+    tool('create_ticket', 'Creates one approved ticket by its ref (T1, T2, …) and returns its key. Create the epic first, if there is one.', { ref: z.string().min(1) }, (args) =>
       gated({ kind: 'create', ref: args.ref }, (granted) => writers.create(granted)),
     ),
     tool('link_parent', 'Makes one approved ticket the child of another. Each side is a ref you already created, or a ticket key.', linkShape, (args) =>
