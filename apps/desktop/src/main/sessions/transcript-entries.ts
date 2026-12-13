@@ -304,6 +304,7 @@ export function createDeriver(options: DeriveEntriesOptions = DEFAULT_OPTIONS): 
         }
 
         if (blockType === 'thinking' && typeof block['thinking'] === 'string') {
+          if (block['thinking'].trim() === '') continue
           emit({ type: 'thinking', uuid, timestamp, text: capPayload(block['thinking']) })
           continue
         }

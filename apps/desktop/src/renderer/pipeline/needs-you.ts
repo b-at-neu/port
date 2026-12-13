@@ -185,6 +185,7 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
       sessionKey: session.sessionKey,
       permissionId: oldest.permissionId,
       flowLabel: session.flow.label,
+      subject: session.flow.subject,
       waitingOn: oldest.interaction.kind,
       question: oldest.interaction.kind === 'question' ? (oldest.interaction.questions[0]?.question ?? null) : null,    })
   }

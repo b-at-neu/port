@@ -383,6 +383,14 @@ export interface HostedHandle extends HandleQueue, HandlePicks {
   history(): SessionHistory
   /** `unknown-task` for an id not in this handle's own `backgroundTasks` — never forwards an arbitrary id. */
   stopTask(taskId: string): Promise<SessionTaskStopResult>
+  /** `null` while the session is closing, ended or not yet initialised, and on any unusable answer. */
+  planUsage(): Promise<PlanUsage | null>
+}
+
+/** The subscription's 5-hour window and the server's own thresholds for showing and colouring it, all percentages 0-100. */
+export interface PlanUsage {
+  readonly fiveHour: { readonly percent: number; readonly resetsAt: string }
+  readonly meter: { readonly showFrom: number; readonly warning: number; readonly critical: number }
 }
 
 export interface SessionMarksTracker {
@@ -452,6 +460,8 @@ export interface HostedStore extends StoreQueue, StorePicks {
   /** An empty or over-200-char id returns `invalid-session-id`, never thrown. */
   setMark(kind: 'pinned' | 'archived', sessionId: string, on: boolean): Promise<SessionMarkResult>
   stopTask(sessionKey: SessionKey, taskId: string): Promise<SessionTaskStopResult>
+  /** Asks the first live, initialised session; `null` when there is none or its answer is unusable. */
+  planUsage(): Promise<PlanUsage | null>
   /** Forks this session from just before one of its prompts and sends the edited text into the fork. The source handle is never touched. */
   editResend(sessionKey: SessionKey, messageUuid: string, text: string): Promise<SessionEditResendResult>
 }

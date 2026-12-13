@@ -11,6 +11,7 @@ const REPO = 'repo-a' as RepoId
 const READY = { id: REPO, path: '/work/repo-a', config: {} } as unknown as RepositoryEntry
 const DEFINITIONS: Record<string, FlowDefinition> = {
   test: { name: 'test', label: 'Test', target: 'main', writePaths: [], tools: () => ({ tools: [] }) },
+  parallel: { name: 'parallel', label: 'Parallel', target: 'main', concurrent: true, writePaths: [], tools: () => ({ tools: [] }) },
   writer: { name: 'writer', label: 'Writer', target: 'main', writePaths: ['docs/**'], tools: () => ({ tools: [] }) },
 }
 const INPUT: FlowStartInput = { repoId: REPO, flow: 'test', target: { kind: 'main' }, subject: 'a subject', message: 'go' }
@@ -29,6 +30,12 @@ describe('startFlow', () => {
     const { ctx, start } = context([running])
     expect(await startFlow(ctx, INPUT, DEFINITIONS)).toEqual({ ok: true, snapshot: running, reused: true })
     expect(start).not.toHaveBeenCalled()
+  })
+
+  it('does not reuse a running session of a concurrent flow', async () => {
+    const running = sessionSnapshot({ repoId: REPO, flow: { name: 'parallel', label: 'Parallel', subject: 'earlier' } })
+    const { ctx } = context([running])
+    expect(await startFlow(ctx, { ...INPUT, flow: 'parallel' }, DEFINITIONS)).toMatchObject({ ok: false, kind: 'start-failed' })
   })
 
   it('does not reuse an ended flow session', async () => {

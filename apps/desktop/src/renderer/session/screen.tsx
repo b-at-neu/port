@@ -28,7 +28,7 @@ import { CloseDialog } from '@/renderer/session/close-dialog'
 import { NeedsYouSlot } from '@/renderer/session/needs-you-slot'
 import { QueuedSends } from '@/renderer/session/queue/queued-sends'
 import { modeLabel, nextMode } from '@/renderer/session/controls-model'
-import { closeFlowOf, composerActions, composerState, isWorking, oldestInteraction, repoLabelFor, sendErrorOf, sessionPageOf } from '@/renderer/session/model'
+import { closeFlowOf, composerActions, composerState, isWorking, needsYouOf, oldestInteraction, repoLabelFor, sendErrorOf, sessionPageOf } from '@/renderer/session/model'
 import { PromptInput } from '@/renderer/session/prompt-input'
 import { EMPTY_TITLE, interruptNote, modeToast, NEW_SESSION_BUTTON, originDividerLabel, QUEUE_LABEL, RECONNECTING, SEND_LABEL, SESSIONS_UNREACHABLE, WINDOW_NOTE } from '@/renderer/session/copy'
 
@@ -149,12 +149,13 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
         working={isWorking(snapshot.phase)}
         history={entries.history}
         historyDividerLabel={originDividerLabel(snapshot.origin)}
+        tail={<NeedsYouSlot snapshot={snapshot} />}
+        tailKey={needsYouOf(snapshot)?.permission.permissionId ?? null}
         {...(snapshot.stage === null && snapshot.claudeSessionId !== null ? { onEditPrompt: (uuid: string, text: string) => editResend(key, uuid, text) } : {})}
       />
       {snapshot.phase === 'ended' && snapshot.end !== null ? (
         <EndPanel end={snapshot.end} onNewSession={() => openNewSessionDialog({ kind: 'path', path: snapshot.workspace.root ?? snapshot.workspace.folder })} />
       ) : null}
-      <NeedsYouSlot snapshot={snapshot} />
       <QueuedSends snapshot={snapshot} />
       <PromptInput
         sessionKey={key}

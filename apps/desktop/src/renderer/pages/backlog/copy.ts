@@ -24,10 +24,6 @@ export function newTicketStartFailed(reason: string): string {
   return `Couldn't start Scope: ${reason}`
 }
 
-export function newTicketReusedToast(repo: string): string {
-  return `Scope is already running for ${repo}. Opened it.`
-}
-
 export const BACKLOG_WORK_ON = 'Work on'
 
 export const BACKLOG_NO_REPOS = 'Register a repository to see its open tickets.'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { HostedSessionSnapshot, SessionRateLimit } from '@/types/hosting'
+import type { HostedSessionSnapshot, PlanUsage, SessionRateLimit } from '@/types/hosting'
 import { sessionElapsedMs, usageMeterOf } from '@/renderer/session/controls-model'
 
 const NOW = new Date('2026-01-01T12:00:00.000Z')
@@ -13,29 +13,71 @@ function withReading(rateLimit: SessionRateLimit | null): Pick<HostedSessionSnap
   return { rateLimit }
 }
 
+function plan(percent: number, resetsInMinutes = 120): PlanUsage {
+  return { fiveHour: { percent, resetsAt: iso(resetsInMinutes) }, meter: { showFrom: 70, warning: 75, critical: 90 } }
+}
+
 describe('usageMeterOf', () => {
   it('is null with no reading', () => {
-    expect(usageMeterOf([], NOW)).toBeNull()
-    expect(usageMeterOf([withReading(null)], NOW)).toBeNull()
+    expect(usageMeterOf([], null, NOW)).toBeNull()
+    expect(usageMeterOf([withReading(null)], null, NOW)).toBeNull()
   })
 
   it('takes the newest reading across sessions', () => {
     const older = reading({ window: 'five-hour', observedAt: iso(-10) })
     const newer = reading({ status: 'rejected', window: 'weekly', observedAt: iso(-1) })
-    expect(usageMeterOf([withReading(newer), withReading(older)], NOW)).toEqual({ status: 'rejected', window: 'weekly', resetsAt: newer.resetsAt })
-    expect(usageMeterOf([withReading(older), withReading(newer)], NOW)?.window).toBe('weekly')
+    expect(usageMeterOf([withReading(newer), withReading(older)], null, NOW)).toEqual({ status: 'rejected', window: 'weekly', resetsAt: newer.resetsAt, bar: null })
+    expect(usageMeterOf([withReading(older), withReading(newer)], null, NOW)?.window).toBe('weekly')
   })
 
   it('keeps an allowed reading', () => {
-    expect(usageMeterOf([withReading(reading({ status: 'allowed' }))], NOW)?.status).toBe('allowed')
+    expect(usageMeterOf([withReading(reading({ status: 'allowed' }))], null, NOW)?.status).toBe('allowed')
   })
 
   it('is null once the reset time has passed', () => {
-    expect(usageMeterOf([withReading(reading({ resetsAt: iso(-1) }))], NOW)).toBeNull()
+    expect(usageMeterOf([withReading(reading({ resetsAt: iso(-1) }))], null, NOW)).toBeNull()
   })
 
   it('keeps a reading with no reset time', () => {
-    expect(usageMeterOf([withReading(reading({ resetsAt: null }))], NOW)).toEqual({ status: 'warning', window: 'five-hour', resetsAt: null })
+    expect(usageMeterOf([withReading(reading({ resetsAt: null }))], null, NOW)).toEqual({ status: 'warning', window: 'five-hour', resetsAt: null, bar: null })
+  })
+})
+
+describe('usageMeterOf with a plan reading', () => {
+  const none = [withReading(null)]
+
+  it.each([
+    { percent: 72, level: 'normal', status: 'allowed' },
+    { percent: 82, level: 'warning', status: 'allowed' },
+    { percent: 93, level: 'critical', status: 'warning' },
+    { percent: 100, level: 'critical', status: 'rejected' },
+    { percent: 140, level: 'critical', status: 'rejected' },
+  ])('shows $percent% as $level with status $status', ({ percent, level, status }) => {
+    const meter = usageMeterOf(none, plan(percent), NOW)
+    expect(meter?.status).toBe(status)
+    expect(meter?.bar?.level).toBe(level)
+    expect(meter?.bar?.percent).toBe(Math.min(percent, 100))
+    expect(meter?.window).toBe('five-hour')
+  })
+
+  it('hides below the server threshold', () => {
+    expect(usageMeterOf(none, plan(40), NOW)).toBeNull()
+  })
+
+  it('lets a weekly rejection outrank the bar', () => {
+    const weekly = reading({ status: 'rejected', window: 'weekly' })
+    expect(usageMeterOf([withReading(weekly)], plan(82), NOW)).toEqual({ status: 'rejected', window: 'weekly', resetsAt: weekly.resetsAt, bar: null })
+  })
+
+  it('falls back to the event once the plan reset has passed', () => {
+    expect(usageMeterOf([withReading(reading({ status: 'allowed' }))], plan(82, -1), NOW)?.bar).toBeNull()
+    expect(usageMeterOf(none, plan(82, -1), NOW)).toBeNull()
+  })
+
+  it('treats a 5-hour rejection as reached even below the threshold', () => {
+    const meter = usageMeterOf([withReading(reading({ status: 'rejected' }))], plan(40), NOW)
+    expect(meter?.status).toBe('rejected')
+    expect(meter?.bar?.percent).toBe(40)
   })
 })
 

@@ -51,7 +51,7 @@ export function TicketCard({ row, operatorJoined = false, rowProps }: TicketCard
       onKeyDown={handleKeyDown}
       className={cn('flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-2 text-body hover:bg-accent', PHASE_EDGE_CLASS[tone.palette], rowProps.className)}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
           {ref.key}
         </span>
@@ -61,19 +61,22 @@ export function TicketCard({ row, operatorJoined = false, rowProps }: TicketCard
             {NO_TICKET_TAG_LABEL}
           </span>
         ) : null}
-        <span className="flex-1" />
-        {row.item.ticket?.autoPlan ? (
-          <IconTag label={AUTO_PLAN_TAG_TITLE}>
-            <Sparkles aria-hidden="true" className="size-4" />
-          </IconTag>
-        ) : null}
-        {isDispatchedRow(row) ? (
-          <IconTag label={DISPATCHED_TAG_TITLE}>
-            <Send aria-hidden="true" className="size-4" />
-          </IconTag>
+        {row.item.ticket?.autoPlan || isDispatchedRow(row) ? (
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+            {row.item.ticket?.autoPlan ? (
+              <IconTag label={AUTO_PLAN_TAG_TITLE}>
+                <Sparkles aria-hidden="true" className="size-4" />
+              </IconTag>
+            ) : null}
+            {isDispatchedRow(row) ? (
+              <IconTag label={DISPATCHED_TAG_TITLE}>
+                <Send aria-hidden="true" className="size-4" />
+              </IconTag>
+            ) : null}
+          </span>
         ) : null}
       </div>
-      <div title={ref.title} className="line-clamp-2 text-foreground">
+      <div title={ref.title} className="line-clamp-2 break-words text-foreground">
         {ref.title}
       </div>
       <div className="flex flex-wrap items-center gap-2">

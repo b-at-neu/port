@@ -25,7 +25,7 @@ export function FilesTab({ snapshot }: { readonly snapshot: HostedSessionSnapsho
   const baseSha = snapshot.workspace.base?.sha ?? null
 
   return (
-    <div data-slot="files-tab" className="flex flex-col gap-3">
+    <div data-slot="files-tab" className="flex min-h-0 flex-col gap-3 overflow-y-auto">
       {query.isError ? (
         <ErrorBanner message={changesErrorCopy('unreachable', baseSha)} />
       ) : data === undefined ? (
