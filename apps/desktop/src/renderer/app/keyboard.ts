@@ -2,6 +2,7 @@
 // `installKeyboardMap` wires its result to real effects.
 import type { AppCommand } from '@/utils/shell/commands'
 import type { KeyboardDeps } from '@/types/shell'
+import { isMacPlatform } from '@/renderer/lib/platform'
 
 interface KeyboardContext {
   readonly mod: boolean
@@ -135,7 +136,7 @@ export function installKeyboardMap(deps: KeyboardDeps): void {
   installed = true
 
   document.addEventListener('keydown', (event) => {
-    const mod = navigator.platform.toLowerCase().includes('mac') ? event.metaKey : event.ctrlKey
+    const mod = isMacPlatform() ? event.metaKey : event.ctrlKey
     const action = resolveKey(event.key, { mod, editableFocused: isEditable(event.target), dialogOpen: isDialogOpen() })
     if (action === null) return
     if (action.kind !== 'list-next' && action.kind !== 'list-prev' && action.kind !== 'list-open' && action.kind !== 'list-close') event.preventDefault()

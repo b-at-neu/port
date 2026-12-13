@@ -1,6 +1,7 @@
 // The propose_documents card: one tab per proposed document plus the pull request body, tier counts, a feedback textarea and the operator's two decisions.
 import { useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { CardPrimaryButton } from '@/renderer/session/card-primary'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/renderer/components/ui/tabs'
 import { Markdown } from '@/renderer/components/markdown'
@@ -72,9 +73,9 @@ export function DocumentsCard({ documents, report, sending, error, onWrite, onKe
         <Button variant="outline" size="small" disabled={feedback.trim() === '' || sending} onClick={() => onKeepEditing(feedback.trim())}>
           {sending ? DOCUMENTS_SENDING : DOCUMENTS_KEEP_EDITING}
         </Button>
-        <Button size="small" disabled={sending} onClick={onWrite}>
+        <CardPrimaryButton disabled={sending} onClick={onWrite}>
           {DOCUMENTS_WRITE}
-        </Button>
+        </CardPrimaryButton>
       </div>
     </div>
   )

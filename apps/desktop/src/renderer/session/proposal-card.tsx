@@ -1,6 +1,7 @@
 // The propose_tickets card: the tickets a scope session wants to create, a feedback textarea, and the operator's decisions.
 import { useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { CardPrimaryButton } from '@/renderer/session/card-primary'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Markdown } from '@/renderer/components/markdown'
 import { PhaseDot } from '@/renderer/components/phase-dot'
@@ -126,13 +127,13 @@ export function ProposalCard({ proposal, sending, error, onDecide }: ProposalCar
           {otherShape === 'epic' ? PROPOSAL_MAKE_EPIC : PROPOSAL_MAKE_ONE_TICKET}
         </Button>
         {revising ? (
-          <Button size="small" disabled={sending} onClick={() => onDecide({ kind: 'keep-editing', feedback: revision })}>
+          <CardPrimaryButton disabled={sending} onClick={() => onDecide({ kind: 'keep-editing', feedback: revision })}>
             {sending ? PROPOSAL_SENDING : PROPOSAL_REVISE}
-          </Button>
+          </CardPrimaryButton>
         ) : (
-          <Button size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
+          <CardPrimaryButton disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
             {PROPOSAL_CREATE}
-          </Button>
+          </CardPrimaryButton>
         )}
       </div>
     </div>

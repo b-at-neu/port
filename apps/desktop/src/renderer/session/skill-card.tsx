@@ -1,6 +1,7 @@
 // The propose_skill card: the generated skill file with the evidence behind it, a feedback box and the operator's two decisions.
 import { useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { CardPrimaryButton } from '@/renderer/session/card-primary'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Markdown } from '@/renderer/components/markdown'
 import { CardFrame } from '@/renderer/session/card-frame'
@@ -27,9 +28,9 @@ export function SkillCard({ proposal, sending, error, onAdd, onKeepEditing }: Sk
           <Button variant="outline" size="small" disabled={feedback.trim() === '' || sending} onClick={() => onKeepEditing(feedback.trim())}>
             {sending ? ANALYZE_CARD_SENDING : SKILL_KEEP_EDITING}
           </Button>
-          <Button size="small" disabled={sending} onClick={onAdd}>
+          <CardPrimaryButton disabled={sending} onClick={onAdd}>
             {SKILL_ADD}
-          </Button>
+          </CardPrimaryButton>
         </>
       }
     >
