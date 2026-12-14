@@ -1,6 +1,7 @@
 // A config change as a pull request: the commit through the Git Data API (the operator's checkout is never touched), then a pull request into integration. Never merges, force-updates a ref or deletes a branch.
 import { randomUUID } from 'node:crypto'
 import { describe } from '@/main/github/release'
+import { actingLogin } from '@/main/github/writes/acting-login'
 import type { GitHubWriteContext } from '@/main/github/context'
 import { pathOps } from '@/main/platform/paths'
 import { removeFile, writeTextFile } from '@/main/platform/files'
@@ -79,8 +80,10 @@ export async function commitAndOpenPr(ctx: GitHubWriteContext, request: AllowWri
     return { ok: false, step: 'commit', message: exists ? `The branch ${branch} already exists without an open pull request. Delete it, then try again.` : ref.stderr }
   }
 
+  const login = await actingLogin(ctx)
+  if (!login.ok) return { ok: false, step: 'pr', message: login.message }
   const created = await withScratch(request, 'pr', params.body, (path) => {
-    const argv = ['pr', 'create', '--repo', request.repo, '--base', params.integration, '--head', branch, '--title', params.title, '--body-file', path, '--assignee', '@me']
+    const argv = ['pr', 'create', '--repo', request.repo, '--base', params.integration, '--head', branch, '--title', params.title, '--body-file', path, '--assignee', login.login]
     calls.push(argv)
     return run(ctx, argv)
   })

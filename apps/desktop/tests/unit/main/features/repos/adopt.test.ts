@@ -87,6 +87,7 @@ function scenario(world: World = {}) {
       if (labelCalls === world.failLabel) return Promise.resolve({ ok: false as const, kind: 'unknown' as const, stdout: '', stderr: 'boom' })
       return Promise.resolve({ ok: true as const, stdout: '', stderr: '' })
     }
+    if (argv[0] === 'api' && argv[1] === 'user') return Promise.resolve({ ok: true as const, stdout: 'octocat\n', stderr: '' })
     if (argv[0] === 'api') {
       if (argv[3]?.endsWith('git/trees')) {
         const body = JSON.parse(readFileSync(argv[argv.indexOf('--input') + 1] ?? '', 'utf8')) as { tree: { path: string }[] }
@@ -145,8 +146,8 @@ describe('adoptRepository', () => {
     expect(s.treePaths).toHaveLength(count)
     expect(s.argvs.some((argv) => argv[0] === 'pr' && argv.includes('port/adopt') && argv.includes('dev'))).toBe(true)
     const assignedTo = (verb: string) => s.argvs.filter((argv) => argv[0] === verb && argv[1] === 'create').map((argv) => argv.slice(-2))
-    expect(assignedTo('issue')).toEqual([['--assignee', '@me']])
-    expect(assignedTo('pr')).toEqual([['--assignee', '@me']])
+    expect(assignedTo('issue')).toEqual([['--assignee', 'octocat']])
+    expect(assignedTo('pr')).toEqual([['--assignee', 'octocat']])
   })
 
   it('writes nothing new when every label exists and a pull request is open', async () => {
