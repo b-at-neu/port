@@ -81,8 +81,8 @@ export function IncidentsTab() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
           <Select value={repoId ?? 'all'} onValueChange={(value) => setRepo(value === 'all' ? null : (value as RepoId))}>
             <SelectTrigger className="w-48" aria-label={REPOSITORY_FILTER_LABEL}>
@@ -97,17 +97,17 @@ export function IncidentsTab() {
               ))}
             </SelectContent>
           </Select>
-          <div className="ml-auto flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
             {incidents.data?.ok === true ? (
-              <span className="truncate text-small text-muted-foreground">
+              <span className="min-w-0 truncate text-small text-muted-foreground">
                 {incidentCounts(rows.length, rows.reduce((total, row) => total + row.count, 0))} · {INCIDENTS_EXPLAINER}
               </span>
             ) : null}
-            <Button variant="ghost" size="small" onClick={() => exportIncidents.request({ repoId })} disabled={exportIncidents.pending}>
+            <Button variant="ghost" size="small" className="shrink-0" onClick={() => exportIncidents.request({ repoId })} disabled={exportIncidents.pending}>
               <Download aria-hidden="true" className="size-3.5" />
               {EXPORT_LABEL}
             </Button>
-            <Button variant="ghost" size="small" onClick={() => void incidents.refetch()} disabled={incidents.isFetching}>
+            <Button variant="ghost" size="small" className="shrink-0" onClick={() => void incidents.refetch()} disabled={incidents.isFetching}>
               <RefreshCw aria-hidden="true" className={incidents.isFetching ? 'size-3.5 animate-spin' : 'size-3.5'} />
               {REFRESH_LABEL}
             </Button>

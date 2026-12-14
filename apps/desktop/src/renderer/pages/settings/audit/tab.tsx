@@ -57,7 +57,7 @@ function columns(readAt: string): readonly DataTableColumn<AuditRowView>[] {
     { id: 'ticket', header: COLUMN_HEADER.ticket, width: 'w-20', cell: (row) => row.ticket ?? NO_VALUE, cellClassName: () => 'tabular-nums' },
     { id: 'action', header: COLUMN_HEADER.action, width: 'w-48', cell: (row) => row.action, cellClassName: () => 'font-mono text-meta' },
     { id: 'target', header: COLUMN_HEADER.target, width: 'w-28', wide: true, cell: (row) => targetLabel(row.target) },
-    { id: 'result', header: COLUMN_HEADER.result, width: 'w-28', cell: (row) => <StatusPill status={row.outcome.tone} label={row.outcome.label} /> },
+    { id: 'result', header: COLUMN_HEADER.result, width: 'w-36', cell: (row) => <StatusPill status={row.outcome.tone} label={row.outcome.label} /> },
     { id: 'detail', header: COLUMN_HEADER.detail, width: null, wide: true, cell: (row) => row.detail ?? NO_VALUE, cellClassName: (row) => (row.outcome.tone === 'danger' ? 'text-danger' : 'text-muted-foreground') },
   ]
 }
@@ -91,8 +91,8 @@ export function AuditTab() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
           <Select value={repoId ?? 'all'} onValueChange={(value) => setFilters({ repo: value === 'all' ? null : (value as RepoId), number: null })}>
             <SelectTrigger className="w-48" aria-label={REPOSITORY_FILTER_LABEL}>
