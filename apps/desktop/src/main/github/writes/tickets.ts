@@ -36,7 +36,7 @@ export function createIssue(ctx: GitHubWriteContext, params: CreateTicketParams)
   const base = { repo, repoId: target.repoId, action: 'ticket-create', number: null, related: null, bodyBytes: bytesOf(body), titleChanged: true } as const
   return auditedTicketWrite(ctxOf(ctx), { repoRoot: target.repoRoot, auditDir: target.auditDir, prefix: '#' }, base, async (): Promise<VendorTicketWrite> => {
     if (title.trim() === '') return { result: { ok: false, kind: 'invalid', message: 'a ticket needs a title' }, call: null }
-    const sent = await withBodyFile(ctx, { scratchDir: target.scratchDir, body }, (path) => ['issue', 'create', '--repo', repo, '--title', title, '--body-file', path])
+    const sent = await withBodyFile(ctx, { scratchDir: target.scratchDir, body }, (path) => ['issue', 'create', '--repo', repo, '--title', title, '--body-file', path, ...(params.assignSelf === true ? ['--assignee', '@me'] : [])])
     if ('message' in sent) return { result: { ok: false, kind: 'failed', classification: 'unknown', message: sent.message }, call: null }
     if (!sent.result.ok) return { result: { ok: false, kind: 'failed', classification: sent.result.kind, message: describeGhFailure(sent.result) }, call: sent.argv }
     const last = sent.result.stdout.split('\n').map((line) => line.trim()).filter((line) => line !== '').at(-1) ?? ''

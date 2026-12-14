@@ -1,4 +1,4 @@
-// The Tickets tab's writer: `tracker` and `ticketPrefix` as a pull request into integration. No labels or assignee; `Closes` its ticket.
+// The Tickets tab's writer: `tracker` and `ticketPrefix` as a pull request into integration. No labels; assigned to the operator; `Closes` its ticket.
 import type { GitHubWriteContext } from '@/main/github/context'
 import { checksLines, commitAndOpenPr } from '@/main/github/writes/config-pr'
 import type { CheckedFile, ConfigChecksReport } from '@/types/config-checks'

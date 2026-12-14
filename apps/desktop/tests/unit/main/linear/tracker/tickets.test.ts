@@ -14,6 +14,15 @@ describe('createTicket', () => {
     expect(requests[1]?.variables).toEqual({ input: { teamId: 'team-1', title: 't', description: 'b' } })
   })
 
+  it('assigns the ticket to the viewer when asked', async () => {
+    const { ctx, requests } = linearContext({
+      TeamIdAndViewer: () => reply({ viewer: { id: 'user-1' }, teams: { nodes: [{ id: 'team-1' }] } }),
+      IssueCreate: () => reply({ issueCreate: { success: true, issue: { number: 9, identifier: 'ENG-9', url: 'u' } } }),
+    })
+    expect(await createLinearTracker(ctx).createTicket(linearSubject, { target, title: 't', body: 'b', assignSelf: true })).toMatchObject({ result: { ok: true, number: 9 } })
+    expect(requests[1]?.variables).toEqual({ input: { teamId: 'team-1', title: 't', description: 'b', assigneeId: 'user-1' } })
+  })
+
   it('says may-exist when the reply was lost', async () => {
     const { ctx } = linearContext({ TeamId: team, IssueCreate: () => ({ ok: false, kind: 'network', message: 'reset', resetAt: null }) })
     expect(await createLinearTracker(ctx).createTicket(linearSubject, { target, title: 't', body: 'b' })).toMatchObject({ result: { ok: false, kind: 'may-exist' } })

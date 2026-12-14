@@ -144,6 +144,9 @@ describe('adoptRepository', () => {
     expect(labelCreates(s)).toHaveLength(4)
     expect(s.treePaths).toHaveLength(count)
     expect(s.argvs.some((argv) => argv[0] === 'pr' && argv.includes('port/adopt') && argv.includes('dev'))).toBe(true)
+    const assignedTo = (verb: string) => s.argvs.filter((argv) => argv[0] === verb && argv[1] === 'create').map((argv) => argv.slice(-2))
+    expect(assignedTo('issue')).toEqual([['--assignee', '@me']])
+    expect(assignedTo('pr')).toEqual([['--assignee', '@me']])
   })
 
   it('writes nothing new when every label exists and a pull request is open', async () => {
@@ -202,20 +205,25 @@ describe('adoptRepository', () => {
   it('creates the Linear states and labels, then opens the pull request', async () => {
     const s = scenario()
     const problems = ['Revising', 'Approved'].map((name) => ({ kind: 'state-missing', name, team: 'GAD', message: name }))
+    const requests: unknown[] = []
     const rateLimit = { remaining: null, resetAt: null }
     const data = (value: unknown): LinearHttpResult => ({ ok: true, data: value, rateLimit })
     const replies = [
       data({ teams: { nodes: [{ id: 't1', key: 'GAD', name: 'Gadgets' }] } }),
       data({ workflowStateCreate: { success: true } }),
       data({ workflowStateCreate: { success: true } }),
-      data({ teams: { nodes: [{ id: 't1' }] } }),
+      data({ viewer: { id: 'u1' }, teams: { nodes: [{ id: 't1' }] } }),
       data({ issueCreate: { success: true, issue: { number: 4, identifier: 'GAD-4', url: 'https://linear.app/x/issue/GAD-4' } } }),
     ]
     const result = await adopt(s, {
       form: { ...form, tracker: 'linear', ticketPrefix: 'GAD' },
       linearSetup: gateOf([setupAt('failed', { problems }), setupAt('passed')]),
-      linearHttp: () => Promise.resolve(replies.shift() ?? data({})),
+      linearHttp: (request) => {
+        requests.push(request)
+        return Promise.resolve(replies.shift() ?? data({}))
+      },
     })
+    expect(JSON.stringify(requests.at(-1))).toContain('"assigneeId":"u1"')
     expect(result).toMatchObject({ kind: 'proposed', created: { linear: ['Revising', 'Approved'] }, linear: { kind: 'passed' } })
     expect(s.commitMessages).toEqual(['GAD-4 adopt port'])
     expect(s.prBodies[0]).toContain('Closes GAD-4')

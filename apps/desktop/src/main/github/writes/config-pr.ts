@@ -80,7 +80,7 @@ export async function commitAndOpenPr(ctx: GitHubWriteContext, request: AllowWri
   }
 
   const created = await withScratch(request, 'pr', params.body, (path) => {
-    const argv = ['pr', 'create', '--repo', request.repo, '--base', params.integration, '--head', branch, '--title', params.title, '--body-file', path]
+    const argv = ['pr', 'create', '--repo', request.repo, '--base', params.integration, '--head', branch, '--title', params.title, '--body-file', path, '--assignee', '@me']
     calls.push(argv)
     return run(ctx, argv)
   })

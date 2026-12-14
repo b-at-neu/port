@@ -36,7 +36,7 @@ export async function configTicket<Entry extends AuditEntry & TicketedEntry>(ctx
     .at(-1)
   if (newest?.result === 'failed' && newest.ticket !== null) return { ok: true, number: newest.ticket, key: ticketKey(prefix, newest.ticket), reused: true }
 
-  const created = await ctx.tracker.createTicket({ target, title: params.title, body: params.body, ...(params.linear === undefined ? {} : { linear: params.linear }) })
+  const created = await ctx.tracker.createTicket({ target, title: params.title, body: params.body, assignSelf: true, ...(params.linear === undefined ? {} : { linear: params.linear }) })
   if (!created.ok) return { ok: false, message: `Couldn't file the ticket: ${whyNot(created)}` }
   return { ok: true, number: created.number, key: ticketKey(prefix, created.number), reused: false }
 }

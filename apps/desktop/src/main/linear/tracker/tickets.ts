@@ -1,7 +1,7 @@
 // The ticket writes on Linear. Every id comes from a fresh read, never from a number a caller typed, and each write sends exactly one mutation.
 import { runLinear, type LinearContext, type LinearFailure } from '@/main/linear/client'
 import { writeFailureOf } from '@/main/linear/tracker/outcome'
-import { ISSUE_CREATE, ISSUE_UPDATE, issueCreateSchema, issueUpdateSchema, RELATION_CREATE, relationCreateSchema, TEAM_ID, teamIdSchema } from '@/main/linear/tracker/query'
+import { ISSUE_CREATE, ISSUE_UPDATE, issueCreateSchema, issueUpdateSchema, RELATION_CREATE, relationCreateSchema, TEAM_ID, TEAM_ID_AND_VIEWER, teamIdAndViewerSchema, teamIdSchema } from '@/main/linear/tracker/query'
 import { readNodes } from '@/main/linear/tracker/reads'
 import type { LinearSetupSubject } from '@/types/linear'
 import type { BlockedByParams, CreateTicketParams, LinkParentParams, TicketWriteResult, UpdateTicketParams, VendorTicketWrite } from '@/types/ticket-writes'
@@ -28,12 +28,14 @@ async function idsOf(ctx: LinearContext, subject: LinearSetupSubject, numbers: r
 
 export async function createTicket(ctx: LinearContext, subject: LinearSetupSubject, params: CreateTicketParams): Promise<VendorTicketWrite> {
   if (params.title.trim() === '') return refused({ ok: false, kind: 'invalid', message: 'a ticket needs a title' })
-  const team = await runLinear(ctx, TEAM_ID, { key: subject.ticketPrefix }, teamIdSchema)
+  const variables = { key: subject.ticketPrefix }
+  const team = params.assignSelf === true ? await runLinear(ctx, TEAM_ID_AND_VIEWER, variables, teamIdAndViewerSchema) : await runLinear(ctx, TEAM_ID, variables, teamIdSchema)
   if (!team.ok) return failedWrite(team, null)
+  const assignee = 'viewer' in team.value ? { assigneeId: team.value.viewer.id } : {}
   const [only, ...rest] = team.value.teams.nodes
   if (only === undefined || rest.length > 0) return { result: { ok: false, kind: 'failed', classification: 'unknown', message: `team ${subject.ticketPrefix} did not resolve to exactly one Linear team` }, call: null }
   const call = ['linear', 'issueCreate', subject.ticketPrefix]
-  const sent = await runLinear(ctx, ISSUE_CREATE, { input: { teamId: only.id, title: params.title, description: params.body } }, issueCreateSchema)
+  const sent = await runLinear(ctx, ISSUE_CREATE, { input: { teamId: only.id, title: params.title, description: params.body, ...assignee } }, issueCreateSchema)
   if (!sent.ok) {
     if (UNCERTAIN.includes(sent.kind)) return { result: { ok: false, kind: 'may-exist', message: `Linear's reply to the create was lost (${sent.kind}), so the ticket may exist` }, call }
     return failedWrite(sent, call)

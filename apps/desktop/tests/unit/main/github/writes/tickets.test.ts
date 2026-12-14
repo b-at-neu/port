@@ -35,6 +35,14 @@ describe('createIssue', () => {
     expect(audit()).toMatchObject([{ action: 'ticket-create', number: 12, key: '#12', result: 'applied', bodyBytes: 4 }])
   })
 
+  it('assigns the ticket to the acting account only when asked', async () => {
+    const { ctx, target, argvs } = setup(stdout('https://github.com/o/a/issues/12\n'))
+    await createIssue(ctx, { target, title: 't', body: 'b', assignSelf: true })
+    await createIssue(ctx, { target, title: 't', body: 'b' })
+    expect(argvs[0]?.slice(-2)).toEqual(['--assignee', '@me'])
+    expect(argvs[1]).not.toContain('--assignee')
+  })
+
   it('says may-exist when gh exits 0 without a URL', async () => {
     const { ctx, target, audit } = setup(stdout(''))
     expect(await createIssue(ctx, { target, title: 't', body: 'b' })).toMatchObject({ ok: false, kind: 'may-exist' })
