@@ -1,4 +1,4 @@
-// Fixture mode's own canned incident log: three groups, one of them a stale-snapshot group two pull requests share.
+// Fixture mode's own canned incident log: four groups, one an escalation and one a stale-snapshot group two pull requests share.
 import type { ActionInput } from '@/types/ipc'
 import type { FixtureScenario } from '@/types/fixtures'
 import type { IncidentBucket, IncidentExportResult, IncidentGroup, IncidentGroupsRead, IncidentListRead, IncidentRecord } from '@/types/incidents'
@@ -34,6 +34,9 @@ function cannedRecords(now: Date): readonly IncidentRecord[] {
     record(now, 300, 41, 'network-interrupt', 'impl', 'network', 'stage-ended', { agent: 'impl' }, 'interrupted'),
     record(now, 45, 41, 'network-interrupt', 'impl', 'network', 'stage-ended', { agent: 'impl' }, 'interrupted'),
     record(now, 20, 38, 'refused-write', 'needsHuman', 'precondition-failed', 'observe-cycle-cap', { precondition: { present: ['needsRevision'] } }, 'precondition-failed'),
+    record(now, 600, 38, 'escalation', 'needsHuman', 'cycle-cap', 'observe-cycle-cap', {}, 'applied'),
+    record(now, 120, 41, 'escalation', 'needsHuman', 'cycle-cap', 'observe-cycle-cap', {}, 'applied'),
+    record(now, 10, 38, 'escalation', 'needsHuman', 'cycle-cap', 'observe-cycle-cap', {}, 'applied'),
   ]
 }
 
@@ -46,6 +49,7 @@ const FAILURE = { ok: false, kind: 'io', message: 'EIO: i/o error, read' } as co
 function cannedGroups(now: Date): readonly IncidentGroup[] {
   const item = (number: number, kind: IncidentGroup['items'][number]['kind']): IncidentGroup['items'][number] => ({ repo: REPO, kind, number })
   return [
+    { signature: 'escalation:needsHuman:cycle-cap', bucket: 'escalation', stage: 'needsHuman', condition: 'cycle-cap', count: 3, firstAt: minutesAgo(now, 600), lastAt: minutesAgo(now, 10), items: [item(38, 'pull-request'), item(41, 'pull-request')], droppedItems: 0 },
     { signature: 'refused-write:needsHuman:precondition-failed', bucket: 'refused-write', stage: 'needsHuman', condition: 'precondition-failed', count: 1, firstAt: minutesAgo(now, 20), lastAt: minutesAgo(now, 20), items: [item(38, 'pull-request')], droppedItems: 0 },
     { signature: 'network-interrupt:impl:network', bucket: 'network-interrupt', stage: 'impl', condition: 'network', count: 2, firstAt: minutesAgo(now, 300), lastAt: minutesAgo(now, 45), items: [item(41, 'pull-request')], droppedItems: 0 },
     { signature: 'stale-snapshot:needsHuman:head-moved', bucket: 'stale-snapshot', stage: 'needsHuman', condition: 'head-moved', count: 2, firstAt: minutesAgo(now, 1500), lastAt: minutesAgo(now, 1490), items: [item(790, 'pull-request'), item(789, 'pull-request')], droppedItems: 0 },

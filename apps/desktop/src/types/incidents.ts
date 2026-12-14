@@ -100,13 +100,17 @@ export interface IncidentLog {
 /** One group row of the Incidents tab. */
 export interface IncidentGroupRow {
   readonly signature: string
+  readonly bucketId: IncidentBucket
   readonly bucket: string
   readonly tone: PillStatus
+  readonly repo: string
+  readonly stage: string
   readonly condition: string
   readonly count: number
   readonly firstAt: string
   readonly lastAt: string
   readonly tickets: string
+  readonly ticketsShort: string
 }
 
 export type IncidentReadFailureKind = 'permission-denied' | 'too-large' | 'io'
