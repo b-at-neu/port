@@ -281,7 +281,7 @@ If the file already exists, diff it rather than overwriting, and ask.
 
 The workflow audits the commit, pull request, and review formats on every pull request. It downloads the checker from port's release at the pinned ref and copies nothing into the repository — the plugin's other tools (`worktrees.mjs`, `budget.mjs`, `tracker.mjs`) run from the plugin's own install folder and are never copied either.
 
-Copy `${CLAUDE_PLUGIN_ROOT}/templates/artifacts.yml` to `.github/workflows/artifacts.yml`, substituting `{{markerLabel}}` with the configured marker label name, `{{approvedLabel}}` with the configured approved label name, `{{releaseRepo}}` with `b-at-neu/port`, and `{{releaseRef}}` with the `ref` step 4 resolved. If the file already exists, diff it rather than overwriting, and ask. Nothing is added to `commands` or `extraAllow` for it.
+Copy `${CLAUDE_PLUGIN_ROOT}/templates/artifacts.yml` to `.github/workflows/artifacts.yml`, substituting `{{markerLabel}}` with the configured marker label name, `{{releaseRepo}}` with `b-at-neu/port`, and `{{releaseRef}}` with the `ref` step 4 resolved. If the file already exists, diff it rather than overwriting, and ask. Nothing is added to `commands` or `extraAllow` for it.
 
 ## 8. Bootstrap ignores
 

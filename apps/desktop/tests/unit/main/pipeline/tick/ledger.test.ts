@@ -27,9 +27,22 @@ describe('createStackLinkMemo', () => {
 
   it('remembers the base per repository and number', () => {
     const memo = createStackLinkMemo()
-    memo.set(repo, 7, 3)
+    memo.set(repo, 7, 3, null)
     expect(memo.get(repo, 7)).toBe(3)
     expect(memo.get(other, 7)).toBeUndefined()
+    expect(memo.get(repo, 8)).toBeUndefined()
+  })
+
+  it('lists only failures, and forgets cleared or pruned entries', () => {
+    const memo = createStackLinkMemo()
+    const failure = { number: 7, base: 3, cause: 'extension-missing', message: 'm', at: 'then' } as const
+    memo.set(repo, 7, 3, failure)
+    memo.set(repo, 8, 3, null)
+    expect(memo.failures(repo)).toEqual([failure])
+    memo.prune(repo, new Set([8]))
+    expect(memo.failures(repo)).toEqual([])
+    expect(memo.get(repo, 7)).toBeUndefined()
+    memo.clear(repo, 8)
     expect(memo.get(repo, 8)).toBeUndefined()
   })
 })

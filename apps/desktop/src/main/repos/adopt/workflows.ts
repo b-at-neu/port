@@ -50,12 +50,11 @@ export function buildArtifactsWorkflow({
   readonly appVersion: string
 }): FileBuild {
   const markerLabel = nameOf(vocabulary, 'port')
-  const approvedLabel = nameOf(vocabulary, 'approved')
-  const unsafe = unsafeLabel([markerLabel, approvedLabel])
+  const unsafe = unsafeLabel([markerLabel])
   if (unsafe !== undefined) return { ok: false, path: ARTIFACTS_WORKFLOW_PATH, reason: unsafeLabelReason(unsafe) }
 
   const releaseRef = releaseRefOf(appVersion) ?? 'main'
-  const content = fill(artifactsWorkflow, { markerLabel, approvedLabel, releaseRepo, releaseRef })
+  const content = fill(artifactsWorkflow, { markerLabel, releaseRepo, releaseRef })
   const checker = releaseRef === 'main' ? "port `main`'s checker in CI (this build isn't a release)" : `port \`${releaseRef}\`'s checker in CI`
   return built(
     ARTIFACTS_WORKFLOW_PATH,

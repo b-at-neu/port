@@ -51,10 +51,11 @@ function pushObserved(state: ObservationPassState, record: ObservationRecord): v
   state.observed = next.length > OBSERVED_LIMIT ? next.slice(next.length - OBSERVED_LIMIT) : next
 }
 
-/** The link is remembered per base whether or not it applied, so a failure is not retried every poll; a restart retries it. A failure raises an incident. */
+/** The link is remembered per base whether or not it applied, so a failure is not retried every poll; the operator's Retry link or a restart retries it. A failure raises an incident and stays on the memo for Needs you. */
 async function applyStackLink(ctx: ObservationContext, entry: ReadyEntry, observation: Extract<TickObservation, { readonly kind: 'stack-link' }>): Promise<ObservationRecord['outcome']> {
   const result = await linkStack(ctx, { repo: entry.config.repo, repoId: entry.id, auditDir: ctx.paths.userData }, { number: observation.number, base: observation.base, bottomBase: observation.bottomBase, cwd: entry.path })
-  ctx.live.memos.stackLinkMemo.set(entry.id, observation.number, observation.base)
+  const failure = result.kind === 'applied' ? null : { number: observation.number, base: observation.base, cause: result.kind, message: result.message, at: ctx.clock.now().toISOString() }
+  ctx.live.memos.stackLinkMemo.set(entry.id, observation.number, observation.base, failure)
   if (result.kind === 'applied') return 'written'
   const draft = draftOf(stackLinkIntent(result.kind), { repo: entry.config.repo, kind: observation.itemKind, number: observation.number }, { kind: result.kind }, noRelated())
   void ctx.stores.incidentLog.record(draft).catch(() => undefined)

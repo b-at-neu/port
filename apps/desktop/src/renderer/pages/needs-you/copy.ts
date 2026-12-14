@@ -6,7 +6,7 @@ import { formatAgo, formatShortClock } from '@/renderer/lib/time'
 import type { DecisionRefusal } from '@/types/actions'
 import type { PipelineFailureKind } from '@/types/github'
 import type { InterruptedStage } from '@/types/stage'
-import type { HandoffRefusal } from '@/types/tick'
+import type { HandoffRefusal, StackLinkFailure } from '@/types/tick'
 import { escalationOf } from '@/utils/actions/decide'
 import { agentStageName, liveStageName } from '@/utils/pipeline/stages'
 
@@ -25,6 +25,7 @@ export const GROUP_NAMES: Readonly<Record<NeedsYouGroupKey, string>> = {
   budget: 'Over budget',
   'half-labelled': 'Label problems',
   'launch-failed': 'Launch failures',
+  'stack-unlinked': 'Stack links',
 }
 
 export function nothingInRepoCopy(repo: string): string {
@@ -254,6 +255,8 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
       return usageLimitCopy(item, now)
     case 'half-labelled':
       return halfLabelledCopy(item, label)
+    case 'stack-unlinked':
+      return stackLinkLead(item.failure)
     case 'dispatch-failed':
       return `${liveStageName(item.record.agent, item.matchedRow?.view.stage ?? null)} ${label} couldn't start${item.attempts > 1 ? ` · ${String(item.attempts)} attempts` : ''}`
   }
@@ -323,6 +326,7 @@ export const ACTION_LABELS = {
   resumeAll: 'Resume all',
   restart: 'Restart',
   openOnGitHub: 'Open on GitHub',
+  retryLink: 'Retry link',
 } as const
 
 export const UNREADABLE_STATE_REASON = "Can't read this item's current state."
@@ -406,6 +410,26 @@ export function notHeldTitle(number: number): string {
 
 export function notOwnedTitle(number: number): string {
   return `This app doesn't run that repository, so it can't dispatch #${String(number)}.`
+}
+
+export function stackLinkLead(failure: StackLinkFailure): string {
+  const pr = `PR#${String(failure.number)}`
+  if (failure.cause === 'extension-missing') return `Link ${pr} into its stack: the gh-stack extension isn't installed. Run \`gh extension install github/gh-stack\`, then retry.`
+  return `Link ${pr} into its stack above PR#${String(failure.base)}: \`gh stack link\` failed.`
+}
+
+export const STACK_LINK_HELP = 'port tries once per poll after you retry. Fix the cause above, then choose Retry link.'
+
+export function stackLinkRetriedTitle(number: number): string {
+  return `PR#${String(number)} will be linked on the next poll.`
+}
+
+export function stackLinkNotFailedTitle(number: number): string {
+  return `PR#${String(number)} isn't waiting on a link anymore.`
+}
+
+export function stackLinkNotOwnedTitle(number: number): string {
+  return `This app doesn't run that repository, so it can't link PR#${String(number)}.`
 }
 
 export function resumedTitle(number: number): string {

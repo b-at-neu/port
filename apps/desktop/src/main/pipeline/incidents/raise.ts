@@ -47,8 +47,6 @@ export function observationIntent(observation: WriteObservation, item: Reconcile
     case 'integration-red':
     case 'refresh-stuck':
       return { bucket: 'escalation', stage: ESCALATED_STAGE, condition: observation.kind, decision, inputs }
-    case 'withdraw-approval':
-      return observation.route === 'human' ? { bucket: 'escalation', stage: ESCALATED_STAGE, condition: observation.kind, decision, inputs } : null
     default:
       return null
   }

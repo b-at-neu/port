@@ -373,6 +373,18 @@ function findRoot(startDir) {
   }
 }
 
+/** Failure kinds a revision can fix; everything else is graded from history or port-owned state. */
+export const REVISION_FIXABLE = ['body', 'commit', 'files', 'cross-surface'];
+
+/** Under `gate` only revision-fixable failures block; without it, every failure does. */
+export function gateSplit(failures, gate) {
+  if (!gate) return { blocking: failures, warnings: [] };
+  return {
+    blocking: failures.filter((f) => REVISION_FIXABLE.includes(f.kind)),
+    warnings: failures.filter((f) => !REVISION_FIXABLE.includes(f.kind)),
+  };
+}
+
 function runAudit(argv) {
   const root = findRoot(process.cwd());
   if (!root) die('.claude/port.config.json was not found in this or any parent directory — this repository is not port-managed.');
@@ -410,12 +422,15 @@ function runAudit(argv) {
   }
   const ghJson = (args) => JSON.parse(gh(args));
 
-  const usage = 'usage: node artifacts.mjs audit [<pr>...] [--limit <n>]';
+  const usage = 'usage: node artifacts.mjs audit [--gate] [<pr>...] [--limit <n>]';
   const targets = [];
   let limit = 5;
+  let gate = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--limit') {
+    if (a === '--gate') {
+      gate = true;
+    } else if (a === '--limit') {
       limit = Number(argv[++i]);
       if (!Number.isInteger(limit) || limit < 1) die(`--limit needs a positive integer. ${usage}`);
     } else if (/^#?\d+$/.test(a)) {
@@ -428,7 +443,8 @@ function runAudit(argv) {
   const failures = [];
   const notes = [];
   let checked = 0;
-  const auditFail = (check, detail) => failures.push(`${check}: ${detail}`);
+  // `check` is `#<n> <kind>`; the kind is what `gateSplit` classifies on.
+  const auditFail = (check, detail) => failures.push({ kind: check.replace(/^#\d+ /, ''), detail: `${check}: ${detail}` });
   const note = (text) => notes.push(text);
   const auditOk = () => checked++;
   /** Fold a `check*` result into the audit's collector, so both modes share the same functions. */
@@ -548,7 +564,7 @@ function runAudit(argv) {
       if (issueViolation) auditFail(at(`labels (issue #${issueNo})`), issueViolation);
       else auditOk();
       if (!/^## Implementation Plan\s*$/m.test(issueBody)) {
-        auditFail(at('cross-surface'), `issue #${issueNo} has no '## Implementation Plan' — the pull request implements a plan that is not there`);
+        auditFail(at('issue-plan'), `issue #${issueNo} has no '## Implementation Plan' — the pull request implements a plan that is not there`);
       } else {
         auditOk();
       }
@@ -575,7 +591,7 @@ function runAudit(argv) {
       const outsideIssue = issuePlan.some((l, i) => i !== issueSlotIdx && SESSION_MARKER.test(l.trim()));
       const outsidePr = prBody.some((l, i) => i !== prSlotIdx && SESSION_MARKER.test(l.trim()));
       if (outsideIssue) {
-        auditFail(at('cross-surface'), `issue #${issueNo}'s plan renders the canonical SESSION REQUIRED marker outside its slot`);
+        auditFail(at('issue-plan'), `issue #${issueNo}'s plan renders the canonical SESSION REQUIRED marker outside its slot`);
       } else {
         auditOk();
       }
@@ -627,8 +643,20 @@ function runAudit(argv) {
     console.log(`ok    ${checked} checks passed`);
     process.exit(0);
   }
-  for (const f of failures) console.error(`FAIL  ${f}`);
-  console.error(`\n${failures.length} failure(s), ${checked} checks run`);
+  const { blocking, warnings } = gateSplit(failures, gate);
+  for (const w of warnings) {
+    console.error(`warn  ${w.detail}`);
+    if (gate) console.error(`::warning::${w.detail}`);
+  }
+  if (blocking.length === 0) {
+    console.log(`ok    ${checked} checks passed, ${warnings.length} warning(s) not fixable by a revision`);
+    process.exit(0);
+  }
+  for (const f of blocking) {
+    console.error(`FAIL  ${f.detail}`);
+    if (gate) console.error(`::error::${f.detail}`);
+  }
+  console.error(`\n${blocking.length} failure(s), ${checked} checks run`);
   process.exit(1);
 }
 
@@ -784,7 +812,7 @@ function runScreenshots(argv) {
 }
 
 function main() {
-  const usage = 'usage: node artifacts.mjs check <kind> <file> [--issue N] [--cycle N]\n       node artifacts.mjs audit [<pr>...] [--limit <n>]\n       node artifacts.mjs screenshots <manifest.json> --issue N|--key <slug> --out <file.md>';
+  const usage = 'usage: node artifacts.mjs check <kind> <file> [--issue N] [--cycle N]\n       node artifacts.mjs audit [--gate] [<pr>...] [--limit <n>]\n       node artifacts.mjs screenshots <manifest.json> --issue N|--key <slug> --out <file.md>';
   const [mode, ...rest] = process.argv.slice(2);
   if (mode === 'check') return runCheck(rest);
   if (mode === 'audit') return runAudit(rest);

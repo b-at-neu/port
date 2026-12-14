@@ -11,7 +11,7 @@ import type { ReconciledItem } from '@/types/state'
 import type { TickClaim, TickHeld, TickObservation } from '@/types/tick'
 import { approvedReverify, capRefreshes, refreshDecision } from '@/utils/pipeline/gates'
 
-import { actionsJobOf, historyDerivedChecks, rollupVerdict } from '@/utils/pipeline/checks'
+import { actionsJobOf, rollupVerdict } from '@/utils/pipeline/checks'
 import type { Disposition } from '@/utils/pipeline/checks'
 
 interface ObservationsOfParams {
@@ -174,11 +174,11 @@ function withdrawApprovalObservations(items: readonly ReconciledItem[], viewer: 
     if (!approvedOn(item) || !eligible(item, viewer)) continue
     if (item.headRefOid === null) continue
     const verdict = rollupVerdict(item.checkRollup, dispositions)
-    const reverify = approvedReverify({ verdict, mergeable: item.mergeable, historyDerived: historyDerivedChecks(dispositions) })
-    if (reverify.action !== 'withdraw' && reverify.action !== 'escalate') continue
+    const reverify = approvedReverify({ verdict, mergeable: item.mergeable })
+    if (reverify.action !== 'withdraw') continue
     // Enriches each red check with its own url, looked up from the item's own rollup by name.
     const red = reverify.red.map((r) => ({ ...r, url: (item.checkRollup ?? []).find((c) => c.name === r.name)?.url ?? null }))
-    out.push({ kind: 'withdraw-approval', number: item.number, itemKind: item.kind, route: reverify.action === 'escalate' ? 'human' : 'revise', red, headRefOid: item.headRefOid })
+    out.push({ kind: 'withdraw-approval', number: item.number, itemKind: item.kind, red, headRefOid: item.headRefOid })
   }
   return out
 }
@@ -215,11 +215,19 @@ function clearResolvedRefreshMemos(items: readonly ReconciledItem[], repoId: Rep
   }
 }
 
+/** A stack-link entry outlives its pull request only until the next pass: a merged or closed one drops its failure row. */
+function pruneStackLinkMemo(items: readonly ReconciledItem[], repoId: RepoId, stackLinkMemo: StackLinkMemo | undefined): void {
+  if (stackLinkMemo === undefined) return
+  const open = new Set(items.filter((item) => item.kind === 'pull-request').map((item) => item.number))
+  stackLinkMemo.prune(repoId, open)
+}
+
 export function observationsOf(params: ObservationsOfParams): readonly TickObservation[] {
   const { repoId, items, claims, held, viewer, refreshMemo, checkDispositions, adopted, rerunMemo, stackLinkMemo, now } = params
   const itemByNumber = new Map(items.map((item) => [item.number, item] as const))
 
   clearResolvedRefreshMemos(items, repoId, refreshMemo)
+  pruneStackLinkMemo(items, repoId, stackLinkMemo)
 
   return [
     ...livenessResetObservations(claims, itemByNumber, viewer, adopted),

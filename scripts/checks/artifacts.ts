@@ -295,6 +295,17 @@ export default async function ({ expect, fail, ok }: Reporter) {
     expect(IN_FLIGHT_KEYS.length === inFlight.size && IN_FLIGHT_KEYS.every((k: string) => inFlight.has(k)), 'artifacts-stage-keys', `artifacts.mjs's IN_FLIGHT_KEYS disagrees with labels.json's in-flight roles`);
   }
 
+  // --- gateSplit: under --gate only revision-fixable kinds block; history and port-owned findings warn. Without it, all block. ---
+  {
+    const { gateSplit } = await import(pathToFileURL(join(root, 'plugins/port/tools/artifacts.mjs')).href);
+    const failures = [{ kind: 'commit', detail: 'c' }, { kind: 'review', detail: 'r' }, { kind: 'labels', detail: 'l' }];
+    const gated = gateSplit(failures, true);
+    expect(gated.blocking.length === 1 && gated.blocking[0].kind === 'commit', 'artifacts-gate', `gateSplit --gate blocks ${JSON.stringify(gated.blocking)}, expected only the commit failure`);
+    expect(gated.warnings.length === 2 && gated.warnings.every((f: any) => f.kind !== 'commit'), 'artifacts-gate', `gateSplit --gate warns ${JSON.stringify(gated.warnings)}, expected review and labels`);
+    const plain = gateSplit(failures, false);
+    expect(plain.blocking.length === 3 && plain.warnings.length === 0, 'artifacts-gate', `gateSplit without --gate blocks ${plain.blocking.length} of 3`);
+  }
+
   // --- Artifact workflow's trigger widened, narrowing moved to the step. Read off the
   // template only — "Workflow copies stay rendered" already pins the live copy to it. ---
   {
@@ -316,6 +327,12 @@ export default async function ({ expect, fail, ok }: Reporter) {
       for (const m of ifLines) {
         expect(!(m[1].length <= jobAttrIndent), 'artifacts-trigger', `${rel}'s 'if:' sits at job indentation — it must be a step condition, or a 'labeled' event with no matching label leaves the whole job, and any required check on it, unreported`);
       }
+    }
+
+    // A label-name condition on the event is the shape that let a skipped run post a stale green.
+    expect(!text.includes('github.event.label.name'), 'artifacts-trigger', `${rel} names 'github.event.label.name' — a skipped run on a non-approved label concludes green and masks the real result`);
+    for (const m of text.matchAll(/^\s*run:.*artifacts\.mjs"? audit.*$/gm)) {
+      expect(m[0].includes('$GATE'), 'artifacts-trigger', `${rel}'s audit run line lacks $GATE: ${m[0].trim()}`);
     }
 
     const retired = 'NEVER register this as a required status check';

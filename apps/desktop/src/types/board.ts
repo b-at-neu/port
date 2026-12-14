@@ -3,7 +3,7 @@ import type { RepoId } from '@/utils/repos'
 import type { RegistryFailureKind } from '@/types/ipc'
 import type { ItemStatus, PipelineState, ReconciledItem, RepositoryState } from '@/types/state'
 import type { ActionAvailability, DecisionAvailability, ItemActionResult, OperatorAction, OperatorDecision, OverrideAvailability } from '@/types/actions'
-import type { StageAgent, TickClaim, TickHeld, TickLabelRepair, TickReport } from '@/types/tick'
+import type { StackLinkFailure, StageAgent, TickClaim, TickHeld, TickLabelRepair, TickReport } from '@/types/tick'
 import type { BudgetNote, DispatchOwner, DispatchRecord, RepoDispatchStatus, RunStatesSnapshot } from '@/types/dispatch'
 import type { PendingPermission, SessionKey } from '@/types/hosting'
 import type { AskQuestion, PendingInteraction } from '@/utils/hosting/controls'
@@ -277,12 +277,13 @@ export type NeedsYouItem =
   | (NeedsYouItemBase & { readonly kind: 'half-labelled'; readonly repair: TickLabelRepair })
   /** `attempts` counts the consecutive failed launches at the tail of this ticket's own records. */
   | (NeedsYouItemBase & { readonly kind: 'dispatch-failed'; readonly record: DispatchRecord; readonly attempts: number })
+  | (NeedsYouItemBase & { readonly kind: 'stack-unlinked'; readonly failure: StackLinkFailure })
 
 /** The Needs you item keys last seen, by repository — `''` for an item with no repository. */
 export type NeedsYouBaseline = Readonly<Record<string, readonly string[]>>
 
 /** The groups Needs you renders — `stage-question`/`stage-questions` share `questions`, `stage-approval` is `approvals`, and `session-permission` is `permissions`. */
-export type NeedsYouGroupKey = 'plan-review' | 'ready-to-merge' | 'needs-human' | 'blocked' | 'questions' | 'approvals' | 'permissions' | 'interrupted' | 'usage-limit' | 'held' | 'stalled' | 'budget' | 'half-labelled' | 'launch-failed'
+export type NeedsYouGroupKey = 'plan-review' | 'ready-to-merge' | 'needs-human' | 'blocked' | 'questions' | 'approvals' | 'permissions' | 'interrupted' | 'usage-limit' | 'held' | 'stalled' | 'budget' | 'half-labelled' | 'launch-failed' | 'stack-unlinked'
 
 export const PHASE_KEYS = ['plan', 'implement', 'review', 'revision', 'merge'] as const
 

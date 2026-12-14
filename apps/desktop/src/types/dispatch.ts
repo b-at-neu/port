@@ -14,7 +14,7 @@ import type { PipelineItemKind } from '@/types/github'
 import type { ItemActionResult } from '@/types/actions'
 import type { RepoId } from '@/utils/repos'
 import type { HoldCause } from '@/utils/repo-hold'
-import type { StageAgent, TickObservationKind } from '@/types/tick'
+import type { StackLinkFailure, StageAgent, TickObservationKind } from '@/types/tick'
 import type { WriteOutcome } from '@/types/writes'
 import type { StageOutcome } from '@/types/stage-session'
 import type { SessionKey } from '@/types/hosting'
@@ -173,6 +173,8 @@ export interface RepoDispatchStatus {
   readonly observed: readonly ObservationRecord[]
   /** Stage sessions that ended without reaching a hand-back — they survive a relaunch on their runs, cleared once the item no longer carries the in-flight label. */
   readonly interrupted: readonly InterruptedStage[]
+  /** The `gh stack link` attempts that did not apply, kept until the operator retries or the pull request closes — `[]` while `owner !== 'app'`. */
+  readonly stackLinks: readonly StackLinkFailure[]
 }
 
 export interface AutoPlanner {
@@ -333,3 +335,5 @@ export type SetRunStateResult = { readonly ok: true } | { readonly ok: false; re
 /** `'held:force-dispatch'`'s own result. `not-held` covers both "never held" and "held for a
  *  reason other than `contended`" — the renderer never needs to tell the two apart. */
 export type HeldForceDispatchResult = { readonly kind: 'ok' } | { readonly kind: 'not-held' } | { readonly kind: 'not-owned' }
+
+export type StackRetryLinkResult = { readonly kind: 'ok' } | { readonly kind: 'not-failed' } | { readonly kind: 'not-owned' }

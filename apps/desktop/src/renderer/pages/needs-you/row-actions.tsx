@@ -38,6 +38,7 @@ import {
   refreshedToastOf,
   restartConfirm,
   restartToastOf,
+  retryLinkToastOf,
   resumeAllDoneToast,
   resumeAllStep,
   resumeToastOf,
@@ -115,6 +116,14 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       pending: ({ number }) => forceDispatchPending(number),
       id: ({ repoId, number }) => `force-dispatch:${repoId}:${String(number)}`,
       result: (result, { number }) => forceDispatchToastOf(number, result),
+    },
+    invalidates: ['board.snapshot'],
+  })
+
+  const retryLink = useActionMutation('stack.retryLink', {
+    toast: {
+      id: ({ repoId, number }) => `retry-link:${repoId}:${String(number)}`,
+      result: (result, { number }) => retryLinkToastOf(number, result),
     },
     invalidates: ['board.snapshot'],
   })
@@ -197,6 +206,9 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
         return
       case 'force':
         force.request({ repoId: intent.repoId, number: intent.number })
+        return
+      case 'retry-link':
+        retryLink.request({ repoId: intent.repoId, number: intent.number })
         return
       case 'label':
         void runLabel(key, intent)

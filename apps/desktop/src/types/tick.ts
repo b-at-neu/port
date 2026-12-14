@@ -137,8 +137,6 @@ export type TickObservation =
   | (TickObservationBase & { readonly kind: 'refresh-deferred' })
   | (TickObservationBase & {
       readonly kind: 'withdraw-approval'
-      /** `'human'` is a red check that grades the pull request's own review history, which no revision can clear. */
-      readonly route: 'revise' | 'human'
       readonly red: readonly { readonly name: string | null; readonly conclusion: string | null; readonly url: string | null }[]
       readonly headRefOid: string
     })
@@ -195,10 +193,22 @@ export interface RefreshMemo {
   readonly landed: (repoId: RepoId, number: number, head: string, atMs: number) => void
 }
 
-/** The base pull request each stacked pull request was last linked above, so one pair is linked once. Same per-process, restart-forgets lifetime as `RerunMemo`. */
+/** A `gh stack link` attempt that did not apply — `extension-missing` needs an install, `write-failed` carries gh's own message. */
+export interface StackLinkFailure {
+  readonly number: number
+  readonly base: number
+  readonly cause: 'extension-missing' | 'write-failed'
+  readonly message: string
+  readonly at: string
+}
+
+/** The base pull request each stacked pull request was last linked above, so one pair is linked once, and the failure of that attempt when there was one. Same per-process, restart-forgets lifetime as `RerunMemo`. */
 export interface StackLinkMemo {
   readonly get: (repoId: RepoId, number: number) => number | undefined
-  readonly set: (repoId: RepoId, number: number, base: number) => void
+  readonly set: (repoId: RepoId, number: number, base: number, failure: StackLinkFailure | null) => void
+  readonly failures: (repoId: RepoId) => readonly StackLinkFailure[]
+  readonly clear: (repoId: RepoId, number: number) => void
+  readonly prune: (repoId: RepoId, keep: ReadonlySet<number>) => void
 }
 
 /** The head each pull request's failed checks were last re-run on, so one head is re-run once. Same per-process, restart-forgets lifetime as `RefreshMemo`. */

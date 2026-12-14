@@ -281,6 +281,25 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
   }
 
   for (const dispatch of snapshot.dispatch) {
+    if (dispatch.owner !== 'app') continue
+    for (const failure of dispatch.stackLinks) {
+      const matched = rowByKey.get(rowKey(dispatch.repoId, failure.number)) ?? null
+      items.push({
+        kind: 'stack-unlinked',
+        repoId: dispatch.repoId,
+        repo: matched?.item.repo ?? null,
+        number: failure.number,
+        title: matched?.item.title ?? null,
+        url: matched?.item.url ?? null,
+        ticket: matched?.ticket.ref ?? null,
+        at: failure.at,
+        matchedRow: matched,
+        failure,
+      })
+    }
+  }
+
+  for (const dispatch of snapshot.dispatch) {
     if (dispatch.budget === null) continue
     for (const note of dispatch.budget.notes) {
       if (!BUDGET_KINDS.has(note.kind)) continue

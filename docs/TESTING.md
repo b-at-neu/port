@@ -65,7 +65,7 @@ node plugins/port/tools/artifacts.mjs audit --limit 10
 
 **`check <kind> <file>` is the earlier net, not a second layer.** It is what `commands.artifacts` points the three stage agents at: each validates the file it just wrote — a commit message, a pull request body, a review payload — before producing it, so a malformed one fails in the worktree seconds after it is written instead of after `<labels.approved>`. It is offline: no `gh`, no network, no config read, and it works in any worktree, including one with no `.claude/port.config.json`. A repository with no Node leaves `commands.artifacts` null and gets no production-time validation at all — `audit` below is then the only net.
 
-**`audit [<pr>...] [--limit <n>]`** now runs on every push (`opened`/`synchronize`) as well as at `<labels.approved>`, unchanged in what it asserts either way. Needs `gh` and a login; no model calls. This repository's own pull requests are the fixtures — no sandbox repository to maintain, and no stubbed `gh` whose fidelity has to be trusted.
+**`audit [--gate] [<pr>...] [--limit <n>]`** runs in CI on every event for a pipeline pull request (`opened`, `synchronize`, every label change), so no run concludes green without auditing. CI passes `--gate`: only failures a revision can fix (`body`, `commit`, `files`, `cross-surface`) fail the check, while review-history, label and issue-plan findings print as `warn` lines and never fail it. Without `--gate`, as in a sweep or a local run, every failure blocks. Needs `gh` and a login; no model calls. This repository's own pull requests are the fixtures — no sandbox repository to maintain, and no stubbed `gh` whose fidelity has to be trusted.
 
 | Assertion | Source |
 | --- | --- |
