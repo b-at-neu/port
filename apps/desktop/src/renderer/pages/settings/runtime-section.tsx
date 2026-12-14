@@ -70,7 +70,7 @@ export function RuntimeSection({ setup }: RuntimeSectionProps) {
         return (
           <>
             {!ready ? (
-              <ErrorBanner message={`${CLAUDE_NOT_READY_BANNER} ${model.title} ${model.body}`} action={{ label: RECHECK_LABEL, onClick: () => void preflightQuery.refetch() }} className="mb-2" />
+              <ErrorBanner message={CLAUDE_NOT_READY_BANNER} action={{ label: RECHECK_LABEL, onClick: () => void preflightQuery.refetch() }} className="mb-2" />
             ) : null}
             <SettingsRow label={CLI_ROW_LABEL} helper={checkedAgoLine(formatAgoSince(checkedAt, new Date()))}>
               <span className="font-mono text-small text-muted-foreground">{model.versionLine ?? NOT_COUNTED}</span>
@@ -79,7 +79,7 @@ export function RuntimeSection({ setup }: RuntimeSectionProps) {
               <StatusPill status={model.pillStatus} label={model.pillLabel} />
               {action}
             </SettingsRow>
-            {model.probeErrorMessage !== null ? <ErrorBanner message={model.probeErrorMessage} className="my-2" /> : null}
+            {model.probeErrorMessage !== null ? <ErrorBanner message={model.probeErrorMessage} className="mb-2" /> : null}
             <SettingsRow label={LOCAL_SESSIONS_LABEL}>
               <span className="text-body text-foreground">{sessionCount}</span>
             </SettingsRow>

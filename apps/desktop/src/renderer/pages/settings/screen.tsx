@@ -57,8 +57,8 @@ export function SettingsScreen({ repositoriesTab }: SettingsScreenProps) {
       header={
         <>
           <ScreenHeader>{SETTINGS_TITLE}</ScreenHeader>
-          <Tabs value={section} onValueChange={(value) => void navigate({ to: ROUTE_IDS.settings, search: { section: value as SettingsSection }, replace: true })} className="pb-2">
-            <TabsList className="mx-4 mt-2 w-full">
+          <Tabs value={section} onValueChange={(value) => void navigate({ to: ROUTE_IDS.settings, search: { section: value as SettingsSection }, replace: true })} className="px-4 pb-2">
+            <TabsList className="mt-2 w-full">
               {SETTINGS_SECTIONS.map((id) => (
                 <TabsTrigger key={id} value={id}>
                   {SECTION_LABEL[id]}

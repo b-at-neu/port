@@ -20,7 +20,7 @@ export const LOG_LABEL: Readonly<Record<LogView, string>> = {
 }
 
 export const SETTINGS_GRID = 'grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3'
-export const SETTINGS_COLUMN = 'flex max-w-3xl flex-col gap-8 px-4 py-4'
+export const SETTINGS_COLUMN = 'flex flex-col gap-6'
 
 export function cardReadError(subject: string): string {
   return `Couldn't reach the main process to read ${subject}.`
@@ -102,18 +102,18 @@ export function unreadableWorktrees(repos: readonly string[]): string {
   return `Couldn't read ${repos.join(', ')}`
 }
 
-export const NOTHING_SET_UP_BANNER = 'Nothing is set up yet. Work through the steps below to start port.'
-export const SETUP_INCOMPLETE_BANNER = "Setup isn't finished. Work through the steps below."
-export const CLAUDE_NOT_READY_BANNER = 'Claude Code is not ready, so port cannot start sessions.'
+export const NOTHING_SET_UP_BANNER = 'Finish the steps below to get started.'
+export const SETUP_INCOMPLETE_BANNER = 'Finish the steps below to complete setup.'
+export const CLAUDE_NOT_READY_BANNER = 'Claude Code needs attention.'
 
 export const GITHUB_TITLE = 'GitHub'
 export const GH_ROW_LABEL = 'gh'
 export const RATE_LIMIT_ROW_LABEL = 'API rate limit'
 export const GITHUB_API_NOTE = 'One gh login serves every repository, so one rate-limit reading is shared.'
 export const GH_SIGNED_OUT_BANNER = 'gh is signed out. Run gh auth login.'
-export const RATE_LIMITED_BANNER = 'GitHub is close to its rate limit, so reads may be late until it resets.'
+export const RATE_LIMITED_BANNER = 'GitHub is near its rate limit.'
 export function repoReadBanner(repo: string): string {
-  return `Reading ${repo} is failing or stale.`
+  return `Couldn't read ${repo}.`
 }
 export function repoReadsLabel(repo: string): string {
   return `${repo} reads`
