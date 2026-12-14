@@ -68,7 +68,7 @@ export type AdoptResult =
   | { readonly kind: 'proposed' | 'already-proposed'; readonly number: number; readonly url: string; readonly created: AdoptCreated; readonly linear: LinearSetupResult | null }
   /** Nothing was written. */
   | { readonly kind: 'refused'; readonly reason: string }
-  | { readonly kind: 'failed'; readonly step: 'read' | 'labels' | 'linear' | 'commit' | 'pr'; readonly message: string; readonly created: AdoptCreated }
+  | { readonly kind: 'failed'; readonly step: 'read' | 'labels' | 'linear' | 'ticket' | 'commit' | 'pr'; readonly message: string; readonly created: AdoptCreated }
 
 /** `refused` and `unreadable` create nothing; `failed` keeps the labels created before the one that failed. */
 export type CreateLabelsResult =

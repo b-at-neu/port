@@ -2,6 +2,10 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { createRoutedTracker } from '@/main/app/tracker'
+import { createGithubTracker } from '@/main/github/tracker'
+import { createViewerReader } from '@/main/github/viewer'
+import { createLinearTracker } from '@/main/linear/tracker'
 import type { Platform } from '@/main/platform'
 import type { AdoptResult } from '@/types/adoption'
 import type { LinearHttpResult, LinearSetupGate, LinearSetupResult } from '@/types/linear'
@@ -41,17 +45,22 @@ interface World {
   readonly openPr?: boolean
   readonly origin?: string
   readonly failLabel?: number
+  readonly failPr?: number
 }
 
 function scenario(world: World = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'adopt-'))
   const argvs: string[][] = []
   const treePaths: string[] = []
+  const commitMessages: string[] = []
+  const prBodies: string[] = []
   let labelCalls = 0
+  let prFailures = world.failPr ?? 0
 
   const done = { ok: true as const, stdout: '', stderr: '' }
   const git: Platform['git'] = (args) => {
     if (args[0] === 'remote') return Promise.resolve({ ok: true as const, stdout: `${world.origin ?? 'https://github.com/o/n.git'}\n`, stderr: '' })
+    if (args[0] === 'rev-parse' && args.includes('--git-common-dir')) return Promise.resolve({ ok: true as const, stdout: '.git\n', stderr: '' })
     return ['fetch', 'worktree'].includes(args[0] ?? '') ? Promise.resolve(done) : Promise.reject(new Error(`unscripted git ${args.join(' ')}`))
   }
   const shell: Platform['shell'] = () => Promise.resolve(done)
@@ -83,13 +92,20 @@ function scenario(world: World = {}) {
         const body = JSON.parse(readFileSync(argv[argv.indexOf('--input') + 1] ?? '', 'utf8')) as { tree: { path: string }[] }
         treePaths.push(...body.tree.map((entry) => entry.path))
       }
+      if (argv[3]?.endsWith('git/commits')) commitMessages.push((JSON.parse(readFileSync(argv[argv.indexOf('--input') + 1] ?? '', 'utf8')) as { message: string }).message)
       return Promise.resolve({ ok: true as const, stdout: 'sha\n', stderr: '' })
+    }
+    if (argv[0] === 'pr') prBodies.push(readFileSync(argv[argv.indexOf('--body-file') + 1] ?? '', 'utf8'))
+    if (argv[0] === 'issue') return Promise.resolve({ ok: true as const, stdout: 'https://github.com/o/n/issues/12\n', stderr: '' })
+    if (argv[0] === 'pr' && prFailures > 0) {
+      prFailures -= 1
+      return Promise.resolve({ ok: false as const, kind: 'unknown' as const, stdout: '', stderr: 'boom' })
     }
     return Promise.resolve({ ok: true as const, stdout: 'https://github.com/o/n/pull/7\n', stderr: '' })
   }
 
   const platform = { git, shell, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: '1.6.4', electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
-  return { platform, argvs, treePaths, dir }
+  return { platform, argvs, treePaths, commitMessages, prBodies, dir }
 }
 
 type Scenario = ReturnType<typeof scenario>
@@ -99,11 +115,15 @@ const labelCreates = (s: Scenario): string[][] => s.argvs.filter((argv) => argv[
 const wrote = (s: Scenario): boolean => s.argvs.length > 0
 
 function adopt(s: Scenario, options: { form?: AdoptForm; entry?: RepositoryEntry; linearSetup?: LinearSetupGate; linearHttp?: Platform['linearHttp'] } = {}): Promise<AdoptResult> {
-  const ctx = createTestContext({
-    repositories: [options.entry ?? unmanaged],
-    platform: { ...s.platform, env: { LINEAR_API_KEY: 'key' }, ...(options.linearHttp === undefined ? {} : { linearHttp: options.linearHttp }) },
-    ...(options.linearSetup === undefined ? {} : { linearSetup: options.linearSetup }),
+  const platform = { ...s.platform, env: { LINEAR_API_KEY: 'key' }, ...(options.linearHttp === undefined ? {} : { linearHttp: options.linearHttp }) }
+  const base = createTestContext({ repositories: [options.entry ?? unmanaged], platform, ...(options.linearSetup === undefined ? {} : { linearSetup: options.linearSetup }) })
+  const tracker = createRoutedTracker(base, {
+    github: createGithubTracker(base),
+    linear: createLinearTracker({ ...base, githubViewer: createViewerReader(base) }),
+    repos: base.repos,
+    records: () => 'untracked',
   })
+  const ctx = { ...base, tracker }
   return callAction(ctx, 'repos.adopt', { repoId: ID, form: options.form ?? form })
 }
 
@@ -184,13 +204,36 @@ describe('adoptRepository', () => {
     const problems = ['Revising', 'Approved'].map((name) => ({ kind: 'state-missing', name, team: 'GAD', message: name }))
     const rateLimit = { remaining: null, resetAt: null }
     const data = (value: unknown): LinearHttpResult => ({ ok: true, data: value, rateLimit })
-    const replies = [data({ teams: { nodes: [{ id: 't1', key: 'GAD', name: 'Gadgets' }] } }), data({ workflowStateCreate: { success: true } }), data({ workflowStateCreate: { success: true } })]
+    const replies = [
+      data({ teams: { nodes: [{ id: 't1', key: 'GAD', name: 'Gadgets' }] } }),
+      data({ workflowStateCreate: { success: true } }),
+      data({ workflowStateCreate: { success: true } }),
+      data({ teams: { nodes: [{ id: 't1' }] } }),
+      data({ issueCreate: { success: true, issue: { number: 4, identifier: 'GAD-4', url: 'https://linear.app/x/issue/GAD-4' } } }),
+    ]
     const result = await adopt(s, {
       form: { ...form, tracker: 'linear', ticketPrefix: 'GAD' },
       linearSetup: gateOf([setupAt('failed', { problems }), setupAt('passed')]),
       linearHttp: () => Promise.resolve(replies.shift() ?? data({})),
     })
     expect(result).toMatchObject({ kind: 'proposed', created: { linear: ['Revising', 'Approved'] }, linear: { kind: 'passed' } })
+    expect(s.commitMessages).toEqual(['GAD-4 adopt port'])
+    expect(s.prBodies[0]).toContain('Closes GAD-4')
+  })
+
+  it('commits as the ticket and closes it from the pull request', async () => {
+    const s = scenario()
+    expect(await adopt(s)).toMatchObject({ kind: 'proposed', number: 7 })
+    expect(s.commitMessages).toEqual(['#12 adopt port'])
+    expect(s.prBodies[0]).toContain('Closes #12')
+  })
+
+  it('files exactly one ticket across a failed pull request and its re-run', async () => {
+    const s = scenario({ failPr: 1 })
+    expect(await adopt(s)).toMatchObject({ kind: 'failed', step: 'pr' })
+    expect(await adopt(s)).toMatchObject({ kind: 'proposed', number: 7 })
+    expect(s.argvs.filter((argv) => argv[0] === 'issue')).toHaveLength(1)
+    expect(s.commitMessages).toEqual(['#12 adopt port', '#12 adopt port'])
   })
 
   it('stops before the pull request when Linear cannot be checked', async () => {

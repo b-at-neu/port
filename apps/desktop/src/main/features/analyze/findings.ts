@@ -1,21 +1,13 @@
 // Files the findings the operator picked on the wrap-up card as tickets, in order, stopping at the first one that does not land. Every outcome is a tool-result text for the agent to relay; nothing throws.
 import type { AppContext } from '@/main/app/context'
-import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import { currentBranch } from '@/main/features/analyze/write'
 import type { FlowRun } from '@/main/features/flow/definitions'
 import { readAdoptBase } from '@/main/github/adopt-base'
 import type { WrapUpInput } from '@/types/analyze'
-import type { TicketWriteResult } from '@/types/ticket-writes'
 import { findingBody } from '@/utils/analyze/pr'
+import { whyNot } from '@/utils/tickets/why-not'
 
 export type FindingsContext = Pick<AppContext, 'tracker' | 'git' | 'githubHttp' | 'clock' | 'paths'>
-
-function whyNot(result: Exclude<TicketWriteResult, { ok: true }>): string {
-  if (result.kind === 'may-exist') return `${result.message} It may already exist; check the tracker before filing it again.`
-  if (result.kind === 'invalid' || result.kind === 'failed' || result.kind === 'ownership-unreadable') return result.message
-  if (result.kind === 'owned-by-terminal') return TERMINAL_OWNS_COPY
-  return `the tracker refused it (${result.kind})`
-}
 
 export async function fileFindings(ctx: FindingsContext, run: FlowRun, input: WrapUpInput, picked: readonly string[]): Promise<string> {
   const { entry, cwd } = run

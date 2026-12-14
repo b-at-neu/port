@@ -214,6 +214,8 @@ export interface LinearConnectAuditEntry {
   readonly repoId: RepoId
   readonly action: 'linear-connect'
   readonly team: string
+  /** The ticket used or created for this attempt; `null` when none existed yet. */
+  readonly ticket: number | null
   readonly call: readonly string[] | null
   readonly result: 'applied' | 'failed'
   readonly failure: string | null
@@ -227,6 +229,8 @@ export interface AdoptAuditEntry {
   readonly action: 'repo-adopt'
   readonly githubLabels: readonly string[]
   readonly linear: readonly string[]
+  /** The ticket used or created for this attempt; `null` when none existed yet. */
+  readonly ticket: number | null
   readonly number: number | null
   readonly call: readonly string[] | null
   readonly result: 'applied' | 'failed'
@@ -266,6 +270,8 @@ export interface UpgradeAuditEntry {
   readonly action: 'repo-upgrade'
   readonly from: string
   readonly to: string
+  /** The ticket used or created for this attempt; `null` when none existed yet. */
+  readonly ticket: number | null
   readonly number: number | null
   readonly call: readonly string[] | null
   readonly result: 'applied' | 'failed'

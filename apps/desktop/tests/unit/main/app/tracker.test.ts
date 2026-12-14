@@ -7,6 +7,7 @@ import type { LinearTracker } from '@/main/linear/tracker'
 import type { Repos } from '@/main/repos'
 import type { ItemsByNumberFetch } from '@/types/github'
 import type { Tracker } from '@/types/tracker'
+import { resolveDisplayVocabulary } from '@/utils/labels/display'
 import type { RepoId } from '@/utils/repos'
 import { createFakePlatform } from '../../../support/fake-platform'
 import { repoConfig } from '../../../support/repo-config'
@@ -39,6 +40,10 @@ function setup(tracker: 'linear' | 'github' | null) {
       calls.push('github:mirrorIssue')
       return Promise.resolve({ kind: 'no-op' as const })
     },
+    createTicket: () => {
+      calls.push('github:createTicket')
+      return Promise.resolve({ ok: true as const, number: 1, url: null })
+    },
   } as Partial<Tracker> as Tracker
   const linear = {
     readItemsByNumber: (_subject, params) => {
@@ -52,6 +57,10 @@ function setup(tracker: 'linear' | 'github' | null) {
     mirrorIssue: () => {
       calls.push('linear:mirrorIssue')
       return Promise.resolve({ kind: 'no-op' as const })
+    },
+    createTicket: () => {
+      calls.push('linear:createTicket')
+      return Promise.resolve({ result: { ok: true as const, number: 4, url: null }, call: ['linear', 'issueCreate', 'GAD-4'] })
     },
   } as Partial<LinearTracker> as LinearTracker
   const platform = { ...createFakePlatform(), git: () => Promise.resolve({ ok: true as const, stdout: '.git\n', stderr: '' }) }
@@ -106,6 +115,16 @@ describe('createRoutedTracker', () => {
     const lines = readFileSync(join(dir, 'writes.jsonl'), 'utf8').trim().split('\n')
     expect(lines).toHaveLength(1)
     expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({ repo: 'o/a', kind: 'issue', number: 7, call: ['linear', 'commentCreate', 'ENG-7'], commentBytes: 5 })
+  })
+
+  it('files a ticket on the Linear team an override names, for a repository that is not registered', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'port-router-'))
+    const { router, calls } = setup(null)
+    const linear = { tracker: 'linear' as const, ticketPrefix: 'GAD', displayVocabulary: resolveDisplayVocabulary({}) }
+    const target = { repo, repoId: 'r' as RepoId, repoRoot: '/repo', auditDir: dir, scratchDir: dir }
+    expect(await router.createTicket({ target, title: 'Adopt port', body: 'b', linear })).toEqual({ ok: true, number: 4, url: null })
+    expect(calls).toEqual(['linear:createTicket'])
+    expect(JSON.parse(readFileSync(join(dir, 'writes.jsonl'), 'utf8').trim())).toMatchObject({ action: 'ticket-create', key: 'GAD-4' })
   })
 
   it('sends a pull-request comment to GitHub even on a Linear repository', async () => {
