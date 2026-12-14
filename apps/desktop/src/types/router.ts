@@ -18,12 +18,16 @@ export interface BoardSearch {
   readonly view?: BoardView | null
 }
 
-export const SETTINGS_SECTIONS = ['general', 'repositories', 'connections', 'pipeline', 'usage', 'audit', 'incidents', 'denials', 'about'] as const
+export const SETTINGS_SECTIONS = ['general', 'repositories', 'connections', 'usage', 'logs'] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
-/** The key is `section`, not `tab`, because `RepoSearch.tab` already owns `tab` with another type across the route tree. `repo` and `number` only mean something with `section: 'audit'`. */
+export const LOG_VIEWS = ['audit', 'incidents', 'denials'] as const
+export type LogView = (typeof LOG_VIEWS)[number]
+
+/** The key is `section`, not `tab`, because `RepoSearch.tab` already owns `tab` with another type across the route tree. `log` only means something with `section: 'logs'`, and `repo` and `number` only with `log: 'audit'`. */
 export interface SettingsSearch {
   readonly section?: SettingsSection
+  readonly log?: LogView
   readonly repo?: RepoId | null
   readonly number?: number | null
 }

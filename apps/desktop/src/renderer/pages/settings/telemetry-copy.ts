@@ -2,7 +2,7 @@
 import type { ConsentSetResult } from '@/types/telemetry'
 import type { TELEMETRY_GROUPS } from '@/utils/telemetry/catalog'
 
-export const TELEMETRY_TITLE = 'Usage data'
+export const TELEMETRY_TITLE = 'Usage Data'
 export const TELEMETRY_SUBJECT = 'the usage data setting'
 
 export const TELEMETRY_SWITCH_LABEL = 'Send anonymous usage data'

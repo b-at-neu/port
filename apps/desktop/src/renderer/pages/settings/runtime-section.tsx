@@ -1,113 +1,94 @@
-// The Claude Code status card: the preflight is a query and the probe runs through useAction.
-import { useState } from 'react'
+// The Claude Code section: CLI version, sign-in, and what port has stored locally; the preflight is a query and the probe runs through useSetup.
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
-import { Skeleton } from '@/renderer/components/ui/skeleton'
-import { formatAgoSince } from '@/renderer/lib/time'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
-import { useAction } from '@/renderer/data/use-action'
-import { useIpcQuery } from '@/renderer/data/query'
-import { StatusPill } from '@/renderer/components/status-pill'
 import { ErrorBanner } from '@/renderer/components/error-banner'
-import { cardCheckError, checkedAgoLine, CLAUDE_CODE_SUBJECT, CLAUDE_CODE_TITLE, TESTING_LABEL } from '@/renderer/pages/settings/copy'
-import { QueryCard } from '@/renderer/pages/settings/query-card'
+import { SettingsRow } from '@/renderer/components/settings-section'
+import { StatusPill } from '@/renderer/components/status-pill'
+import { useIpcQuery } from '@/renderer/data/query'
+import { formatAgoSince } from '@/renderer/lib/time'
 import { runtimeDiagnosisModel } from '@/renderer/lib/runtime-model'
-import type { ReadyRepo } from '@/types/repositories'
-import type { ReposListResponse } from '@/types/ipc'
-import type { RuntimeProbe } from '@/types/runtime'
+import {
+  cardCheckError,
+  checkedAgoLine,
+  CLAUDE_CODE_SUBJECT,
+  CLAUDE_CODE_TITLE,
+  CLAUDE_NOT_READY_BANNER,
+  CLI_ROW_LABEL,
+  LOCAL_SESSIONS_LABEL,
+  NOT_COUNTED,
+  RECHECK_LABEL,
+  SIGN_IN_ROW_LABEL,
+  TESTING_LABEL,
+  unreadableWorktrees,
+  WORKTREES_LABEL,
+} from '@/renderer/pages/settings/copy'
+import { QuerySection } from '@/renderer/pages/settings/query-section'
+import type { useSetup } from '@/renderer/actions/use-setup'
 
-function firstReadyRepo(result: ReposListResponse | undefined): ReadyRepo | null {
-  if (result === undefined || !result.ok) return null
-  for (const entry of result.repositories) {
-    if ('config' in entry) return { id: entry.id, repo: entry.config.repo }
-  }
-  return null
+interface RuntimeSectionProps {
+  readonly setup: ReturnType<typeof useSetup>
 }
 
-export function RuntimeSection() {
+export function RuntimeSection({ setup }: RuntimeSectionProps) {
   const preflightQuery = useIpcQuery('runtime.preflight')
-  const reposQuery = useIpcQuery('repos.list')
-  const probeAction = useAction('runtime.probe')
-  const [probe, setProbe] = useState<RuntimeProbe | null>(null)
-  const [probeError, setProbeError] = useState(false)
-  const readyRepo = firstReadyRepo(reposQuery.data)
-
-  // Mirrors the runtime strip's own `handleAction` exactly: a ready
-  // repository always runs a real probe turn, whatever the button's own
-  // label says; with none registered, every action re-runs the cheap
-  // preflight instead.
-  async function runAction(): Promise<void> {
-    setProbeError(false)
-    if (readyRepo !== null) {
-      try {
-        setProbe(await probeAction.run({ repoId: readyRepo.id }))
-      } catch {
-        setProbeError(true)
-      }
-      return
-    }
-    await preflightQuery.refetch()
-  }
+  const scan = useIpcQuery('history.scan')
+  const worktrees = useIpcQuery('worktrees.count')
+  const readyRepo = setup.firstReady !== undefined ? { id: setup.firstReady.id, repo: setup.firstReady.config.repo } : null
+  const sessionCount = scan.data?.ok === true ? String(scan.data.sessions.length) : NOT_COUNTED
 
   return (
-    <QueryCard
-      title={CLAUDE_CODE_TITLE}
-      query={preflightQuery}
-      errorMessage={cardCheckError(CLAUDE_CODE_SUBJECT)}
-      loading={
-        <>
-          <Skeleton className="h-5 w-24 rounded-full" />
-          <Skeleton className="h-4 w-56" />
-        </>
-      }
-    >
+    <QuerySection title={CLAUDE_CODE_TITLE} query={preflightQuery} errorMessage={cardCheckError(CLAUDE_CODE_SUBJECT)}>
       {(preflight) => {
-        const model = runtimeDiagnosisModel(preflight, probe, readyRepo, probeError, reposQuery.status === 'pending')
-        const checkedAt = probe?.checkedAt ?? preflight.checkedAt
+        const model = runtimeDiagnosisModel(preflight, setup.probe, readyRepo, setup.probeError, setup.loading.repo)
+        const checkedAt = setup.probe?.checkedAt ?? preflight.checkedAt
+        const ready = preflight.diagnosis === 'verified' || preflight.diagnosis === 'unverified'
+        const action =
+          model.action === null ? null : model.action.disabledReason !== null ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span tabIndex={0} className="inline-flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <Button variant="outline" size="small" disabled tabIndex={-1}>
+                    {model.action.label}
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{model.action.disabledReason}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <Button variant="outline" size="small" disabled={setup.pending.probe} onClick={() => void setup.testSignIn()}>
+              {setup.pending.probe ? (
+                <>
+                  <Loader2 aria-hidden="true" className="animate-spin" />
+                  {TESTING_LABEL}
+                </>
+              ) : (
+                model.action.label
+              )}
+            </Button>
+          )
         return (
           <>
-            <StatusPill status={model.pillStatus} label={model.pillLabel} />
-            {model.versionLine !== null ? <p className="font-mono text-small text-muted-foreground">{model.versionLine}</p> : null}
-            <div>
-              <p className="text-body text-foreground">{model.title}</p>
-              <p className="text-small text-foreground-secondary">{model.body}</p>
-              {model.detail !== null ? <p className="font-mono text-small text-muted-foreground">{model.detail}</p> : null}
-            </div>
-            {model.notes.map((note) => (
-              <p key={note} className="text-small text-muted-foreground">
-                {note}
-              </p>
-            ))}
-            <p className="text-small text-muted-foreground">{checkedAgoLine(formatAgoSince(checkedAt, new Date()))}</p>
-            {model.probeErrorMessage !== null ? <ErrorBanner message={model.probeErrorMessage} /> : null}
-            {model.action !== null ? (
-              model.action.disabledReason !== null ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span tabIndex={0} className="inline-flex w-fit rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-                      <Button disabled tabIndex={-1}>
-                        {model.action.label}
-                      </Button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{model.action.disabledReason}</TooltipContent>
-                </Tooltip>
-              ) : (
-                <Button disabled={probeAction.pending} onClick={() => void runAction()}>
-                  {probeAction.pending ? (
-                    <>
-                      <Loader2 aria-hidden="true" className="animate-spin" />
-                      {TESTING_LABEL}
-                    </>
-                  ) : (
-                    model.action.label
-                  )}
-                </Button>
-              )
+            {!ready ? (
+              <ErrorBanner message={`${CLAUDE_NOT_READY_BANNER} ${model.title}. ${model.body}`} action={{ label: RECHECK_LABEL, onClick: () => void preflightQuery.refetch() }} className="mb-2" />
             ) : null}
+            <SettingsRow label={CLI_ROW_LABEL} helper={checkedAgoLine(formatAgoSince(checkedAt, new Date()))}>
+              <span className="font-mono text-small text-muted-foreground">{model.versionLine ?? NOT_COUNTED}</span>
+            </SettingsRow>
+            <SettingsRow label={SIGN_IN_ROW_LABEL} helper={model.notes.length > 0 ? model.notes.join(' ') : undefined}>
+              <StatusPill status={model.pillStatus} label={model.pillLabel} />
+              {action}
+            </SettingsRow>
+            {model.probeErrorMessage !== null ? <ErrorBanner message={model.probeErrorMessage} className="my-2" /> : null}
+            <SettingsRow label={LOCAL_SESSIONS_LABEL}>
+              <span className="text-body text-foreground">{sessionCount}</span>
+            </SettingsRow>
+            <SettingsRow label={WORKTREES_LABEL} helper={worktrees.data !== undefined && worktrees.data.unreadable.length > 0 ? unreadableWorktrees(worktrees.data.unreadable) : undefined}>
+              <span className="text-body text-foreground">{worktrees.data !== undefined ? String(worktrees.data.count) : NOT_COUNTED}</span>
+            </SettingsRow>
           </>
         )
       }}
-    </QueryCard>
+    </QuerySection>
   )
 }

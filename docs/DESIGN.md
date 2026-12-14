@@ -158,7 +158,7 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 **Window:** native title bar on every platform. Three columns: the sidebar, the main area, and an optional detail pane. The app restores the last screen, selection and collapsed state on launch; with no saved screen it opens the first ready repository's Board.
 
 **Sidebar, top to bottom:**
-1. **Mark and wordmark,** then **New session**, **History** and **Hide sidebar** as icon buttons on the right.
+1. **Mark, wordmark and the app version** in muted small text, then **New session**, **History** and **Hide sidebar** as icon buttons on the right.
 2. **Repo groups:** one collapsible group per registered repo (`RepoGroup`, §4). The header has:
    - a caret that collapses the group, with the state remembered;
    - the repo name (without the owner; `owner/repo` in the tooltip);
@@ -182,7 +182,7 @@ Dark surface lightness (CIE L*): sidebar 6.3 · background 10.7 · card 15.2 · 
 | Releases | The repository's upcoming release (the PRs merged since the last release) with the one action its phase allows (**Cut release**, **Open PR**, **Publish**), then every previous release, whose notes open in the detail pane. Its current version sits in the header |
 | Session | Conversation and composer, with a slim header (title, repo, one status pill, a "…" menu with **Rename**, and **Close session**) and an always-open right-hand pane with **Activity**, **Files** and **Checks** tabs, chosen by `?pane=`. **Activity** shows what Claude is doing now, its todo list, running subagents and background tasks, and recent work; its count is todos done over total. **Files** lists the changed files with their counts, and a diff opens in place. **Checks** shows the latest run of each of the repository's configured checks. Below `lg` the pane collapses to a 44px icon rail, and a click opens that tab over the page |
 | History | Past sessions and transcripts, with search |
-| Settings | Full width, with nine tabs of cards in a responsive grid, chosen by `?section=`: General (theme, notifications, keyboard shortcuts), Repositories (the repository list, and one page per repo with tabs Overview, Worktrees, Denials, Tickets, where the Linear key, team, setup check and config PR are handled), Connections (Claude Code, `gh`, the GitHub rate limit, each repository's last read), Pipeline (session limit, new-session defaults, a read-only view of each repository's config), Usage & storage (spend by repository and period, disk use), Audit log (every write port made to GitHub, newest first, filterable by repo and ticket), Incidents (every anomaly port recorded, grouped by signature with a count and the tickets it touched, expandable to its records, filterable by repo and exportable as one JSON file), Denials (every tool call a stage session's policy denied, one row per rule with its all-time count, filterable by repo, sortable by count or last seen, its recent hits in the detail pane), About (version, update status, runtime versions, setup checklist, notices). The old `/repositories`, `/audit` and `/about` routes redirect here |
+| Settings | Full width, with five tabs chosen by `?section=`. General, Connections and Usage & storage read as one narrow column of titled sections of rows; Repositories and Logs keep the responsive card grid. **General** (theme, notifications, Sessions with the session limit and new-session defaults, Usage Data, and Updates with the version and update status). **Repositories** (the repository list with a read-only per-repository config card, and one page per repo with tabs Overview, Worktrees, Denials, Tickets, where the Linear key, team, setup check and config PR are handled). **Connections** (a banner while setup is unfinished, the Set Up port checklist, Claude Code with its CLI version, sign-in, local sessions and worktrees, and GitHub with `gh`, the shared rate limit and each repository's last read). **Usage & storage** (spend by repository and period, disk use). **Logs**, with a sub-tab per view chosen by `?log=`: Audit log (every write port made to GitHub, newest first, filterable by repo and ticket), Incidents (every anomaly port recorded, grouped by signature with a count and the tickets it touched, expandable to its records, filterable by repo and exportable as one JSON file), Denials (every tool call a stage session's policy denied, one row per rule with its all-time count, filterable by repo, sortable by count or last seen, its recent hits in the detail pane). The old `/repositories`, `/audit` and `/about` routes, and the old `pipeline`, `about`, `audit`, `incidents` and `denials` sections, redirect here |
 
 Scoping epics and analytics are out of scope for the first release.
 
@@ -254,7 +254,7 @@ Scoping epics and analytics are out of scope for the first release.
 - Button: `default` (primary), `secondary`, `outline`, `ghost`, `destructive`; sizes small and default.
 - DropdownMenu, ContextMenu, Command, Dialog, AlertDialog, Popover (the sidebar's status dot), Tooltip.
 - Tabs, Input, Textarea, Select, Checkbox, ScrollArea, Separator, Skeleton, Collapsible, Sonner toasts.
-- Switch, only on the Settings screen.
+- Switch, only on the Settings screen. Its off track is `border`, so it reads against the page.
 
 **port components.** These live in one shared components folder; a screen never builds its own version.
 
@@ -282,9 +282,10 @@ Scoping epics and analytics are out of scope for the first release.
 | `FlowSummaryCard` | A scope session's `report_tickets` result as a conversation row: "Tickets created" (or "Stopped after a failed write" with the reason and "Nothing after this was written."), the created keys with an `Epic` tag, an "Updated: …" line, and a primary **Open Backlog** button that refreshes the Backlog and opens it on the repository |
 | `QueuedSends` | One 36px `border` row per message held while Claude works, above the composer: a `Queued` tag, the text on one line, "+N attachments", and ghost icon buttons Edit and Cancel with tooltips. Edit swaps the row for a textarea with Save and Discard |
 | `ActivityTab` | The pane's Activity body, a scrolling column with 16px between sections and a 12px/500 `muted-foreground` label on each. **Now** is a status dot (`working-dot`, a pulsing `phase-needs-you-dot` when waiting on the operator, `idle-dot` when idle), the label at 14px, and ` · ` with the elapsed time in tabular figures; under it the running call's headline in mono, truncating, with a tooltip. Only the label is a polite live region. **Todos** list one row per item with a 14px icon and an `sr-only` status word: `CircleCheck` in `success-dot` for done (text in `foreground-secondary`), `Contrast` in `working-dot` for in progress (text at 500), `Circle` in `muted-foreground` for pending. With no list a quiet line says Claude made no todo list. **Running · N** holds running subagents (a `Bot` icon, description, mono tag, no Stop) and background tasks; each 36px task row shows a type icon, a truncating description with a tooltip, a mono type tag, and a `Stop` ghost button that opens a confirm dialog. **Recent** rows are 28px: a summary at 13px `foreground-secondary` (an edit's `+N −M` coloured as in `ToolCallRow`) and the time ago on the right. Running and Recent are hidden when empty |
-| `SettingsCard` | The one card every Settings tab is built from: `border`, `card` fill, 16px padding, an `h2` title in `muted-foreground`, an optional description, and right-aligned actions in the header row. A card that needs width spans two or three columns |
+| `SettingsSection`, `SettingsRow` | What General, Connections and Usage & storage are built from: a section is an `h2` title in `foreground-secondary` (600 weight), an optional description and right-aligned actions in the title row, over rows. A row is at least 44px with its label and a muted helper line on the left, its control on the right, and a `border` line between rows. A section is never boxed |
+| `SettingsCard` | The card Repositories and Logs are still built from: `border`, `card` fill, 16px padding, an `h2` title in `muted-foreground`, an optional description, and right-aligned actions in the header row. A card that needs width spans two or three columns. It remains only until those two tabs move to `SettingsSection` |
 | `SessionPane`, `PaneRail` | The session page's pane: a `Tabs` strip (Activity · Files · Checks) in a `DetailPane` from `lg` up, never closable, and below it a `PaneRail` of icon buttons whose overlay holds the selected tab and closes on Esc, returning focus to its button. A tab's chip carries its count: todos done over total (no chip without a list), files changed, or checks passed over total in `danger` when one failed. A Files row is a 28px collapsible trigger (chevron, path in mono truncating from the left, `+A −D`) that opens its hunks in place; untracked and binary files are tagged and not expandable. A Checks row is the command in mono, a "Ran 3m ago · took 41s" line and a `StatusPill` (Passed, Failed, Running, Not run). A failed row adds a `danger`-bordered block with the error in mono and a **Show in conversation** link that scrolls to and rings that Bash call, closing the rail overlay first |
-| `LimitStepper` | A `−`, a number and a `+`, in Settings → Pipeline, the only place the session limit is set |
+| `LimitStepper` | A `−`, a number and a `+`, in Settings → General, the only place the session limit is set |
 | `DetailPane`, `EmptyState`, `ErrorBanner`, `IconButton` | Layout and states. `IconButton` is a 24px ghost icon button with a tooltip and an accessible name |
 
 **If a pattern appears twice, it becomes a shared component.** One-off styling inside a screen file is a finding.
@@ -317,7 +318,7 @@ Scoping epics and analytics are out of scope for the first release.
 ## 6. Copy and tone
 
 - Plain, short and factual: say what happened and what to do next.
-- Sentence case everywhere.
+- Sentence case everywhere, except Settings section titles, which use Title Case ("Set Up port", "Usage Data").
 - No exclamation marks, no "Oops", no exaggeration.
 - Buttons are verbs naming their result: "Approve plan", "Stop session", "Open PR", "Work on".
 
@@ -326,7 +327,6 @@ Scoping epics and analytics are out of scope for the first release.
 - Claude is **Claude**.
 - GitHub issues are **tickets** and pull requests are **PRs**.
 - Another repo's ticket is `#300` plus a repo tag.
-- About: "Powered by Claude", and "port runs your own installed Claude Code under your own account."
 
 **Display names come from the app's stage and status, never a label string,** so a repository that renames its labels still reads the same. A raw label name appears only on a repo's Overview tab.
 

@@ -1,7 +1,7 @@
 // Every route id `router.tsx` registers, plus the search-param parsers each
 // route needs — the one literal spelling both files read, so they never drift.
 import type { RepoId } from '@/utils/repos'
-import type { AuditSearch, BacklogSearch, BoardItemRef, BoardSearch, HistorySearch, NeedsYouSearch, ReleasesSearch, RepoSearch, SearchSearch, SessionPaneTab, SessionSearch, SettingsSearch, SettingsSection, TranscriptSearch } from '@/types/router'
+import type { AuditSearch, BacklogSearch, BoardItemRef, BoardSearch, HistorySearch, LogView, NeedsYouSearch, ReleasesSearch, RepoSearch, SearchSearch, SessionPaneTab, SessionSearch, SettingsSearch, SettingsSection, TranscriptSearch } from '@/types/router'
 
 // `repos`, `repo`, `audit` and `about` stay registered only as redirects into Settings.
 export const ROUTE_IDS = {
@@ -53,13 +53,25 @@ export function boardSearchFromRaw(search: Readonly<Record<string, unknown>>): B
 }
 
 // Exhaustive over `SettingsSection` by type, since this file takes no runtime import of `@/types`.
-const SECTION_IDS: Readonly<Record<SettingsSection, true>> = { general: true, repositories: true, connections: true, pipeline: true, usage: true, audit: true, incidents: true, denials: true, about: true }
+const SECTION_IDS: Readonly<Record<SettingsSection, true>> = { general: true, repositories: true, connections: true, usage: true, logs: true }
 
-/** An unknown or missing `section` reads as `'general'`; `repo` and `number` survive only for `'audit'`. */
+// Retired section values keep old links and saved hashes working.
+const LEGACY_SECTIONS: Readonly<Record<string, { readonly section: SettingsSection; readonly log?: LogView }>> = {
+  pipeline: { section: 'general' },
+  about: { section: 'connections' },
+  audit: { section: 'logs', log: 'audit' },
+  incidents: { section: 'logs', log: 'incidents' },
+  denials: { section: 'logs', log: 'denials' },
+}
+
+/** Every legacy or unknown `section` maps to a valid search, `'general'` at worst. `log` survives only for `'logs'` (unknown reads as `'audit'`), and `repo` and `number` only for the audit log. */
 export function settingsSearchFromRaw(search: Readonly<Record<string, unknown>>): SettingsSearch {
-  const { section } = search
-  const parsed = typeof section === 'string' && Object.hasOwn(SECTION_IDS, section) ? (section as SettingsSection) : 'general'
-  return parsed === 'audit' ? { section: parsed, ...auditSearchFromRaw(search) } : { section: parsed }
+  const { section, log } = search
+  const legacy = typeof section === 'string' && Object.hasOwn(LEGACY_SECTIONS, section) ? LEGACY_SECTIONS[section] : undefined
+  const parsed: SettingsSection = legacy?.section ?? (typeof section === 'string' && Object.hasOwn(SECTION_IDS, section) ? (section as SettingsSection) : 'general')
+  if (parsed !== 'logs') return { section: parsed }
+  const view: LogView = legacy?.log ?? (log === 'incidents' || log === 'denials' ? log : 'audit')
+  return view === 'audit' ? { section: parsed, log: view, ...auditSearchFromRaw(search) } : { section: parsed, log: view }
 }
 
 export function repoSearchFromRaw(search: Readonly<Record<string, unknown>>): RepoSearch {
