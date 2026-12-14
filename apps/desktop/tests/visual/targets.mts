@@ -73,7 +73,7 @@ export const SCENARIO_LANDING: Readonly<Record<NonDefaultScenario, string | null
   'update-restarting': null,
   attention: null,
   'first-run': null,
-  'nothing-set-up': '#/settings?section=connections',
+  'nothing-set-up': '#/setup',
 }
 
 export const VARIANT_TARGETS: readonly VariantTarget[] = [
