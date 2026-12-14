@@ -26,13 +26,25 @@ async function idsOf(ctx: LinearContext, subject: LinearSetupSubject, numbers: r
   return missing === undefined ? { ok: true, ids } : { ok: false, write: refused({ ok: false, kind: 'not-found', number: missing }) }
 }
 
+type TeamRead = { readonly ok: true; readonly nodes: readonly { readonly id: string }[]; readonly viewerId: string | null } | LinearFailure
+
+async function teamWithViewer(ctx: LinearContext, variables: { readonly key: string }): Promise<TeamRead> {
+  const read = await runLinear(ctx, TEAM_ID_AND_VIEWER, variables, teamIdAndViewerSchema)
+  return read.ok ? { ok: true, nodes: read.value.teams.nodes, viewerId: read.value.viewer.id } : read
+}
+
+async function teamOnly(ctx: LinearContext, variables: { readonly key: string }): Promise<TeamRead> {
+  const read = await runLinear(ctx, TEAM_ID, variables, teamIdSchema)
+  return read.ok ? { ok: true, nodes: read.value.teams.nodes, viewerId: null } : read
+}
+
 export async function createTicket(ctx: LinearContext, subject: LinearSetupSubject, params: CreateTicketParams): Promise<VendorTicketWrite> {
   if (params.title.trim() === '') return refused({ ok: false, kind: 'invalid', message: 'a ticket needs a title' })
   const variables = { key: subject.ticketPrefix }
-  const team = params.assignSelf === true ? await runLinear(ctx, TEAM_ID_AND_VIEWER, variables, teamIdAndViewerSchema) : await runLinear(ctx, TEAM_ID, variables, teamIdSchema)
+  const team = params.assignSelf === true ? await teamWithViewer(ctx, variables) : await teamOnly(ctx, variables)
   if (!team.ok) return failedWrite(team, null)
-  const assignee = 'viewer' in team.value ? { assigneeId: team.value.viewer.id } : {}
-  const [only, ...rest] = team.value.teams.nodes
+  const assignee = team.viewerId === null ? {} : { assigneeId: team.viewerId }
+  const [only, ...rest] = team.nodes
   if (only === undefined || rest.length > 0) return { result: { ok: false, kind: 'failed', classification: 'unknown', message: `team ${subject.ticketPrefix} did not resolve to exactly one Linear team` }, call: null }
   const call = ['linear', 'issueCreate', subject.ticketPrefix]
   const sent = await runLinear(ctx, ISSUE_CREATE, { input: { teamId: only.id, title: params.title, description: params.body, ...assignee } }, issueCreateSchema)
