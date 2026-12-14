@@ -122,7 +122,7 @@ const auditRoute = createRoute({
   path: ROUTE_IDS.audit,
   validateSearch: (search: Record<string, unknown>): AuditSearch => auditSearchFromRaw(search),
   beforeLoad: ({ search }) => {
-    throw redirect({ to: ROUTE_IDS.settings, search: { section: 'audit', repo: search.repo, number: search.number } })
+    throw redirect({ to: ROUTE_IDS.settings, search: { section: 'logs', log: 'audit', repo: search.repo, number: search.number } })
   },
 })
 const needsYouRoute = createRoute({
@@ -140,7 +140,7 @@ const aboutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: ROUTE_IDS.about,
   beforeLoad: () => {
-    throw redirect({ to: ROUTE_IDS.settings, search: { section: 'about' } })
+    throw redirect({ to: ROUTE_IDS.settings, search: { section: 'connections' } })
   },
 })
 

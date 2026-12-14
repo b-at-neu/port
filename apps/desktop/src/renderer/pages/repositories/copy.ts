@@ -192,6 +192,25 @@ export function vocabularyProblemCopy(problem: VocabularyProblem): string {
   }
 }
 
+// --- List → per-repository config --------------------------------------
+
+export const PER_REPOSITORY_TITLE = 'Per repository'
+export const PER_REPOSITORY_NOTE = 'Set in the repository’s port.config.json, or by a port-overrides block in its CLAUDE.md.'
+export const OPEN_REPOSITORY = 'Open repository'
+export const ON_LABEL = 'On'
+export const OFF_LABEL = 'Off'
+export const CONFIG_ROW_LABEL = {
+  plan: 'Plan model',
+  impl: 'Implementation model',
+  review: 'Review model',
+  revise: 'Revision model',
+  reviewCycleCap: 'Review cycle cap',
+  approvalGate: 'Approval gate',
+  budgetGate: 'Budget gate',
+  concurrency: 'Concurrency threshold',
+  stacking: 'Stacking',
+} as const
+
 // --- Overview → Config -------------------------------------------------
 
 // "approval gate on · release off · scope on" — every flag, in a fixed order.

@@ -15,6 +15,7 @@ import { addResultToast, repoName, repositoriesDependency, versionPillOf } from 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { useListSelection } from '@/renderer/app/list-selection'
 import { WIDE_CARD } from '@/renderer/lib/layout'
+import { RepoConfigCard } from '@/renderer/pages/repositories/repo-config-card'
 
 function RepoRow({
   entry,
@@ -96,6 +97,7 @@ export function RepositoriesTab() {
         <div>{repositories.map((entry) => <RepoRow key={entry.id} entry={entry} rowProps={selection.rowProps(entry.id)} onOpen={() => openRepo(entry.id)} />)}</div>
       </ReadinessStates>
     </SettingsCard>
+    <RepoConfigCard repositories={repositories} />
     </div>
   )
 }

@@ -2,7 +2,7 @@
 import type { ConsentSetResult } from '@/types/telemetry'
 import type { TELEMETRY_GROUPS } from '@/utils/telemetry/catalog'
 
-export const TELEMETRY_TITLE = 'Usage data'
+export const TELEMETRY_TITLE = 'Usage Data'
 export const TELEMETRY_SUBJECT = 'the usage data setting'
 
 export const TELEMETRY_SWITCH_LABEL = 'Send anonymous usage data'
@@ -10,6 +10,8 @@ export const TELEMETRY_SWITCH_HELPER = 'Turning it off stops sending right away.
 export const TELEMETRY_NEVER_SENDS = 'This build never sends usage data.'
 export const TELEMETRY_UNREADABLE = "Couldn't read your saved choice, so nothing is sent. Choose again to save it."
 
+export const TELEMETRY_INFO_LABEL = 'What is sent and what is not'
+export const TELEMETRY_INFO_TITLE = 'Usage data'
 export const TELEMETRY_SENT_LABEL = "What's sent"
 export const TELEMETRY_EVERY_EVENT = 'With every event: app version, operating system, CPU type, release channel, Electron version and a random install ID.'
 export const TELEMETRY_NEVER_LABEL = 'Never sent'

@@ -43,7 +43,7 @@ export function AuditTab() {
   const readAt = audit.data?.readAt ?? ''
 
   function setFilters(next: { readonly repo: RepoId | null; readonly number: number | null }): void {
-    void navigate({ to: ROUTE_IDS.settings, search: { section: 'audit', ...next }, replace: true })
+    void navigate({ to: ROUTE_IDS.settings, search: { section: 'logs', log: 'audit', ...next }, replace: true })
   }
 
   const actions = (

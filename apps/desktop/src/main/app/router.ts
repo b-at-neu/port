@@ -9,6 +9,7 @@ import { reposCreateLabels } from '@/main/features/repos/actions/create-labels'
 import { reposUpgrade } from '@/main/features/repos/actions/upgrade'
 import { reposUpgradePlan } from '@/main/features/repos/actions/upgrade-plan'
 import { worktreesReport } from '@/main/features/worktrees/actions/report'
+import { worktreesCount } from '@/main/features/worktrees/actions/count'
 import { worktreesReclaim } from '@/main/features/worktrees/actions/reclaim'
 import { worktreesPurge } from '@/main/features/worktrees/actions/purge'
 import { historyScan } from '@/main/features/history/actions/scan'
@@ -118,6 +119,7 @@ export const actions = [
   reposUpgrade,
   reposCreateLabels,
   worktreesReport,
+  worktreesCount,
   worktreesReclaim,
   worktreesPurge,
   historyScan,

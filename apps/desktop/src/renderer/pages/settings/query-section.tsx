@@ -1,12 +1,12 @@
-// A Settings card over one query: it renders loading, error (with Try again) and empty, and the caller supplies only the ready view.
+// A Settings section over one query: it renders loading, error (with Try again) and empty, and the caller supplies only the ready view.
 import type { ReactNode } from 'react'
 import { queryDependency } from '@/renderer/components/readiness'
 import type { Dependency } from '@/renderer/components/readiness'
 import { ReadinessStates } from '@/renderer/components/readiness-states'
-import { SettingsCard } from '@/renderer/components/settings-card'
+import { SettingsSection } from '@/renderer/components/settings-section'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 
-interface QueryCardProps<D> {
+interface QuerySectionProps<D> {
   readonly title: string
   readonly query: { readonly data: D | undefined; readonly status: 'pending' | 'error' | 'success'; readonly refetch: () => unknown }
   readonly errorMessage: string
@@ -22,9 +22,9 @@ interface QueryCardProps<D> {
   readonly children: (data: D) => ReactNode
 }
 
-export function QueryCard<D>({ title, query, errorMessage, loading, isEmpty, empty, description, actions, className, footer, waitFor, onRetry, children }: QueryCardProps<D>) {
+export function QuerySection<D>({ title, query, errorMessage, loading, isEmpty, empty, description, actions, className, footer, waitFor, onRetry, children }: QuerySectionProps<D>) {
   return (
-    <SettingsCard title={title} description={description} actions={actions} className={className}>
+    <SettingsSection title={title} description={description} actions={actions} className={className}>
       <ReadinessStates
         deps={[queryDependency(query, () => errorMessage), ...(waitFor ?? [])]}
         retries={[query.refetch, ...(onRetry === undefined ? [] : [onRetry])]}
@@ -35,6 +35,6 @@ export function QueryCard<D>({ title, query, errorMessage, loading, isEmpty, emp
         {query.data !== undefined ? children(query.data) : null}
       </ReadinessStates>
       {footer}
-    </SettingsCard>
+    </SettingsSection>
   )
 }
