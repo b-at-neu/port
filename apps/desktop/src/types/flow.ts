@@ -49,6 +49,8 @@ export interface FlowToolset {
   readonly onApproved?: (approval: CardApproval) => void
   /** True once the flow has nothing left to do; the session ends at the next turn end. */
   readonly finished?: () => boolean
+  /** Fires once per launch, on the first `init`, with the Claude session id the launch runs under. */
+  readonly onSessionId?: (claudeSessionId: string) => void
 }
 
 /** What a flow session runs with: its identity, the inline agent, the edit globs it may write and the in-process tools it declares. */
@@ -66,4 +68,5 @@ export interface FlowLaunch {
   readonly tools: readonly FlowTool[]
   readonly onApproved?: (approval: CardApproval) => void
   readonly finished?: () => boolean
+  readonly onSessionId?: (claudeSessionId: string) => void
 }

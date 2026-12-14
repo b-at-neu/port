@@ -57,6 +57,7 @@ import type { RecentsStore } from '@/types/workspace'
 import type { UsageLedger } from '@/types/settings'
 import type { AppCommand } from '@/utils/shell/commands'
 import type { ErrorReporter, Telemetry } from '@/types/telemetry'
+import { createScopeSnapshots, type ScopeSnapshotStore } from '@/main/features/flow/scope/snapshot-store'
 import { createErrorReporter } from '@/main/features/telemetry/errors'
 import { createPosthogSink } from '@/main/platform/posthog'
 import { createTelemetryConsent } from '@/main/features/telemetry/consent'
@@ -84,6 +85,7 @@ export type AppContext = Platform & {
   readonly stores: {
     readonly runStates: RunStateStore
     readonly sessionIndex: SessionIndex
+    readonly scopeSnapshots: ScopeSnapshotStore
     readonly usageLedger: UsageLedger
     readonly runs: RunStore
     readonly denialLedger: DenialLedgerStore
@@ -175,7 +177,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   // `live` is assigned once every service exists; a read before then is a construction-order bug.
   let live: AppContext['live'] | null = null
   const telemetryConsent = createTelemetryConsent(platform, telemetry)
-  const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent }
+  const stores: AppContext['stores'] = { runStates, sessionIndex, scopeSnapshots: createScopeSnapshots(platform), usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent }
   const tools = probeTools(platform, telemetry.enabled)
   const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
   const ctx: AppContext = {

@@ -9,7 +9,7 @@ export const scopeDefinition: FlowDefinition = {
   target: 'main',
   concurrent: true,
   writePaths: [],
-  tools: (ctx, run) => scopeTools(ctx, run.entry),
+  tools: (ctx, run) => scopeTools(ctx, run),
   available: async (ctx, entry) => {
     if (!entry.config.modules.scope) return { kind: 'hidden' }
     if (entry.config.tracker === 'linear' && (await linearKeyStatus(ctx)).source === null) return { kind: 'disabled', reason: 'linear-key' }

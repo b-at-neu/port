@@ -30,7 +30,8 @@ export async function startSession(
 
   const { mode } = input
   const tag = mode.kind === 'resume' || mode.kind === 'resume-at' ? ((await ctx.stores.sessionIndex.find(mode.sessionId))?.flow ?? null) : null
-  const rebuilt = tag === null ? null : await rebuildFlow(ctx, tag, resolved.repoId, resolved.workspace.folder, repositories)
+  const resumeId = mode.kind === 'resume' || mode.kind === 'resume-at' ? mode.sessionId : undefined
+  const rebuilt = tag === null ? null : await rebuildFlow(ctx, tag, resolved.repoId, resolved.workspace.folder, repositories, resumeId)
   const result: Awaited<ReturnType<HostedStore['start']>> =
     rebuilt !== null && !rebuilt.ok ? rebuilt : await ctx.live.hostedStore.start({ repoId: resolved.repoId, mode, workspace: resolved.workspace, flow: rebuilt?.launch ?? null })
 
@@ -113,13 +114,14 @@ async function rebuildFlow(
   repoId: string | null,
   folder: string | null,
   repositories: readonly RepositoryEntry[],
+  resumeId?: string,
   definitions: Readonly<Record<string, FlowDefinition>> = FLOW_DEFINITIONS,
 ): Promise<{ readonly ok: true; readonly launch: FlowLaunch } | { readonly ok: false; readonly kind: 'repo-unavailable'; readonly reason: string }> {
   const unavailable = { ok: false, kind: 'repo-unavailable', reason: 'This flow is no longer available.' } as const
   const definition = definitions[tag.name]
   const repository = repositories.find((candidate) => candidate.id === repoId)
   if (definition === undefined || repository === undefined || !isReadyEntry(repository)) return unavailable
-  const built = await buildFlowLaunch(ctx, definition, tag, { entry: repository, cwd: folder ?? repository.path })
+  const built = await buildFlowLaunch(ctx, definition, tag, { entry: repository, cwd: folder ?? repository.path, ...(resumeId !== undefined ? { resumeId } : {}) })
   return built.ok ? { ok: true, launch: built.launch } : unavailable
 }
 
@@ -165,7 +167,7 @@ export async function restoreSession(ctx: AppContext, input: { readonly restoreI
   let flow: FlowLaunch | undefined
   const tag = entry.flow ?? (await ctx.stores.sessionIndex.find(entry.claudeSessionId))?.flow ?? null
   if (tag !== null) {
-    const rebuilt = await rebuildFlow(ctx, tag, entry.repoId, entry.cwd ?? null, repositories)
+    const rebuilt = await rebuildFlow(ctx, tag, entry.repoId, entry.cwd ?? null, repositories, entry.claudeSessionId)
     if (!rebuilt.ok) return rebuilt
     flow = rebuilt.launch
   }
