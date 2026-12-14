@@ -1,4 +1,4 @@
-// The adoption pull request: one commit with every built file onto the integration head at `port/adopt`, then a pull request. No labels or assignee; `Closes` its ticket.
+// The adoption pull request: one commit with every built file onto the integration head at `port/adopt`, then a pull request. No labels; assigned to the operator; `Closes` its ticket.
 import type { GitHubWriteContext } from '@/main/github/context'
 import { ADOPT_BRANCH } from '@/utils/adoption'
 import { checksLines, commitAndOpenPr } from '@/main/github/writes/config-pr'

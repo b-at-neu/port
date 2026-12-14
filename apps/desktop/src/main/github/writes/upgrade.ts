@@ -1,4 +1,4 @@
-// The upgrade pull request: one commit with every changed file (deleted ones included) onto the integration head at `port/upgrade`, then a pull request. No labels or assignee; `Closes` its ticket.
+// The upgrade pull request: one commit with every changed file (deleted ones included) onto the integration head at `port/upgrade`, then a pull request. No labels; assigned to the operator; `Closes` its ticket.
 import type { GitHubWriteContext } from '@/main/github/context'
 import { UPGRADE_BRANCH } from '@/main/github/adopt-base'
 import { checksLines, commitAndOpenPr } from '@/main/github/writes/config-pr'

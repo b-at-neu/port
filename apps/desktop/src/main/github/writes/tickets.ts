@@ -4,6 +4,7 @@ import { hostFs } from '@/main/platform'
 import { removeFile, writeTextFile } from '@/main/platform/files'
 import { pathOps } from '@/main/platform/paths'
 import type { GitHubWriteContext } from '@/main/github/context'
+import { actingLogin } from '@/main/github/writes/acting-login'
 import { describeGhFailure } from '@/main/github/writes/apply'
 import { auditedTicketWrite } from '@/main/github/writes/ticket-audit'
 import type { CreateTicketParams, TicketWriteResult, UpdateTicketParams, VendorTicketWrite } from '@/types/ticket-writes'
@@ -36,7 +37,10 @@ export function createIssue(ctx: GitHubWriteContext, params: CreateTicketParams)
   const base = { repo, repoId: target.repoId, action: 'ticket-create', number: null, related: null, bodyBytes: bytesOf(body), titleChanged: true } as const
   return auditedTicketWrite(ctxOf(ctx), { repoRoot: target.repoRoot, auditDir: target.auditDir, prefix: '#' }, base, async (): Promise<VendorTicketWrite> => {
     if (title.trim() === '') return { result: { ok: false, kind: 'invalid', message: 'a ticket needs a title' }, call: null }
-    const sent = await withBodyFile(ctx, { scratchDir: target.scratchDir, body }, (path) => ['issue', 'create', '--repo', repo, '--title', title, '--body-file', path])
+    const login = params.assignSelf === true ? await actingLogin(ctx) : null
+    if (login !== null && !login.ok) return { result: { ok: false, kind: 'failed', classification: 'unknown', message: login.message }, call: null }
+    const assignee = login === null ? [] : ['--assignee', login.login]
+    const sent = await withBodyFile(ctx, { scratchDir: target.scratchDir, body }, (path) => ['issue', 'create', '--repo', repo, '--title', title, '--body-file', path, ...assignee])
     if ('message' in sent) return { result: { ok: false, kind: 'failed', classification: 'unknown', message: sent.message }, call: null }
     if (!sent.result.ok) return { result: { ok: false, kind: 'failed', classification: sent.result.kind, message: describeGhFailure(sent.result) }, call: sent.argv }
     const last = sent.result.stdout.split('\n').map((line) => line.trim()).filter((line) => line !== '').at(-1) ?? ''

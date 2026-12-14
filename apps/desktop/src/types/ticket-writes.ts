@@ -19,6 +19,8 @@ export interface CreateTicketParams {
   readonly body: string
   /** Main-process only: files the ticket on this Linear team although the repository is not registered yet. */
   readonly linear?: LinearSetupSubject
+  /** Main-process only: assigns the new ticket to the account port acts as. */
+  readonly assignSelf?: true
 }
 
 /** At least one of `title` and `body` is non-null. */

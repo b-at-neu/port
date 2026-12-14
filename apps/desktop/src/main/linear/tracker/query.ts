@@ -142,6 +142,11 @@ export const TEAM_ID = `query TeamId($key: String!) {
   teams(filter: { key: { eq: $key } }, first: 2) { nodes { id } }
 }`
 
+export const TEAM_ID_AND_VIEWER = `query TeamIdAndViewer($key: String!) {
+  viewer { id }
+  teams(filter: { key: { eq: $key } }, first: 2) { nodes { id } }
+}`
+
 export const ISSUE_CREATE = `mutation IssueCreate($input: IssueCreateInput!) {
   issueCreate(input: $input) { success issue { number identifier url } }
 }`
@@ -288,6 +293,7 @@ export const issueUpdateSchema = z.object({
 export const commentCreateSchema = z.object({ commentCreate: z.object({ success: z.boolean(), comment: z.object({ url: z.string() }).nullable() }) })
 
 export const teamIdSchema = z.object({ teams: z.object({ nodes: z.array(z.object({ id: z.string() })) }) })
+export const teamIdAndViewerSchema = teamIdSchema.extend({ viewer: z.object({ id: z.string() }) })
 export const issueCreateSchema = z.object({ issueCreate: z.object({ success: z.boolean(), issue: z.object({ number: z.number(), identifier: z.string(), url: z.string() }).nullable() }) })
 export const relationCreateSchema = z.object({ issueRelationCreate: z.object({ success: z.boolean() }) })
 
