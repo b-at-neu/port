@@ -1,4 +1,4 @@
-// Settings → General: appearance, notifications, sessions, usage data and updates.
+// Settings → General: appearance, notifications, sessions, updates and usage data.
 import { NotificationsSection } from '@/renderer/pages/settings/notifications-section'
 import { SessionDefaultsSection } from '@/renderer/pages/settings/session-defaults-section'
 import { TelemetrySection } from '@/renderer/pages/settings/telemetry-section'
@@ -11,8 +11,8 @@ export function GeneralTab() {
       <ThemeSection />
       <NotificationsSection />
       <SessionDefaultsSection />
-      <TelemetrySection />
       <UpdatesSection />
+      <TelemetrySection />
     </>
   )
 }

@@ -95,7 +95,7 @@ export function checkedAgoLine(ago: string): string {
 
 export const CLI_ROW_LABEL = 'Command line tool'
 export const SIGN_IN_ROW_LABEL = 'Sign-in'
-export const LOCAL_SESSIONS_LABEL = 'Local sessions'
+export const LOCAL_SESSIONS_LABEL = 'Session Count'
 export const WORKTREES_LABEL = 'Worktrees'
 export const NOT_COUNTED = '—'
 export function unreadableWorktrees(repos: readonly string[]): string {
@@ -118,7 +118,7 @@ export function repoReadBanner(repo: string): string {
 export function repoReadsLabel(repo: string): string {
   return `${repo} reads`
 }
-export const LOCAL_READS_TITLE = 'Local Reads'
+export const LOCAL_READS_TITLE = 'Local'
 export const NO_REPOSITORY_READ = 'No ready repository to read.'
 
 export const SPEND_TITLE = 'Spend'

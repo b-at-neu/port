@@ -18,8 +18,8 @@ interface ErrorBannerProps {
 
 export function ErrorBanner({ message, action, className }: ErrorBannerProps) {
   return (
-    <div role="alert" className={cn('flex items-start gap-2 rounded-lg border border-danger-pill bg-danger-pill px-3 py-2 text-small text-danger-pill-foreground', className)}>
-      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+    <div role="alert" className={cn('flex items-center gap-2 rounded-lg border border-danger-pill bg-danger-pill px-3 py-2 text-small text-danger-pill-foreground', className)}>
+      <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
       <div className="flex-1">{message}</div>
       {action !== undefined ? (
         <Button variant="outline" size="small" onClick={action.onClick} className="shrink-0">

@@ -57,7 +57,7 @@ export function GhSection({ overview }: GhSectionProps) {
   )
 
   return (
-    <QuerySection title={GITHUB_TITLE} query={gh} errorMessage={cardCheckError('gh')} actions={refreshButton}>
+    <QuerySection title={GITHUB_TITLE} query={gh} errorMessage={cardCheckError('gh')}>
       {(status) => {
         const model = ghStatusModel(status)
         const failingRepo = repositoryLines.find((line) => line.tone === 'danger' || line.tone === 'attention')
@@ -74,6 +74,7 @@ export function GhSection({ overview }: GhSectionProps) {
             {banner}
             <SettingsRow label={GH_ROW_LABEL} helper={model.scopesLine ?? checkedAgoLine(formatAgoSince(status.checkedAt, new Date()))}>
               <StatusPill status={model.pillStatus} label={model.pillLabel} />
+              {refreshButton}
             </SettingsRow>
             <ReadinessStates deps={dependencies} retries={retries} isEmpty={false} empty={null}>
               <SettingsRow label={RATE_LIMIT_ROW_LABEL} helper={GITHUB_API_NOTE}>

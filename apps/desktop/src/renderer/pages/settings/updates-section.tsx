@@ -14,10 +14,8 @@ export function UpdatesSection() {
       <SettingsRow label={VERSION_ROW_LABEL} helper={query.status === 'error' ? cardReadError(UPDATES_SUBJECT) : undefined}>
         {query.status === 'pending' ? <Skeleton className="h-4 w-20" /> : null}
         {query.status === 'success' ? <span className="font-mono text-small text-foreground">{formatAppVersion(query.data.app, query.data.commit, query.data.releaseBuild)}</span> : null}
-      </SettingsRow>
-      <div className="py-3">
         <UpdateStatus />
-      </div>
+      </SettingsRow>
     </SettingsSection>
   )
 }
