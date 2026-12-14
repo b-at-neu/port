@@ -1,5 +1,6 @@
 // `repos.adopt`: tracker setup first, then one pull request holding every file adoption needs. Nothing is written until the check, read and build phases have passed; tracker items already created are never rolled back.
 import type { AppContext } from '@/main/app/context'
+import { configTicket } from '@/main/features/repos/config-ticket'
 import { ADOPT_PATHS, buildAdoptionFiles, labelsToCreate, type AdoptionFiles } from '@/main/repos/adopt/build'
 import { runConfigChecks } from '@/main/repos/checks/pass'
 import { CONFIG_PATH } from '@/main/repos/config/paths'
@@ -13,11 +14,11 @@ import { createGitHubLabels } from '@/main/github/writes/labels-create'
 import { creatablesOf, createMissing } from '@/main/linear/setup-create'
 import type { AdoptCreated, AdoptResult } from '@/types/adoption'
 import type { LinearSetupResult, LinearSetupSubject } from '@/types/linear'
-import type { AdoptAuditEntry } from '@/types/writes'
+import { isAdoptAuditEntry, type AdoptAuditEntry } from '@/types/writes'
 import { ADOPT_BRANCH, isSafeRef, type AdoptForm } from '@/utils/adoption'
 import type { RepoId } from '@/utils/repos'
 
-type AdoptContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'shell' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'linearSetup' | 'secrets' | 'env' | 'linearHttp' | 'telemetry'>
+type AdoptContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'shell' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'linearSetup' | 'secrets' | 'env' | 'linearHttp' | 'telemetry' | 'tracker'>
 
 type Built = Extract<AdoptionFiles, { ok: true }>
 
@@ -27,6 +28,7 @@ interface Attempt {
   readonly githubLabels: string[]
   readonly linear: string[]
   readonly calls: string[][]
+  ticket: number | null
   number: number | null
 }
 
@@ -88,6 +90,19 @@ async function write(ctx: AdoptContext, params: { readonly repoId: RepoId; reado
     attempt.number = base.openPr.number
     return { kind: 'already-proposed', ...base.openPr, created: createdOf(attempt), linear }
   }
+  const prefix = form.tracker === 'linear' && form.ticketPrefix !== null ? form.ticketPrefix : '#'
+  const override: LinearSetupSubject | undefined = linear === null ? undefined : { tracker: 'linear', ticketPrefix: prefix, displayVocabulary: built.vocabulary }
+  const ticket = await configTicket(ctx, {
+    target: { repo: { owner, name }, repoId, repoRoot: root, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp },
+    prefix,
+    title: 'Adopt port',
+    body: `${built.summaries.map((summary) => `- ${summary}`).join('\n')}\n`,
+    ...(override === undefined ? {} : { linear: override }),
+    previous: isAdoptAuditEntry,
+    match: (earlier) => earlier.repoId === repoId && earlier.repo === form.repo,
+  })
+  if (!ticket.ok) return failed(attempt, 'ticket', ticket.message)
+  attempt.ticket = ticket.number
   const checked = await runConfigChecks(ctx, {
     root,
     integration: form.integration,
@@ -98,7 +113,7 @@ async function write(ctx: AdoptContext, params: { readonly repoId: RepoId; reado
   const proposed = await proposeAdoption(
     ctx,
     { repo: form.repo, repoId, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp },
-    { head: base.head, files: checked.files, summaries: built.summaries, created: createdOf(attempt), integration: form.integration, checks: checked.report },
+    { head: base.head, files: checked.files, summaries: built.summaries, created: createdOf(attempt), integration: form.integration, checks: checked.report, ticket: ticket.key },
     attempt.calls,
   )
   if (!proposed.ok) return failed(attempt, proposed.step, proposed.message)
@@ -129,7 +144,7 @@ export async function adoptRepository(ctx: AdoptContext, input: { readonly repoI
   const built = buildAdoptionFiles({ form, texts: base.texts, appVersion: ctx.info().app, releaseRepo: __PORT_RELEASE_REPO__ })
   if (!built.ok) return refused(built.reason)
 
-  const attempt: Attempt = { githubLabels: [], linear: [], calls: [], number: null }
+  const attempt: Attempt = { githubLabels: [], linear: [], calls: [], ticket: null, number: null }
   const result = await write(ctx, { repoId, root: entry.path, form, base, built, attempt })
   const audit: AdoptAuditEntry = {
     at: ctx.clock.now().toISOString(),
@@ -138,6 +153,7 @@ export async function adoptRepository(ctx: AdoptContext, input: { readonly repoI
     action: 'repo-adopt',
     githubLabels: attempt.githubLabels,
     linear: attempt.linear,
+    ticket: attempt.ticket,
     number: attempt.number,
     call: attempt.calls.at(-1) ?? null,
     result: result.kind === 'failed' ? 'failed' : 'applied',

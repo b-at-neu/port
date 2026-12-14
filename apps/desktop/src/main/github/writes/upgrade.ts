@@ -1,4 +1,4 @@
-// The upgrade pull request: one commit with every changed file (deleted ones included) onto the integration head at `port/upgrade`, then a pull request. No `Closes`, labels or assignee.
+// The upgrade pull request: one commit with every changed file (deleted ones included) onto the integration head at `port/upgrade`, then a pull request. No labels or assignee; `Closes` its ticket.
 import type { GitHubWriteContext } from '@/main/github/context'
 import { UPGRADE_BRANCH } from '@/main/github/adopt-base'
 import { checksLines, commitAndOpenPr } from '@/main/github/writes/config-pr'
@@ -15,6 +15,8 @@ export interface ProposeUpgradeParams {
   readonly integration: string
   readonly to: string
   readonly checks: ConfigChecksReport
+  /** The rendered key of the ticket this pull request closes. */
+  readonly ticket: string
 }
 
 function labelLine(tally: LabelMigrationTally | null): string | null {
@@ -23,7 +25,7 @@ function labelLine(tally: LabelMigrationTally | null): string | null {
 }
 
 function bodyOf(params: ProposeUpgradeParams): string {
-  const lines = [...params.reasons.map((reason) => `- ${reason}`), '', labelLine(params.labels), ...checksLines(params.checks, params.integration), 'port never merges this pull request. Merge it to finish the upgrade.']
+  const lines = [...params.reasons.map((reason) => `- ${reason}`), '', labelLine(params.labels), ...checksLines(params.checks, params.integration), 'port never merges this pull request. Merge it to finish the upgrade.', '', `Closes ${params.ticket}`]
   return `${lines.filter((line) => line !== null).join('\n')}\n`
 }
 
@@ -32,7 +34,7 @@ export function proposeUpgrade(ctx: GitHubWriteContext, request: AllowWriteConte
   return commitAndOpenPr(
     ctx,
     request,
-    { head: params.head, files: params.files, branch: UPGRADE_BRANCH, commitMessage: `#0 upgrade port config to ${params.to}`, title: `Upgrade port config to ${params.to}`, body: bodyOf(params), integration: params.integration },
+    { head: params.head, files: params.files, branch: UPGRADE_BRANCH, commitMessage: `${params.ticket} upgrade port config to ${params.to}`, title: `Upgrade port config to ${params.to}`, body: bodyOf(params), integration: params.integration },
     calls,
   )
 }

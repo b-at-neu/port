@@ -82,7 +82,7 @@ export type LinearCreateReply =
 export type LinearConnectResult =
   | { readonly kind: 'proposed' | 'already-proposed'; readonly number: number; readonly url: string }
   | { readonly kind: 'already-connected'; readonly integration: string }
-  | { readonly kind: 'failed'; readonly step: 'read' | 'commit' | 'pr'; readonly message: string }
+  | { readonly kind: 'failed'; readonly step: 'read' | 'ticket' | 'commit' | 'pr'; readonly message: string }
 
 export interface LinearSetupGate {
   /** `null` means the repository doesn't use Linear. */

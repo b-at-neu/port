@@ -1,5 +1,6 @@
 // Renderer-safe contract for the ticket writes a flow session can make: create, link, block and update.
 import type { GitHubRepoRef } from '@/types/github'
+import type { LinearSetupSubject } from '@/types/linear'
 import type { GhWriteFailureKind, OwnershipKind } from '@/types/writes'
 import type { RepoId } from '@/utils/repos'
 
@@ -16,6 +17,8 @@ export interface CreateTicketParams {
   readonly target: TicketWriteTarget
   readonly title: string
   readonly body: string
+  /** Main-process only: files the ticket on this Linear team although the repository is not registered yet. */
+  readonly linear?: LinearSetupSubject
 }
 
 /** At least one of `title` and `body` is non-null. */

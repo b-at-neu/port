@@ -30,4 +30,4 @@ export type UpgradeResult =
   | { readonly kind: 'proposed' | 'already-proposed'; readonly number: number; readonly url: string; readonly labels: LabelMigrationTally | null }
   /** Nothing was written. */
   | { readonly kind: 'refused'; readonly reason: string }
-  | { readonly kind: 'failed'; readonly step: 'read' | 'labels' | 'commit' | 'pr'; readonly message: string; readonly labels: LabelMigrationTally | null }
+  | { readonly kind: 'failed'; readonly step: 'read' | 'labels' | 'ticket' | 'commit' | 'pr'; readonly message: string; readonly labels: LabelMigrationTally | null }
