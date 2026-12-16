@@ -1,5 +1,7 @@
 // The one incident group/record → row mapping — pure, no DOM.
-import { BUCKET_LABEL, exportedToast, exportFailedToast, failureCopy, INVOKE_ERROR, LIST_ERROR } from '@/renderer/pages/settings/incidents/copy'
+import { BUCKET_LABEL, exportedToast, exportFailedToast, failureCopy, INVOKE_ERROR, LIST_ERROR, reposCount } from '@/renderer/pages/settings/incidents/copy'
+import { shortRepo } from '@/renderer/pages/settings/audit/model'
+import { STAGE_AGENT_NAMES } from '@/renderer/pipeline/copy'
 import { okDependency, optionalDependency } from '@/renderer/components/readiness'
 import type { Dependency, QueryLike } from '@/renderer/components/readiness'
 import type { PillStatus } from '@/types/components'
@@ -7,17 +9,37 @@ import type { ActionOutput, ReposListResponse } from '@/types/ipc'
 import type { IncidentBucket, IncidentExportResult, IncidentGroup, IncidentGroupRow, IncidentRecord } from '@/types/incidents'
 import type { ActionToast } from '@/types/toast'
 
+/** Red means the operator is needed; every other bucket is port handling something. */
 export const BUCKET_TONE: Readonly<Record<IncidentBucket, PillStatus>> = {
-  'stale-snapshot': 'danger',
-  'duplicate-head': 'danger',
-  'existing-work': 'danger',
-  'refused-write': 'danger',
-  escalation: 'attention',
-  'liveness-reset': 'attention',
-  'launch-failed': 'attention',
-  'leftover-worktree': 'attention',
+  'stale-snapshot': 'idle',
+  'duplicate-head': 'idle',
+  'existing-work': 'idle',
+  'refused-write': 'idle',
+  escalation: 'danger',
+  'liveness-reset': 'idle',
+  'launch-failed': 'danger',
+  'leftover-worktree': 'idle',
   'network-interrupt': 'idle',
   unknown: 'idle',
+}
+
+const STAGE_LABELS: Readonly<Record<string, string>> = { ...STAGE_AGENT_NAMES, needsHuman: 'Needs you', blocked: 'Blocked', stack: 'Stack' }
+
+export function stageLabel(stage: string): string {
+  return STAGE_LABELS[stage] ?? stage
+}
+
+const TICKETS_SHOWN = 2
+
+export function ticketsShortOf(group: Pick<IncidentGroup, 'items' | 'droppedItems'>): string {
+  const shown = group.items.slice(0, TICKETS_SHOWN).map((item) => `#${String(item.number)}`)
+  const more = group.items.length - shown.length + group.droppedItems
+  return more > 0 ? [...shown, `+${String(more)}`].join(' ') : shown.join(' ')
+}
+
+export function repoOf(group: Pick<IncidentGroup, 'items'>): string {
+  const repos = [...new Set(group.items.map((item) => item.repo))]
+  return repos.length === 1 ? shortRepo(repos[0] ?? '') : reposCount(repos.length)
 }
 
 export function incidentsDependencies(incidents: QueryLike<ActionOutput<'incidents.groups'>>, repos: QueryLike<ReposListResponse>): readonly Dependency[] {
@@ -61,13 +83,17 @@ export function exportToast(result: IncidentExportResult): ActionToast | null {
 export function groupRows(groups: readonly IncidentGroup[]): readonly IncidentGroupRow[] {
   return groups.map((group) => ({
     signature: group.signature,
+    bucketId: group.bucket,
     bucket: BUCKET_LABEL[group.bucket],
     tone: BUCKET_TONE[group.bucket],
+    repo: repoOf(group),
+    stage: stageLabel(group.stage),
     condition: group.condition,
     count: group.count,
     firstAt: group.firstAt,
     lastAt: group.lastAt,
     tickets: ticketsOf(group),
+    ticketsShort: ticketsShortOf(group),
   }))
 }
 

@@ -1,4 +1,4 @@
-// The Settings screen: five tabs. General, Connections and Usage read as one narrow column of sections; Repositories and Logs keep the card grid.
+// The Settings screen: five tabs. General, Connections and Usage read as one narrow column of sections; Repositories keeps the card grid; Logs runs edge to edge under its own segmented control.
 // Only the active tab mounts, so a tab's queries do not run until it opens.
 import type { ReactNode } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
@@ -12,7 +12,7 @@ import { SECTION_LABEL, SETTINGS_COLUMN, SETTINGS_GRID, SETTINGS_TITLE } from '@
 import { GeneralTab } from '@/renderer/pages/settings/general-tab'
 import { ConnectionsTab } from '@/renderer/pages/settings/connections-tab'
 import { UsageTab } from '@/renderer/pages/settings/usage-tab'
-import { LogsTab } from '@/renderer/pages/settings/logs-tab'
+import { LogsStrip, LogsTab } from '@/renderer/pages/settings/logs-tab'
 
 interface SettingsScreenProps {
   /** The Repositories tab belongs to the Repositories page, so the router supplies it. */
@@ -53,7 +53,8 @@ export function SettingsScreen({ repositoriesTab }: SettingsScreenProps) {
 
   return (
     <Page
-      variant="page"
+      variant={section === 'logs' ? 'list' : 'page'}
+      bodyClassName={section === 'logs' ? 'flex overflow-hidden' : undefined}
       header={
         <>
           <ScreenHeader>{SETTINGS_TITLE}</ScreenHeader>
@@ -66,6 +67,7 @@ export function SettingsScreen({ repositoriesTab }: SettingsScreenProps) {
               ))}
             </TabsList>
           </Tabs>
+          {section === 'logs' ? <LogsStrip /> : null}
         </>
       }
     >

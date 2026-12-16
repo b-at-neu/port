@@ -1,5 +1,5 @@
 // The one `AuditEntry` → row mapping — pure, no DOM.
-import type { AuditEntry, AuditRowView, LabelAuditEntry, PurgeAuditEntry, ReclaimAuditEntry } from '@/types/writes'
+import type { AuditEntry, AuditRowView, AuditTarget, LabelAuditEntry, PurgeAuditEntry, ReclaimAuditEntry } from '@/types/writes'
 import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { ReleaseAuditEntry } from '@/types/release'
 import type { TicketAuditEntry } from '@/types/ticket-writes'
@@ -225,9 +225,31 @@ export function detailOf(entry: AuditEntry): string | null {
   return entry.commentBytes === null ? null : `Comment of ${String(entry.commentBytes)} bytes.`
 }
 
-function targetOf(entry: AuditEntry): AuditRowView['target'] {
-  if (isLabelAuditEntry(entry)) return { kind: entry.kind, number: entry.number }
-  return isTicketAuditEntry(entry) && entry.number !== null ? { kind: 'issue', number: entry.number } : null
+export function ticketOf(entry: AuditEntry): string | null {
+  if (isLabelAuditEntry(entry)) return entry.kind === 'issue' ? `#${String(entry.number)}` : null
+  if (isTicketAuditEntry(entry)) return entry.key ?? (entry.number === null ? null : `#${String(entry.number)}`)
+  if (entry.action === 'worktree-reclaim') return entry.issue === null ? null : `#${String(entry.issue)}`
+  return null
+}
+
+export function targetOf(entry: AuditEntry): AuditTarget {
+  if (isLabelAuditEntry(entry)) return entry.kind === 'issue' ? { kind: 'ticket' } : { kind: 'pull-request', number: entry.number }
+  if (isTicketAuditEntry(entry)) return { kind: 'ticket' }
+  if (entry.action === 'worktree-reclaim' || isPurgeAuditEntry(entry)) return { kind: 'worktree' }
+  if (isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return { kind: 'pull-request', number: entry.number }
+  if (isAnalyzeAuditEntry(entry)) return entry.number === null ? { kind: 'repository' } : { kind: 'pull-request', number: entry.number }
+  return isReleaseAuditEntry(entry) ? { kind: 'release' } : { kind: 'repository' }
+}
+
+export const RESULT_FILTERS = ['all', 'success', 'attention', 'danger', 'idle'] as const
+export type ResultFilter = (typeof RESULT_FILTERS)[number]
+
+export function matchesResult(row: Pick<AuditRowView, 'outcome'>, filter: ResultFilter): boolean {
+  return filter === 'all' || row.outcome.tone === filter
+}
+
+export function shortRepo(repo: string): string {
+  return repo.split('/').pop() ?? repo
 }
 
 function rowOf(entry: AuditEntry, index: number): AuditRowView {
@@ -236,6 +258,7 @@ function rowOf(entry: AuditEntry, index: number): AuditRowView {
     at: entry.at,
     repo: entry.repo,
     repoId: entry.repoId,
+    ticket: ticketOf(entry),
     target: targetOf(entry),
     actor: actorOf(entry.action),
     action: entry.action,

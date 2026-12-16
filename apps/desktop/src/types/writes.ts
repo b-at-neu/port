@@ -401,13 +401,16 @@ export type AuditRead =
   | { readonly ok: true; readonly entries: readonly AuditEntry[]; readonly malformed: number; readonly previousPath: string | null; readonly readAt: string }
   | { readonly ok: false; readonly kind: AuditReadFailureKind; readonly message: string; readonly readAt: string }
 
+export type AuditTarget = { readonly kind: 'ticket' | 'worktree' | 'release' | 'repository' } | { readonly kind: 'pull-request'; readonly number: number }
+
 /** One Audit screen row — `model.ts` builds it from an `AuditEntry`, `screen.tsx` renders it. */
 export interface AuditRowView {
   readonly key: string
   readonly at: string
   readonly repo: string
   readonly repoId: RepoId
-  readonly target: { readonly kind: 'issue' | 'pull-request'; readonly number: number } | null
+  readonly ticket: string | null
+  readonly target: AuditTarget
   readonly actor: 'you' | 'port'
   readonly action: string
   readonly outcome: { readonly tone: PillStatus; readonly label: string }
