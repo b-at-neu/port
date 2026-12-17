@@ -84,11 +84,10 @@ function titleKey(repoId: RepoId, number: number): string {
 }
 
 function sessionsOf(sessions: readonly HostedSessionSnapshot[], repoId: RepoId, worktree: InspectedWorktree): readonly HostedSessionSnapshot[] {
-  const matched = sessions.filter((session) => {
-    const tree = session.workspace.worktree
-    if (tree === null || session.repoId !== repoId) return false
-    return tree.path === worktree.path || (worktree.branch !== null && tree.branch === worktree.branch)
-  })
+  const inRepo = sessions.filter((session) => session.workspace.worktree !== null && session.repoId === repoId)
+  const byPath = inRepo.filter((session) => session.workspace.worktree?.path === worktree.path)
+  const branch = worktree.branch
+  const matched = byPath.length > 0 || branch === null ? byPath : inRepo.filter((session) => session.workspace.worktree?.branch === branch)
   return matched.sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 }
 

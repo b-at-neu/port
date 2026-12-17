@@ -30,7 +30,7 @@ function worktree(issue: number | null, overrides: Partial<InspectedWorktree> = 
   }
 }
 
-function report(worktrees: readonly InspectedWorktree[], orphanDirs: readonly string[] = []): WorktreesReport {
+function report(worktrees: readonly InspectedWorktree[], orphanDirs: readonly string[] = []): Extract<WorktreesReport, { ok: true }> {
   return { ok: true, mainRoot: '/w', integrationRef: 'dev', worktrees, orphanDirs, registered: worktrees.length, byState: {}, githubResolution: 'resolved', porcelainJoin: 'joined', readAt: '' }
 }
 
