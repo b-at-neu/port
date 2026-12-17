@@ -33,6 +33,8 @@ export type RepoProblem =
 export type RepoDiagnostic =
   | { readonly kind: 'permissions-missing' }
   | { readonly kind: 'permissions-empty' }
+  /** Claude Code hasn't accepted its trust dialog for this folder or a parent, so a stage session ignores the repository's allow rules. */
+  | { readonly kind: 'folder-untrusted' }
   | { readonly kind: 'schema-violations'; readonly violations: readonly SchemaViolation[] }
   | { readonly kind: 'git-unavailable' }
   /** `.claude/port.config.json` still renames labels from the old set on a repository that has not moved to the app's labels; `keys` are the old keys. They still apply. */

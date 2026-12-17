@@ -52,6 +52,7 @@ export interface Platform {
   readonly which: (command: string) => Promise<WhichResult>
   readonly env: WhichEnv
   readonly claudeHome: string
+  readonly claudeConfigFile: string
   readonly directorySize: (path: string) => Promise<DirectorySizeResult>
   readonly updates: PlatformUpdates
 }
@@ -59,11 +60,18 @@ export interface Platform {
 /** The Electron-bound facts, passed in by the composition root so this file imports no `electron`. */
 export type PlatformHost = Pick<Platform, 'paths' | 'info' | 'dialogs' | 'notify' | 'capture' | 'updates'> & { readonly cipher: SecretCipher }
 
-/** The one place `CLAUDE_CONFIG_DIR` is read. */
+/** With `claudeConfigFilePath`, the one place `CLAUDE_CONFIG_DIR` is read. */
 export function claudeHomeDir(): string {
   const fromEnv = process.env['CLAUDE_CONFIG_DIR']
   if (typeof fromEnv === 'string' && fromEnv !== '') return fromEnv
   return pathOps.expandHome('~/.claude')
+}
+
+/** Claude Code's global config: inside `CLAUDE_CONFIG_DIR` when set, else in the home directory (not inside `~/.claude`). */
+export function claudeConfigFilePath(): string {
+  const fromEnv = process.env['CLAUDE_CONFIG_DIR']
+  if (typeof fromEnv === 'string' && fromEnv !== '') return pathOps.join(fromEnv, '.claude.json')
+  return pathOps.expandHome('~/.claude.json')
 }
 
 function unavailable(member: string): never {
@@ -144,6 +152,7 @@ export function createPlatform(host: PlatformHost): Platform {
     which: (command) => which({ command, env: process.env, platform: process.platform }),
     env: process.env,
     claudeHome: claudeHomeDir(),
+    claudeConfigFile: claudeConfigFilePath(),
     directorySize: (path) => directorySize(path),
     ...rest,
   }

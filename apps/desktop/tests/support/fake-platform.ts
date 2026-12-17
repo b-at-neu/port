@@ -235,6 +235,7 @@ export function createFakePlatform(): FakePlatform {
     which: fakeWhich(),
     env: {},
     claudeHome: '/test/claude',
+    claudeConfigFile: '/test/.claude.json',
     directorySize: (path) => unscripted('directorySize', [path]),
     updates: fakeUpdates(),
   }

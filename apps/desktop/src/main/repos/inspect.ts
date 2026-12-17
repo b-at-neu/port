@@ -8,6 +8,7 @@ import { resolveEffectiveConfig } from '@/main/repos/config/effective'
 import type { PortResolved, RefReader } from '@/main/repos/config/effective'
 import { CONFIG_PATH, SETTINGS_PATH } from '@/main/repos/config/paths'
 import { CONFIG_DEFAULTS, validateConfig } from '@/main/repos/config/schema'
+import { folderTrustOf } from '@/main/repos/config/trust'
 import { classifyCompatibility, probePortVersion } from '@/main/repos/config/version'
 
 function toRepoId(root: string): RepoId {
@@ -91,7 +92,7 @@ function checkRunsOf(value: unknown): readonly string[] {
   })
 }
 
-export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path: string, appVersion: PortVersion): Promise<RepositoryEntry> {
+export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs' | 'claudeConfigFile'>, path: string, appVersion: PortVersion): Promise<RepositoryEntry> {
   const dirCheck = await ctx.fs.stat(path)
   if (!dirCheck.ok || dirCheck.value.kind !== 'directory') {
     return problemEntry(path, { kind: 'directory-missing' })
@@ -203,6 +204,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs'>, path:
   const permissions = permissionsStateOf(await read(SETTINGS_PATH))
   if (permissions === 'missing') diagnostics.push({ kind: 'permissions-missing' })
   else if (permissions === 'empty') diagnostics.push({ kind: 'permissions-empty' })
+  if ((await folderTrustOf(ctx, root)) === 'untrusted') diagnostics.push({ kind: 'folder-untrusted' })
 
   const legacyKeys = Object.keys(cfg.labels ?? {}).filter((key) => key !== 'port' && key !== 'needsYou')
   const reportedViolations = foldLegacyLabelViolations(nonRepoViolations, legacyKeys.length)
