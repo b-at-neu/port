@@ -18,6 +18,7 @@ export async function readWorktreeReport(ctx: ReclaimContext, params: ReadWorktr
     state: c.state,
     reason: c.reason,
     issue: c.correlation?.number ?? null,
+    itemState: c.itemState,
     rung: c.correlation?.rung ?? null,
     locked: c.entry.locked,
     lockReason: c.entry.lockReason,

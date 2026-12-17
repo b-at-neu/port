@@ -94,7 +94,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.restoreList': () => ({ entries: [] }),
 
     // --- Click-only reads, valid and populated ------------------------------
-    'worktrees.report': () => fixtureWorktreesReport(now),
+    'worktrees.report': (request) => fixtureWorktreesReport(now, request.id),
     'worktrees.reclaim': (request) => fixtureWorktreesReclaim(now, request.force),
     'worktrees.purge': () => fixtureWorktreesPurge(now),
 

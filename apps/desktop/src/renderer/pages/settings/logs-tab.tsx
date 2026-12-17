@@ -1,4 +1,4 @@
-// Settings → Logs: a full-width segmented control over the audit log, incidents and denials, keyed on the `log` search param.
+// Settings → Logs: a full-width segmented control over the audit log, incidents, denials and worktrees, keyed on the `log` search param.
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Tabs, TabsList, TabsTrigger } from '@/renderer/components/ui/tabs'
 import { ROUTE_IDS } from '@/renderer/app/routes'
@@ -6,6 +6,7 @@ import { LOG_LABEL } from '@/renderer/pages/settings/copy'
 import { AuditTab } from '@/renderer/pages/settings/audit/tab'
 import { IncidentsTab } from '@/renderer/pages/settings/incidents/tab'
 import { DenialsTab } from '@/renderer/pages/settings/denials/tab'
+import { WorktreesTab } from '@/renderer/pages/settings/worktrees/tab'
 import { LOG_VIEWS } from '@/types/router'
 import type { LogView } from '@/types/router'
 
@@ -37,10 +38,8 @@ export function LogsTab() {
     case 'incidents':
       return <IncidentsTab />
     case 'denials':
-      return (
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
-          <DenialsTab />
-        </div>
-      )
+      return <DenialsTab />
+    case 'worktrees':
+      return <WorktreesTab />
   }
 }

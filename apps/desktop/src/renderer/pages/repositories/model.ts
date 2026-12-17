@@ -2,18 +2,14 @@
 import type { PageStateKind } from '@/renderer/components/page-state'
 import { okDependency } from '@/renderer/components/readiness'
 import type { Dependency, QueryLike } from '@/renderer/components/readiness'
-import { inspectDenials } from '@/renderer/pipeline/denials/inspect'
 import { CREATE_LABELS_REFUSED, REPO_INVOKE_ERROR, labelsCreatedCopy, labelsFailedCopy, labelsUnreadableCopy, problemCopy, problemLabel, registryBannerCopy } from '@/renderer/pages/repositories/copy'
 import type { RegistryErrorReason } from '@/renderer/pages/repositories/copy'
 import { MISSING_VERSION_HELP, NOT_ADOPTED_HELP, NOT_ADOPTED_LABEL, versionHelp, versionLabel } from '@/renderer/pages/repositories/version-copy'
 import type { CreateLabelsResult } from '@/types/adoption'
-import type { BoardSnapshot } from '@/types/board'
 import type { PillStatus } from '@/types/components'
 import type { RegistryFailureKind, ReposAddResponse, ReposListResponse, ReposRemoveResponse } from '@/types/ipc'
 import type { ActionToast } from '@/types/toast'
-import type { CompatibilityState, RepoId, RepositoryEntry } from '@/utils/repos'
-
-type DenialInspection = ReturnType<typeof inspectDenials>
+import type { CompatibilityState, RepositoryEntry } from '@/utils/repos'
 
 interface ListQuery {
   readonly data: ReposListResponse | undefined
@@ -98,18 +94,4 @@ export function createLabelsToast(repo: string, result: CreateLabelsResult): Act
   if (result.kind === 'refused') return toast('error', CREATE_LABELS_REFUSED)
   if (result.kind === 'unreadable') return toast('error', labelsUnreadableCopy(result.message))
   return toast('error', labelsFailedCopy(result.created, result.message))
-}
-
-/** `null` when the repository isn't in the snapshot, or its state couldn't be read. */
-export function denialsRegion(snapshot: BoardSnapshot, repoId: RepoId): DenialInspection | null {
-  const repo = snapshot.state.repositories.find((r) => r.ok && r.repoId === repoId)
-  if (repo === undefined || !repo.ok) return null
-  return inspectDenials({ read: repo.denials, sessions: snapshot.state.sessions })
-}
-
-/** A failed read is not empty: it renders its own banner. */
-export function isDenialsEmpty(inspection: DenialInspection | null): boolean {
-  if (inspection === null) return true
-  if (!inspection.ok) return false
-  return !inspection.present || inspection.analysed === 0
 }

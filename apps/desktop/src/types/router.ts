@@ -1,5 +1,6 @@
 // Shared route search-param types for renderer/app/ — multi-file. The route ids and parsers
 // themselves stay in renderer/app/routes.ts, the one literal spelling router.tsx reads.
+import type { DenialGroup, DenialSort } from '@/types/denial-ledger'
 import type { RepoId } from '@/utils/repos'
 
 export interface BoardItemRef {
@@ -21,24 +22,25 @@ export interface BoardSearch {
 export const SETTINGS_SECTIONS = ['general', 'repositories', 'connections', 'usage', 'logs'] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
-export const LOG_VIEWS = ['audit', 'incidents', 'denials'] as const
+export const LOG_VIEWS = ['audit', 'incidents', 'denials', 'worktrees'] as const
 export type LogView = (typeof LOG_VIEWS)[number]
 
-/** The key is `section`, not `tab`, because `RepoSearch.tab` already owns `tab` with another type across the route tree. `log` only means something with `section: 'logs'`, and `repo` and `number` only with `log: 'audit'`. */
+/** The key is `section`, not `tab`, because `RepoSearch.tab` already owns `tab` with another type across the route tree. `log` only means something with `section: 'logs'`; `repo` applies to every log view, `number` only to `log: 'audit'`, and `group` and `sort` only to `log: 'denials'`. */
 export interface SettingsSearch {
   readonly section?: SettingsSection
   readonly log?: LogView
   readonly repo?: RepoId | null
   readonly number?: number | null
+  readonly group?: DenialGroup
+  readonly sort?: DenialSort
 }
 
-export type RepoTab = 'overview' | 'worktrees' | 'denials' | 'tickets'
-export type DenialsGroup = 'command' | 'actor'
+export type RepoTab = 'overview' | 'tickets'
 
 export interface RepoSearch {
   readonly tab?: RepoTab
-  /** The Denials tab's own tabs-in-tab, persisted so a reload keeps the chosen grouping. Irrelevant outside `tab=denials`, but harmless to carry. TanStack Router's search params are typed across the whole route tree, so two routes sharing a key must share its type. */
-  readonly denialsGroup?: DenialsGroup
+  /** The Logs view a retired `tab=worktrees|denials` link now belongs to; the route redirects on it. */
+  readonly movedTo?: Extract<LogView, 'worktrees' | 'denials'> | null
   /** The Tickets tab's chosen Linear team key, kept in the URL so a reload keeps it. */
   readonly team?: string | null
 }

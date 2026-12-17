@@ -1,5 +1,7 @@
 // Settings → Incidents — every anomaly port recorded, grouped by signature. Read-only: it reads the incident channels and writes nothing but the operator's own export.
 import { useState } from 'react'
+import { useNavigate, useSearch } from '@tanstack/react-router'
+import { ROUTE_IDS } from '@/renderer/app/routes'
 import { Download, RefreshCw, TriangleAlert } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/renderer/components/ui/select'
 import { Button } from '@/renderer/components/ui/button'
@@ -59,7 +61,9 @@ function columns(readAt: string): readonly DataTableColumn<IncidentGroupRow>[] {
 }
 
 export function IncidentsTab() {
-  const [repoId, setRepoId] = useState<RepoId | null>(null)
+  const search = useSearch({ from: ROUTE_IDS.settings })
+  const navigate = useNavigate()
+  const repoId = search.repo ?? null
   const [shown, setShown] = useState(TABLE_PAGE_SIZE)
   const [selected, setSelected] = useState<string | null>(null)
   const incidents = useIpcQuery('incidents.groups', { repoId })
@@ -76,8 +80,9 @@ export function IncidentsTab() {
   const selectedRow = rows.find((row) => row.signature === selection.selectedKey) ?? null
 
   function setRepo(next: RepoId | null): void {
-    setRepoId(next)
     setShown(TABLE_PAGE_SIZE)
+    setSelected(null)
+    void navigate({ to: ROUTE_IDS.settings, search: { section: 'logs', log: 'incidents', repo: next }, replace: true })
   }
 
   return (
