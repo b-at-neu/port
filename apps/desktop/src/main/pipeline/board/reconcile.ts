@@ -64,13 +64,14 @@ function denialsFreshness(denials: DenialsRead): FreshnessEntry {
 
 /**
  * First hit wins within the `in-flight` role: a session scan that could not run is `sessions-unavailable`, never `stalled`.
+ * Only agents and sessions active since the run's claim count, so a finished earlier stage's dormant session never reads as this run stalling.
  * `no-claimant` is not reported until a scan has run at least `CLAIM_SCAN_GRACE_MS` after the run began (`awaiting-scan`); a missing timestamp keeps `stalled`.
  */
 function statusOf(
   role: StageRole | null,
   sessionsAvailable: boolean,
-  agents: readonly AttachedAgent[],
-  sessions: readonly AttachedSession[],
+  allAgents: readonly AttachedAgent[],
+  allSessions: readonly AttachedSession[],
   claimedAt: string | null,
   sessionsScannedAt: string | null,
 ): { readonly status: ItemStatus; readonly statusEvidence: StatusEvidence | null } {
@@ -79,6 +80,11 @@ function statusOf(
   if (role === 'gate') return { status: 'gated', statusEvidence: null }
   if (role === 'terminal') return { status: 'terminal', statusEvidence: null }
   if (!sessionsAvailable) return { status: 'in-flight', statusEvidence: 'sessions-unavailable' }
+  const claimMs = claimedAt === null ? Number.NaN : Date.parse(claimedAt)
+  const sinceClaim = <T extends { readonly lastActivityAt: string }>(attached: readonly T[]): readonly T[] =>
+    Number.isNaN(claimMs) ? attached : attached.filter((a) => !(Date.parse(a.lastActivityAt) < claimMs))
+  const agents = sinceClaim(allAgents)
+  const sessions = sinceClaim(allSessions)
   if (agents.some((a) => a.activity !== 'dormant')) return { status: 'in-flight', statusEvidence: 'agent-active' }
   if (agents.length === 0 && sessions.some((s) => s.activity !== 'dormant')) return { status: 'in-flight', statusEvidence: 'session-active' }
   if (agents.length > 0 || sessions.length > 0) return { status: 'stalled', statusEvidence: 'all-dormant' }
