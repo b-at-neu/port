@@ -20,7 +20,7 @@ export function grantConsequence(context: GrantContext, number: number): string 
 
 export function unblockReasonLine(context: UnblockContext): string {
   if (context.target === 'issue') return "The agent's reason is in the ## Blocker comment on the ticket."
-  return context.reason !== null ? `Why it stopped: ${context.reason}` : "No escalation comment in this PR's last 20 comments. Open the PR to see why it stopped."
+  return context.reason !== null ? `Why it stopped: ${context.reason}` : "Port hasn't read an escalation comment on this PR yet, so it can't say why this stopped. Open the PR to see the reason."
 }
 
 export function unblockConsequence(context: UnblockContext): string {
