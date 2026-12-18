@@ -1,4 +1,4 @@
-// Every pure string the Repositories screen's own Worktrees tab renders.
+// Every pure string the Settings → Logs → Worktrees view renders.
 // No DOM here.
 import type { ForcedFlags, InspectedWorktree, ReclaimedWorktree, ReclaimerFailure, WorktreesPurgeResult, WorktreesReclaimResult } from '@/types/reclaimer'
 
@@ -36,10 +36,6 @@ export function producerCopy(producer: InspectedWorktree['producer']): string | 
   return null
 }
 
-export function needsAttentionCount(worktrees: readonly InspectedWorktree[]): number {
-  return worktrees.filter((w) => !w.reclaimable && (w.state === 'locked' || w.state === 'dirty' || w.state === 'unresolved')).length
-}
-
 // --- Reclaim -------------------------------------------------------------
 
 // One named worktree when reclaiming a single row, the count otherwise.
@@ -50,7 +46,6 @@ export function reclaimDialogTitle(count: number, singleName: string | null): st
 
 export const RECLAIM_DIALOG_BODY = 'Removes each finished worktree’s directory and deletes its merged branch. Locked or dirty worktrees are kept.'
 export const RECLAIM_CONFIRM_LABEL = 'Reclaim worktrees'
-export const NOTHING_TO_RECLAIM_TOOLTIP = 'Nothing to reclaim. Only merged or empty worktrees can be.'
 
 function failedEntryCopy(entry: ReclaimedWorktree): string {
   return `${entry.pathBasename}: ${entry.error ?? 'unknown reason'}`
@@ -120,6 +115,96 @@ export function purgeDialogTitle(name: string): string {
 
 export const PURGE_DIALOG_BODY = 'Deletes this directory and everything in it. git doesn’t track it, so nothing else will clear it.'
 export const PURGE_CONFIRM_LABEL = 'Delete directory'
+
+// --- The view ------------------------------------------------------------
+
+export const WORKTREES_EXPLAINER = 'A worktree is the folder port checks out for a ticket’s branch.'
+export const ALL_REPOSITORIES = 'All repositories'
+export const REPOSITORY_FILTER_LABEL = 'Filter by repository'
+export const REFRESH_LABEL = 'Refresh'
+export const SHOW_ALL_ACTION = 'Show all worktrees'
+export const CLOSE_PANE_LABEL = 'Close details'
+export const EMPTY_UNFILTERED = 'No worktrees. port creates one when a stage starts on a ticket.'
+export const NO_VALUE = '—'
+export const REMOVE_ACTION = 'Remove worktree'
+export const DELETE_FOLDER_ACTION = 'Delete folder'
+export const LEFTOVER_LABEL = 'Leftover'
+export const LIVE_LABEL = 'Live'
+export const NO_SESSION_LABEL = 'None'
+export const NO_SESSION_RECORDED = 'None recorded'
+export const UNTRACKED_LABEL = 'Untracked folder'
+export const UNTRACKED_HINT = 'git doesn’t track this folder, so only deleting it clears it.'
+export const LEFTOVER_CALLOUT = 'This ticket is merged or closed and no session is using the worktree. Incidents reports it as a leftover worktree.'
+export const OPEN_INCIDENTS_LINK = 'Open in Incidents'
+export const DIRTY_UNKNOWN = 'Couldn’t check'
+export const DIRTY_NONE = 'None'
+
+export function emptyFilteredCopy(repo: string): string {
+  return `No worktrees in ${repo}.`
+}
+
+export function removeFinishedLabel(count: number): string {
+  return `Remove finished (${String(count)})`
+}
+
+export function readFailedCopy(repo: string, failure: ReclaimerFailure): string {
+  return `${repo}: ${failureCopy(failure)}`
+}
+
+export function githubWarningCopy(repo: string): string {
+  return `${repo}: GitHub couldn’t be reached, so a finished worktree can’t be told from an unresolved one.`
+}
+
+export function porcelainWarningCopy(repo: string): string {
+  return `${repo}: the worktree list couldn’t be read directly, so a registered-but-missing folder isn’t flagged.`
+}
+
+export const COLUMN_HEADER = {
+  ticket: 'Ticket',
+  title: 'Title',
+  branch: 'Branch',
+  repository: 'Repository',
+  status: 'Ticket status',
+  session: 'Session',
+  path: 'Path',
+} as const
+
+export const FIELD_LABEL = {
+  path: 'Path',
+  branch: 'Branch',
+  repository: 'Repository',
+  ticket: 'Ticket',
+  status: 'Ticket status',
+  lastSession: 'Last session',
+  uncommitted: 'Uncommitted work',
+  state: 'State',
+  createdBy: 'Created by',
+} as const
+
+export const STATUS_LABEL = {
+  open: 'Open',
+  merged: 'Merged',
+  closed: 'Closed',
+  unknown: 'Unknown',
+  none: 'No ticket',
+} as const
+
+export const NO_REMOVAL_COPY = {
+  'live-session': 'A session is using this worktree. Stop it before removing.',
+  active: 'The ticket is still open.',
+  unresolved: 'port couldn’t match this worktree to a ticket, so it won’t remove it.',
+  outside: 'This worktree is outside the folder port manages, so port won’t remove it.',
+} as const
+
+export function uncommittedCopy(dirtyFiles: number): string {
+  if (dirtyFiles < 0) return DIRTY_UNKNOWN
+  if (dirtyFiles === 0) return DIRTY_NONE
+  return `${String(dirtyFiles)} changed file${dirtyFiles === 1 ? '' : 's'}`
+}
+
+export function lastSessionCopy(title: string | null, ago: string, live: boolean): string {
+  return `${title ?? 'Untitled session'} · ${ago} · ${live ? 'Live' : 'Ended'}`
+}
 
 export function purgeResultToast(result: Extract<WorktreesPurgeResult, { ok: true }>): string {
   const name = result.pathBasename

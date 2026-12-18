@@ -17,6 +17,7 @@ export const LOG_LABEL: Readonly<Record<LogView, string>> = {
   audit: 'Audit log',
   incidents: 'Incidents',
   denials: 'Denials',
+  worktrees: 'Worktrees',
 }
 
 export const SETTINGS_GRID = 'grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3'

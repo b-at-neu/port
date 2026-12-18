@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { denialRows, hitLines, notice, repoOptions, ticketRef } from '@/renderer/pages/settings/denials/model'
+import { actorRows, commandRows, denialRows, hitLines, notice, repoOptions, ticketRef } from '@/renderer/pages/settings/denials/model'
+import type { RepoInspection } from '@/renderer/pages/settings/denials/model'
 import type { DenialLedgerRead } from '@/types/denial-ledger'
+import type { ActorGroup, ShapeGroup } from '@/types/local'
 import type { DenialHit, DenialLedgerEntry } from '@/utils/pipeline/denial-ledger'
 import type { RepoId } from '@/utils/repos'
 
@@ -64,6 +66,44 @@ describe('denialRows', () => {
     const before = JSON.stringify(read)
     denialRows(read, { repoId: null, sort: 'count', names })
     expect(JSON.stringify(read)).toBe(before)
+  })
+})
+
+function shape(name: string, deny: number, lastSeen: string): ShapeGroup {
+  return { shape: name, counts: { deny, miss: 0, gateClear: 0, hookError: 0, undecided: 0, total: deny }, actorCount: 1, firstSeen: lastSeen, lastSeen, sample: name, burst: null }
+}
+
+function actor(key: string, deny: number, lastSeen: string): ActorGroup {
+  return { key, actor: null, attribution: null, counts: { deny, miss: 0, gateClear: 0, hookError: 0, undecided: 0, total: deny }, firstSeen: lastSeen, lastSeen, shapeCount: 1 }
+}
+
+function inspection(repoId: RepoId, repoName: string, byShape: readonly ShapeGroup[], byActor: readonly ActorGroup[]): RepoInspection {
+  const present = { ok: true, present: true, path: '', readAt: '', byShape, byActor }
+  return { repoId, repoName, inspection: present as unknown as RepoInspection['inspection'] }
+}
+
+const inspections: readonly RepoInspection[] = [
+  inspection(A, 'acme/a', [shape('curl', 2, '2026-01-02T00:00:00.000Z'), shape('git push', 5, '2026-01-01T00:00:00.000Z')], [actor('s1', 3, '2026-01-02T00:00:00.000Z')]),
+  inspection(B, 'acme/b', [shape('curl', 4, '2026-01-03T00:00:00.000Z')], [actor('s1', 9, '2026-01-01T00:00:00.000Z')]),
+  { repoId: GONE, repoName: 'gone', inspection: { ok: true, present: false, path: '', readAt: '' } },
+]
+
+describe('commandRows and actorRows', () => {
+  it.each([
+    { name: 'most hits first', sort: 'count' as const, command: ['acme/a:git push', 'acme/b:curl', 'acme/a:curl'], actors: ['acme/b:s1', 'acme/a:s1'] },
+    { name: 'last seen first', sort: 'lastSeen' as const, command: ['acme/b:curl', 'acme/a:curl', 'acme/a:git push'], actors: ['acme/a:s1', 'acme/b:s1'] },
+  ])('flattens every repository, $name', ({ sort, command, actors }) => {
+    expect(commandRows(inspections, sort).map((row) => `${row.repoName}:${row.group.shape}`)).toEqual(command)
+    expect(actorRows(inspections, sort).map((row) => `${row.repoName}:${row.group.key}`)).toEqual(actors)
+  })
+
+  it('keys the same command in two repositories apart', () => {
+    const keys = commandRows(inspections, 'count').map((row) => row.key)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('gives a repository without a log no rows', () => {
+    expect(commandRows(inspections.slice(2), 'count')).toEqual([])
   })
 })
 

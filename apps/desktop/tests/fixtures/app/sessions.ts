@@ -1,5 +1,4 @@
-// Fixture mode's canned hosted-session data — the Session screen's own
-// states. Transcript entries live in `./entries`, split out to keep this file under the line limit.
+// Fixture mode's canned hosted-session data — the Session screen's own states. Transcript entries live in `./entries`.
 import type { SessionControls, SessionModels } from '@/utils/hosting/controls'
 import type { HostedSessionSnapshot, SessionAttachResult, SessionEnd, SessionHistory, SessionKey } from '@/types/hosting'
 import type { FixtureScenario } from '@/types/fixtures'
@@ -7,6 +6,7 @@ import type { SessionWorkspace } from '@/types/workspace'
 import { WIDGETS_ID } from './repos'
 import { analyzeCardSnapshots } from './analyze-sessions'
 import { scopeCardSnapshots } from './scope-sessions'
+import { worktreeSessionSnapshot } from './worktree-sessions'
 import { LONG_QUESTION_KEY, longQuestionSnapshot } from './question-sessions'
 import { RELEASE_NOTES_KEY, releaseNotesEntries, releaseNotesSnapshot } from './release-notes-session'
 import { fixtureAttachEntries, fixtureHistoryEntries, fixtureStageEntries } from './entries'
@@ -488,7 +488,7 @@ export function fixtureSessionSnapshots(now: Date, scenario: FixtureScenario = '
     },
   ]
   const documents = snapshots.find((snapshot) => snapshot.sessionKey === DOCUMENTS_KEY)
-  return documents === undefined ? snapshots : [...snapshots, ...analyzeCardSnapshots(documents), ...scopeCardSnapshots(documents), ...longQuestionSnapshot(documents), releaseNotesSnapshot(documents)]
+  return documents === undefined ? snapshots : [...snapshots, ...analyzeCardSnapshots(documents), ...scopeCardSnapshots(documents), ...longQuestionSnapshot(documents), releaseNotesSnapshot(documents), worktreeSessionSnapshot(documents, now)]
 }
 
 export function fixtureSessionAttach(sessionKey: SessionKey, now: Date, scenario: FixtureScenario = 'populated'): SessionAttachResult {

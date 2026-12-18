@@ -119,7 +119,7 @@ function StorageCard() {
           {report.worktrees.map((entry) => (
             <SettingsRow key={entry.path} label={entry.label} helper={<span className="block max-w-96 truncate font-mono">{entry.path}</span>}>
               <SizeCell entry={entry} />
-              <Button variant="outline" size="small" onClick={() => void navigate({ to: ROUTE_IDS.settingsRepo, params: { repoId: entry.repoId }, search: { tab: 'worktrees' } })}>
+              <Button variant="outline" size="small" onClick={() => void navigate({ to: ROUTE_IDS.settings, search: { section: 'logs', log: 'worktrees', repo: entry.repoId } })}>
                 {CLEAN_UP_LABEL}
               </Button>
             </SettingsRow>

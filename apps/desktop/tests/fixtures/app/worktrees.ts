@@ -1,6 +1,8 @@
 // Fixture mode's canned worktrees:report — one each of active, done, dirty
 // and two locked, plus one orphan directory.
 import type { ForcedReclaim, InspectedWorktree, WorktreesPurgeResult, WorktreesReclaimResult, WorktreesReport } from '@/types/reclaimer'
+import type { RepoId } from '@/utils/repos'
+import { WIDGETS_ID } from './repos'
 
 const WORKTREES_ROOT = '/home/you/src/widgets/.claude/worktrees'
 const ORPHAN_PATH = `${WORKTREES_ROOT}/impl-29-stale`
@@ -10,6 +12,7 @@ function worktree(overrides: Partial<InspectedWorktree> & Pick<InspectedWorktree
     branch: null,
     head: null,
     issue: null,
+    itemState: null,
     rung: null,
     locked: false,
     lockReason: null,
@@ -22,7 +25,10 @@ function worktree(overrides: Partial<InspectedWorktree> & Pick<InspectedWorktree
   }
 }
 
-export function fixtureWorktreesReport(now: Date): WorktreesReport {
+export function fixtureWorktreesReport(now: Date, repoId: RepoId): WorktreesReport {
+  if (repoId !== WIDGETS_ID) {
+    return { ok: true, mainRoot: '/home/you/src/other', integrationRef: 'dev', worktrees: [], orphanDirs: [], registered: 0, byState: {}, githubResolution: 'resolved', porcelainJoin: 'joined', readAt: now.toISOString() }
+  }
   const worktreesList: readonly InspectedWorktree[] = [
     worktree({
       path: '/home/you/src/widgets/.claude/worktrees/impl-41',
@@ -32,6 +38,7 @@ export function fixtureWorktreesReport(now: Date): WorktreesReport {
       state: 'active',
       reason: 'In progress — impl-agent is still running.',
       issue: 41,
+      itemState: 'OPEN',
       rung: 'branch-name',
       producer: 'dispatched',
     }),
@@ -43,6 +50,7 @@ export function fixtureWorktreesReport(now: Date): WorktreesReport {
       state: 'done',
       reason: 'Merged into dev — safe to reclaim.',
       issue: 36,
+      itemState: 'MERGED',
       rung: 'upstream-branch',
       reclaimable: true,
       prunable: false,
@@ -56,6 +64,7 @@ export function fixtureWorktreesReport(now: Date): WorktreesReport {
       state: 'dirty',
       reason: 'Uncommitted changes — 3 files modified.',
       issue: 50,
+      itemState: 'OPEN',
       rung: 'branch-name',
       dirtyFiles: 3,
       otherwiseReclaimable: true,
@@ -69,6 +78,7 @@ export function fixtureWorktreesReport(now: Date): WorktreesReport {
       state: 'locked',
       reason: `locked: a review session is still attached — reclaimable once unlocked: git worktree unlock "${WORKTREES_ROOT}/impl-51"`,
       issue: 51,
+      itemState: 'CLOSED',
       rung: 'branch-name',
       locked: true,
       lockReason: 'a review session is still attached',

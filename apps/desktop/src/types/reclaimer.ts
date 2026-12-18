@@ -26,6 +26,8 @@ export interface InspectedWorktree {
   readonly state: WorktreeState
   readonly reason: string
   readonly issue: number | null
+  /** `null` when there is no issue or GitHub could not be read. */
+  readonly itemState: ItemStateName | null
   readonly rung: CorrelationRung | null
   readonly locked: boolean
   readonly lockReason: string | null

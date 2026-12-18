@@ -27,8 +27,8 @@ export function createQueryClient(): QueryClient {
  *  move fast enough to justify refetching on every remount; `release.status`
  *  shares it for the same reason. `worktrees.report`
  *  also gets `staleTime: Infinity` — a reclamation report runs only on
- *  an explicit Inspect/Refresh (`worktrees-tab.tsx` passes `enabled: false`
- *  and calls `refetch()` itself), never polled. `release.issues` is
+ *  an explicit Inspect/Refresh (`settings/worktrees/tab.tsx` refetches
+ *  it on Refresh and when the board's worktree read changes), never polled. `release.issues` is
  *  `Infinity` too (a tag range never changes), as is `backlog.detail`: Refresh updates it. */
 export function ipcQueryOptions<C extends QueryName>(channel: C, request?: ActionInput<C>, extraKey?: readonly unknown[]) {
   return queryOptions({

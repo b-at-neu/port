@@ -64,21 +64,28 @@ const LEGACY_SECTIONS: Readonly<Record<string, { readonly section: SettingsSecti
   denials: { section: 'logs', log: 'denials' },
 }
 
-/** Every legacy or unknown `section` maps to a valid search, `'general'` at worst. `log` survives only for `'logs'` (unknown reads as `'audit'`), and `repo` and `number` only for the audit log. */
+/** `repo` is a non-empty string, else `null`. */
+function repoOf(search: Readonly<Record<string, unknown>>): RepoId | null {
+  return typeof search.repo === 'string' && search.repo !== '' ? (search.repo as RepoId) : null
+}
+
+/** Every legacy or unknown `section` maps to a valid search, `'general'` at worst. `log` survives only for `'logs'` (unknown reads as `'audit'`); `repo` applies to every log view, `number` only to the audit log, and `group` and `sort` only to Denials (unknown values read as `rule` and `count`). */
 export function settingsSearchFromRaw(search: Readonly<Record<string, unknown>>): SettingsSearch {
-  const { section, log } = search
+  const { section, log, group, sort } = search
   const legacy = typeof section === 'string' && Object.hasOwn(LEGACY_SECTIONS, section) ? LEGACY_SECTIONS[section] : undefined
   const parsed: SettingsSection = legacy?.section ?? (typeof section === 'string' && Object.hasOwn(SECTION_IDS, section) ? (section as SettingsSection) : 'general')
   if (parsed !== 'logs') return { section: parsed }
-  const view: LogView = legacy?.log ?? (log === 'incidents' || log === 'denials' ? log : 'audit')
-  return view === 'audit' ? { section: parsed, log: view, ...auditSearchFromRaw(search) } : { section: parsed, log: view }
+  const view: LogView = legacy?.log ?? (log === 'incidents' || log === 'denials' || log === 'worktrees' ? log : 'audit')
+  if (view === 'audit') return { section: parsed, log: view, ...auditSearchFromRaw(search) }
+  if (view === 'denials') return { section: parsed, log: view, repo: repoOf(search), group: group === 'command' || group === 'actor' ? group : 'rule', sort: sort === 'lastSeen' ? 'lastSeen' : 'count' }
+  return { section: parsed, log: view, repo: repoOf(search) }
 }
 
 export function repoSearchFromRaw(search: Readonly<Record<string, unknown>>): RepoSearch {
-  const { tab, denialsGroup, team } = search
+  const { tab, team } = search
   return {
-    tab: tab === 'worktrees' || tab === 'denials' || tab === 'tickets' ? tab : 'overview',
-    denialsGroup: denialsGroup === 'actor' ? 'actor' : 'command',
+    tab: tab === 'tickets' ? tab : 'overview',
+    movedTo: tab === 'worktrees' || tab === 'denials' ? tab : null,
     team: typeof team === 'string' && /^[A-Z][A-Z0-9]{0,6}$/.test(team) ? team : null,
   }
 }
