@@ -5,7 +5,7 @@ import type { GrantContext, ItemDecisionResult, OperatorDecision, RebaseDecision
 
 const NEEDS_YOU = defaultNameOf('needsYou')
 
-const UNBLOCK_TARGET: Readonly<Record<UnblockRoute, string>> = { revision: 'revision', review: 'review', implementation: 'implementation' }
+const UNBLOCK_TARGET: Readonly<Record<UnblockRoute, string>> = { revision: 'revision', review: 'review', implementation: 'implementation', refresh: 'refresh' }
 
 export function dialogTitle(decision: OperatorDecision, number: number, target: UnblockContext['target'] = 'pull-request'): string {
   if (target === 'issue') return `Unblock #${String(number)}`
@@ -30,11 +30,26 @@ export function unblockConsequence(context: UnblockContext): string {
   if (context.decisions.length > 0) {
     return `Unblocking records your choices on the PR as "## Gate cleared", removes "${NEEDS_YOU}", and sends it to revision. Revision redoes the rebase with them on the next tick.`
   }
-  if (context.routes.length === 1 && context.routes[0] === 'revision') {
-    return `Unblocking removes "${NEEDS_YOU}" and sends it to revision. This head has had its two reviews, so it is only reviewed again once revision pushes a new one.`
-  }
-  return `Unblocking removes "${NEEDS_YOU}" and the next tick picks it up. No comment is posted — the label change is the record.`
+  return `Unblocking removes "${NEEDS_YOU}" and the next tick picks it up. Pick where it goes.`
 }
+
+export const UNBLOCK_OPTIONS_HEADING = 'What each option does:'
+
+/** One consequence per offered route, for an escalation with no rebase decisions to pick. */
+export function unblockRouteLines(context: UnblockContext): readonly string[] {
+  const lines: Partial<Record<UnblockRoute, string>> = {
+    refresh: 'Refresh branch — rebases it onto `dev` to pick up a fix there, then reviews it again. If it is already up to date, nothing changes and it comes back here.',
+    review: `Send to review — reviews this head once more without changes. Use this after you fixed the cause outside the PR.${context.shaCap ? ' This head has had its two reviews; this grants one more.' : ''}`,
+    revision: 'Send to revision — Claude works on it again, following your instruction below.',
+  }
+  return context.routes.flatMap((route) => lines[route] ?? [])
+}
+
+export function unblockRevisionWarning(context: UnblockContext): string | null {
+  return context.revisionWarning ? "Revision already couldn't fix this on this head. Without an instruction it will likely stop here again." : null
+}
+
+export const UNBLOCK_NOTE_LABEL = 'Instruction for revision (optional)'
 
 export function rebaseLegend(decision: RebaseDecision): string {
   return `${decision.id} · \`${decision.path}\``

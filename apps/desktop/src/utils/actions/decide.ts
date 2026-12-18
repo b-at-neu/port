@@ -13,6 +13,8 @@ export interface Escalation {
   readonly reason: string | null
   /** The marker's cause, `null` when the newest escalation carries none. */
   readonly cause: string | null
+  /** The head the marker was written against, `null` when the marker carries none. */
+  readonly sha: string | null
   readonly rebaseDecisions: readonly RebaseDecision[] | 'unparseable'
 }
 
@@ -70,16 +72,18 @@ export function rebaseDecisionsOf(body: string): readonly RebaseDecision[] | 'un
 /** The newest escalation comment's reason, marker cause and rebase decisions — `null`/`[]` when none is present, never guessed. */
 export function escalationOf(comments: readonly PullRequestCommentNode[] | null): Escalation {
   const candidates = (comments ?? []).filter((c) => c.body.startsWith(PIPELINE_ESCALATION_HEADING))
-  if (candidates.length === 0) return { reason: null, cause: null, rebaseDecisions: [] }
+  if (candidates.length === 0) return { reason: null, cause: null, sha: null, rebaseDecisions: [] }
   const newest = candidates.reduce((a, b) => (Date.parse(b.createdAt) > Date.parse(a.createdAt) ? b : a))
   const reason = newest.body.split('\n').slice(1).find((line) => line.trim() !== '') ?? null
-  const cause = /<!-- port:escalation (\S+)/.exec(newest.body)?.[1] ?? null
-  return { reason, cause, rebaseDecisions: rebaseDecisionsOf(newest.body) }
+  const marker = /<!-- port:escalation (\S+)(?: (\S+))?/.exec(newest.body)
+  return { reason, cause: marker?.[1] ?? null, sha: marker?.[2] ?? null, rebaseDecisions: rebaseDecisionsOf(newest.body) }
 }
 
+/** A rebase decision needs revision to apply it; a stuck refresh can't be helped by another; every other cause may refresh, re-review or revise. */
 function routesOf(escalation: Escalation): readonly UnblockRoute[] {
-  if (escalation.rebaseDecisions.length > 0 || escalation.cause === 'sha-cap') return ['revision']
-  return ['review', 'revision']
+  if (escalation.rebaseDecisions.length > 0) return ['revision']
+  if (escalation.cause === 'refresh-stuck') return ['review', 'revision']
+  return ['refresh', 'review', 'revision']
 }
 
 /** One pick per decision that has one, in the escalation's own order. */
@@ -154,15 +158,19 @@ export function decisionsFor(params: DecisionsForParams): Readonly<Record<Operat
 
   let unblock: DecisionAvailability
   if (item.kind === 'issue' && view?.stage === 'implement' && view.status.kind === 'blocked') {
-    unblock = liveStage ? refused('agent-live') : { available: true, context: { target: 'issue', reason: null, cyclesUsed: 0, cap: 0, decisions: [], routes: ['implementation'] } }
+    unblock = liveStage ? refused('agent-live') : { available: true, context: { target: 'issue', reason: null, cyclesUsed: 0, cap: 0, decisions: [], routes: ['implementation'], headRefOid: null, revisionWarning: false, shaCap: false } }
   } else if (item.kind !== 'pull-request' || view?.status.kind !== 'waiting-on-you' || view.status.gate !== 'escalation') {
     unblock = refused('not-applicable')
   } else {
     const escalation = escalationOf(item.comments)
+    const revisionWarning = escalation.cause === 'check-unfixable' && escalation.sha !== null && escalation.sha === item.headRefOid
     unblock =
       escalation.rebaseDecisions === 'unparseable'
         ? refused('rebase-decisions')
-        : { available: true, context: { target: 'pull-request', reason: escalation.reason, cyclesUsed, cap: effectiveCap, decisions: escalation.rebaseDecisions, routes: routesOf(escalation) } }
+        : {
+            available: true,
+            context: { target: 'pull-request', reason: escalation.reason, cyclesUsed, cap: effectiveCap, decisions: escalation.rebaseDecisions, routes: routesOf(escalation), headRefOid: item.headRefOid, revisionWarning, shaCap: escalation.cause === 'sha-cap' },
+          }
   }
 
   let revise: DecisionAvailability

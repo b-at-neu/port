@@ -118,6 +118,13 @@ export type ZeroDiffResult =
   | { readonly action: ZeroDiffAction; readonly reason?: undefined; readonly facts?: ZeroDiffFacts }
   | { readonly action: 'escalate'; readonly reason: 'sha-cap'; readonly facts: ShaCapFacts }
 
+const REVIEW_GRANT_LINE = '### Review grant'
+
+/** An operator's `### Review grant` newer than the newest review lets exactly one more review past the per-head limit. */
+function reviewGrantedSince(comments: readonly CommentNode[] | undefined, since: string): boolean {
+  return (comments ?? []).some((c) => c.body.startsWith(GATE_CLEARED_PREFIX) && c.createdAt > since && c.body.split('\n').some((line) => line.trim() === REVIEW_GRANT_LINE))
+}
+
 /** A reviewed head gets no second cycle unless it moved or a newer `## Gate cleared` authorised one, and never past `MAX_REVIEWS_PER_SHA`. */
 export function zeroDiffGate({
   reviews,
@@ -139,6 +146,7 @@ export function zeroDiffGate({
   if ((newest.commitOid ?? null) !== headRefOid) return { action: 'dispatch' }
 
   const reviewsOnHead = codeReviews.filter((r) => (r.commitOid ?? null) === headRefOid).length
+  if (reviewsOnHead >= MAX_REVIEWS_PER_SHA && reviewGrantedSince(comments, newest.submittedAt ?? '')) return { action: 'dispatch-once' }
   if (reviewsOnHead >= MAX_REVIEWS_PER_SHA) return { action: 'escalate', reason: 'sha-cap', facts: { sha: headRefOid, reviewsOnHead } }
 
   if (clearedSince({ comments, escalatedAt, since: newest.submittedAt ?? '' })) return { action: 'dispatch-once' }

@@ -37,9 +37,10 @@ export const OPERATOR_MOVES: MoveTable = {
   retry: ({ stage, status }, _move, at) => (status.kind === 'running' ? { stage, status: queued(at, 'retry') } : null),
   override: (ticket, { to }, at) => (ticket.status.kind === 'done' ? null : overrideNext(ticket, to, at)),
   refresh: (ticket, _move, at) => (refreshable(ticket) ? { stage: 'refresh', status: queued(at, 'new') } : null),
-  unblock: ({ stage, status }, { route }, at) => {
+  unblock: ({ stage, status, pr }, { route }, at) => {
     if (route === 'implementation') return stage === 'implement' && status.kind === 'blocked' ? { stage: 'implement', status: queued(at, 'new') } : null
     if (status.kind !== 'waiting-on-you' || status.gate !== 'escalation') return null
+    if (route === 'refresh') return pr === null ? null : { stage: 'refresh', status: queued(at, 'new') }
     return route === 'review' ? { stage: 'review', status: queued(at, 'new') } : { stage: 'revise', status: queued(at, 'changes-requested') }
   },
   revise: ({ stage, status, pr }, _move, at) => {

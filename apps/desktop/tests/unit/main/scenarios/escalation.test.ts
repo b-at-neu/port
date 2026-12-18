@@ -4,8 +4,8 @@ import { applyMove } from '@/main/pipeline/moves'
 import { createRefreshMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
 import { planTick } from '@/main/pipeline/tick/plan'
 import type { ReconciledItem } from '@/types/state'
-import { decisionsFor } from '@/utils/actions/decide'
-import { gateClearedBody } from '@/utils/actions/bodies'
+import { decisionsFor, escalationOf } from '@/utils/actions/decide'
+import { changesRequestedBody, gateClearedBody } from '@/utils/actions/bodies'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import { ticketViewOf } from '@/utils/pipeline/stages'
 import { reconciledItem, repositoryState } from '../../../support/board-snapshot'
@@ -70,6 +70,51 @@ describe('a pull request at the review cycle cap', () => {
     const escalated = pullRequest(ticketAt('revise', { kind: 'waiting-on-you', gate: 'escalation', detail: 'cycle-cap' }, { reviewCycles: CAP }))
     expect(planOver(escalated).actionable).toEqual([])
     expect(decisionsOver(escalated).grant).toEqual({ available: false, reason: 'not-applicable' })
+  })
+})
+
+describe('the ways out of an escalated pull request', () => {
+  const escalated = (cause: string | null, sha = 'sha1'): ReconciledItem => {
+    const marker = cause === null ? '' : `\n<!-- port:escalation ${cause} ${sha} -->`
+    return pullRequest(ticketAt('revise', { kind: 'waiting-on-you', gate: 'escalation', detail: cause ?? 'x' }, { reviewCycles: 1 }), {
+      reviewCycleCount: 1,
+      comments: [{ body: `## Pipeline Escalation\n\nThe Vercel deployment is red.${marker}`, createdAt: '2026-01-01T00:12:00Z' }],
+    })
+  }
+  const contextOf = (item: ReconciledItem) => {
+    const unblock = decisionsOver(item).unblock
+    if (!unblock.available || !('routes' in unblock.context)) throw new Error('unreachable')
+    return unblock.context
+  }
+
+  it('offers refresh, review and revision for a check-unfixable escalation, and a sha-cap one', () => {
+    expect(contextOf(escalated('check-unfixable')).routes).toEqual(['refresh', 'review', 'revision'])
+    expect(contextOf(escalated('sha-cap')).routes).toEqual(['refresh', 'review', 'revision'])
+    expect(contextOf(escalated(null)).routes).toEqual(['refresh', 'review', 'revision'])
+  })
+
+  it('offers no second refresh after a stuck one', () => {
+    expect(contextOf(escalated('refresh-stuck')).routes).toEqual(['review', 'revision'])
+  })
+
+  it('warns about revision only for an unfixable check on the current head', () => {
+    expect(contextOf(escalated('check-unfixable')).revisionWarning).toBe(true)
+    expect(contextOf(escalated('check-unfixable', 'older')).revisionWarning).toBe(false)
+    expect(contextOf(escalated('sha-cap')).revisionWarning).toBe(false)
+  })
+
+  it('moves an escalated pull request to a queued refresh', () => {
+    const ticket = ticketAt('revise', { kind: 'waiting-on-you', gate: 'escalation', detail: 'check-unfixable' })
+    expect(applyMove(ticket, { kind: 'unblock', route: 'refresh' }, NOW.toISOString())).toMatchObject({ stage: 'refresh', status: { kind: 'queued' } })
+  })
+
+  it('reads the head the marker names', () => {
+    expect(escalationOf(escalated('check-unfixable').comments)).toMatchObject({ cause: 'check-unfixable', sha: 'sha1' })
+  })
+
+  it('writes a note and a review grant bodies that name what they followed', () => {
+    expect(changesRequestedBody('sha1', ' fix it ', 'escalation')).toBe('## Changes requested\nRequested by the operator on `sha1`, after escalation:\n\nfix it')
+    expect(gateClearedBody('review', { reviewGrant: true })).toContain('### Review grant')
   })
 })
 

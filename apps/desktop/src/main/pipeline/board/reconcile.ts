@@ -64,7 +64,6 @@ function denialsFreshness(denials: DenialsRead): FreshnessEntry {
 
 /**
  * First hit wins within the `in-flight` role: a session scan that could not run is `sessions-unavailable`, never `stalled`.
- * Only agents and sessions active since the run's claim count, so a finished earlier stage's dormant session never reads as this run stalling.
  * `no-claimant` is not reported until a scan has run at least `CLAIM_SCAN_GRACE_MS` after the run began (`awaiting-scan`); a missing timestamp keeps `stalled`.
  */
 function statusOf(
@@ -80,6 +79,7 @@ function statusOf(
   if (role === 'gate') return { status: 'gated', statusEvidence: null }
   if (role === 'terminal') return { status: 'terminal', statusEvidence: null }
   if (!sessionsAvailable) return { status: 'in-flight', statusEvidence: 'sessions-unavailable' }
+  // An earlier stage's dormant session must not read as this run stalling.
   const claimMs = claimedAt === null ? Number.NaN : Date.parse(claimedAt)
   const sinceClaim = <T extends { readonly lastActivityAt: string }>(attached: readonly T[]): readonly T[] =>
     Number.isNaN(claimMs) ? attached : attached.filter((a) => !(Date.parse(a.lastActivityAt) < claimMs))
