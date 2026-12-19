@@ -306,7 +306,7 @@ Scoping epics and analytics are out of scope for the first release.
 - **Reversible actions apply immediately with a toast:** run, drain, retry. The toast offers Undo where possible.
 - **Actions with consequences open an `AlertDialog`:** closing a session (a stage session confirms that it is interrupted and its worktree is kept), stopping a session, pausing a pipeline (it stops its running agents), clearing needs-you, sending an approved PR back, removing a worktree. The dialog states the consequence, and its confirm button names the action ("Stop session", never "OK").
 - **A dialog asks one question.** Its buttons are the answers, with a top-right X as cancel. Choosing an answer closes the dialog, shows a loading toast, then a success or error toast. The result never renders inside the dialog.
-- **Four dialogs are exceptions.** The plan gate is a review surface, so its reading steps stay in the dialog and only the write moves to a toast. New session and New ticket are forms whose errors are fixed in place. The mockup viewer is a viewing surface, not a question.
+- **Four dialogs are exceptions.** The plan gate is a wide review surface with inline feedback: the plan scrolls above a Feedback box, so its reading stays in the dialog and only the write moves to a toast. New session and New ticket are forms whose errors are fixed in place. The mockup viewer is a viewing surface, not a question.
 - **An action started outside a dialog shows its pending state on its own button.** A failure produces a toast with the reason. Nothing retries on its own, and nothing offers to overwrite a conflicting write.
 
 ## 5. Motion and feedback
