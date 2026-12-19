@@ -112,7 +112,7 @@ function reviewGate(item: TrackedReconciled, p: TriggerParams): { readonly held:
   if (mergeHeld !== null) return { held: { ...entry, reason: mergeHeld, escalation: null } }
   const redHeld = integrationRedHeld(item, p.integrationChecks, p.now)
   if (redHeld !== null) return { held: redHeld }
-  const adoption = heldVerdictAdoption(item)
+  const adoption = heldVerdictAdoption(item, p.repoId)
   if (adoption !== null) return { adoption }
   // A null rollup was never selected, so the gate gets no check input and escalates.
   const checks = item.checkRollup === null ? undefined : zeroDiffChecksOf(item.checkRollup, p.checkDispositions, p.now.toISOString())

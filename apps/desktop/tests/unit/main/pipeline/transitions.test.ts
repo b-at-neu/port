@@ -112,6 +112,19 @@ describe('hand-backs', () => {
     expect(ok(at('plan', queued('retry')), handback('plan', 'plan-written')).ticket.status).toMatchObject({ kind: 'waiting-on-you' })
   })
 
+  it('settles an adopted approval on an override-queued review, and a plain queued one is still refused for a session', () => {
+    const adopt = { ...handback('review', 'approved'), via: 'adopt' } as StateEvent
+    expect(ok(at('review', queued('new'), pr()), adopt).ticket).toMatchObject({ stage: 'merge', status: { kind: 'waiting-on-you', gate: 'merge' }, pr: { approvedAt: LATER } })
+    expect(ok(at('review', queued('changes-requested'), pr()), adopt).ticket.stage).toBe('merge')
+  })
+
+  it.each([
+    ['a ticket on a human', at('review', waiting('escalation'), pr())],
+    ['another stage', at('revise', queued('new'), pr())],
+  ] as const)('refuses an adopted approval for %s', (_name, ticket) => {
+    expect(refusal(ticket, { ...handback('review', 'approved'), via: 'adopt' } as StateEvent)).toBe('moved')
+  })
+
   it('opens a pull request from a blocked issue, and from one queued behind an already open pull request', () => {
     const statuses: Status[] = [{ kind: 'blocked', on: [], reason: '' }, queued('new')]
     for (const status of statuses) {

@@ -86,7 +86,7 @@ describe('holdReasonsOf', () => {
 
 const AVAILABLE: ActionAvailability = { available: true, plan: { move: null, addAssignees: [] } }
 const CONTEXT: DecisionAvailability = { available: true, context: { cyclesUsed: 1, cap: 2 } }
-const SOME_TARGETS: OverrideAvailability = { available: true, targets: ['plan', 'review'], addAssignees: [] }
+const SOME_TARGETS: OverrideAvailability = { available: true, targets: ['plan', 'review'], addAssignees: [], approvedHead: false }
 
 describe('paneControlsOf', () => {
   const none = { toggle: null, overrideTargets: [], refresh: false, decision: null }
