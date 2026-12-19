@@ -186,6 +186,7 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'standards-present', hash: '#/settings?section=repositories&repo=fixture-acme-gadgets', ready: '[data-slot="repo-entry"]' },
       { name: 'labels', hash: '#/settings?section=repositories&repo=fixture-acme-gadgets', ready: '[data-slot="label-verdict"]' },
       { name: 'switch-linear', hash: '#/settings?section=repositories&repo=fixture-acme-widgets', click: 'button:has-text("Switch to Linear")', ready: '[role="dialog"]' },
+      { name: 'checks-edit', hash: '#/settings?section=repositories&repo=fixture-acme-widgets', click: 'button:has-text("Edit checks")', ready: 'button:has-text("Save and open PR")' },
       { name: 'remove', hash: '#/settings?section=repositories&repo=fixture-acme-widgets', click: 'button:has-text("Remove repository")', ready: '[data-slot="alert-dialog-content"]' },
     ],
   },

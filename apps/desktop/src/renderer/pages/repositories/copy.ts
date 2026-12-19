@@ -177,6 +177,30 @@ export const NOT_SET = 'Not set'
 export const NO_CHECKS = 'No checks configured'
 export const NO_PRODUCTION_BRANCH = 'None (single-branch mode)'
 
+export const EDIT_CHECKS = 'Edit checks'
+export const SAVE_CHECKS = 'Save and open PR'
+export const CANCEL = 'Cancel'
+export const INSTALL = 'Install'
+export const NOTHING_TO_INSTALL = 'Nothing to install'
+export const NO_FIX = 'None'
+export const SAVE_UNCHANGED = 'Change a check first.'
+export const SAVE_BLANK_RUN = 'Fix the checks marked below first.'
+export const OPEN_CONFIG_PR_CONFIRM = 'Open config PR'
+export const OPEN_PR = 'Open PR'
+
+export const installLabel = (n: number): string => `${INSTALL} ${String(n)}`
+export const checksConfirmTitle = (repo: string): string => `Open a config PR for ${repo}'s checks?`
+export const checksConfirmDescription = (integration: string): string =>
+  `port opens a PR into ${integration} that replaces commands.checks in .claude/port.config.json. Your checkout isn't touched. The new checks apply once the PR is merged.`
+
+export const checksProposedToast = (number: number, repo: string): string => `Opened config PR#${String(number)}. Merge it to change ${repo}'s checks.`
+export const checksAlreadyProposedToast = (number: number): string => `Config PR#${String(number)} for checks is already open. Merge or close it first.`
+export const checksAlreadySetToast = (integration: string): string => `${integration} already has these checks.`
+export const checksStaleToast = (integration: string): string => `Checks changed on ${integration}. Pull, then edit again.`
+export const checksUnparseableToast = (integration: string): string => `.claude/port.config.json isn't valid JSON on ${integration}. Fix it there first.`
+export const checksInvalidToast = (message: string): string => `These checks wouldn't validate: ${message}`
+export const checksFailedToast = (message: string): string => `Couldn't open the config PR: ${message}`
+
 export function repositoriesCount(count: number): string {
   return `${String(count)} ${count === 1 ? 'repository' : 'repositories'}`
 }
@@ -212,7 +236,6 @@ export const ROW_LABEL = {
   stacking: 'Stacking',
   concurrency: 'Concurrency threshold',
   checks: 'Checks',
-  check: 'Check',
   design: 'Design standards',
   tracker: 'Tickets from',
   logs: 'Logs',

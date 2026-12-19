@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { SettingsRow, SettingsSection } from '@/renderer/components/settings-section'
 import { ConfigSwitch, ConfigValue } from '@/renderer/pages/repositories/config-value'
 import { overrideFor, ROW_PATHS, unmatchedOverrides } from '@/renderer/pages/repositories/entry-model'
-import { NO_CHECKS, NO_PRODUCTION_BRANCH, NOT_SET, overrideHelperCopy, overrideValueCopy, ROW_HELPER, ROW_LABEL, SECTION_TITLE } from '@/renderer/pages/repositories/copy'
-import { StandardsRow } from '@/renderer/pages/repositories/standards-row'
+import { CommandsSection } from '@/renderer/pages/repositories/commands-section'
+import { NO_PRODUCTION_BRANCH, overrideHelperCopy, overrideValueCopy, ROW_HELPER, ROW_LABEL, SECTION_TITLE } from '@/renderer/pages/repositories/copy'
 import type { RepoId, ResolvedRepoConfig } from '@/utils/repos'
 
 interface ConfigRowProps {
@@ -26,7 +26,6 @@ function ConfigRow({ config, path, label, helper, children }: ConfigRowProps) {
 }
 
 export function ConfigSections({ config, repoId }: { readonly config: ResolvedRepoConfig; readonly repoId: RepoId }) {
-  const checks = config.checks ?? []
   const extra = unmatchedOverrides(config.overrides, ROW_PATHS)
   return (
     <>
@@ -78,23 +77,7 @@ export function ConfigSections({ config, repoId }: { readonly config: ResolvedRe
         </ConfigRow>
       </SettingsSection>
 
-      <SettingsSection title={SECTION_TITLE.commands}>
-        {checks.length === 0 ? (
-          <SettingsRow label={ROW_LABEL.checks}>
-            <ConfigValue value={NO_CHECKS} />
-          </SettingsRow>
-        ) : (
-          checks.map((check) => (
-            <SettingsRow key={check} label={ROW_LABEL.check}>
-              <ConfigValue value={check} mono />
-            </SettingsRow>
-          ))
-        )}
-        <StandardsRow repoId={repoId} />
-        <SettingsRow label={ROW_LABEL.design}>
-          <ConfigValue value={config.docs?.design ?? NOT_SET} mono={config.docs?.design != null} />
-        </SettingsRow>
-      </SettingsSection>
+      <CommandsSection config={config} repoId={repoId} />
 
       {extra.length === 0 ? null : (
         <SettingsSection title={SECTION_TITLE.overrides}>
