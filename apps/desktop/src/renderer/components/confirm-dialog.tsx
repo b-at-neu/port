@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/renderer/components/ui/alert-dialog'
 import { Button } from '@/renderer/components/ui/button'
+import { PrimaryButton } from '@/renderer/components/primary-button'
 
 export interface ConfirmSpec {
   readonly title: string
@@ -40,9 +41,13 @@ export function ConfirmDialog({ open, title, description, confirmLabel, cancelLa
               {secondary.label}
             </Button>
           )}
-          <Button variant={tone === 'destructive' ? 'destructive' : 'default'} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
+          {tone === 'destructive' ? (
+            <Button variant="destructive" onClick={onConfirm}>
+              {confirmLabel}
+            </Button>
+          ) : (
+            <PrimaryButton onClick={onConfirm}>{confirmLabel}</PrimaryButton>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

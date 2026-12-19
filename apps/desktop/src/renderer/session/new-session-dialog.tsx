@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Checkbox } from '@/renderer/components/ui/checkbox'
 import { Button } from '@/renderer/components/ui/button'
+import { PrimaryButton } from '@/renderer/components/primary-button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/renderer/components/ui/select'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
@@ -146,9 +147,9 @@ function NewSessionDialogContent({ preselect }: { readonly preselect: Parameters
         <Button type="button" variant="outline" onClick={closeNewSessionDialog}>
           {NEW_SESSION_CANCEL}
         </Button>
-        <Button type="submit" disabled={selected === null || pending}>
+        <PrimaryButton type="submit" disabled={selected === null || pending}>
           {pending ? NEW_SESSION_STARTING : NEW_SESSION_START}
-        </Button>
+        </PrimaryButton>
       </DialogFooter>
       </form>
     </DialogContent>

@@ -11,7 +11,7 @@ import { ProposalCard } from '@/renderer/session/proposal-card'
 import { ReleaseNotesCard } from '@/renderer/session/release-notes-card'
 import { BuildCard, MockupCard, ReadingCard } from '@/renderer/session/scope-step-cards'
 import { PluginInstallCard, PluginsCard } from '@/renderer/session/plugin-cards'
-import { CardShortcutScope } from '@/renderer/session/card-primary'
+import { PrimaryShortcutScope } from '@/renderer/components/primary-button'
 import { SkillCard } from '@/renderer/session/skill-card'
 import { WrapUpCard } from '@/renderer/session/wrap-up-card'
 import { PLUGINS_DECLINED_MESSAGE, PLUGIN_INSTALL_DECLINED_MESSAGE } from '@/renderer/session/analyze-copy'
@@ -136,5 +136,5 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
     )
   }
 
-  return <CardShortcutScope>{renderCard()}</CardShortcutScope>
+  return <PrimaryShortcutScope>{renderCard()}</PrimaryShortcutScope>
 }

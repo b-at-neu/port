@@ -1,6 +1,6 @@
 // The recommend_plugins and install_plugin cards: the operator reviews the recommended plugins, then approves each declaration.
 import { Button } from '@/renderer/components/ui/button'
-import { CardPrimaryButton } from '@/renderer/session/card-primary'
+import { PrimaryButton } from '@/renderer/components/primary-button'
 import { CardFrame } from '@/renderer/session/card-frame'
 import {
   ANALYZE_CARD_SENDING,
@@ -54,9 +54,9 @@ export function PluginsCard({ input, sending, error, onApprove, onDecline }: Dec
           <Button variant="outline" size="small" disabled={sending} onClick={onDecline}>
             {PLUGINS_SKIP}
           </Button>
-          <CardPrimaryButton disabled={sending} onClick={onApprove}>
+          <PrimaryButton size="small" disabled={sending} onClick={onApprove}>
             {sending ? ANALYZE_CARD_SENDING : PLUGINS_CONTINUE}
-          </CardPrimaryButton>
+          </PrimaryButton>
         </>
       }
     >
@@ -85,9 +85,9 @@ export function PluginInstallCard({ pick, sending, error, onApprove, onDecline }
           <Button variant="outline" size="small" disabled={sending} onClick={onDecline}>
             {PLUGIN_INSTALL_DECLINE}
           </Button>
-          <CardPrimaryButton disabled={sending} onClick={onApprove}>
+          <PrimaryButton size="small" disabled={sending} onClick={onApprove}>
             {sending ? ANALYZE_CARD_SENDING : PLUGIN_INSTALL_CONFIRM}
-          </CardPrimaryButton>
+          </PrimaryButton>
         </>
       }
     >

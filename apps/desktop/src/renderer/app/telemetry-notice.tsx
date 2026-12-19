@@ -1,6 +1,7 @@
 // The first-run notice: shown once on a build that can send, answered by Turn off or Keep on. The X and Esc count as Keep on.
 import { useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { PrimaryButton } from '@/renderer/components/primary-button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { useIpcQuery } from '@/renderer/data/query'
@@ -42,7 +43,7 @@ export function TelemetryNotice() {
           <Button variant="outline" onClick={() => choose(false)}>
             {NOTICE_TURN_OFF}
           </Button>
-          <Button onClick={() => choose(true)}>{NOTICE_KEEP_ON}</Button>
+          <PrimaryButton onClick={() => choose(true)}>{NOTICE_KEEP_ON}</PrimaryButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -1,7 +1,7 @@
 // The propose_documents card: one tab per proposed document plus the pull request body, tier counts, a feedback textarea and the operator's two decisions.
 import { useState } from 'react'
-import { Button } from '@/renderer/components/ui/button'
-import { CardPrimaryButton } from '@/renderer/session/card-primary'
+import { ChoiceButton } from '@/renderer/components/primary-button'
+import { feedbackPrimary } from '@/renderer/lib/primary-chord'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/renderer/components/ui/tabs'
 import { Markdown } from '@/renderer/components/markdown'
@@ -34,6 +34,7 @@ const PR_TAB = 'pull-request'
 
 export function DocumentsCard({ documents, report, sending, error, onWrite, onKeepEditing }: DocumentsCardProps) {
   const [feedback, setFeedback] = useState('')
+  const revising = feedbackPrimary(feedback) === 'revise'
   const first = documents[0]?.kind ?? PR_TAB
 
   return (
@@ -70,12 +71,12 @@ export function DocumentsCard({ documents, report, sending, error, onWrite, onKe
       <Textarea value={feedback} onChange={(event) => setFeedback(event.target.value)} placeholder={DOCUMENTS_FEEDBACK_PLACEHOLDER} disabled={sending} rows={2} className="resize-none" />
       {error !== null ? <p className="text-meta text-destructive">{documentsAnswerFailed(error)}</p> : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="outline" size="small" disabled={feedback.trim() === '' || sending} onClick={() => onKeepEditing(feedback.trim())}>
+        <ChoiceButton primary={revising} size="small" disabled={feedback.trim() === '' || sending} onClick={() => onKeepEditing(feedback.trim())}>
           {sending ? DOCUMENTS_SENDING : DOCUMENTS_KEEP_EDITING}
-        </Button>
-        <CardPrimaryButton disabled={sending} onClick={onWrite}>
+        </ChoiceButton>
+        <ChoiceButton primary={!revising} size="small" disabled={sending} onClick={onWrite}>
           {DOCUMENTS_WRITE}
-        </CardPrimaryButton>
+        </ChoiceButton>
       </div>
     </div>
   )
