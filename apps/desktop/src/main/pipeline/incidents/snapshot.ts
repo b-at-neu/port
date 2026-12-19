@@ -1,6 +1,6 @@
 // Pure: the bounded facts an incident carries. Typed fields only — never a body, a comment or transcript text.
 import { claimedAtOf } from '@/main/pipeline/board/reconcile'
-import { verdictOf } from '@/main/pipeline/tick/adopt'
+import { verdictOf } from '@/utils/pipeline/verdict'
 import { INCIDENT_INPUTS_MAX_BYTES, type IncidentInputs } from '@/types/incidents'
 import type { ReconciledItem } from '@/types/state'
 

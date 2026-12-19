@@ -4,6 +4,7 @@ import { OVERRIDE_STAGES } from '@/types/actions'
 import type { ActionAvailability, ActionPlan, ActionRefusal, OperatorAction, OperatorMove, OverrideAvailability } from '@/types/actions'
 import { overrideNext } from '@/utils/actions/override'
 import type { TicketView } from '@/utils/pipeline/stages'
+import { heldVerdictOf } from '@/utils/pipeline/verdict'
 
 function notApplicable(): ActionAvailability {
   return { available: false, reason: 'not-applicable' }
@@ -82,7 +83,7 @@ export function actionsFor(params: ActionsForParams): Readonly<Record<OperatorAc
 
 export interface OverrideForParams {
   readonly view: TicketView | null
-  readonly item: Pick<ReconciledItem, 'assignees' | 'ticket'>
+  readonly item: Pick<ReconciledItem, 'assignees' | 'ticket' | 'reviews' | 'headRefOid'>
   readonly viewer: string | null
 }
 
@@ -97,5 +98,5 @@ export function overrideFor(params: OverrideForParams): OverrideAvailability {
   const ticket = item.ticket
   if (ticket === null || view === null || view.status.kind === 'done') return { available: false, reason: 'not-applicable' }
   const targets = OVERRIDE_STAGES.filter((to) => overrideNext(ticket, to, AVAILABILITY_AT) !== null)
-  return targets.length === 0 ? { available: false, reason: 'not-applicable' } : { available: true, targets, addAssignees: addAssigneesOf(item, viewer) }
+  return targets.length === 0 ? { available: false, reason: 'not-applicable' } : { available: true, targets, addAssignees: addAssigneesOf(item, viewer), approvedHead: heldVerdictOf(item) !== null }
 }

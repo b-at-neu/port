@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { ReconciledItem } from '@/types/state'
 import type { TickClaim } from '@/types/tick'
 import type { Event, Stage, Ticket } from '@/utils/pipeline/ticket'
-import { adoptionsOf, heldVerdictAdoption, heldVerdictOf, openPullRequestAdoption } from '@/main/pipeline/tick/adopt'
+import { adoptionsOf, heldVerdictAdoption, openPullRequestAdoption } from '@/main/pipeline/tick/adopt'
+import { heldVerdictOf } from '@/utils/pipeline/verdict'
 import { reconciledItem as item } from '../../../../support/board-snapshot'
-import { queuedAt, ticketAt } from '../../../../support/tickets'
+import { queuedAt, REPO, ticketAt } from '../../../../support/tickets'
 
 const CLAIMED_AT = '2026-01-01T00:10:00.000Z'
 const BEFORE_CLAIM = '2026-01-01T00:05:00.000Z'
@@ -163,6 +164,15 @@ describe('openPullRequestAdoption', () => {
 describe('heldVerdictAdoption', () => {
   it('adopts approved for a queued review whose head already carries an approving review', () => {
     const queued = item({ number: 2, kind: 'pull-request', ticket: ticketAt('review', queuedAt()), headRefOid: 'sha1', reviews: [review('approved', AFTER_CLAIM)] })
-    expect(heldVerdictAdoption(queued)?.handback).toEqual({ token: 'approved', arg: null })
+    expect(heldVerdictAdoption(queued, REPO)?.handback).toEqual({ token: 'approved', arg: null })
+  })
+
+  it('adopts nothing where the table would refuse it, so a refusal cannot repeat every tick', () => {
+    const escalated = item({ number: 2, kind: 'pull-request', ticket: ticketAt('review', { kind: 'waiting-on-you', gate: 'escalation', detail: '' }), headRefOid: 'sha1', reviews: [review('approved', AFTER_CLAIM)] })
+    expect(heldVerdictAdoption(escalated, REPO)).toBeNull()
+  })
+
+  it('adopts nothing for an untracked item', () => {
+    expect(heldVerdictAdoption(item({ number: 2, kind: 'pull-request', ticket: null, headRefOid: 'sha1', reviews: [review('approved', AFTER_CLAIM)] }), REPO)).toBeNull()
   })
 })

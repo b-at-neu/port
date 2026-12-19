@@ -165,12 +165,13 @@ function handbackNext(ticket: Ticket, event: Extract<StateEvent, { kind: 'handba
   }
 }
 
-/** The statuses a hand-back may settle: the session's own `running`, or the `queued retry` a liveness reset left. A `pr-opened` also settles a blocked or freshly queued issue. */
+/** The statuses a hand-back may settle: the session's own `running`, or the `queued retry` a liveness reset left. A `pr-opened` also settles a blocked or freshly queued issue, and an adopted review approval settles any queued review ticket. */
 function settles(ticket: Ticket, event: Extract<StateEvent, { kind: 'handback' }>): boolean {
   if (ticket.stage !== event.stage) return false
   const { status } = ticket
   if (status.kind === 'running') return true
   if (event.token === 'pr-opened') return status.kind === 'blocked' || status.kind === 'queued'
+  if (event.via === 'adopt' && event.stage === 'review' && event.token === 'approved') return status.kind === 'queued'
   return status.kind === 'queued' && status.reason === 'retry'
 }
 
