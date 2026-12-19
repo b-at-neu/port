@@ -1,14 +1,7 @@
 // Every pure string the Repositories screens render. No DOM here.
-import type { AppliedOverride, RepoDiagnostic, RepoProblem, ResolvedRepoConfig } from '@/utils/repos'
-import { mirrorVocabularyOf } from '@/utils/labels/display'
+import type { AppliedOverride, RepoDiagnostic, RepoProblem } from '@/utils/repos'
 import type { LabelSource, VocabularyProblem, VocabularyVerdict } from '@/utils/labels/vocabulary'
-import type { OverviewModuleFlag } from '@/types/repositories'
-
-const MODULE_LABELS: { readonly [K in keyof ResolvedRepoConfig['modules']]: string } = {
-  approvalGate: 'approval gate',
-  release: 'release',
-  scope: 'scope',
-}
+import type { OpenConfigResult } from '@/types/adoption'
 
 export function problemCopy(problem: RepoProblem): string {
   switch (problem.kind) {
@@ -87,28 +80,6 @@ function portDefaultCopy(portDefault: AppliedOverride['portDefault']): string {
   return String(portDefault)
 }
 
-// One applied CLAUDE.md override's own line, matching the cockpit's own
-// startup preflight wording.
-export function overrideLineCopy(override: AppliedOverride): string {
-  return `override: ${override.path} = ${String(override.value)} (port default: ${portDefaultCopy(override.portDefault)}) — ${override.reason} — source: ${override.source}`
-}
-
-export function moduleSummary(modules: ResolvedRepoConfig['modules']): string {
-  const keys = Object.keys(MODULE_LABELS) as (keyof ResolvedRepoConfig['modules'])[]
-  return keys
-    .filter((key) => modules[key])
-    .map((key) => MODULE_LABELS[key])
-    .join(', ')
-}
-
-// Parts to join with ' · '. Single-branch mode shows the integration
-// branch alone, never 'dev → null'.
-export function summaryParts(config: ResolvedRepoConfig): readonly string[] {
-  const branchSummary = config.branches.production === null ? config.branches.integration : `${config.branches.integration} → ${config.branches.production}`
-  const labelCount = mirrorVocabularyOf(config).labels.labels.length
-  return [branchSummary, `${labelCount} pipeline labels`, moduleSummary(config.modules)].filter((part) => part !== '')
-}
-
 export type RegistryErrorReason = 'unreadable' | 'malformed' | 'unsupported-version'
 
 export const REPO_INVOKE_ERROR = "Couldn't reach the main process to read the repository list."
@@ -116,7 +87,7 @@ export const NOT_READ_YET = 'Not read yet. port reads it on the next poll.'
 export const NOT_REGISTERED = "That repository isn't registered."
 export const OPEN_REPOSITORIES = 'Open Repositories'
 export const REMOVE_REPOSITORY = 'Remove repository'
-export const REMOVE_DESCRIPTION = 'port stops reading it. The folder, its tickets and its PRs are untouched, and you can add it again.'
+export const REMOVE_DESCRIPTION = 'port stops its pipeline and stops reading it. The folder, its tickets and its pull requests stay as they are, and you can add it again.'
 
 export function removeTitle(name: string): string {
   return `Remove ${name} from port?`
@@ -194,28 +165,110 @@ export function vocabularyProblemCopy(problem: VocabularyProblem): string {
   }
 }
 
-// --- List → per-repository config --------------------------------------
+// --- Entry: bar, sections, rows ----------------------------------------
 
-export const PER_REPOSITORY_TITLE = 'Per repository'
-export const PER_REPOSITORY_NOTE = 'Set in the repository’s port.config.json, or by a port-overrides block in its CLAUDE.md.'
-export const OPEN_REPOSITORY = 'Open repository'
-export const ON_LABEL = 'On'
-export const OFF_LABEL = 'Off'
-export const CONFIG_ROW_LABEL = {
-  plan: 'Plan model',
-  impl: 'Implementation model',
-  review: 'Review model',
-  revise: 'Revision model',
-  reviewCycleCap: 'Review cycle cap',
-  approvalGate: 'Approval gate',
-  budgetGate: 'Budget gate',
-  concurrency: 'Concurrency threshold',
-  stacking: 'Stacking',
+export const READ_ONLY_BAR = 'Read-only here. The source is .claude/port.config.json.'
+export const UPDATE_CONFIG = 'Update config'
+export const ADD_REPOSITORY = 'Add repository…'
+export const RESCAN = 'Rescan'
+export const ADD_REPOSITORY_EMPTY = 'Add repository'
+export const REPOSITORIES_EMPTY = 'Add a port-managed repository to see its pipeline.'
+export const NOT_SET = 'Not set'
+export const NO_CHECKS = 'No checks configured'
+export const NO_PRODUCTION_BRANCH = 'None (single-branch mode)'
+
+export function repositoriesCount(count: number): string {
+  return `${String(count)} ${count === 1 ? 'repository' : 'repositories'}`
+}
+
+export function entryToggleLabel(name: string, collapsed: boolean): string {
+  return `${collapsed ? 'Expand' : 'Collapse'} ${name}`
+}
+
+export const SECTION_TITLE = {
+  tracker: 'Tracker',
+  branches: 'Branches',
+  models: 'Models',
+  gates: 'Gates & Limits',
+  commands: 'Commands & Docs',
+  labels: 'Labels',
+  upgrade: 'Upgrade',
+  maintenance: 'Maintenance',
+  overrides: 'CLAUDE.md Overrides',
 } as const
 
-// --- Overview → Config -------------------------------------------------
+export const ROW_LABEL = {
+  integration: 'Integration branch',
+  production: 'Production branch',
+  plan: 'Plan',
+  impl: 'Implementation',
+  review: 'Review',
+  revise: 'Revision',
+  reviewCycleCap: 'Review cycle cap',
+  approvalGate: 'Approval gate',
+  release: 'Release',
+  scope: 'Scope',
+  budgetGate: 'Budget gate',
+  stacking: 'Stacking',
+  concurrency: 'Concurrency threshold',
+  checks: 'Checks',
+  check: 'Check',
+  design: 'Design standards',
+  tracker: 'Tickets from',
+  logs: 'Logs',
+  folder: 'Folder',
+} as const
 
-// "approval gate on · release off · scope on" — every flag, in a fixed order.
-export function moduleFlagCopy(flags: readonly OverviewModuleFlag[]): string {
-  return flags.map((flag) => `${MODULE_LABELS[flag.name]} ${flag.on ? 'on' : 'off'}`).join(' · ')
+export const ROW_HELPER = {
+  budgetGate: 'On when the config sets a wall-clock budget.',
+  stacking: 'Stack a pull request on the one below it.',
+  concurrency: 'Shared files an in-flight ticket may overlap before one waits.',
+} as const
+
+// "Set in CLAUDE.md: <reason> (port default: <x>)" — the override's own explanation under its row.
+export function overrideHelperCopy(override: AppliedOverride): string {
+  return `Set in CLAUDE.md: ${override.reason} (port default: ${portDefaultCopy(override.portDefault)})`
 }
+
+export function overrideValueCopy(override: AppliedOverride): string {
+  return `${override.path} = ${String(override.value)}`
+}
+
+export const OPEN_CONFIG_FILE_FAILED = "Couldn't open .claude/port.config.json"
+
+export function openConfigFailureCopy(result: OpenConfigResult & { readonly ok: false }): string {
+  switch (result.kind) {
+    case 'not-registered':
+      return `${OPEN_CONFIG_FILE_FAILED}: ${NOT_REGISTERED}`
+    case 'missing':
+      return `${OPEN_CONFIG_FILE_FAILED}: there is no file at ${result.path}.`
+    case 'open-failed':
+      return `${OPEN_CONFIG_FILE_FAILED}: ${result.message}.`
+  }
+}
+
+export const LOGS_HELPER = "This repository's audit log."
+export const OPEN_LOGS = 'Open logs'
+export const REMOVE_HELPER = 'port stops its pipeline for this repository. Nothing on disk or on GitHub is deleted.'
+
+// --- Entry banners and bar ---------------------------------------------
+
+export const UPDATE_PORT = 'Update port'
+export const ADD_KEY = 'Add key'
+export const ADOPT_REPOSITORY = 'Adopt repository'
+export const OPEN_CONFIG_FILE = 'Open config file'
+export const LINEAR_KEY_MISSING = "The Linear API key is missing. This repository can't run until you add one."
+export const UPDATE_CONFIG_UP_TO_DATE = 'Config is up to date.'
+export const UPDATE_CONFIG_NO_VERSION = "This config doesn't say which port version wrote it, so there is nothing to upgrade from."
+export const UPDATE_CONFIG_NEWER_PORT = 'This config needs a newer port. Update port first.'
+export const UPDATE_CONFIG_PLAN_LOADING = 'Checking what the upgrade would change…'
+export const UPDATE_CONFIG_PLAN_UNREADABLE = "Couldn't work out what the upgrade would change."
+
+export function updatePortNotice(name: string): string {
+  return `${name}'s config needs a newer port. Update port to run it.`
+}
+
+export function updateConfigOpenPr(pr: number): string {
+  return `PR #${String(pr)} already makes this upgrade.`
+}
+

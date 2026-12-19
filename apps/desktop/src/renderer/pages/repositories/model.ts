@@ -2,14 +2,12 @@
 import type { PageStateKind } from '@/renderer/components/page-state'
 import { okDependency } from '@/renderer/components/readiness'
 import type { Dependency, QueryLike } from '@/renderer/components/readiness'
-import { CREATE_LABELS_REFUSED, REPO_INVOKE_ERROR, labelsCreatedCopy, labelsFailedCopy, labelsUnreadableCopy, problemCopy, problemLabel, registryBannerCopy } from '@/renderer/pages/repositories/copy'
+import { CREATE_LABELS_REFUSED, REPO_INVOKE_ERROR, labelsCreatedCopy, labelsFailedCopy, labelsUnreadableCopy, registryBannerCopy } from '@/renderer/pages/repositories/copy'
 import type { RegistryErrorReason } from '@/renderer/pages/repositories/copy'
-import { MISSING_VERSION_HELP, NOT_ADOPTED_HELP, NOT_ADOPTED_LABEL, versionHelp, versionLabel } from '@/renderer/pages/repositories/version-copy'
 import type { CreateLabelsResult } from '@/types/adoption'
-import type { PillStatus } from '@/types/components'
 import type { RegistryFailureKind, ReposAddResponse, ReposListResponse, ReposRemoveResponse } from '@/types/ipc'
 import type { ActionToast } from '@/types/toast'
-import type { CompatibilityState, RepositoryEntry } from '@/utils/repos'
+import type { RepositoryEntry } from '@/utils/repos'
 
 interface ListQuery {
   readonly data: ReposListResponse | undefined
@@ -28,31 +26,6 @@ interface RepoLookup {
 
 export function repoName(entry: RepositoryEntry): string {
   return 'config' in entry ? entry.config.repo : entry.displayName
-}
-
-const VERSION_STATUS: Readonly<Record<CompatibilityState, PillStatus>> = {
-  ready: 'success',
-  'upgrade-available': 'idle',
-  'upgrade-required': 'attention',
-  'update-port': 'attention',
-}
-
-export interface VersionPill {
-  readonly status: PillStatus
-  readonly label: string
-  readonly help: string
-}
-
-/** A newer-than-port version wins over any config problem: it is what the user has to fix first. */
-export function versionPillOf(entry: RepositoryEntry): VersionPill {
-  const { compatibility } = entry
-  if ('config' in entry) {
-    if (compatibility === undefined) return { status: VERSION_STATUS['upgrade-required'], label: versionLabel('upgrade-required'), help: MISSING_VERSION_HELP }
-    return { status: VERSION_STATUS[compatibility.state], label: versionLabel(compatibility.state), help: versionHelp(compatibility) }
-  }
-  if (compatibility?.state === 'update-port') return { status: 'attention', label: versionLabel('update-port'), help: versionHelp(compatibility) }
-  if (entry.problem.kind === 'not-port-managed') return { status: 'idle', label: NOT_ADOPTED_LABEL, help: NOT_ADOPTED_HELP }
-  return { status: 'danger', label: problemLabel(entry.problem), help: problemCopy(entry.problem) }
 }
 
 /** Stale data stays on screen, a typed registry failure is data the view renders, and only a rejected read with nothing in hand is `error`. */

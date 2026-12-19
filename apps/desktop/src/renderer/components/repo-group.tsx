@@ -149,15 +149,27 @@ function SessionsList({ row, selectedKey, selection, marks }: Pick<RepoGroupProp
 
 export function RepoGroup({ row, count, collapsed, selectedKey, selection, activeScreen, marks, onToggle, onRetry }: RepoGroupProps) {
   if (!row.ready) {
+    const rowClass = 'flex h-7 items-center gap-1.5 rounded-md px-2 text-body text-foreground-secondary hover:bg-accent'
+    const content = (
+      <>
+        <span className="w-3.5 shrink-0" />
+        <span className="flex-1 truncate" title={row.name}>
+          {row.label}
+        </span>
+        {row.notice === 'config-error' ? <StatusPill status="danger" label="Config error" /> : <StatusPill status="idle" label="Not ready" />}
+      </>
+    )
     return (
       <div>
-        <Link to={ROUTE_IDS.settings} search={{ section: 'repositories' }} className="flex h-7 items-center gap-1.5 rounded-md px-2 text-body text-foreground-secondary hover:bg-accent">
-          <span className="w-3.5 shrink-0" />
-          <span className="flex-1 truncate" title={row.name}>
-            {row.label}
-          </span>
-          <span className="rounded-full bg-idle-pill px-1.5 py-0.5 text-meta text-idle-pill-foreground">Not ready</span>
-        </Link>
+        {row.notice === 'adopt' ? (
+          <Link to={ROUTE_IDS.settingsRepo} params={{ repoId: row.repoId }} search={{}} className={rowClass}>
+            {content}
+          </Link>
+        ) : (
+          <Link to={ROUTE_IDS.settings} search={{ section: 'repositories', repo: row.repoId }} className={rowClass}>
+            {content}
+          </Link>
+        )}
         <SessionsList row={row} selectedKey={selectedKey} selection={selection} marks={marks} />
       </div>
     )
@@ -175,9 +187,9 @@ export function RepoGroup({ row, count, collapsed, selectedKey, selection, activ
         <span className="flex-1 truncate" title={row.name}>
           {row.label}
         </span>
-        {row.held !== null ? (
-          <Link to={ROUTE_IDS.settingsRepo} params={{ repoId: row.repoId }} search={{ tab: 'overview' }} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <StatusPill status="attention" label="Held" />
+        {row.held !== null || row.needsKey ? (
+          <Link to={ROUTE_IDS.settings} search={{ section: 'repositories', repo: row.repoId }} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {row.held !== null ? <StatusPill status="attention" label="Held" /> : <StatusPill status="danger" label="Needs key" />}
           </Link>
         ) : (
           <>

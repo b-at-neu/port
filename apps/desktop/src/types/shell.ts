@@ -55,6 +55,8 @@ export interface ReadyPipelineRow {
   readonly owner: DispatchOwner
   /** Why dispatch is held for this repository's config version, or `null`. */
   readonly held: HoldCause | null
+  /** A Linear repository with no API key, so it can't run. Never true before the key status has loaded. */
+  readonly needsKey: boolean
   readonly unreadableMessage: string | null
   readonly inFlight: number
   /** How many Needs you items belong to this repository — the same count its filtered screen lists. */
@@ -64,6 +66,8 @@ export interface ReadyPipelineRow {
   readonly userSessions: readonly HostedSessionSnapshot[]
 }
 
+export type NotReadyNotice = 'adopt' | 'config-error' | 'not-ready'
+
 interface NotReadyPipelineRow {
   readonly ready: false
   readonly repoId: RepoId
@@ -71,6 +75,8 @@ interface NotReadyPipelineRow {
   readonly name: string
   /** The text shown in the sidebar header. */
   readonly label: string
+  /** What the row says and where it leads: `adopt` opens the adopt page, the others open the repository's entry in Settings. */
+  readonly notice: NotReadyNotice
   readonly sessions: readonly PipelineSessionRow[]
   readonly userSessions: readonly HostedSessionSnapshot[]
 }
