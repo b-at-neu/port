@@ -11,7 +11,7 @@ import { codeConfigVersion } from '@/main/repos/config/version'
 
 export const REPOSITORY_LIST_TTL_MS = 5_000
 
-type ReposContext = Pick<Platform, 'paths' | 'git' | 'fs' | 'dialogs' | 'clock' | 'info'>
+type ReposContext = Pick<Platform, 'paths' | 'git' | 'fs' | 'claudeConfigFile' | 'dialogs' | 'clock' | 'info'>
 
 interface ListCache {
   generation: number

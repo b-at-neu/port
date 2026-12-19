@@ -2,12 +2,12 @@
   "$comment": "The comment ratchet (docs/ENGINEERING.md §7): per-area ceilings on issue-citing comment lines and comment blocks over two lines, scanned by scripts/checks/comments.ts. A ceiling is an upper bound on the area's current total — it may only be lowered, never raised, and a file not on 'grandfathered' must have zero of either. Lower a ceiling whenever a comment-ratchet note says the area sits under it. 'grandfathered' lists every file the ratchet found already over zero at the time this file was generated; remove an entry once a note says it is gone or clean.",
   "areas": [
     { "path": "apps/desktop/src/main/", "citations": 0, "longBlocks": 0 },
-    { "path": "apps/desktop/src/renderer/", "citations": 10, "longBlocks": 39 },
+    { "path": "apps/desktop/src/renderer/", "citations": 9, "longBlocks": 36 },
     { "path": "apps/desktop/src/types/", "citations": 0, "longBlocks": 0 },
     { "path": "apps/desktop/src/utils/", "citations": 0, "longBlocks": 0 },
     { "path": "apps/desktop/src/preload/", "citations": 0, "longBlocks": 0 },
     { "path": "apps/desktop/tests/unit/renderer/", "citations": 0, "longBlocks": 0 },
-    { "path": "apps/desktop/", "citations": 11, "longBlocks": 34 },
+    { "path": "apps/desktop/", "citations": 11, "longBlocks": 33 },
     { "path": "plugins/port/", "citations": 0, "longBlocks": 0 },
     { "path": "scripts/checks/", "citations": 0, "longBlocks": 0 },
     { "path": "scripts/", "citations": 0, "longBlocks": 0 }
@@ -32,7 +32,6 @@
     "apps/desktop/src/renderer/actions/gate/copy.ts",
     "apps/desktop/src/renderer/lib/runtime-model.ts",
     "apps/desktop/src/renderer/lib/utils.ts",
-    "apps/desktop/src/renderer/pages/settings/runtime-section.tsx",
     "apps/desktop/src/renderer/session/permission/copy.ts",
     "apps/desktop/src/renderer/session/permission/queue.ts",
     "apps/desktop/src/renderer/session/rail-model.ts",

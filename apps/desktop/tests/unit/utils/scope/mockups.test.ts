@@ -37,7 +37,7 @@ describe('showMockupsInput', () => {
 describe('mergeApproved', () => {
   it('replaces a mockup of the same label in place and appends new ones', () => {
     const prior = [entry('A', 'old-1.png'), entry('B')]
-    const merged = mergeApproved(prior, { setId: 's2', mockups: [entry('A', 'new-1.png'), entry('C')] })
+    const merged = mergeApproved(prior, { mockups: [entry('A', 'new-1.png'), entry('C')] })
     expect(merged.map((item) => [item.label, item.light.file])).toEqual([
       ['A', 'new-1.png'],
       ['B', 'B.png'],

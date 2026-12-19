@@ -1,6 +1,7 @@
 // The ExitPlanMode card: the plan as markdown, a feedback textarea, and the operator's three decisions.
 import { useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { CardPrimaryButton } from '@/renderer/session/card-primary'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Markdown } from '@/renderer/components/markdown'
 import { PhaseDot } from '@/renderer/components/phase-dot'
@@ -34,9 +35,9 @@ export function PlanCard({ plan, sending, error, onApprove, onKeepPlanning }: Pl
         <Button variant="outline" size="small" disabled={sending} onClick={() => onApprove('default')}>
           {PLAN_APPROVE_ASK}
         </Button>
-        <Button size="small" disabled={sending} onClick={() => onApprove('acceptEdits')}>
+        <CardPrimaryButton disabled={sending} onClick={() => onApprove('acceptEdits')}>
           {PLAN_APPROVE_ACCEPT_EDITS}
-        </Button>
+        </CardPrimaryButton>
       </div>
     </div>
   )

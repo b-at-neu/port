@@ -120,3 +120,46 @@ describe('session index load', () => {
     expect(await loaded({ ...base, lastActiveAt: 5 })).toEqual([])
   })
 })
+
+describe('session index find', () => {
+  const tag = { name: 'scope', label: 'Scope', subject: 'x' }
+  const row = { claudeSessionId: 's', repoId: null, cwd: '/w', branch: null, title: null, stage: null, flow: tag, startedAt: iso(0), endedAt: null, costUsd: null, operatorJoinedAt: null }
+
+  function indexOf(read: () => Promise<{ ok: true; value: unknown } | { ok: false; kind: 'not-found'; message: string }>) {
+    return createSessionIndex({
+      path: '/index.json',
+      readJson: read as never,
+      writeJsonAtomic: () => Promise.resolve({ ok: true, value: undefined }),
+      now: () => new Date(T0),
+    })
+  }
+
+  it('finds a stored entry and misses an unknown id', async () => {
+    const index = indexOf(() => Promise.resolve({ ok: true, value: { version: 1, entries: [row] } }))
+    expect((await index.find('s'))?.flow).toEqual(tag)
+    expect(await index.find('other')).toBeNull()
+  })
+
+  it('returns null for a malformed file', async () => {
+    const index = indexOf(() => Promise.resolve({ ok: true, value: { version: 9, entries: 'nope' } }))
+    expect(await index.find('s')).toBeNull()
+  })
+
+  it('reads the file once however often it is asked', async () => {
+    let reads = 0
+    const index = indexOf(() => {
+      reads += 1
+      return Promise.resolve({ ok: true, value: { version: 1, entries: [row] } })
+    })
+    await index.find('s')
+    await index.find('s')
+    expect(reads).toBe(1)
+  })
+
+  it('keeps an entry flow across a later snapshot without one', async () => {
+    const index = indexOf(() => Promise.resolve({ ok: true, value: { version: 1, entries: [row] } }))
+    await index.load()
+    index.observe({ ...snapshot('ready'), claudeSessionId: 's', flow: null })
+    expect((await index.find('s'))?.flow).toEqual(tag)
+  })
+})

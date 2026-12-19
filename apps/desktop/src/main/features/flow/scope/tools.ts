@@ -7,7 +7,7 @@ import { repoRefOf } from '@/main/pipeline/board/issue-half'
 import type { ToolResult } from '@/main/sessions/hosting/artifact-tool'
 import { blockShape, linkShape, trackerWriteTools } from '@/main/sessions/hosting/tracker-tools'
 import { readShape, searchShape, trackerReadTools, type ReadInput, type SearchInput } from '@/main/sessions/hosting/tracker-read-tools'
-import type { ReadyEntry } from '@/types/actions'
+import type { FlowRun } from '@/main/features/flow/definitions'
 import type { FlowTool, FlowToolset, PreparedCard } from '@/types/flow'
 import type { TicketWriteResult, TicketWriteTarget } from '@/types/ticket-writes'
 import { parseTicketKey, ticketKey } from '@/utils/tickets/key'
@@ -38,9 +38,11 @@ function reasonOf(result: Exclude<TicketWriteResult, { ok: true }>): string {
   }
 }
 
-export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
+export async function scopeTools(ctx: AppContext, run: FlowRun): Promise<FlowToolset> {
+  const { entry } = run
   const prefix = entry.config.ticketPrefix
-  const gate = createScopeGate({ parse: (value) => parseTicketKey(prefix, value), render: (number) => ticketKey(prefix, number) })
+  const stored = run.resumeId === undefined ? null : await ctx.stores.scopeSnapshots.find(run.resumeId)
+  const gate = createScopeGate({ parse: (value) => parseTicketKey(prefix, value), render: (number) => ticketKey(prefix, number) }, stored?.gate ?? null)
   const repo = repoRefOf(entry)
   const target: TicketWriteTarget = { repo, repoId: entry.id, repoRoot: entry.path, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp }
 
@@ -68,20 +70,27 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     isTracked: (number) => ctx.stores.pipelineState.ticket(entry.id, { kind: 'issue', number }) !== null,
   })
 
-  const runKey = `scope-${globalThis.crypto.randomUUID().slice(0, 8)}`
+  const runKey = stored?.runKey ?? `scope-${globalThis.crypto.randomUUID().slice(0, 8)}`
   const mockupDir = pathOps.join(ctx.paths.temp, 'port-mockups', runKey)
   let publishing: Promise<void> | null = null
+  let sessionId: string | null = run.resumeId ?? null
 
-  /** Approving the proposal starts the publish; every gated write waits for it, and a failure stops them like a failed write. */
-  function startPublish(proposal: TicketProposal): void {
-    gate.approve(proposal)
-    const entries = gate.mockupsToPublish()
-    if (entries.length === 0) return
-    publishing = publishMockups(ctx, { cwd: entry.path, dir: mockupDir, key: runKey, entries }).then((result) => {
+  /** Saved after every gate transition and write result, so a restart resumes where this one stopped. */
+  const save = (): void => {
+    if (sessionId !== null) ctx.stores.scopeSnapshots.save(sessionId, { runKey, gate: gate.snapshot() })
+  }
+
+  /** Every gated write waits for the publish, and a failure stops them like a failed write. Does nothing once published, or when no mockup is needed. */
+  function publish(): void {
+    if (!gate.needsPublish()) return
+    publishing = publishMockups(ctx, { cwd: entry.path, dir: mockupDir, key: runKey, entries: gate.mockupsToPublish() }).then((result) => {
       if (result.ok) gate.recordPublished(result.urls)
       else gate.halt(`Publishing the mockups failed: ${result.reason}`)
+      save()
     })
   }
+
+  publish()
 
   async function captureTheme(mockup: ShowMockupsInput['mockups'][number], theme: 'light' | 'dark', file: string, signal: AbortSignal): Promise<{ ok: true; shot: MockupShot } | { ok: false; message: string }> {
     const request = { html: mockup.html, theme, width: mockup.width ?? 1_200, height: mockup.height ?? 800, scrolls: mockup.scrolls ?? false, file: pathOps.join(mockupDir, file) }
@@ -117,6 +126,7 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     const result = lastWrite()
     const outcome: GateOutcome = result === null ? { ok: false, reason: 'the write was not sent' } : result.ok ? { ok: true, number: result.number } : { ok: false, reason: reasonOf(result) }
     gate.record(op, outcome)
+    save()
     return reply
   }
 
@@ -150,7 +160,7 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
       ...tool(SCOPE_CARD_TOOLS.tickets, 'Asks the operator to approve the tickets you plan to write. Call it before any write. It returns only if the operator approved; otherwise you get their feedback.', proposalShape, () => Promise.resolve(stepText('tickets'))),
       card: { kind: 'proposal', ready: (input) => gate.stepRefusal('tickets') ?? gate.mockupRefusal(input as TicketProposal) },
     },
-    tool('create_ticket', 'Creates one approved ticket by its ref (T1, T2, …) and returns its key. Create the epic first.', { ref: z.string().min(1) }, (args) =>
+    tool('create_ticket', 'Creates one approved ticket by its ref (T1, T2, …) and returns its key. Create the epic first, if there is one.', { ref: z.string().min(1) }, (args) =>
       gated({ kind: 'create', ref: args.ref }, (granted) => writers.create(granted)),
     ),
     tool('link_parent', 'Makes one approved ticket the child of another. Each side is a ref you already created, or a ticket key.', linkShape, (args) =>
@@ -165,6 +175,7 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
     tool('report_tickets', 'Returns the summary of what was created, updated and linked. Always call it last, also after a stop. Once a ticket was created, the session ends after your reply.', {}, () => {
       const summary = gate.summary(entry.id)
       filed = summary.created.length > 0
+      if (filed && sessionId !== null) ctx.stores.scopeSnapshots.drop(sessionId)
       return Promise.resolve(text(JSON.stringify(summary)))
     }),
   ]
@@ -176,7 +187,18 @@ export function scopeTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
       if (card.kind === 'reading') gate.confirmReading()
       else if (card.kind === 'build') gate.settleBuild(card.input, overruled)
       else if (card.kind === 'mockups') gate.approveMockups(card.input)
-      else if (card.kind === 'proposal') startPublish(card.input)
+      else if (card.kind === 'proposal') {
+        gate.approve(card.input)
+        publish()
+      }
+      save()
+    },
+    onSessionId: (id) => {
+      if (id === sessionId) return
+      const previous = sessionId
+      sessionId = id
+      save()
+      if (previous !== null) ctx.stores.scopeSnapshots.drop(previous)
     },
   }
 }

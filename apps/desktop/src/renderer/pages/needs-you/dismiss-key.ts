@@ -36,6 +36,8 @@ function eventOf(item: NeedsYouItem): string {
       return item.repair.shape === 'mirror-failed' ? `mirror-failed|${item.repair.mirror?.at ?? ''}` : `${item.repair.shape}|${stageGroupOf(item.repair.view).key}`
     case 'dispatch-failed':
       return `${item.record.agent}|${item.record.detail ?? ''}`
+    case 'stack-unlinked':
+      return `${item.failure.cause}|${String(item.failure.base)}|${item.failure.at}`
   }
 }
 

@@ -11,9 +11,14 @@ import pkg from '../../../../package.json'
 const ROOT = '/work/demo'
 const APP = codeConfigVersion(pkg.version, MIGRATIONS)
 
-const inspectRepository = (ctx: Pick<Platform, 'git' | 'fs'>, path: string) => inspect(ctx, path, APP)
+type InspectCtx = Pick<Platform, 'git' | 'fs' | 'claudeConfigFile'>
+type ReadJson = Platform['fs']['readJson']
 
-function ctxWith(config: unknown): Pick<Platform, 'git' | 'fs'> {
+const inspectRepository = (ctx: InspectCtx, path: string) => inspect(ctx, path, APP)
+
+const NOT_FOUND: ReadJson = () => Promise.resolve({ ok: false, kind: 'not-found', message: 'missing' })
+
+function ctxWith(config: unknown, readJson: ReadJson = NOT_FOUND): InspectCtx {
   const git = (args: readonly string[]): Promise<CommandResult> => {
     if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') {
       return Promise.resolve({ ok: true, stdout: `${ROOT}\n`, stderr: '' })
@@ -24,9 +29,29 @@ function ctxWith(config: unknown): Pick<Platform, 'git' | 'fs'> {
     }
     return Promise.resolve({ ok: false, kind: 'nonzero', code: 128, stdout: '', stderr: 'path does not exist' })
   }
-  const fs = { stat: () => Promise.resolve({ ok: true, value: { kind: 'directory' } }) }
-  return { git, fs } as unknown as Pick<Platform, 'git' | 'fs'>
+  const fs = { stat: () => Promise.resolve({ ok: true, value: { kind: 'directory' } }), readJson }
+  return { git, fs, claudeConfigFile: '/test/.claude.json' } as unknown as InspectCtx
 }
+
+describe('inspectRepository — folder-untrusted', () => {
+  const globalConfig = (projects: unknown): ReadJson => () => Promise.resolve({ ok: true, value: { projects } } as never)
+  const hasUntrusted = (entry: Awaited<ReturnType<typeof inspectRepository>>) => entry.diagnostics.some((d) => d.kind === 'folder-untrusted')
+
+  it('flags a repository the global config does not trust', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n' }, globalConfig({ '/elsewhere': { hasTrustDialogAccepted: true } })), ROOT)
+    expect(hasUntrusted(entry)).toBe(true)
+  })
+
+  it('is quiet when the repository is trusted', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n' }, globalConfig({ [ROOT]: { hasTrustDialogAccepted: true } })), ROOT)
+    expect(hasUntrusted(entry)).toBe(false)
+  })
+
+  it('is quiet when the global config cannot be read', async () => {
+    const entry = await inspectRepository(ctxWith({ repo: 'o/n' }), ROOT)
+    expect(hasUntrusted(entry)).toBe(false)
+  })
+})
 
 describe('isDisqualifying', () => {
   it.each([

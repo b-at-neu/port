@@ -6,7 +6,7 @@ import type { RerunContext, StackLinkAuditEntry } from '@/types/writes'
 
 export type StackLinkResult = { readonly kind: 'applied' } | { readonly kind: 'extension-missing' | 'write-failed'; readonly message: string }
 
-export const EXTENSION_MISSING_MESSAGE = "The gh-stack extension isn't installed. Run gh extension install github/gh-stack, then restart port."
+export const EXTENSION_MISSING_MESSAGE = "The gh-stack extension isn't installed. Run gh extension install github/gh-stack, then choose Retry link in Needs you."
 
 const EXTENSION_HINT = 'available as an official extension'
 

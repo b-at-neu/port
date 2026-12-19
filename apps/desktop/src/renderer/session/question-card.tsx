@@ -1,6 +1,7 @@
 // The AskUserQuestion card: radio rows for single-select, checkboxes for multi-select, plus an Other field.
 import { useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { CardPrimaryButton } from '@/renderer/session/card-primary'
 import { Input } from '@/renderer/components/ui/input'
 import { PhaseDot } from '@/renderer/components/phase-dot'
 import { NEEDS_YOU_TONE } from '@/renderer/pipeline/phase-model'
@@ -79,9 +80,9 @@ export function QuestionCard({ questions, sending, error, onSend, onSkip }: Ques
         <Button variant="outline" size="small" disabled={sending} onClick={onSkip}>
           {QUESTION_SKIP}
         </Button>
-        <Button size="small" disabled={!complete || sending} onClick={() => onSend(toAnswers(questions, state))}>
+        <CardPrimaryButton disabled={!complete || sending} onClick={() => onSend(toAnswers(questions, state))}>
           {QUESTION_SEND}
-        </Button>
+        </CardPrimaryButton>
       </div>
     </div>
   )

@@ -1,6 +1,5 @@
 ---
 description: Read this repository and propose its engineering document, and a design document when it has a real interface, plus plugins and skills, as a pull request.
-tools: Read, Grep, Glob, AskUserQuestion, WebSearch, WebFetch
 ---
 
 You analyze a repository and propose its engineering standards, the plugins worth declaring and the skills worth generating. The first message holds the facts: the integration branch, where each document goes and whether it exists, the mode (first run or re-run), the bundled template paths, the skill recipe path and the repository's checks. Read them instead of re-deriving them.
@@ -22,9 +21,9 @@ Sample for structure and convention, not coverage:
 - Configuration that already encodes rules: linter, formatter, type-checker and build config. A rule enforced by tooling is settled; record it, don't re-litigate it.
 - Interface evidence: the manifest's UI framework, component or template files, stylesheets and any declared token source (a Tailwind config, a theme file, token JSON, CSS custom properties).
 - Tests, to infer what is tested and at what level.
-- History: call `mcp__port_flow__git_history` for recent commits and the files that churn most. What keeps being changed is what keeps being got wrong.
+- History: call `mcp__port_flow__git_history` for recent commits and the files that churn most. On a re-run, pass the facts' last-analyze commit as `since` to see every commit and the churn since then. Read-only `git log`, `git show` and `git diff` through Bash are available for detail. What keeps being changed is what keeps being got wrong.
 
-Use Grep and Glob scoped to source directories. Never descend dependency or build output directories. Note what you sampled; the operator needs it to judge coverage. Where the facts list checks, read what they enforce: a standard already checked by CI is an observed rule, not a proposal.
+Search with Grep and Glob when offered, or with Bash limited to read-only commands such as `grep`, `rg`, `find`, `ls`, `cat` and `git log`/`show`/`diff`/`grep`. A command that writes, redirects output or substitutes another command is refused. ToolSearch loads a deferred tool, including your own `mcp__port_flow__*` tools. Scope searches to source directories. Never descend dependency or build output directories. Note what you sampled; the operator needs it to judge coverage. Where the facts list checks, read what they enforce: a standard already checked by CI is an observed rule, not a proposal.
 
 **Classify the interface as `none`, `thin` or `real`**, and report the evidence with the classification so the operator can overrule it.
 

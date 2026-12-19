@@ -3,6 +3,7 @@
 import { createHashHistory, createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router'
 import { ROUTE_IDS, auditSearchFromRaw, backlogSearchFromRaw, boardSearchFromRaw, historySearchFromRaw, needsYouSearchFromRaw, releasesSearchFromRaw, repoSearchFromRaw, searchSearchFromRaw, sessionSearchFromRaw, settingsSearchFromRaw, transcriptSearchFromRaw } from '@/renderer/app/routes'
 import type { AuditSearch, BacklogSearch, BoardSearch, HistorySearch, NeedsYouSearch, ReleasesSearch, RepoSearch, SearchSearch, SessionSearch, SettingsSearch, TranscriptSearch } from '@/types/router'
+import type { RepoId } from '@/utils/repos'
 import { bindRouter } from '@/renderer/app/navigation'
 import { repoScopeRedirect } from '@/renderer/app/repo-scope'
 import { SettingsScreen } from '@/renderer/pages/settings/screen'
@@ -63,6 +64,9 @@ const settingsRepoRoute = createRoute({
   path: ROUTE_IDS.settingsRepo,
   component: RepoScreen,
   validateSearch: (search: Record<string, unknown>): RepoSearch => repoSearchFromRaw(search),
+  beforeLoad: ({ params, search }) => {
+    if (search.movedTo != null) throw redirect({ to: ROUTE_IDS.settings, search: { section: 'logs', log: search.movedTo, repo: params.repoId as RepoId }, replace: true })
+  },
 })
 
 const historyRoute = createRoute({
@@ -122,7 +126,7 @@ const auditRoute = createRoute({
   path: ROUTE_IDS.audit,
   validateSearch: (search: Record<string, unknown>): AuditSearch => auditSearchFromRaw(search),
   beforeLoad: ({ search }) => {
-    throw redirect({ to: ROUTE_IDS.settings, search: { section: 'audit', repo: search.repo, number: search.number } })
+    throw redirect({ to: ROUTE_IDS.settings, search: { section: 'logs', log: 'audit', repo: search.repo, number: search.number } })
   },
 })
 const needsYouRoute = createRoute({
@@ -140,7 +144,7 @@ const aboutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: ROUTE_IDS.about,
   beforeLoad: () => {
-    throw redirect({ to: ROUTE_IDS.settings, search: { section: 'about' } })
+    throw redirect({ to: ROUTE_IDS.settings, search: { section: 'connections' } })
   },
 })
 

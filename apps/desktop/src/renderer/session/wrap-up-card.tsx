@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
+import { CardPrimaryButton } from '@/renderer/session/card-primary'
 import { Checkbox } from '@/renderer/components/ui/checkbox'
 import { Markdown } from '@/renderer/components/markdown'
 import { CardFrame } from '@/renderer/session/card-frame'
@@ -31,9 +32,9 @@ export function WrapUpCard({ input, sending, error, onAnswer }: WrapUpCardProps)
               {WRAP_UP_FINISH}
             </Button>
           ) : null}
-          <Button size="small" disabled={sending} onClick={() => onAnswer(picked)}>
+          <CardPrimaryButton disabled={sending} onClick={() => onAnswer(picked)}>
             {sending ? ANALYZE_CARD_SENDING : picked.length > 0 ? wrapUpFile(picked.length) : WRAP_UP_FINISH}
-          </Button>
+          </CardPrimaryButton>
         </>
       }
     >

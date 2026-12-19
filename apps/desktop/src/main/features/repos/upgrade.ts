@@ -1,5 +1,6 @@
 // `repos.upgradePlan` and `repos.upgrade`: the plan is read and built at the integration head, the labels are migrated, and one pull request carries every file change. Nothing is written until the read and plan phases have passed; label changes already made are never rolled back.
 import type { AppContext } from '@/main/app/context'
+import { configTicket } from '@/main/features/repos/config-ticket'
 import { labelMigrationPlan, runLabelMigration } from '@/main/features/repos/label-migration'
 import { readAdoptBase, UPGRADE_BRANCH, type AdoptBaseRead } from '@/main/github/adopt-base'
 import { appendAudit } from '@/main/github/writes/audit'
@@ -15,11 +16,11 @@ import { CLAUDE_MD_PATH, labelRows, planUpgrade, type UpgradePlan } from '@/main
 import type { ReadyEntry } from '@/types/actions'
 import type { LabelMigrationPlan, LabelMigrationTally } from '@/types/label-migration'
 import type { UpgradeChange, UpgradePlanReply, UpgradeResult } from '@/types/upgrade'
-import type { UpgradeAuditEntry } from '@/types/writes'
+import { isUpgradeAuditEntry, type UpgradeAuditEntry } from '@/types/writes'
 import { isSafeRef } from '@/utils/adoption'
 import type { PortVersion, RepoId } from '@/utils/repos'
 
-type UpgradeContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'shell'>
+type UpgradeContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'shell' | 'tracker'>
 
 const UPGRADE_PATHS = [CONFIG_PATH, SETTINGS_PATH, ARTIFACTS_WORKFLOW_PATH, APPROVAL_CHECK_PATH, ...RETIRED_SCRIPTS, CLAUDE_MD_PATH]
 
@@ -118,6 +119,7 @@ export async function upgradePlan(ctx: UpgradeContext, input: { readonly repoId:
 }
 
 interface Attempt {
+  ticket: number | null
   number: number | null
   readonly calls: string[][]
 }
@@ -136,6 +138,17 @@ async function write(ctx: UpgradeContext, prepared: Prepared, attempt: Attempt):
     attempt.number = base.openPr.number
     return { kind: 'already-proposed', ...base.openPr, labels: tally }
   }
+  const reasons = plan.files.map((file) => file.reason)
+  const ticket = await configTicket(ctx, {
+    target: { repo: { owner: entry.config.owner, name: entry.config.name }, repoId: entry.id, repoRoot: entry.path, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp },
+    prefix: entry.config.ticketPrefix,
+    title: `Upgrade port config to ${to}`,
+    body: `${reasons.map((reason) => `- ${reason}`).join('\n')}\n`,
+    previous: isUpgradeAuditEntry,
+    match: (earlier) => earlier.to === to && earlier.repoId === entry.id,
+  })
+  if (!ticket.ok) return { kind: 'failed', step: 'ticket', message: ticket.message, labels: tally }
+  attempt.ticket = ticket.number
   const checked = await runConfigChecks(ctx, {
     root: entry.path,
     integration: entry.config.branches.integration,
@@ -146,7 +159,7 @@ async function write(ctx: UpgradeContext, prepared: Prepared, attempt: Attempt):
   const proposed = await proposeUpgrade(
     ctx,
     { repo: entry.config.repo, repoId: entry.id, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp },
-    { head: base.head, files: checked.files, reasons: plan.files.map((file) => file.reason), labels: tally, integration: entry.config.branches.integration, to, checks: checked.report },
+    { head: base.head, files: checked.files, reasons, labels: tally, integration: entry.config.branches.integration, to, checks: checked.report, ticket: ticket.key },
     attempt.calls,
   )
   if (!proposed.ok) return { kind: 'failed', step: proposed.step, message: proposed.message, labels: tally }
@@ -159,7 +172,7 @@ export async function upgradeRepository(ctx: UpgradeContext, input: { readonly r
   if (!result.ok) return result.kind === 'refused' ? { kind: 'refused', reason: result.message } : { kind: 'failed', step: 'read', message: result.message, labels: null }
 
   const { prepared } = result
-  const attempt: Attempt = { number: null, calls: [] }
+  const attempt: Attempt = { ticket: null, number: null, calls: [] }
   const outcome = await write(ctx, prepared, attempt)
   const audit: UpgradeAuditEntry = {
     at: ctx.clock.now().toISOString(),
@@ -168,6 +181,7 @@ export async function upgradeRepository(ctx: UpgradeContext, input: { readonly r
     action: 'repo-upgrade',
     from: prepared.from,
     to: prepared.to,
+    ticket: attempt.ticket,
     number: attempt.number,
     call: attempt.calls.at(-1) ?? null,
     result: outcome.kind === 'failed' ? 'failed' : 'applied',

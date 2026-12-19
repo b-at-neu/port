@@ -50,6 +50,8 @@ function startFailureMessage(result: Extract<SessionStartResult, { readonly ok: 
       return 'the target folder is not a git repository'
     case 'worktree-failed':
       return `git worktree add failed: ${result.message}`
+    case 'repo-unavailable':
+      return `the repository is not available: ${result.reason}`
   }
 }
 

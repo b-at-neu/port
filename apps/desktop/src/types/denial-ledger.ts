@@ -1,4 +1,5 @@
 import type { DenialHit, DenialLedgerEntry } from '@/utils/pipeline/denial-ledger'
+import type { StageAgent } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 
 export interface DenialLedgerRead {
@@ -9,10 +10,13 @@ export interface DenialLedgerRead {
 
 export type DenialSort = 'lastSeen' | 'count'
 
+export type DenialGroup = 'rule' | 'command' | 'actor'
+
 export interface DenialRowView {
   readonly key: string
   readonly repoId: RepoId
   readonly repoName: string
+  readonly stage: StageAgent
   readonly entry: DenialLedgerEntry
 }
 

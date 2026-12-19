@@ -1,8 +1,7 @@
 // Every string the Audit log tab renders — pure, no DOM.
-import type { AuditReadFailureKind } from '@/types/writes'
+import type { AuditReadFailureKind, AuditTarget } from '@/types/writes'
 import { AUDIT_LIST_LIMIT } from '@/types/writes'
 
-export const AUDIT_TITLE = 'Audit log'
 export const ALL_REPOSITORIES = 'All repositories'
 export const REFRESH_LABEL = 'Refresh'
 export const SHOW_ALL_ACTION = 'Show all writes'
@@ -12,6 +11,55 @@ export const INVOKE_ERROR = "Couldn't load the audit log."
 export const REMOVE_TICKET_FILTER = 'Clear ticket filter'
 
 export const ACTOR_LABEL = { you: 'You', port: 'port' } as const
+
+export const ALL_RESULTS = 'All results'
+export const REPOSITORY_FILTER_LABEL = 'Repository'
+export const RESULT_FILTER_LABEL = 'Result'
+export const CLOSE_PANE_LABEL = 'Close details'
+export const COMMAND_HEADING = 'Command'
+export const DETAIL_HEADING = 'Detail'
+export const NO_VALUE = '—'
+
+export const COLUMN_HEADER = {
+  time: 'Time',
+  repository: 'Repository',
+  ticket: 'Ticket',
+  action: 'Action',
+  target: 'Target',
+  result: 'Result',
+  detail: 'Detail',
+} as const
+
+export const FIELD_LABEL = {
+  time: 'Time',
+  repository: 'Repository',
+  ticket: 'Ticket',
+  target: 'Target',
+  by: 'By',
+  result: 'Result',
+} as const
+
+export const RESULT_FILTER_LABELS = { all: ALL_RESULTS, success: 'Applied', attention: 'Needs a look', danger: 'Failed', idle: 'No change' } as const
+
+export function targetLabel(target: AuditTarget): string {
+  switch (target.kind) {
+    case 'ticket':
+      return 'Ticket'
+    case 'pull-request':
+      return `PR #${String(target.number)}`
+    case 'worktree':
+      return 'Worktree'
+    case 'release':
+      return 'Release'
+    case 'repository':
+      return 'Repository'
+  }
+}
+
+export function writesCount(visible: number, total: number): string {
+  const noun = total === 1 ? 'write' : 'writes'
+  return visible === total ? `${String(total)} ${noun}` : `${String(visible)} of ${String(total)} ${noun}`
+}
 
 export function emptyFilteredCopy(repo: string, number: number | null): string {
   return number === null ? `No writes in ${repo}.` : `No writes for #${String(number)} in ${repo}.`

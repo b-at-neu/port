@@ -65,8 +65,15 @@ export function startFailureCopy(result: RenderableStartFailure): StartFailureCo
   if (result.kind === 'worktree-failed') {
     return { title: "Couldn't create the worktree", body: `Couldn't create the worktree: ${result.message}.`, detail: null }
   }
+  if (result.kind === 'repo-unavailable') {
+    return { title: 'Repository not ready', body: repoUnavailableToast(result.reason), detail: null }
+  }
   const copy = RUNTIME_COPY[result.diagnosis]
   return { title: copy.title, body: copy.body, detail: result.detail }
+}
+
+export function repoUnavailableToast(reason: string): string {
+  return `This repository isn't ready — ${reason}`
 }
 
 export function interruptNote(queuedAfterInterrupt: number | null): string | null {
@@ -149,6 +156,8 @@ export function removeAttachmentLabel(name: string): string {
 
 export const PIPELINE_SEND_BLOCKED = "The terminal pipeline runs in a terminal session, not in port. port runs this repository's pipeline itself."
 export const STAGE_COMMAND_BLOCKED = "port commands don't run inside a stage session. Start them from a new session."
+
+export const CARD_SHORTCUT_CTRL = 'Ctrl'
 
 export const QUESTION_HEADING = 'Claude is asking'
 export const QUESTION_SEND = 'Send answers'

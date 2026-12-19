@@ -51,4 +51,28 @@ describe('startAnalyze', () => {
     expect(reply).toEqual({ ok: true, sessionKey: 'k1', reused: false })
     expect(vi.mocked(startFlow).mock.calls[0]?.[1]).toMatchObject({ flow: 'analyze', target: { kind: 'worktree', branch: `port/analyze-${today}-2`, base: 'origin/dev' } })
   })
+
+  describe('last analyze fact', () => {
+    const rerun = { docs: { engineering: 'docs/ENGINEERING.md', design: null } }
+    const messageFor = async (git: Platform['git'], config: Parameters<typeof readyEntry>[1]) => {
+      await startAnalyze(contextWith(git, config), { repoId: ID })
+      return (vi.mocked(startFlow).mock.calls[0]?.[1] as { message: string }).message
+    }
+    const gitAnswering = (log: ReturnType<typeof ok> | { ok: false; kind: 'nonzero'; code: number; stdout: string; stderr: string }): Platform['git'] => (args) =>
+      Promise.resolve(args[0] === 'log' ? log : ok())
+
+    it('names the last commit to the engineering document on a re-run', async () => {
+      const message = await messageFor(gitAnswering(ok('abc1234 2026-11-02\n')), rerun)
+      expect(message).toContain('- Last analyze: abc1234 (2026-11-02), the last commit to the engineering document')
+    })
+
+    it('says unknown when git cannot find it', async () => {
+      const failed = { ok: false as const, kind: 'nonzero' as const, code: 1, stdout: '', stderr: 'bad ref' }
+      expect(await messageFor(gitAnswering(failed), rerun)).toContain('- Last analyze: unknown')
+    })
+
+    it('omits the line on a first run', async () => {
+      expect(await messageFor(gitAnswering(ok('abc1234 2026-11-02')), {})).not.toContain('Last analyze')
+    })
+  })
 })

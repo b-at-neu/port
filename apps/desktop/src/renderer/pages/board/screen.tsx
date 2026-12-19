@@ -22,7 +22,7 @@ import { Page } from '@/renderer/components/page'
 import { pageStateOf, reposListDependency, snapshotDependency } from '@/renderer/components/readiness'
 import type { Dependency } from '@/renderer/components/readiness'
 import { useReadiness } from '@/renderer/components/use-readiness'
-import { NOTHING_ASSIGNED_EMPTY, NO_REPOSITORIES_EMPTY, OPEN_REPOSITORIES_LABEL, githubReadFailedCopy } from '@/renderer/pages/board/copy'
+import { NONE_READY_EMPTY, NOTHING_ASSIGNED_EMPTY, NO_REPOSITORIES_EMPTY, OPEN_REPOSITORIES_LABEL, githubReadFailedCopy } from '@/renderer/pages/board/copy'
 import { boardEmptyOf, boardGithubRead } from '@/renderer/pages/board/model'
 import { PhaseDot } from '@/renderer/components/phase-dot'
 import { boardPhaseGroups } from '@/renderer/pipeline/phase-groups'
@@ -124,7 +124,7 @@ export function BoardScreen() {
   }
 
   const emptyKind = snapshot !== null ? boardEmptyOf(snapshot, repo) : null
-  const banners = snapshot !== null && projection !== null ? <BoardBanners snapshot={snapshot} projection={projection} /> : null
+  const banners = snapshot !== null && projection !== null ? <BoardBanners snapshot={snapshot} projection={projection} repo={repo} /> : null
 
   const deps: Dependency[] = [reposListDependency(reposQuery), snapshotDependency(query)]
   if (snapshot !== null) {
@@ -134,16 +134,17 @@ export function BoardScreen() {
   }
   const { readiness, retry } = useReadiness(deps, [() => refresh.request({}), () => reposQuery.refetch()])
 
+  function openRepositories(): void {
+    void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } })
+  }
+
   const empty = (
     <>
       {banners}
       {emptyKind === 'no-repositories' ? (
-        <EmptyState
-          icon={LayoutGrid}
-          message={NO_REPOSITORIES_EMPTY}
-          action={{ label: OPEN_REPOSITORIES_LABEL, onClick: () => void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } }) }}
-          className="px-4 py-6"
-        />
+        <EmptyState icon={LayoutGrid} message={NO_REPOSITORIES_EMPTY} action={{ label: OPEN_REPOSITORIES_LABEL, onClick: openRepositories }} className="px-4 py-6" />
+      ) : emptyKind === 'none-ready' ? (
+        <EmptyState icon={LayoutGrid} message={NONE_READY_EMPTY} action={{ label: OPEN_REPOSITORIES_LABEL, onClick: openRepositories }} className="px-4 py-6" />
       ) : emptyKind === 'nothing-assigned' ? (
         <EmptyState icon={LayoutGrid} message={NOTHING_ASSIGNED_EMPTY} className="px-4 py-6" />
       ) : null}
@@ -167,7 +168,7 @@ export function BoardScreen() {
       }
       variant="list"
       bodyClassName={kanban ? 'flex flex-col overflow-hidden' : undefined}
-      state={pageStateOf(readiness, emptyKind === 'no-repositories' || allRows.length === 0)}
+      state={pageStateOf(readiness, emptyKind === 'no-repositories' || emptyKind === 'none-ready' || allRows.length === 0)}
       loading={kanban ? <BoardKanbanSkeleton /> : undefined}
       errorMessage={readiness.kind === 'error' || readiness.kind === 'timeout' ? readiness.reason : ''}
       onRetry={retry}

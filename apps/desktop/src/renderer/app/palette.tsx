@@ -87,7 +87,7 @@ export function CommandPalette() {
             <CommandItem onSelect={() => go(ROUTE_IDS.history)}>History…</CommandItem>
             <CommandItem
               onSelect={() => {
-                void navigate({ to: ROUTE_IDS.settings, search: { section: 'audit' } })
+                void navigate({ to: ROUTE_IDS.settings, search: { section: 'logs', log: 'audit' } })
                 closePalette()
               }}
             >

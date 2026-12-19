@@ -53,7 +53,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'app.info': () => ({ app: '0.1.0', electron: '38.2.1', node: '22.14.0', chromium: '140.0.0.0', commit: null, releaseBuild: true }),
 
     'repos.list': () => {
-      if (scenario === 'unregistered') return { ok: true, repositories: [] }
+      if (scenario === 'unregistered' || scenario === 'nothing-set-up') return { ok: true, repositories: [] }
       if (scenario === 'registry-error') return FIXTURE_REGISTRY_ERROR
       return { ok: true, repositories: fixtureRepositoriesFor(scenario) }
     },
@@ -63,13 +63,14 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
 
     'runtime.preflight': () => ({
       checkedAt: now.toISOString(),
-      executable: { path: '/usr/local/bin/claude' },
-      version: { raw: '2.1.3', belowMinimum: false },
-      credentials: { present: true, expiresAt: null, hasRefreshToken: true },
+      executable: scenario === 'nothing-set-up' ? null : { path: '/usr/local/bin/claude' },
+      version: scenario === 'nothing-set-up' ? null : { raw: '2.1.3', belowMinimum: false },
+      credentials: { present: scenario !== 'nothing-set-up', expiresAt: null, hasRefreshToken: scenario !== 'nothing-set-up' },
       apiKeyInEnvironment: false,
-      diagnosis: 'unverified',
+      diagnosis: scenario === 'nothing-set-up' ? 'cli-missing' : 'unverified',
       detail: null,
     }),
+    'worktrees.count': () => ({ count: 3, unreadable: [] }),
 
     'history.scan': () => {
       if (scenario === 'unregistered') return fixtureEmptySessionScan(now)
@@ -93,7 +94,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.restoreList': () => ({ entries: [] }),
 
     // --- Click-only reads, valid and populated ------------------------------
-    'worktrees.report': () => fixtureWorktreesReport(now),
+    'worktrees.report': (request) => fixtureWorktreesReport(now, request.id),
     'worktrees.reclaim': (request) => fixtureWorktreesReclaim(now, request.force),
     'worktrees.purge': () => fixtureWorktreesPurge(now),
 
@@ -148,7 +149,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.restore': () => ({ ok: false, kind: 'unknown-restore' }),
     'session.restoreDiscard': () => ({ ok: true }),
 
-    'gh.status': () => ({ kind: 'signed-in', checkedAt: now.toISOString(), account: 'octo-operator', scopes: ['repo', 'read:org', 'workflow'] }),
+    'gh.status': () => (scenario === 'nothing-set-up' ? { kind: 'signed-out', checkedAt: now.toISOString() } : { kind: 'signed-in', checkedAt: now.toISOString(), account: 'octo-operator', scopes: ['repo', 'read:org', 'workflow'] }),
     'linear.status': () => (scenario === 'failing' ? { source: null, refusal: { kind: 'missing', message: 'No Linear API key. Add one in port, or set LINEAR_API_KEY.' } } : { source: 'stored', refusal: null }),
     'linear.save': () => ({ ok: true, viewer: { name: 'Octo Operator', organization: 'Octo' } }),
     'linear.clear': () => ({ ok: true }),
@@ -187,6 +188,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'stage.resume': () => ({ kind: 'unknown-stage' }),
     'stage.restart': () => ({ kind: 'unknown-stage' }),
     'held.forceDispatch': () => ({ kind: 'ok' }),
+    'stack.retryLink': () => ({ kind: 'ok' }),
     'notify.needsYou': () => undefined,
     'notify.prefs': () => DEFAULT_NOTIFICATION_PREFS,
     'notify.prefsSet': (request) => request,

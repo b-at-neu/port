@@ -103,7 +103,14 @@ export function createSessionIndex(params: CreateSessionIndexParams): SessionInd
     })
   }
 
-  async function load(): Promise<void> {
+  let loadPromise: Promise<void> | null = null
+
+  function load(): Promise<void> {
+    loadPromise ??= loadFile()
+    return loadPromise
+  }
+
+  async function loadFile(): Promise<void> {
     loading = true
     try {
       await readFile()
@@ -169,5 +176,10 @@ export function createSessionIndex(params: CreateSessionIndexParams): SessionInd
     flush()
   }
 
-  return { load, observe, list: () => capped([...entries.values()]) }
+  async function find(claudeSessionId: string): Promise<SessionIndexEntry | null> {
+    await load()
+    return entries.get(claudeSessionId) ?? null
+  }
+
+  return { load, observe, list: () => capped([...entries.values()]), find }
 }

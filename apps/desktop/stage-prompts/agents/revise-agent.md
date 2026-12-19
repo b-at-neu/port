@@ -108,7 +108,12 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
    gh run view <databaseId> --repo <repo> --log-failed
    ```
 
-   Read the failing check's log, fix the underlying cause, and push (step 4 onward) — there are no review threads to resolve. **Never "fix" the excused approval-gate check** — its conclusion is a function of the pipeline's own labels, exactly as a quota-red deployment is infrastructure never to be chased.
+   Read the failing check's log, fix the underlying cause, and push (step 4 onward) — there are no review threads to resolve. When the withdrawn check is the artifacts workflow's job, its log's `FAIL` lines are the work list:
+   - `commit` → squash the branch's commits into one: first `git merge-base origin/<base> HEAD`, then `git reset --soft <that sha>`, then one commit whose message passes `check_artifact` with `kind: "commit"`, then push with force-with-lease.
+   - `body` or `cross-surface` → rewrite the pull request body, check it with `check_artifact` and `kind: "pr-body"`, then `gh pr edit --body-file`.
+   - Never chase a `warn` line; it is not what failed the check.
+
+   **Never "fix" the excused approval-gate check** — its conclusion is a function of the pipeline's own labels, exactly as a quota-red deployment is infrastructure never to be chased.
 
    **Operator-request mode.** When the newest `## Changes requested` comment is the newest of the three — the cockpit's `revise #N` route off an approved pull request — the work item is that comment's request text, applied **exactly**, and nothing beyond it:
 

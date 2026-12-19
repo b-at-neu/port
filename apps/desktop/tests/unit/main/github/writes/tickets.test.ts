@@ -35,6 +35,22 @@ describe('createIssue', () => {
     expect(audit()).toMatchObject([{ action: 'ticket-create', number: 12, key: '#12', result: 'applied', bodyBytes: 4 }])
   })
 
+  it('assigns the ticket to the acting account only when asked', async () => {
+    const { ctx, target, argvs } = setup((argv) => Promise.resolve({ ok: true as const, stdout: argv[0] === 'api' ? 'octocat\n' : 'https://github.com/o/a/issues/12\n', stderr: '' }))
+    await createIssue(ctx, { target, title: 't', body: 'b', assignSelf: true })
+    await createIssue(ctx, { target, title: 't', body: 'b' })
+    const creates = argvs.filter((argv) => argv[0] === 'issue')
+    expect(creates[0]?.slice(-2)).toEqual(['--assignee', 'octocat'])
+    expect(creates[1]).not.toContain('--assignee')
+    expect(argvs.filter((argv) => argv[0] === 'api')).toHaveLength(1)
+  })
+
+  it('fails without creating when the acting login cannot be resolved', async () => {
+    const { ctx, target, argvs } = setup(() => Promise.resolve({ ok: false as const, kind: 'forbidden', exitCode: 1, stdout: '', stderr: 'no' } as never))
+    expect(await createIssue(ctx, { target, title: 't', body: 'b', assignSelf: true })).toMatchObject({ ok: false, kind: 'failed' })
+    expect(argvs.some((argv) => argv[0] === 'issue')).toBe(false)
+  })
+
   it('says may-exist when gh exits 0 without a URL', async () => {
     const { ctx, target, audit } = setup(stdout(''))
     expect(await createIssue(ctx, { target, title: 't', body: 'b' })).toMatchObject({ ok: false, kind: 'may-exist' })

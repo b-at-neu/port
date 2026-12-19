@@ -422,6 +422,7 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
         },
         observed: [],
         interrupted: attention ? interruptedStages(now) : [],
+        stackLinks: attention ? [{ number: 41, base: 40, cause: 'extension-missing', message: "The gh-stack extension isn't installed. Run gh extension install github/gh-stack, then choose Retry link in Needs you.", at: offsetMinutes(now, -3) }] : [],
       },
       ...(attention
         ? [
@@ -435,6 +436,7 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
               budget: null,
               observed: [],
               interrupted: [],
+              stackLinks: [],
             },
           ]
         : []),

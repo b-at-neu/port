@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { overCap, parseScopeSummary, ticketProposal } from '@/utils/scope/proposal'
-import { epicProposal, oneTicket, ticket } from '../../../fixtures/scope/proposal'
+import { epicProposal, oneTicket, ticket, ticketSet } from '../../../fixtures/scope/proposal'
 
 describe('ticketProposal', () => {
   it.each([
     ['one ticket', oneTicket()],
     ['an epic with ordered children', epicProposal()],
+    ['three unrelated tickets', ticketSet({ tickets: [ticket({ ref: 'T1' }), ticket({ ref: 'T2' }), ticket({ ref: 'T3' })] })],
+    ['three tickets with blockers and no epic', ticketSet()],
     ['a Size section that writes a thousand with a separator', oneTicket({ tickets: [ticket({ ref: 'T1', body: '## Size\n\nAbout 1,000 lines across 3 files.', estimate: { files: 3, lines: 1000 } })] })],
     ['an update of an existing ticket', oneTicket({ existing: [{ key: '#12', action: 'update', why: 'Same request.', title: 'New title' }] })],
     ['a ui ticket naming its mockups', oneTicket({ tickets: [ticket({ ref: 'T1', ui: true, mockups: ['A'] })] })],
@@ -17,6 +19,10 @@ describe('ticketProposal', () => {
   it.each([
     ['two epics', epicProposal({ tickets: [ticket({ ref: 'T1', epic: true }), ticket({ ref: 'T2', epic: true })], order: [] })],
     ['a child without the epic as parent', epicProposal({ tickets: [ticket({ ref: 'T1', epic: true }), ticket({ ref: 'T2' })], order: ['T2'] })],
+    ['a tickets proposal with one ticket', ticketSet({ tickets: [ticket({ ref: 'T1' })], order: ['T1'] })],
+    ['a tickets proposal with an epic', ticketSet({ tickets: [ticket({ ref: 'T1', epic: true, estimate: null }), ticket({ ref: 'T2' })], order: ['T2'] })],
+    ['a tickets proposal with a parent', ticketSet({ tickets: [ticket({ ref: 'T1' }), ticket({ ref: 'T2', parent: 'T1' })], order: ['T1', 'T2'] })],
+    ['a tickets proposal whose order leaves out a ticket', ticketSet({ order: ['T1', 'T2'] })],
     ['a duplicate ref', oneTicket({ tickets: [ticket({ ref: 'T1' }), ticket({ ref: 'T1' })] })],
     ['an order that puts a blocker after its dependent', epicProposal({ order: ['T3', 'T2'] })],
     ['a blockedBy that is not transitive', epicProposal({ tickets: [ticket({ ref: 'T1', epic: true }), ticket({ ref: 'T2', parent: 'T1' }), ticket({ ref: 'T3', parent: 'T1', blockedBy: ['T2'] }), ticket({ ref: 'T4', parent: 'T1', blockedBy: ['T3'] })], order: ['T2', 'T3', 'T4'] })],

@@ -17,7 +17,7 @@ import {
   reclaimDialogTitle,
   reclaimFailureToast,
   reclaimResultToast,
-} from '@/renderer/pages/repositories/worktrees-copy'
+} from '@/renderer/pages/settings/worktrees/copy'
 
 interface ForcedRequest extends ForcedFlags {
   readonly path: string

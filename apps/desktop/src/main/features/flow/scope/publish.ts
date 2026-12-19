@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import type { AppContext } from '@/main/app/context'
 import { pathOps } from '@/main/platform/paths'
-import type { MockupEntry, PublishedMockup } from '@/utils/scope/mockups'
+import type { ApprovedMockup, PublishedMockup } from '@/utils/scope/mockups'
 
 const PUBLISH_TIMEOUT_MS = 120_000
 
@@ -15,7 +15,7 @@ export interface PublishParams {
   /** The run's temp folder; each entry's `file` is relative to it. */
   readonly dir: string
   readonly key: string
-  readonly entries: readonly MockupEntry[]
+  readonly entries: readonly ApprovedMockup[]
 }
 
 export async function publishMockups(ctx: Pick<AppContext, 'run' | 'fs' | 'artifactsScript'>, params: PublishParams): Promise<PublishResult> {

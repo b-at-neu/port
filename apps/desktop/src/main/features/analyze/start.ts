@@ -16,6 +16,14 @@ async function stateOf(ctx: AppContext, root: string, configured: string | null,
   return (await readAtDefaultRef(ctx, root, path)).ok ? 'present' : 'missing'
 }
 
+async function lastAnalyzeFact(ctx: AppContext, entry: ReadyEntry, engineeringPath: string): Promise<string[]> {
+  const log = await ctx.git(['log', '-1', '--format=%h %cs', `origin/${entry.config.branches.integration}`, '--', engineeringPath], entry.path)
+  const last = log.ok ? log.stdout.trim() : ''
+  if (last === '') return ['- Last analyze: unknown']
+  const [sha = '', date = ''] = last.split(' ')
+  return [`- Last analyze: ${sha} (${date}), the last commit to the engineering document`]
+}
+
 /** The facts the prompt reads instead of re-deriving them: where the documents go, what exists, and which templates to fill. */
 export async function factsMessage(ctx: AppContext, entry: ReadyEntry): Promise<string> {
   const targets = docTargets(entry.config.docs)
@@ -23,12 +31,14 @@ export async function factsMessage(ctx: AppContext, entry: ReadyEntry): Promise<
   const design = await stateOf(ctx, entry.path, entry.config.docs?.design ?? null, targets.design)
   const templates = pathOps.join(ctx.stagePrompts, 'flows', 'templates')
   const checks = entry.config.checks ?? []
+  const lastAnalyze = engineering === 'present' ? await lastAnalyzeFact(ctx, entry, targets.engineering) : []
   return [
     `Analyze ${entry.config.repo}.`,
     `- Integration branch: ${entry.config.branches.integration}`,
     `- Engineering document: ${targets.engineering} (${engineering})`,
     `- Design document: ${targets.design} (${design})`,
     `- Mode: ${engineering === 'present' ? 're-run' : 'first run'}`,
+    ...lastAnalyze,
     `- Engineering template: ${pathOps.join(templates, 'ENGINEERING.template.md')}`,
     `- Design template: ${pathOps.join(templates, 'DESIGN.template.md')}`,
     `- Scaffolder skill template: ${pathOps.join(templates, 'SCAFFOLDER.template.md')}`,

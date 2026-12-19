@@ -1,15 +1,28 @@
-// Pure routing for a flow session's tool calls: reads and the flow's own tools are allowed, questions pause, edits are allowed only under the flow's write paths, and everything else is denied. The fail direction is deny.
+// Pure routing for a flow session's tool calls: reads, read-only shell search and the flow's own tools are allowed, questions pause, edits are allowed only under the flow's write paths, and everything else is denied. The fail direction is deny.
 import type { PathOps } from '@/types/platform'
 import type { StagePolicyDecision } from '@/types/hosting'
 import type { FlowCardSpec } from '@/types/flow'
+import type { StageAgentDefinition } from '@/types/stage'
 import { validateCardInput } from '@/utils/flow/cards'
+import { readOnlyShell } from '@/main/sessions/hosting/readonly-shell'
 import { EDIT_TOOLS, INTERACTION_TOOLS, editPathOf, globToRegExp } from '@/main/sessions/hosting/stage-policy'
 
 export const FLOW_MCP_SERVER = 'port_flow'
 
-export const FLOW_READ_TOOLS: ReadonlySet<string> = new Set(['Read', 'Glob', 'Grep', 'TodoWrite'])
+export const FLOW_READ_TOOLS: ReadonlySet<string> = new Set(['Read', 'Glob', 'Grep', 'TodoWrite', 'ToolSearch'])
+
+/** What every flow needs to read the repository and load its own tools; Grep and Glob are not defined in this build. */
+export const FLOW_REQUIRED_TOOLS: readonly string[] = ['Read', 'Bash', 'ToolSearch']
 
 export const flowToolName = (name: string): string => `mcp__${FLOW_MCP_SERVER}__${name}`
+
+/** The tools a flow needs that its agent definition hides, in the order they are needed. */
+export function hiddenFlowTools(definition: StageAgentDefinition, params: { readonly toolNames: readonly string[]; readonly builtInTools?: readonly string[] }): string[] {
+  const needed = [...FLOW_REQUIRED_TOOLS, ...(params.builtInTools ?? []), ...params.toolNames.map(flowToolName)]
+  return needed.filter((name) => (definition.tools !== undefined && !definition.tools.includes(name)) || (definition.disallowedTools ?? []).includes(name))
+}
+
+export const flowShellDenyMessage = (reason: string): string => `This flow can only run read-only search commands: ${reason}.`
 
 export const flowToolDenyMessage = (tool: string): string => `This flow can't use ${tool}.`
 
@@ -51,6 +64,10 @@ export function flowPolicy(params: FlowPolicyParams): FlowDecide {
       return refusal === null ? { kind: 'ask', protectedPath: null } : { kind: 'deny', message: refusal }
     }
     if (FLOW_READ_TOOLS.has(toolName) || builtIn.has(toolName) || declared.has(toolName)) return { kind: 'allow' }
+    if (toolName === 'Bash') {
+      const verdict = readOnlyShell(input.command)
+      return verdict.ok ? { kind: 'allow' } : { kind: 'deny', message: flowShellDenyMessage(verdict.reason) }
+    }
     if (INTERACTION_TOOLS.has(toolName)) return { kind: 'ask', protectedPath: null }
     if (!EDIT_TOOLS.has(toolName)) return { kind: 'deny', message: flowToolDenyMessage(toolName) }
 

@@ -9,6 +9,7 @@ import { reposCreateLabels } from '@/main/features/repos/actions/create-labels'
 import { reposUpgrade } from '@/main/features/repos/actions/upgrade'
 import { reposUpgradePlan } from '@/main/features/repos/actions/upgrade-plan'
 import { worktreesReport } from '@/main/features/worktrees/actions/report'
+import { worktreesCount } from '@/main/features/worktrees/actions/count'
 import { worktreesReclaim } from '@/main/features/worktrees/actions/reclaim'
 import { worktreesPurge } from '@/main/features/worktrees/actions/purge'
 import { historyScan } from '@/main/features/history/actions/scan'
@@ -85,6 +86,7 @@ import { foldersChoose } from '@/main/features/folders/actions/choose'
 import { stageResume } from '@/main/features/stage/actions/resume'
 import { stageRestart } from '@/main/features/stage/actions/restart'
 import { heldForceDispatch } from '@/main/features/held/actions/force-dispatch'
+import { stackRetryLink } from '@/main/features/stack/actions/retry-link'
 import { notifyNeedsYou } from '@/main/features/notify/actions/needs-you'
 import { notifyPrefs } from '@/main/features/notify/actions/prefs'
 import { notifyPrefsSet } from '@/main/features/notify/actions/prefs-set'
@@ -117,6 +119,7 @@ export const actions = [
   reposUpgrade,
   reposCreateLabels,
   worktreesReport,
+  worktreesCount,
   worktreesReclaim,
   worktreesPurge,
   historyScan,
@@ -192,6 +195,7 @@ export const actions = [
   stageResume,
   stageRestart,
   heldForceDispatch,
+  stackRetryLink,
   notifyNeedsYou,
   notifyPrefs,
   notifyPrefsSet,

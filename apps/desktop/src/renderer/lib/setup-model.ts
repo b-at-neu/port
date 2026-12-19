@@ -1,6 +1,6 @@
 // The Set up port checklist's own `(preflight, probe, gh, repos) → display
 // model` — the launch redirect reuses `complete` directly, so the two can never disagree.
-import type { RuntimePreflight, RuntimeProbe } from '@/types/runtime'
+import type { RuntimeDiagnosis, RuntimePreflight, RuntimeProbe } from '@/types/runtime'
 import { RUNTIME_API_KEY_NOTE, RUNTIME_COPY } from '@/renderer/lib/runtime-copy'
 import { PILL_LABEL } from '@/renderer/lib/runtime-model'
 import type { GhStatus } from '@/types/gh'
@@ -26,14 +26,46 @@ import {
   SETUP_UNREACHABLE,
   TEST_SIGN_IN,
   verifiedBody,
-} from '@/renderer/pages/setup/copy'
+} from '@/renderer/lib/setup-copy'
 
-interface SetupModel {
+export const CHECKLIST_STEP_IDS = ['claude-install', 'claude-sign-in', 'gh-install', 'gh-sign-in', 'repo'] as const
+export type ChecklistStepId = (typeof CHECKLIST_STEP_IDS)[number]
+
+/** `blockedBy` holds the 1-based numbers of the earlier steps this one still waits on. */
+export interface ChecklistStep {
+  readonly id: ChecklistStepId
+  readonly done: boolean
+  readonly blockedBy: readonly number[]
+}
+
+export interface SetupModel {
   readonly claude: SetupStep
   readonly claudeApiKeyNote: string | null
   readonly gh: SetupStep
   readonly repo: SetupStep
+  readonly steps: readonly ChecklistStep[]
   readonly complete: boolean
+}
+
+const CLAUDE_NOT_INSTALLED: readonly RuntimeDiagnosis[] = ['cli-missing', 'bundled-fallback', 'cli-unusable']
+
+// An unread query is never a done step.
+function stepsOf(preflight: QueryState<RuntimePreflight>, probe: RuntimeProbe | null, gh: QueryState<GhStatus>, repos: QueryState<ReposListResponse>): readonly ChecklistStep[] {
+  const diagnosis = probe?.diagnosis ?? preflight.data?.diagnosis
+  const done = [
+    diagnosis !== undefined && !CLAUDE_NOT_INSTALLED.includes(diagnosis),
+    diagnosis === 'verified' || diagnosis === 'unverified',
+    gh.data !== undefined && gh.data.kind !== 'missing',
+    gh.data?.kind === 'signed-in',
+    repos.data?.ok === true && repos.data.repositories.length > 0,
+  ]
+  const waitsOn = (id: ChecklistStepId): readonly number[] => {
+    if (id === 'claude-sign-in') return [1]
+    if (id === 'gh-sign-in') return [3]
+    if (id === 'repo') return [1, 2, 3, 4]
+    return []
+  }
+  return CHECKLIST_STEP_IDS.map((id, index) => ({ id, done: done[index] === true, blockedBy: waitsOn(id).filter((number) => done[number - 1] !== true) }))
 }
 
 const LOADING_STEP: SetupStep = { state: 'loading', pillStatus: 'idle', pillLabel: '', title: '', body: '', bodyCommand: null, bodySuffix: '', detail: null, action: null }
@@ -141,6 +173,7 @@ export function setupModel(preflight: QueryState<RuntimePreflight>, probe: Runti
     claudeApiKeyNote: probe?.apiKeyInEnvironment ?? false ? RUNTIME_API_KEY_NOTE : null,
     gh: ghResult,
     repo,
+    steps: stepsOf(preflight, probe, gh, repos),
     complete: claude.state === 'done' && ghResult.state === 'done' && repo.state === 'done',
   }
 }

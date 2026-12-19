@@ -18,6 +18,7 @@ import { createDispatcher } from '@/main/dispatch/dispatcher'
 import { bundledArtifactsScript, stageBundleRoot } from '@/main/dispatch/stage/bundle'
 import { createStageLauncher } from '@/main/dispatch/stage/launcher'
 import { createInterruptedSweeper } from '@/main/dispatch/stage/sweep'
+import { createAutoRestore } from '@/main/features/session/auto-restore'
 import type { StateEngine } from '@/main/pipeline/context'
 import { createGithubTracker } from '@/main/github/tracker'
 import { createViewerReader } from '@/main/github/viewer'
@@ -56,6 +57,7 @@ import type { RecentsStore } from '@/types/workspace'
 import type { UsageLedger } from '@/types/settings'
 import type { AppCommand } from '@/utils/shell/commands'
 import type { ErrorReporter, Telemetry } from '@/types/telemetry'
+import { createScopeSnapshots, type ScopeSnapshotStore } from '@/main/features/flow/scope/snapshot-store'
 import { createErrorReporter } from '@/main/features/telemetry/errors'
 import { createPosthogSink } from '@/main/platform/posthog'
 import { createTelemetryConsent } from '@/main/features/telemetry/consent'
@@ -83,6 +85,7 @@ export type AppContext = Platform & {
   readonly stores: {
     readonly runStates: RunStateStore
     readonly sessionIndex: SessionIndex
+    readonly scopeSnapshots: ScopeSnapshotStore
     readonly usageLedger: UsageLedger
     readonly runs: RunStore
     readonly denialLedger: DenialLedgerStore
@@ -103,6 +106,7 @@ export type AppContext = Platform & {
     readonly autoPlanner: AutoPlanner
     readonly memos: PipelineMemos
     readonly stageSweeper: ReturnType<typeof createInterruptedSweeper>
+    readonly autoRestore: ReturnType<typeof createAutoRestore>
     /** Stops the dispatcher and closes the worker. */
     readonly shutdown: () => void
   }
@@ -173,7 +177,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   // `live` is assigned once every service exists; a read before then is a construction-order bug.
   let live: AppContext['live'] | null = null
   const telemetryConsent = createTelemetryConsent(platform, telemetry)
-  const stores: AppContext['stores'] = { runStates, sessionIndex, usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent }
+  const stores: AppContext['stores'] = { runStates, sessionIndex, scopeSnapshots: createScopeSnapshots(platform), usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent }
   const tools = probeTools(platform, telemetry.enabled)
   const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
   const ctx: AppContext = {
@@ -219,6 +223,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const dispatcher = createDispatcher(ctx)
   const autoPlanner = createAutoPlanner(ctx)
   const stageSweeper = createInterruptedSweeper(ctx)
+  const autoRestore = createAutoRestore(ctx)
   const usageSnapshot = createUsageSnapshot(ctx, { loaded: Promise.allSettled([sessionIndexLoaded, usageLedgerLoaded]) })
 
   // One watcher for the process lifetime. `onTick` fires only on a fresh poll, never awaited.
@@ -248,12 +253,14 @@ export function createAppContext(restart: RestartSeams): AppContext {
     autoPlanner,
     memos,
     stageSweeper,
+    autoRestore,
     shutdown: () => {
       dispatcher.shutdown()
       void closeOffload()
     },
   }
 
+  void autoRestore.run()
   void update.service.check('startup')
   void recordLaunch(ctx, tools)
 

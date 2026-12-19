@@ -54,12 +54,12 @@ export function createRoutedTracker(ctx: RouterContext, deps: { readonly github:
 
   /** Ownership is checked before the write, and the attempt leaves one audit entry. Only Linear and refused writes come through here; a GitHub write audits itself. */
   function ticketWrite(
-    config: ResolvedRepoConfig | null,
+    prefix: string,
     target: TicketWriteTarget,
     base: Omit<TicketAuditBase, 'repo' | 'repoId'>,
     run: () => Promise<VendorTicketWrite>,
   ): Promise<TicketWriteResult> {
-    const place = { repoRoot: target.repoRoot, auditDir: target.auditDir, prefix: config?.ticketPrefix ?? '#' }
+    const place = { repoRoot: target.repoRoot, auditDir: target.auditDir, prefix }
     return auditedTicketWrite(ctx, place, { ...base, repo: `${target.repo.owner}/${target.repo.name}`, repoId: target.repoId }, run)
   }
 
@@ -198,23 +198,26 @@ export function createRoutedTracker(ctx: RouterContext, deps: { readonly github:
 
     async createTicket(params) {
       const { target } = params
+      const base = { action: 'ticket-create', number: null, related: null, bodyBytes: Buffer.byteLength(params.body, 'utf8'), titleChanged: true } as const
+      const override = params.linear
+      if (override !== undefined) return ticketWrite(override.ticketPrefix, target, base, () => linear.createTicket(override, params))
       const repo = await linearRepoOf(`${target.repo.owner}/${target.repo.name}`)
       if (repo === null) return github.createTicket(params)
-      return ticketWrite(repo.config, target, { action: 'ticket-create', number: null, related: null, bodyBytes: Buffer.byteLength(params.body, 'utf8'), titleChanged: true }, () => linear.createTicket(repo.config, params))
+      return ticketWrite(repo.config.ticketPrefix, target, base, () => linear.createTicket(repo.config, params))
     },
 
     async linkParent(params) {
       const { target } = params
       const repo = await linearRepoOf(`${target.repo.owner}/${target.repo.name}`)
       if (repo === null) return github.linkParent(params)
-      return ticketWrite(repo.config, target, { action: 'ticket-link-parent', number: params.child, related: params.parent, bodyBytes: null, titleChanged: false }, () => linear.linkParent(repo.config, params))
+      return ticketWrite(repo.config.ticketPrefix, target, { action: 'ticket-link-parent', number: params.child, related: params.parent, bodyBytes: null, titleChanged: false }, () => linear.linkParent(repo.config, params))
     },
 
     async addBlockedBy(params) {
       const { target } = params
       const repo = await linearRepoOf(`${target.repo.owner}/${target.repo.name}`)
       if (repo === null) return github.addBlockedBy(params)
-      return ticketWrite(repo.config, target, { action: 'ticket-block', number: params.blocked, related: params.by, bodyBytes: null, titleChanged: false }, () => linear.addBlockedBy(repo.config, params))
+      return ticketWrite(repo.config.ticketPrefix, target, { action: 'ticket-block', number: params.blocked, related: params.by, bodyBytes: null, titleChanged: false }, () => linear.addBlockedBy(repo.config, params))
     },
 
     async updateTicket(params) {
@@ -225,8 +228,8 @@ export function createRoutedTracker(ctx: RouterContext, deps: { readonly github:
         config === null
           ? { kind: 'unverifiable', message: 'the repository is not registered with port' }
           : await checkTakenUp({ readClaimPreflight: (p) => (config.tracker === 'linear' ? linear.readClaimPreflight(config, p) : github.readClaimPreflight(p)) }, records, { repoId: target.repoId, repo: target.repo, number, vocabulary: config.displayVocabulary })
-      if (refusal !== null) return ticketWrite(config, target, base, () => Promise.resolve({ result: { ok: false, kind: 'taken-up', reason: refusal }, call: null }))
-      if (config?.tracker === 'linear') return ticketWrite(config, target, base, () => linear.updateTicket(config, params))
+      if (refusal !== null) return ticketWrite(config?.ticketPrefix ?? '#', target, base, () => Promise.resolve({ result: { ok: false, kind: 'taken-up', reason: refusal }, call: null }))
+      if (config?.tracker === 'linear') return ticketWrite(config.ticketPrefix, target, base, () => linear.updateTicket(config, params))
       return github.updateTicket(params)
     },
   }

@@ -26,6 +26,8 @@ export interface InspectedWorktree {
   readonly state: WorktreeState
   readonly reason: string
   readonly issue: number | null
+  /** `null` when there is no issue or GitHub could not be read. */
+  readonly itemState: ItemStateName | null
   readonly rung: CorrelationRung | null
   readonly locked: boolean
   readonly lockReason: string | null
@@ -60,6 +62,12 @@ export type GithubResolutionState = 'resolved' | 'unavailable'
 
 /** `'unavailable'` means the local `readWorktrees` join was skipped — `prunable`/`producer` are `null` on every row, and the report is still `ok: true`. */
 export type PorcelainJoinState = 'joined' | 'unavailable'
+
+/** Linked worktrees across every ready repository; `unreadable` names each repository whose read failed. */
+export interface WorktreeCount {
+  readonly count: number
+  readonly unreadable: readonly string[]
+}
 
 export type WorktreesReport =
   | {

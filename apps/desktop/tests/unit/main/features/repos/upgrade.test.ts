@@ -78,6 +78,7 @@ function scenario(world: World = {}) {
       if (argv[3]?.endsWith('git/trees')) trees.push((JSON.parse(readFileSync(argv[argv.indexOf('--input') + 1] ?? '', 'utf8')) as { tree: { path: string; sha?: null; content?: string }[] }).tree)
       return Promise.resolve({ ok: true as const, stdout: 'sha\n', stderr: '' })
     }
+    if (argv[0] === 'issue' && argv[1] === 'create') return Promise.resolve({ ok: true as const, stdout: 'https://github.com/o/a/issues/12\n', stderr: '' })
     if (argv[0] === 'pr' && argv[1] === 'create') {
       argvs.push([...argv])
       return Promise.resolve({ ok: true as const, stdout: 'https://github.com/o/a/pull/7\n', stderr: '' })

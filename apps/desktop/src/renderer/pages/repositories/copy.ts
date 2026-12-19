@@ -63,6 +63,8 @@ export function diagnosticCopy(diagnostic: RepoDiagnostic): string {
       return 'No .claude/settings.json on the default branch — stage agents would auto-deny every command.'
     case 'permissions-empty':
       return 'No permissions.allow on the default branch — stage agents would auto-deny every command.'
+    case 'folder-untrusted':
+      return 'Claude Code hasn’t trusted this folder, so stage agents would ignore its allow rules and deny every command. Run claude once in the repository and accept the trust prompt.'
     case 'schema-violations': {
       const first = diagnostic.violations[0]
       return `Config doesn't match the schema in ${diagnostic.violations.length} place(s): ${first ? `${first.path} ${first.message}` : ''}. Reading it anyway, with defaults for those fields.`
@@ -191,6 +193,25 @@ export function vocabularyProblemCopy(problem: VocabularyProblem): string {
       return `labels.${problem.key} resolves to '${problem.resolved}', but GitHub has it as '${problem.actual}'.`
   }
 }
+
+// --- List → per-repository config --------------------------------------
+
+export const PER_REPOSITORY_TITLE = 'Per repository'
+export const PER_REPOSITORY_NOTE = 'Set in the repository’s port.config.json, or by a port-overrides block in its CLAUDE.md.'
+export const OPEN_REPOSITORY = 'Open repository'
+export const ON_LABEL = 'On'
+export const OFF_LABEL = 'Off'
+export const CONFIG_ROW_LABEL = {
+  plan: 'Plan model',
+  impl: 'Implementation model',
+  review: 'Review model',
+  revise: 'Revision model',
+  reviewCycleCap: 'Review cycle cap',
+  approvalGate: 'Approval gate',
+  budgetGate: 'Budget gate',
+  concurrency: 'Concurrency threshold',
+  stacking: 'Stacking',
+} as const
 
 // --- Overview → Config -------------------------------------------------
 

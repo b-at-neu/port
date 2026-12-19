@@ -31,9 +31,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: 'pnpm'
@@ -41,12 +41,12 @@ jobs:
       # own download cache — both keyed on OS and lockfile, rooted under
       # runner.temp so neither can ever appear in a diff.
       - name: Cache Electron download
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/electron-cache
           key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Cache electron-builder download
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/electron-builder-cache
           key: electron-builder-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -63,7 +63,7 @@ jobs:
         id: version
         shell: bash
         run: echo "version=$(node -p "require('./plugins/port/.claude-plugin/plugin.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: port-desktop-${{ runner.os }}-v${{ steps.version.outputs.version }}
           path: |
@@ -83,14 +83,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xvfb
       - name: Packaged smoke test
         run: pnpm --filter @port/desktop smoke:packaged
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: smoke-failures-${{ runner.os }}
           path: apps/desktop/out/playwright-packaged/
           retention-days: 7
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: packaged-screenshots-${{ runner.os }}

@@ -57,6 +57,23 @@ function cannedEntries(now: Date, attention: boolean): readonly AuditEntry[] {
     labelEntry(now, 75, 41, 'stage-claim', null, { kind: 'state-unsaved', message: 'ENOSPC: no space left on device' }),
     labelEntry(now, 60, 41, 'retry', null, { kind: 'no-op' }),
     labelEntry(now, 15, 41, 'stop', edit(41), { kind: 'verify-failed', message: 'The re-read still showed the old labels.' }),
+    {
+      at: minutesAgo(now, 10),
+      repoId: WIDGETS_ID,
+      repo: REPO,
+      action: 'ticket-create',
+      number: null,
+      related: null,
+      key: 'ENG-42',
+      relatedKey: null,
+      bodyBytes: 1840,
+      titleChanged: false,
+      ownership: 'app',
+      call: null,
+      result: 'failed',
+      failure: 'Linear returned a rate-limit error.',
+      refusal: null,
+    },
   ]
 }
 

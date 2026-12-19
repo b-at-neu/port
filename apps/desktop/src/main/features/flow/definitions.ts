@@ -10,6 +10,8 @@ import type { FlowAvailability, FlowToolset } from '@/types/flow'
 export interface FlowRun {
   readonly entry: ReadyEntry
   readonly cwd: string
+  /** The Claude session id this launch resumes; absent for a fresh launch. */
+  readonly resumeId?: string
 }
 
 export interface FlowDefinition {
@@ -27,7 +29,7 @@ export interface FlowDefinition {
   readonly showsPrompt?: true
   /** Built-in SDK tools the flow may call beyond the read tools. */
   readonly builtInTools?: readonly string[]
-  readonly tools: (ctx: AppContext, run: FlowRun) => FlowToolset
+  readonly tools: (ctx: AppContext, run: FlowRun) => FlowToolset | Promise<FlowToolset>
   /** Absent means always ready. */
   readonly available?: (ctx: AppContext, entry: ReadyEntry) => Promise<FlowAvailability>
 }

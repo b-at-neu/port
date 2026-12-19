@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/u
 import { ScrollArea } from '@/renderer/components/ui/scroll-area'
 import { Separator } from '@/renderer/components/ui/separator'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
+import { useIpcQuery } from '@/renderer/data/query'
 import { needsYouCountErrorCopy } from '@/renderer/pages/needs-you/copy'
 import { PENDING_READ, needsYouCountOf } from '@/renderer/pages/needs-you/readiness'
 import type { NeedsYouCountView } from '@/renderer/pages/needs-you/readiness'
@@ -84,6 +85,11 @@ function Rail({ onExpand }: { readonly onExpand: () => void }) {
   )
 }
 
+function SidebarVersion() {
+  const info = useIpcQuery('app.info')
+  return <span className="mr-1 flex-1 truncate text-small text-muted-foreground">{info.status === 'success' ? `v${info.data.app}` : null}</span>
+}
+
 export function Sidebar() {
   const collapsed = useSidebarCollapsed()
 
@@ -97,7 +103,8 @@ export function Sidebar() {
     <aside className="flex h-full w-[248px] shrink-0 flex-col border-r border-border bg-sidebar">
       <div className="flex h-11 shrink-0 items-center gap-1 px-3">
         <PortMark />
-        <span className="mr-1 flex-1 text-body font-semibold">port</span>
+        <span className="text-body font-semibold">port</span>
+        <SidebarVersion />
         <IconButton label="New session" tooltip="New session · Ctrl+N" onClick={() => openNewSessionDialog()}>
           <Plus />
         </IconButton>

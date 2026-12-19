@@ -2,7 +2,7 @@ import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { BudgetStatus, DispatchOwner, DispatcherState, ObservationRecord, OwnershipRead, RepoDispatchStatus, RunState, StageRecord, StageSessionSummary } from '@/types/dispatch'
 import type { InterruptedStage } from '@/types/stage'
 import type { RunChange, StageLabelResult } from '@/types/stage-labels'
-import type { EndedStage, TickActionable } from '@/types/tick'
+import type { EndedStage, StackLinkFailure, TickActionable } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import { descriptionOf } from '@/utils/tickets/key'
 
@@ -155,7 +155,7 @@ export function liveStageSessionsOf(repoIds: readonly RepoId[], recordsOf: (repo
   )
 }
 
-export function statusOf(states: ReadonlyMap<RepoId, RepoDispatcherState>, interruptedOf: (repoId: RepoId) => readonly InterruptedStage[]): readonly RepoDispatchStatus[] {
+export function statusOf(states: ReadonlyMap<RepoId, RepoDispatcherState>, interruptedOf: (repoId: RepoId) => readonly InterruptedStage[], stackLinksOf: (repoId: RepoId) => readonly StackLinkFailure[]): readonly RepoDispatchStatus[] {
   return [...states.entries()].map(([repoId, s]) => ({
     repoId,
     owner: s.owner,
@@ -166,5 +166,6 @@ export function statusOf(states: ReadonlyMap<RepoId, RepoDispatcherState>, inter
     budget: s.budget,
     observed: s.observed,
     interrupted: interruptedOf(repoId),
+    stackLinks: s.owner === 'app' ? stackLinksOf(repoId) : [],
   }))
 }

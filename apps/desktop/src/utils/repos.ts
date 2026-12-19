@@ -27,12 +27,14 @@ export type RepoProblem =
   | { readonly kind: 'config-unreadable'; readonly reason: RepoConfigReadFailureKind; readonly message: string }
   | { readonly kind: 'config-malformed'; readonly message: string }
   | { readonly kind: 'config-invalid'; readonly violations: readonly SchemaViolation[] }
-  | { readonly kind: 'effective-config-unreadable'; readonly file: 'CLAUDE.md' | '.github/workflows/approval-check.yml' | '.github/workflows/artifacts.yml'; readonly reason: RepoConfigReadFailureKind; readonly message: string }
+  | { readonly kind: 'effective-config-unreadable'; readonly file: 'CLAUDE.md' | '.github/workflows/approval-check.yml'; readonly reason: RepoConfigReadFailureKind; readonly message: string }
 
 /** Non-disqualifying — carried on a `ready` entry, listed but never blocking. */
 export type RepoDiagnostic =
   | { readonly kind: 'permissions-missing' }
   | { readonly kind: 'permissions-empty' }
+  /** Claude Code hasn't accepted its trust dialog for this folder or a parent, so a stage session ignores the repository's allow rules. */
+  | { readonly kind: 'folder-untrusted' }
   | { readonly kind: 'schema-violations'; readonly violations: readonly SchemaViolation[] }
   | { readonly kind: 'git-unavailable' }
   /** `.claude/port.config.json` still renames labels from the old set on a repository that has not moved to the app's labels; `keys` are the old keys. They still apply. */
@@ -43,7 +45,7 @@ export type RepoDiagnostic =
 /** One check's disposition: `blocking` (default — a red conclusion forms a finding and blocks) or `infrastructure` (red is reported, never blocks). A later `CLAUDE.md` entry can overwrite the approval-gate's own name. */
 export interface CheckDisposition {
   readonly disposition: 'blocking' | 'infrastructure'
-  readonly source: 'approval-gate' | 'CLAUDE.md' | 'artifacts-audit'
+  readonly source: 'approval-gate' | 'CLAUDE.md'
 }
 
 /** Everything a repository's config resolves to once it is `ready` — `owner`/`name` split off `repo`, every absent key defaulted off the imported schema, `labels` exposed only as a resolved vocabulary. */

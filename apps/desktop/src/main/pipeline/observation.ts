@@ -27,10 +27,9 @@ function rebaseRequiredComment(headRefOid: string, integration: string): string 
   return `## Rebase required\nConflicts with \`${integration}\` at \`${headRefOid}\` — GitHub can't build a merge ref, so no checks ran on this diff.`
 }
 
-function approvalWithdrawnComment(red: Extract<TickObservation, { readonly kind: 'withdraw-approval' }>['red'], headRefOid: string, escalated: boolean): string {
+function approvalWithdrawnComment(red: Extract<TickObservation, { readonly kind: 'withdraw-approval' }>['red'], headRefOid: string): string {
   const lines = red.map((r) => `\`${r.name ?? 'unknown'}\` went **${r.conclusion ?? 'UNKNOWN'}** on \`${headRefOid}\` after approval.${r.url !== null ? ` ${r.url}` : ''}`)
-  const escalation = escalated ? ["This check grades the pull request's own review history, so no revision can change it — escalated to you instead of revision. A new head is the way past it."] : []
-  return `## Approval withdrawn\n${[...lines, ...escalation].join('\n')}`
+  return `## Approval withdrawn\n${lines.join('\n')}`
 }
 
 /** The write chokepoint's own request shape for one observation. `integration` is
@@ -61,14 +60,8 @@ export function observationWrite(observation: WriteObservation, item: Reconciled
       const comment = `${PIPELINE_ESCALATION}\nStill conflicting at \`${observation.sha}\` after ${detail}${escalationMarker('refresh-stuck', observation.sha)}`
       return { move: { kind: 'escalate', detail: 'refresh-stuck' }, action: 'observe-refresh-stuck', comment }
     }
-    case 'withdraw-approval': {
-      const escalated = observation.route === 'human'
-      return {
-        move: escalated ? { kind: 'escalate', detail: 'approval-withdrawn' } : { kind: 'revise' },
-        action: 'observe-withdraw-approval',
-        comment: approvalWithdrawnComment(observation.red, observation.headRefOid, escalated),
-      }
-    }
+    case 'withdraw-approval':
+      return { move: { kind: 'revise' }, action: 'observe-withdraw-approval', comment: approvalWithdrawnComment(observation.red, observation.headRefOid) }
     case 'plan-missing': {
       const comment = '## Plan missing\nThis issue was at plan review but its body has no `## Implementation Plan` section, so it was moved back to be planned again.'
       return { move: { kind: 'request-plan-changes' }, action: 'observe-plan-missing', comment }

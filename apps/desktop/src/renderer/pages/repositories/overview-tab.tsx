@@ -38,7 +38,7 @@ export function OverviewTab({ entry, repoId }: { readonly entry: RepositoryEntry
 
   const updatePortBannerEl =
     entry.compatibility?.state === 'update-port' ? (
-      <ErrorBanner message={updatePortBanner(entry.compatibility)} action={{ label: UPDATE_PORT_ACTION, onClick: () => void navigate({ to: ROUTE_IDS.settings, search: { section: 'about' } }) }} />
+      <ErrorBanner message={updatePortBanner(entry.compatibility)} action={{ label: UPDATE_PORT_ACTION, onClick: () => void navigate({ to: ROUTE_IDS.settings, search: { section: 'general' } }) }} />
     ) : null
 
   if (!('config' in entry)) {

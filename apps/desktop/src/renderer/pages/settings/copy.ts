@@ -1,6 +1,6 @@
-// Settings' tab labels and the copy its cards share.
+// Settings' tab labels and the copy its sections share.
 import type { SessionModel, SessionPermissionMode } from '@/types/hosting'
-import type { SettingsSection } from '@/types/router'
+import type { LogView, SettingsSection } from '@/types/router'
 import type { ThemePreference } from '@/types/theme'
 
 export const SETTINGS_TITLE = 'Settings'
@@ -9,15 +9,19 @@ export const SECTION_LABEL: Readonly<Record<SettingsSection, string>> = {
   general: 'General',
   repositories: 'Repositories',
   connections: 'Connections',
-  pipeline: 'Pipeline',
-  usage: 'Usage & storage',
+  usage: 'Usage & Storage',
+  logs: 'Logs',
+}
+
+export const LOG_LABEL: Readonly<Record<LogView, string>> = {
   audit: 'Audit log',
   incidents: 'Incidents',
   denials: 'Denials',
-  about: 'About',
+  worktrees: 'Worktrees',
 }
 
 export const SETTINGS_GRID = 'grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3'
+export const SETTINGS_COLUMN = 'flex flex-col gap-6'
 
 export function cardReadError(subject: string): string {
   return `Couldn't reach the main process to read ${subject}.`
@@ -27,22 +31,17 @@ export function cardCheckError(subject: string): string {
   return `Couldn't reach the main process to check ${subject}.`
 }
 
-export const SHORTCUT_SCOPE_LABEL = { global: 'Global', composer: 'Composer', list: 'Lists' } as const
-export const SHORTCUTS_TITLE = 'Keyboard shortcuts'
-
 export const RECHECK_LABEL = 'Recheck'
 export const CHECKING_LABEL = 'Checking…'
 export const TESTING_LABEL = 'Testing…'
 
 export const SESSIONS_TITLE = 'Sessions'
+export const SESSIONS_SUBJECT = 'session defaults'
 export const SESSION_LIMIT_LABEL = 'Session limit'
 export const SESSION_LIMIT_SUBJECT = 'the session limit'
-
-export const NEW_SESSIONS_TITLE = 'New sessions'
-export const NEW_SESSIONS_SUBJECT = 'session defaults'
 export const MODEL_ROW_LABEL = 'Model'
+export const MODEL_HELPER = 'Claude Code default uses the model set in your Claude Code configuration.'
 export const MODE_ROW_LABEL = 'Permission mode'
-export const NEW_SESSIONS_NOTE = 'Applies to sessions you start or restore from now on. Open sessions and pipeline agents keep their own settings.'
 
 export const MODEL_LABEL: Readonly<Record<SessionModel | 'default', string>> = {
   default: 'Claude Code default',
@@ -63,31 +62,15 @@ export const MODE_HELPER: Readonly<Record<SessionPermissionMode, string>> = {
   plan: 'Claude reads and plans, and changes nothing.',
 }
 
-export const PER_REPOSITORY_TITLE = 'Per repository'
-export const PER_REPOSITORY_SUBJECT = 'repositories'
-export const PER_REPOSITORY_EMPTY = 'Add a repository to see its pipeline settings.'
-export const PER_REPOSITORY_NOTE = 'Set in the repository’s port.config.json, or by a port-overrides block in its CLAUDE.md.'
-export const OPEN_REPOSITORY = 'Open repository'
-export const ON_LABEL = 'On'
-export const OFF_LABEL = 'Off'
-export const CONFIG_ROW_LABEL = {
-  plan: 'Plan model',
-  impl: 'Implementation model',
-  review: 'Review model',
-  revise: 'Revision model',
-  reviewCycleCap: 'Review cycle cap',
-  approvalGate: 'Approval gate',
-  budgetGate: 'Budget gate',
-  concurrency: 'Concurrency threshold',
-  stacking: 'Stacking',
-} as const
-
 export const NOTIFICATIONS_TITLE = 'Notifications'
 export const NOTIFICATIONS_SUBJECT = 'notification preferences'
-export const NOTIFICATIONS_DESCRIPTION = 'Shown only while no port window is focused.'
 export const NOTIFICATION_ROWS = {
   needsYou: 'When something needs you',
   sessions: 'When your own sessions finish or need permission',
+} as const
+export const NOTIFICATION_HELPER = {
+  needsYou: 'Shown only while no port window is focused.',
+  sessions: 'Shown only while no port window is focused.',
 } as const
 
 export const APPEARANCE_TITLE = 'Appearance'
@@ -99,19 +82,44 @@ export const THEME_LABEL: Readonly<Record<ThemePreference, string>> = {
   dark: 'Dark',
 }
 
+export const UPDATES_TITLE = 'Updates'
+export const UPDATES_SUBJECT = 'the app version'
+export const VERSION_ROW_LABEL = 'Version'
+
 export const CLAUDE_CODE_TITLE = 'Claude Code'
 export const CLAUDE_CODE_SUBJECT = 'Claude Code'
-export const GH_TITLE = 'GitHub CLI'
 export const GH_SUBJECT = 'gh'
 
 export function checkedAgoLine(ago: string): string {
   return `Checked ${ago}`
 }
 
-export const GITHUB_API_TITLE = 'GitHub API'
+export const CLI_ROW_LABEL = 'Command line tool'
+export const SIGN_IN_ROW_LABEL = 'Sign-in'
+export const LOCAL_SESSIONS_LABEL = 'Session Count'
+export const WORKTREES_LABEL = 'Worktrees'
+export const NOT_COUNTED = '—'
+export function unreadableWorktrees(repos: readonly string[]): string {
+  return `Couldn't read ${repos.join(', ')}`
+}
+
+export const NOTHING_SET_UP_BANNER = 'Finish the steps below to get started.'
+export const SETUP_INCOMPLETE_BANNER = 'Finish the steps below to complete setup.'
+export const CLAUDE_NOT_READY_BANNER = 'Claude Code needs attention.'
+
+export const GITHUB_TITLE = 'GitHub'
+export const GH_ROW_LABEL = 'gh'
+export const RATE_LIMIT_ROW_LABEL = 'API rate limit'
 export const GITHUB_API_NOTE = 'One gh login serves every repository, so one rate-limit reading is shared.'
-export const REPOSITORY_READS_TITLE = 'Repository reads'
-export const LOCAL_READS_TITLE = 'Local reads'
+export const GH_SIGNED_OUT_BANNER = 'gh is signed out. Run gh auth login.'
+export const RATE_LIMITED_BANNER = 'GitHub is near its rate limit.'
+export function repoReadBanner(repo: string): string {
+  return `Couldn't read ${repo}.`
+}
+export function repoReadsLabel(repo: string): string {
+  return `${repo} reads`
+}
+export const LOCAL_READS_TITLE = 'Local'
 export const NO_REPOSITORY_READ = 'No ready repository to read.'
 
 export const SPEND_TITLE = 'Spend'
@@ -124,16 +132,3 @@ export const STORAGE_SUBJECT = 'storage'
 export const RECALCULATE_LABEL = 'Recalculate'
 export const CALCULATING_LABEL = 'Calculating…'
 export const CLEAN_UP_LABEL = 'Clean up…'
-
-export const ABOUT_TITLE = 'About'
-export const APP_NAME = 'port'
-export const VERSION_UNAVAILABLE = 'Version unavailable'
-export const OPEN_SETUP_CHECKLIST = 'Open setup checklist'
-
-export function versionLine(version: string): string {
-  return `Version ${version}`
-}
-
-export function runtimeVersionsLine(electron: string, chromium: string, node: string): string {
-  return `Electron ${electron} · Chromium ${chromium} · Node ${node}`
-}

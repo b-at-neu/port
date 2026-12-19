@@ -11,6 +11,7 @@ import { ProposalCard } from '@/renderer/session/proposal-card'
 import { ReleaseNotesCard } from '@/renderer/session/release-notes-card'
 import { BuildCard, MockupCard, ReadingCard } from '@/renderer/session/scope-step-cards'
 import { PluginInstallCard, PluginsCard } from '@/renderer/session/plugin-cards'
+import { CardShortcutScope } from '@/renderer/session/card-primary'
 import { SkillCard } from '@/renderer/session/skill-card'
 import { WrapUpCard } from '@/renderer/session/wrap-up-card'
 import { PLUGINS_DECLINED_MESSAGE, PLUGIN_INSTALL_DECLINED_MESSAGE } from '@/renderer/session/analyze-copy'
@@ -79,57 +80,61 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
   const approve = (): void => void answerDocuments('allow-once', null)
   const decline = (message: string | null): void => void answerDocuments('deny', message)
 
-  if (interaction.kind === 'question') {
-    return <QuestionCard key={permission.permissionId} questions={interaction.questions} sending={questionAnswer.pending} error={questionError} onSend={(answers) => void handleQuestionSend(answers)} onSkip={() => void handleQuestionSkip()} />
-  }
-  if (interaction.kind === 'documents') {
+  function renderCard() {
+    if (interaction.kind === 'question') {
+      return <QuestionCard key={permission.permissionId} questions={interaction.questions} sending={questionAnswer.pending} error={questionError} onSend={(answers) => void handleQuestionSend(answers)} onSkip={() => void handleQuestionSkip()} />
+    }
+    if (interaction.kind === 'documents') {
+      return (
+        <DocumentsCard
+          key={permission.permissionId}
+          documents={interaction.documents}
+          report={interaction.report}
+          sending={permissionAnswer.pending}
+          error={documentsError}
+          onWrite={() => void answerDocuments('allow-once', null)}
+          onKeepEditing={(feedback) => void answerDocuments('deny', feedback)}
+        />
+      )
+    }
+    if (interaction.kind === 'reading') {
+      return <ReadingCard key={permission.permissionId} input={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
+    }
+    if (interaction.kind === 'build') {
+      return <BuildCard key={permission.permissionId} input={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
+    }
+    if (interaction.kind === 'mockups') {
+      return <MockupCard key={permission.permissionId} input={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
+    }
+    if (interaction.kind === 'proposal') {
+      return <ProposalCard key={permission.permissionId} proposal={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
+    }
+    if (interaction.kind === 'release-notes') {
+      return <ReleaseNotesCard key={permission.permissionId} input={interaction.input} subject={snapshot.flow?.subject ?? ''} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
+    }
+    if (interaction.kind === 'plugins') {
+      return <PluginsCard key={permission.permissionId} input={interaction.input} sending={permissionAnswer.pending} error={documentsError} onApprove={approve} onDecline={() => decline(PLUGINS_DECLINED_MESSAGE)} />
+    }
+    if (interaction.kind === 'plugin-install') {
+      return <PluginInstallCard key={permission.permissionId} pick={interaction.pick} sending={permissionAnswer.pending} error={documentsError} onApprove={approve} onDecline={() => decline(PLUGIN_INSTALL_DECLINED_MESSAGE)} />
+    }
+    if (interaction.kind === 'skill') {
+      return <SkillCard key={permission.permissionId} proposal={interaction.proposal} sending={permissionAnswer.pending} error={documentsError} onAdd={approve} onKeepEditing={(feedback) => decline(feedback)} />
+    }
+    if (interaction.kind === 'wrap-up') {
+      return <WrapUpCard key={permission.permissionId} input={interaction.input} sending={picksAnswer.pending} error={documentsError} onAnswer={(picked) => void answerPicks(picked)} />
+    }
     return (
-      <DocumentsCard
+      <PlanCard
         key={permission.permissionId}
-        documents={interaction.documents}
-        report={interaction.report}
-        sending={permissionAnswer.pending}
-        error={documentsError}
-        onWrite={() => void answerDocuments('allow-once', null)}
-        onKeepEditing={(feedback) => void answerDocuments('deny', feedback)}
+        plan={interaction.plan}
+        sending={planAnswer.pending}
+        error={planError}
+        onApprove={(mode) => void answerPlan({ kind: 'approve', mode })}
+        onKeepPlanning={(feedback) => void answerPlan({ kind: 'keep-planning', feedback })}
       />
     )
   }
-  if (interaction.kind === 'reading') {
-    return <ReadingCard key={permission.permissionId} input={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
-  }
-  if (interaction.kind === 'build') {
-    return <BuildCard key={permission.permissionId} input={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
-  }
-  if (interaction.kind === 'mockups') {
-    return <MockupCard key={permission.permissionId} input={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
-  }
-  if (interaction.kind === 'proposal') {
-    return <ProposalCard key={permission.permissionId} proposal={interaction.input} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
-  }
-  if (interaction.kind === 'release-notes') {
-    return <ReleaseNotesCard key={permission.permissionId} input={interaction.input} subject={snapshot.flow?.subject ?? ''} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
-  }
-  if (interaction.kind === 'plugins') {
-    return <PluginsCard key={permission.permissionId} input={interaction.input} sending={permissionAnswer.pending} error={documentsError} onApprove={approve} onDecline={() => decline(PLUGINS_DECLINED_MESSAGE)} />
-  }
-  if (interaction.kind === 'plugin-install') {
-    return <PluginInstallCard key={permission.permissionId} pick={interaction.pick} sending={permissionAnswer.pending} error={documentsError} onApprove={approve} onDecline={() => decline(PLUGIN_INSTALL_DECLINED_MESSAGE)} />
-  }
-  if (interaction.kind === 'skill') {
-    return <SkillCard key={permission.permissionId} proposal={interaction.proposal} sending={permissionAnswer.pending} error={documentsError} onAdd={approve} onKeepEditing={(feedback) => decline(feedback)} />
-  }
-  if (interaction.kind === 'wrap-up') {
-    return <WrapUpCard key={permission.permissionId} input={interaction.input} sending={picksAnswer.pending} error={documentsError} onAnswer={(picked) => void answerPicks(picked)} />
-  }
-  return (
-    <PlanCard
-      key={permission.permissionId}
-      plan={interaction.plan}
-      sending={planAnswer.pending}
-      error={planError}
-      onApprove={(mode) => void answerPlan({ kind: 'approve', mode })}
-      onKeepPlanning={(feedback) => void answerPlan({ kind: 'keep-planning', feedback })}
-    />
-  )
+
+  return <CardShortcutScope>{renderCard()}</CardShortcutScope>
 }

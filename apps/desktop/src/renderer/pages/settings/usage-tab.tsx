@@ -21,8 +21,8 @@ import {
   STORAGE_SUBJECT,
   STORAGE_TITLE,
 } from '@/renderer/pages/settings/copy'
-import { WIDE_CARD } from '@/renderer/lib/layout'
-import { QueryCard } from '@/renderer/pages/settings/query-card'
+import { SettingsRow } from '@/renderer/components/settings-section'
+import { QuerySection } from '@/renderer/pages/settings/query-section'
 import { sizeText, usageCell, usageFootnote } from '@/renderer/pages/settings/usage-model'
 import type { StorageEntry } from '@/types/settings'
 
@@ -50,9 +50,8 @@ function SpendCard() {
   }
 
   return (
-    <QueryCard
+    <QuerySection
       title={SPEND_TITLE}
-      className={WIDE_CARD}
       query={usage}
       waitFor={[optionalDependency(repos)]}
       onRetry={() => void repos.refetch()}
@@ -87,7 +86,7 @@ function SpendCard() {
           <p className="text-small text-muted-foreground">{usageFootnote(summary.since)}</p>
         </>
       )}
-    </QueryCard>
+    </QuerySection>
   )
 }
 
@@ -109,29 +108,25 @@ function StorageCard() {
   )
 
   return (
-    <QueryCard title={STORAGE_TITLE} className={WIDE_CARD} actions={recalculate} query={storage} errorMessage={cardReadError(STORAGE_SUBJECT)} loading={<Skeleton className="h-24 w-full" />}>
+    <QuerySection title={STORAGE_TITLE} actions={recalculate} query={storage} errorMessage={cardReadError(STORAGE_SUBJECT)} loading={<Skeleton className="h-24 w-full" />}>
       {(report) => (
-        <div className="flex flex-col">
+        <>
           {[...report.appData, report.pluginCache].map((entry) => (
-            <div key={entry.path} data-slot="usage-row" className="flex h-9 items-center gap-3 border-t border-border text-small first:border-t-0">
-              <span className="w-28 shrink-0 text-foreground">{entry.label}</span>
-              <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{entry.path}</span>
+            <SettingsRow key={entry.path} label={entry.label} helper={<span className="block max-w-96 truncate font-mono">{entry.path}</span>}>
               <SizeCell entry={entry} />
-            </div>
+            </SettingsRow>
           ))}
           {report.worktrees.map((entry) => (
-            <div key={entry.path} data-slot="usage-row" className="flex h-9 items-center gap-3 border-t border-border text-small">
-              <span className="w-28 shrink-0 truncate text-foreground">{entry.label}</span>
-              <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{entry.path}</span>
+            <SettingsRow key={entry.path} label={entry.label} helper={<span className="block max-w-96 truncate font-mono">{entry.path}</span>}>
               <SizeCell entry={entry} />
-              <Button variant="outline" size="small" onClick={() => void navigate({ to: ROUTE_IDS.settingsRepo, params: { repoId: entry.repoId }, search: { tab: 'worktrees' } })}>
+              <Button variant="outline" size="small" onClick={() => void navigate({ to: ROUTE_IDS.settings, search: { section: 'logs', log: 'worktrees', repo: entry.repoId } })}>
                 {CLEAN_UP_LABEL}
               </Button>
-            </div>
+            </SettingsRow>
           ))}
-        </div>
+        </>
       )}
-    </QueryCard>
+    </QuerySection>
   )
 }
 
