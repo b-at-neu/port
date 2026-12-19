@@ -3,7 +3,8 @@
 import { holdOf } from '@/utils/repo-hold'
 import { isConfigError, isReadyRepo, repoShortName } from '@/utils/repos'
 import type { RepoId, RepoProblem, RepositoryEntry } from '@/utils/repos'
-import { isRunningSession, openHandbackOf } from '@/utils/stage/live'
+import { isLiveStageSession, isRunningSession, openHandbackOf } from '@/utils/stage/live'
+import type { Run } from '@/utils/pipeline/ticket'
 import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
 import type { HostedSessionSnapshot, SessionMarks } from '@/types/hosting'
@@ -50,6 +51,10 @@ function sessionsFor(repoId: RepoId, index: TicketIndex, needsYouNumbers: Readon
     rows.push({ key: `${repoId}-${ticket.ref.number}`, repoId, number: ticket.ref.number, label: ticketLabel(ticket.ref), tone, statusText: statusTextOf(tone, phaseName), phaseName, sessionKey: null, transcript })
   }
   return rows
+}
+
+function runsOfStage(stage: NonNullable<HostedSessionSnapshot['stage']>, index: TicketIndex): readonly Run[] {
+  return index.byNumber.get(stage.number)?.primary.ticket?.runs ?? []
 }
 
 function ticketNumberOf(stage: NonNullable<HostedSessionSnapshot['stage']>, index: TicketIndex): number {
@@ -153,7 +158,7 @@ function repoRows(
     const repoState = snapshot?.state.repositories.find((r) => r.repoId === entry.id)
     const prefix = repoState !== undefined && repoState.ok ? repoState.ticketPrefix : '#'
     const index = ticketIndex(repoState !== undefined && repoState.ok ? repoState.items : [], prefix)
-    const stageSessions = sessions.filter((s) => isRunningSession(s.phase) && s.stage !== null && s.repoId === entry.id)
+    const stageSessions = sessions.filter((s) => s.stage !== null && s.repoId === entry.id && isLiveStageSession(s, runsOfStage(s.stage, index)))
     const stageRows = stageSessions.map((s) => stageRowFor(entry.id, s, index, prefix))
     const ownSessions = userSessions.filter((session) => session.repoId === entry.id)
     if (!isReadyRepo(entry)) return { ready: false, repoId: entry.id, name: entry.displayName, label: entry.displayName, notice: noticeOf(entry.problem), sessions: stageRows, userSessions: ownSessions }

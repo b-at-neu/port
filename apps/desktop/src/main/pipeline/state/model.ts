@@ -1,5 +1,4 @@
 // Pure: no I/O. The store file's validation, seeding, pruning and the legacy views of its tickets.
-import { isOpen } from '@/main/pipeline/runs'
 import { itemsOf } from '@/main/pipeline/state/mirror'
 import { RUN_STATES } from '@/types/dispatch'
 import type { DispatchEntry, MirrorFailure, PipelineStateFile, PipelineView, RepoRecord, TicketRef, TrackedRef } from '@/types/pipeline-state'
@@ -7,7 +6,7 @@ import type { RepositoryState } from '@/types/state'
 import type { ItemRef } from '@/types/tracker'
 import type { WriteOutcome } from '@/types/writes'
 import { refKey } from '@/utils/pipeline/item-ref'
-import { ticketSchema, type Ticket } from '@/utils/pipeline/ticket'
+import { isOpen, ticketSchema, type Ticket } from '@/utils/pipeline/ticket'
 
 export const FILE_VERSION = 4
 

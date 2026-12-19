@@ -5,7 +5,9 @@ import type { StageLaunchContext } from '@/main/dispatch/context'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { InterruptedStage } from '@/types/stage'
 import type { StageOutcome } from '@/types/stage-session'
+import type { Run } from '@/utils/pipeline/ticket'
 import type { RepoId } from '@/utils/repos'
+import { runOf } from '../../../../support/tickets'
 import { sessionSnapshot } from '../../../../support/session-snapshot'
 
 const REPO = 'repo-a' as RepoId
@@ -140,6 +142,39 @@ describe('stage launcher — denials', () => {
     expect(track).toHaveBeenCalledWith('command_denied', { binary: 'curl', rule: 'not_allowlisted', tool: 'Bash', stage: 'impl' })
     expect(JSON.stringify(track.mock.calls)).not.toContain('example.com')
     expect(record).toHaveBeenCalledWith(REPO, expect.objectContaining({ rule: 'Bash(curl example.com *)', toolName: 'Bash', agent: 'impl', number: 7, at: '2026-01-01T00:02:00.000Z' }))
+  })
+})
+
+describe('stage launcher — a session whose run already finished', () => {
+  const stale = (): HostedSessionSnapshot => sessionSnapshot({ sessionKey: KEY, repoId: REPO, phase: 'ready', stage: { agent: 'impl', number: 7, kind: 'issue' }, pendingPermissions: [{} as never] })
+
+  function launcherWith(run: Partial<Run>) {
+    const close = vi.fn(() => Promise.resolve({ ok: true as const }))
+    const ctx = {
+      stores: { runs: { runsOf: () => [runOf({ sessionKey: KEY, ...run })] } },
+      live: { hostedStore: { close, list: () => [] } },
+    } as unknown as StageLaunchContext
+    return { launcher: createStageLauncher(ctx, '/bundle', '/bundle/artifacts.mjs'), close }
+  }
+
+  it('is closed when its run is completed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { launcher, close } = launcherWith({ outcome: 'completed', endedAt: '2026-01-01T00:00:00Z' })
+
+    launcher.observe(stale())
+
+    await vi.waitFor(() => expect(close).toHaveBeenCalledWith(KEY))
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('1 pending permission(s)'))
+    warn.mockRestore()
+  })
+
+  it('is left alone while its run is open', async () => {
+    const { launcher, close } = launcherWith({})
+
+    launcher.observe(stale())
+    await Promise.resolve()
+
+    expect(close).not.toHaveBeenCalled()
   })
 })
 
