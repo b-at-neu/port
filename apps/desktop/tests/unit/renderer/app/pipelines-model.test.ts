@@ -5,7 +5,7 @@ import type { Readiness } from '@/renderer/components/readiness'
 import type { HostedSessionSnapshot, PendingPermission } from '@/types/hosting'
 import type { ReconciledItem } from '@/types/state'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
-import type { RepoId, RepositoryEntry } from '@/utils/repos'
+import type { RepoId, RepoProblem, RepositoryEntry } from '@/utils/repos'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
 import { readyEntry } from '../../../support/repo-config'
 import { stageSession } from '../../../support/session-snapshot'
@@ -127,6 +127,34 @@ describe('repository pill', () => {
   ] satisfies readonly { name: string; readiness: Readiness; snapshot: BoardSnapshot; expected: object }[])('$name', ({ readiness, snapshot, expected }) => {
     const row = pipelinesModel([readyEntry({ id: REPO })], snapshot, readiness, NUMBERS_NONE, []).repos[0]
     expect(row?.ready === true ? row.pill : null).toMatchObject(expected)
+  })
+})
+
+describe('not-ready row notice', () => {
+  it.each([
+    { problem: { kind: 'not-port-managed', carriedBy: [], ref: 'main' }, notice: 'adopt' },
+    { problem: { kind: 'config-malformed', message: 'bad' }, notice: 'config-error' },
+    { problem: { kind: 'config-invalid', violations: [] }, notice: 'config-error' },
+    { problem: { kind: 'config-unreadable', reason: 'io', message: 'bad' }, notice: 'config-error' },
+    { problem: { kind: 'directory-missing' }, notice: 'not-ready' },
+    { problem: { kind: 'not-a-git-repository' }, notice: 'not-ready' },
+  ] satisfies readonly { problem: RepoProblem; notice: string }[])('$problem.kind → $notice', ({ problem, notice }) => {
+    const entry: RepositoryEntry = { id: REPO, path: '/repo', displayName: 'repo', problem, diagnostics: [] }
+    const row = pipelinesModel([entry], undefined, READY, NUMBERS_NONE, []).repos[0]
+    expect(row?.ready === false ? row.notice : null).toBe(notice)
+  })
+})
+
+describe('repository row needs key', () => {
+  it.each([
+    { tracker: 'linear', key: 'missing', expected: true },
+    { tracker: 'linear', key: 'unknown', expected: false },
+    { tracker: 'linear', key: 'present', expected: false },
+    { tracker: 'github', key: 'missing', expected: false },
+  ] as const)('$tracker with a $key key', ({ tracker, key, expected }) => {
+    const entry = readyEntry({ id: REPO }, { tracker })
+    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), READY, NUMBERS_NONE, [], undefined, key).repos[0]
+    expect(row?.ready === true ? row.needsKey : null).toBe(expected)
   })
 })
 

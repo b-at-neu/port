@@ -14,6 +14,7 @@ import type { RepoCountView } from '@/renderer/components/repo-group'
 import { needsYouCountErrorCopy } from '@/renderer/pages/needs-you/copy'
 import { ipcQueryOptions, useIpcQuery } from '@/renderer/data/query'
 import { pipelinesModel } from '@/renderer/app/pipelines-model'
+import type { LinearKeyState } from '@/renderer/app/pipelines-model'
 import { activeRepoScreen } from '@/renderer/app/repo-nav-model'
 import { OtherSessions } from '@/renderer/app/sidebar-sessions'
 import { PENDING_READ, needsYouCountOf } from '@/renderer/pages/needs-you/readiness'
@@ -45,6 +46,8 @@ export function SidebarRepos() {
   })
   const { readiness, retry } = useReadiness(repoPillDependencies(snapshot), [() => refresh.request({})])
   const readyRepoIds = repos.data?.ok === true ? repos.data.repositories.filter((repo) => isReadyRepo(repo)).map((repo) => repo.id) : []
+  const anyLinear = repos.data?.ok === true && repos.data.repositories.some((repo) => isReadyRepo(repo) && repo.config.tracker === 'linear')
+  const linear = useIpcQuery('linear.status', undefined, { enabled: anyLinear })
   const counts = useNeedsYouReadiness(readyRepoIds, { withRepos: false })
 
   const searchRepo = (location.search as { readonly repo?: RepoId | null }).repo
@@ -69,7 +72,8 @@ export function SidebarRepos() {
     return <EmptyState icon={FolderGit2} message="No repositories yet." action={{ label: 'Add a repository', onClick: () => void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories' } }) }} className="px-2 py-2 text-left" />
   }
 
-  const model = pipelinesModel(repos.data.repositories, snapshot.data, readiness, needsYou, sessions.data ?? [], marks.data)
+  const linearKey: LinearKeyState = linear.data === undefined ? 'unknown' : linear.data.source === null ? 'missing' : 'present'
+  const model = pipelinesModel(repos.data.repositories, snapshot.data, readiness, needsYou, sessions.data ?? [], marks.data, linearKey)
   const selectedKey = selectedPipelineRowKey(model.repos, selection)
   const countViewOf = (row: PipelineRow): RepoCountView => {
     const view: NeedsYouCountView = needsYouCountOf({ readiness: counts.readiness, github: counts.githubOf(row.repoId) ?? PENDING_READ, count: row.ready ? row.needsYouCount : 0, held: row.ready && row.held !== null })

@@ -75,6 +75,12 @@ export type CreateLabelsResult =
   | { readonly ok: true; readonly created: readonly string[] }
   | { readonly ok: false; readonly kind: 'refused' | 'unreadable' | 'failed'; readonly message: string; readonly created: readonly string[] }
 
+export type OpenConfigResult =
+  | { readonly ok: true; readonly path: string }
+  | { readonly ok: false; readonly kind: 'not-registered' }
+  | { readonly ok: false; readonly kind: 'missing'; readonly path: string }
+  | { readonly ok: false; readonly kind: 'open-failed'; readonly message: string }
+
 export type AdoptionInspectionReply =
   | { readonly ok: true; readonly inspection: AdoptionInspection }
   | { readonly ok: false; readonly kind: 'unlistable' | 'not-registered' | 'uninspectable' | 'unreadable'; readonly message: string }

@@ -131,6 +131,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     dialogs: { chooseDirectory, chooseFolder, chooseSavePath },
     notify: nativeNotify,
     capture: createMockupCapture(themeCss),
+    openPath: (path) => shell.openPath(path),
     cipher: electronCipher,
     updates: {
       isPackaged: app.isPackaged,

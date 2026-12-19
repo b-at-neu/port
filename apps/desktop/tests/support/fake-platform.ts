@@ -238,5 +238,6 @@ export function createFakePlatform(): FakePlatform {
     claudeConfigFile: '/test/.claude.json',
     directorySize: (path) => unscripted('directorySize', [path]),
     updates: fakeUpdates(),
+    openPath: () => unscripted('openPath', []),
   }
 }

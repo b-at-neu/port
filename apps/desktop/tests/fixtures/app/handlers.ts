@@ -112,6 +112,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     // --- Writes, never a side effect ---------------------------------------
     'repos.add': () => ({ ok: true, outcome: 'cancelled' }),
     'repos.remove': () => ({ ok: true, repositories: fixtureRepositoriesFor(scenario) }),
+    'repos.openConfig': () => ({ ok: true, path: '.claude/port.config.json' }),
     'repos.adopt': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
     'repos.upgradePlan': (request) => fixtureUpgradePlanFor(request.repoId),
     'repos.upgrade': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),

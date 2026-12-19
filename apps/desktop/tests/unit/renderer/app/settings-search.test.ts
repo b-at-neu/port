@@ -19,6 +19,7 @@ const CASES: readonly { readonly name: string; readonly raw: Record<string, unkn
   { name: 'denials view keeps its repository, grouping and sort', raw: { section: 'logs', log: 'denials', repo: 'r', group: 'actor', sort: 'lastSeen' }, expected: { section: 'logs', log: 'denials', repo: 'r', group: 'actor', sort: 'lastSeen' } },
   { name: 'denials view reads unknown grouping and sort as the defaults', raw: { section: 'logs', log: 'denials', group: 'bogus', sort: 'bogus' }, expected: { section: 'logs', log: 'denials', repo: null, group: 'rule', sort: 'count' } },
   { name: 'grouping applies to denials only', raw: { section: 'logs', log: 'worktrees', group: 'actor', sort: 'lastSeen' }, expected: { section: 'logs', log: 'worktrees', repo: null } },
+  { name: 'repositories keeps the repository to scroll to', raw: { section: 'repositories', repo: 'r', number: 4 }, expected: { section: 'repositories', repo: 'r' } },
   { name: 'a number without a repo is dropped', raw: { section: 'logs', log: 'audit', number: 4 }, expected: { section: 'logs', log: 'audit', repo: null, number: null } },
 ]
 

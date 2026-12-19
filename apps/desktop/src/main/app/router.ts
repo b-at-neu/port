@@ -2,6 +2,7 @@ import type { z } from 'zod'
 import { appInfo } from '@/main/features/app/actions/info'
 import { reposList } from '@/main/features/repos/actions/list'
 import { reposAdd } from '@/main/features/repos/actions/add'
+import { reposOpenConfig } from '@/main/features/repos/actions/open-config'
 import { reposRemove } from '@/main/features/repos/actions/remove'
 import { reposAdopt } from '@/main/features/repos/actions/adopt'
 import { reposInspectAdoption } from '@/main/features/repos/actions/inspect-adoption'
@@ -114,6 +115,7 @@ export const actions = [
   reposList,
   reposAdd,
   reposRemove,
+  reposOpenConfig,
   reposInspectAdoption,
   reposAdopt,
   reposUpgradePlan,

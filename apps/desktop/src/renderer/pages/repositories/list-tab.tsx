@@ -1,103 +1,104 @@
-// Settings → Repositories — one RepoRow per registered entry, Add repository and Rescan in the card header.
-import { useNavigate } from '@tanstack/react-router'
+// Settings › Repositories — one collapsible RepoEntry per registered repository, with Add repository and Rescan on the toolbar.
+import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useSearch } from '@tanstack/react-router'
 import { FolderGit2 } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { EmptyState } from '@/renderer/components/empty-state'
 import { ReadinessStates } from '@/renderer/components/readiness-states'
-import { SettingsCard } from '@/renderer/components/settings-card'
-import { StatusPill } from '@/renderer/components/status-pill'
+import { useReadiness } from '@/renderer/components/use-readiness'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
-import { useIpcQuery } from '@/renderer/data/query'
+import { ipcQueryOptions, useIpcQuery } from '@/renderer/data/query'
+import { repoPillDependencies } from '@/renderer/app/repo-pill'
+import { repoRunPill } from '@/renderer/app/pipelines-model'
 import { ROUTE_IDS } from '@/renderer/app/routes'
-import type { RepoId, RepositoryEntry } from '@/utils/repos'
-import { addResultToast, repoName, repositoriesDependency, versionPillOf } from '@/renderer/pages/repositories/model'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
-import { useListSelection } from '@/renderer/app/list-selection'
-import { WIDE_CARD } from '@/renderer/lib/layout'
-import { RepoConfigCard } from '@/renderer/pages/repositories/repo-config-card'
-
-function RepoRow({
-  entry,
-  rowProps,
-  onOpen,
-}: {
-  readonly entry: RepositoryEntry
-  readonly rowProps: ReturnType<ReturnType<typeof useListSelection>['rowProps']>
-  readonly onOpen: () => void
-}) {
-  const pill = versionPillOf(entry)
-  return (
-    <div data-slot="repo-row" role="button" {...rowProps} onClick={onOpen} onKeyDown={(event) => event.key === 'Enter' && onOpen()} className={`flex h-9 cursor-pointer items-center gap-3 px-2 text-body ${rowProps.className}`}>
-      <span className="min-w-0 flex-1 truncate text-foreground">{repoName(entry)}</span>
-      <span className="truncate font-mono text-meta text-muted-foreground">{entry.path}</span>
-      {entry.diagnostics.length > 0 ? <StatusPill status="attention" label={`${entry.diagnostics.length} warnings`} /> : null}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span data-slot="version-pill" tabIndex={0} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <StatusPill status={pill.status} label={pill.label} />
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{pill.help}</TooltipContent>
-      </Tooltip>
-    </div>
-  )
-}
+import { ADD_REPOSITORY, ADD_REPOSITORY_EMPTY, REPOSITORIES_EMPTY, repositoriesCount, RESCAN } from '@/renderer/pages/repositories/copy'
+import { addResultToast, repositoriesDependency } from '@/renderer/pages/repositories/model'
+import { RepoEntry } from '@/renderer/pages/repositories/repo-entry'
+import type { RepoId } from '@/utils/repos'
 
 export function RepositoriesTab() {
-  const navigate = useNavigate()
+  const search = useSearch({ from: ROUTE_IDS.settings })
+  const queryClient = useQueryClient()
   const reposQuery = useIpcQuery('repos.list')
+  const snapshot = useIpcQuery('board.snapshot')
+  const sessions = useIpcQuery('session.list')
+  const refresh = useActionMutation('board.refresh', {
+    onResult: (fresh) => queryClient.setQueryData(ipcQueryOptions('board.snapshot').queryKey, fresh),
+  })
+  const { readiness } = useReadiness(repoPillDependencies(snapshot), [() => refresh.request({})])
   const repositories = reposQuery.data?.ok === true ? reposQuery.data.repositories : []
-  const selection = useListSelection(repositories.map((r) => r.id))
+
+  const [collapsed, setCollapsed] = useState<ReadonlySet<RepoId>>(() => new Set())
+  const [focused, setFocused] = useState<RepoId | null>(null)
+  const scrolledTo = useRef<RepoId | null>(null)
+  const target = search.repo ?? focused
+
   const add = useActionMutation('repos.add', {
     toast: { result: addResultToast },
     invalidates: ['repos.list'],
     onResult: (result) => {
-      if (result.ok && result.outcome === 'already-registered') highlightFor3s(result.existing)
+      if (result.ok && result.outcome === 'already-registered') {
+        scrolledTo.current = null
+        setFocused(result.existing)
+      }
     },
   })
 
-  function openRepo(id: RepoId): void {
-    void navigate({ to: ROUTE_IDS.settingsRepo, params: { repoId: id } })
+  function toggle(id: RepoId): void {
+    setCollapsed((current) => {
+      const next = new Set(current)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
   }
 
-  function highlightFor3s(id: RepoId): void {
-    selection.select(id)
-    setTimeout(() => selection.clearIfStill(id), 3000)
+  // The entry the URL or an "already added" reply names scrolls into view once.
+  function scrollIntoViewOnce(id: RepoId, node: HTMLElement | null): void {
+    if (node === null || target !== id || scrolledTo.current === id) return
+    scrolledTo.current = id
+    node.scrollIntoView({ block: 'start' })
   }
 
   return (
-    <div className="contents" {...selection.surfaceProps()}>
-    <SettingsCard
-      title="Repositories"
-      className={WIDE_CARD}
-      actions={
-        <>
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-small text-muted-foreground">{repositoriesCount(repositories.length)}</span>
+        <div className="flex items-center gap-2">
           <Button variant="ghost" size="small" onClick={() => void reposQuery.refetch()} disabled={reposQuery.isFetching}>
-            Rescan
+            {RESCAN}
           </Button>
           <Button size="small" onClick={() => add.request(undefined)} disabled={add.pending}>
-            Add repository…
+            {ADD_REPOSITORY}
           </Button>
-        </>
-      }
-    >
+        </div>
+      </div>
       <ReadinessStates
         deps={[repositoriesDependency(reposQuery)]}
         retries={[reposQuery.refetch]}
         isEmpty={reposQuery.data?.ok === true && reposQuery.data.repositories.length === 0}
         loading={
-          <div className="flex flex-col gap-1">
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-9 w-full" />
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
           </div>
         }
-        empty={<EmptyState icon={FolderGit2} message="Add a port-managed repository to see its pipeline." action={{ label: 'Add repository', onClick: () => add.request(undefined) }} className="py-6" />}
+        empty={<EmptyState icon={FolderGit2} message={REPOSITORIES_EMPTY} action={{ label: ADD_REPOSITORY_EMPTY, onClick: () => add.request(undefined) }} className="py-6" />}
       >
-        <div>{repositories.map((entry) => <RepoRow key={entry.id} entry={entry} rowProps={selection.rowProps(entry.id)} onOpen={() => openRepo(entry.id)} />)}</div>
+        <div className="flex flex-col gap-8">
+          {repositories.map((entry) => (
+            <div key={entry.id} ref={(node) => scrollIntoViewOnce(entry.id, node)}>
+              <RepoEntry
+                entry={entry}
+                runPill={repoRunPill(readiness, snapshot.data, entry.id, sessions.data ?? [])}
+                collapsed={collapsed.has(entry.id)}
+                onToggle={() => toggle(entry.id)}
+              />
+            </div>
+          ))}
+        </div>
       </ReadinessStates>
-    </SettingsCard>
-    <RepoConfigCard repositories={repositories} />
     </div>
   )
 }
