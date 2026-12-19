@@ -55,10 +55,12 @@ export interface Platform {
   readonly claudeConfigFile: string
   readonly directorySize: (path: string) => Promise<DirectorySizeResult>
   readonly updates: PlatformUpdates
+  /** Opens a file in the system's default app. Resolves with an error string, empty on success, like Electron's `shell.openPath`. */
+  readonly openPath: (path: string) => Promise<string>
 }
 
 /** The Electron-bound facts, passed in by the composition root so this file imports no `electron`. */
-export type PlatformHost = Pick<Platform, 'paths' | 'info' | 'dialogs' | 'notify' | 'capture' | 'updates'> & { readonly cipher: SecretCipher }
+export type PlatformHost = Pick<Platform, 'paths' | 'info' | 'dialogs' | 'notify' | 'capture' | 'updates' | 'openPath'> & { readonly cipher: SecretCipher }
 
 /** With `claudeConfigFilePath`, the one place `CLAUDE_CONFIG_DIR` is read. */
 export function claudeHomeDir(): string {
@@ -101,6 +103,7 @@ export function headlessHost(paths: PlatformPaths): PlatformHost {
     capture: {
       mockup: () => unavailable('capture.mockup'),
     },
+    openPath: () => unavailable('openPath'),
     updates: {
       get isPackaged(): boolean {
         return unavailable('updates.isPackaged')

@@ -19,7 +19,7 @@ function HeldCard({ held }: { readonly held: HeldScreen }) {
   const copy = heldGateCopy(held.cause, held.compatibility, held.name)
   function review(): void {
     if (held.cause === 'update-port') void navigate({ to: ROUTE_IDS.settings, search: { section: 'general' } })
-    else void navigate({ to: ROUTE_IDS.settingsRepo, params: { repoId: held.repoId }, search: { tab: 'overview' } })
+    else void navigate({ to: ROUTE_IDS.settings, search: { section: 'repositories', repo: held.repoId } })
   }
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
