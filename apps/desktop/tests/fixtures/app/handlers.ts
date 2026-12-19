@@ -114,6 +114,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'repos.remove': () => ({ ok: true, repositories: fixtureRepositoriesFor(scenario) }),
     'repos.openConfig': () => ({ ok: true, path: '.claude/port.config.json' }),
     'repos.adopt': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
+    'repos.proposeChecks': () => ({ ok: true, kind: 'proposed', number: 1, url: 'https://github.com/acme/widgets/pull/1' }),
     'repos.upgradePlan': (request) => fixtureUpgradePlanFor(request.repoId),
     'repos.upgrade': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
     'repos.createLabels': () => ({ ok: false, kind: 'refused', message: 'Not available in fixture mode.', created: [] }),

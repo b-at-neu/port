@@ -2,7 +2,7 @@
 import { pathOps } from '@/main/platform/paths'
 import type { Platform } from '@/main/platform'
 import { resolveDisplayVocabulary } from '@/utils/labels/display'
-import type { PortVersion, RepoCompatibility, RepoDiagnostic, RepoId, RepoProblem, RepositoryEntry, ResolvedRepoConfig, SchemaViolation } from '@/utils/repos'
+import type { CheckEntry, PortVersion, RepoCompatibility, RepoDiagnostic, RepoId, RepoProblem, RepositoryEntry, ResolvedRepoConfig, SchemaViolation } from '@/utils/repos'
 import { defaultRefName, permissionsStateOf, readAtDefaultRef, refsCarryingConfig } from '@/main/repos/config/harness'
 import { resolveEffectiveConfig } from '@/main/repos/config/effective'
 import type { PortResolved, RefReader } from '@/main/repos/config/effective'
@@ -63,7 +63,7 @@ interface LooseConfig {
   readonly budget?: { readonly wallClockMinutes?: unknown }
   readonly concurrency?: { readonly sharedFiles?: unknown; readonly overlapThreshold?: unknown; readonly stacking?: unknown }
   readonly sessionRequiredPaths?: unknown
-  readonly commands?: { readonly checks?: unknown }
+  readonly commands?: { readonly bootstrap?: unknown; readonly checks?: unknown }
   readonly docs?: { readonly engineering?: unknown; readonly design?: unknown }
 }
 
@@ -83,13 +83,20 @@ function docPathOf(raw: unknown, path: string, violatedPaths: ReadonlySet<string
   return typeof value === 'string' && value !== '' ? value : null
 }
 
-/** A malformed entry is skipped, never read as a passing check. */
-function checkRunsOf(value: unknown): readonly string[] {
+/** A malformed entry is skipped, never read as a passing check. A blank or non-string `fix` reads as none. */
+export function checkEntriesOf(value: unknown): readonly CheckEntry[] {
   if (!Array.isArray(value)) return []
-  return value.flatMap((entry: unknown) => {
-    const run = typeof entry === 'object' && entry !== null ? (entry as { readonly run?: unknown }).run : undefined
-    return typeof run === 'string' && run.trim() !== '' ? [run.trim()] : []
+  return value.flatMap((entry: unknown): CheckEntry[] => {
+    const loose = typeof entry === 'object' && entry !== null ? (entry as { readonly run?: unknown; readonly fix?: unknown }) : {}
+    if (typeof loose.run !== 'string' || loose.run.trim() === '') return []
+    const fix = typeof loose.fix === 'string' ? loose.fix.trim() : ''
+    return [{ run: loose.run.trim(), fix: fix === '' ? null : fix }]
   })
+}
+
+/** Only non-blank strings are install commands. */
+function installCommandsOf(value: unknown): readonly string[] {
+  return Array.isArray(value) ? value.filter((command): command is string => typeof command === 'string' && command.trim() !== '') : []
 }
 
 export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs' | 'claudeConfigFile'>, path: string, appVersion: PortVersion): Promise<RepositoryEntry> {
@@ -169,7 +176,8 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs' | 'clau
   const stacking = resolveField(cfg.concurrency?.stacking, '/concurrency/stacking', violatedPaths, CONFIG_DEFAULTS.concurrency.stacking)
   const sessionRequiredPaths = resolveField(cfg.sessionRequiredPaths, '/sessionRequiredPaths', violatedPaths, CONFIG_DEFAULTS.sessionRequiredPaths)
 
-  const checks = checkRunsOf(resolveField(cfg.commands?.checks, '/commands/checks', violatedPaths, []))
+  const checks = checkEntriesOf(resolveField(cfg.commands?.checks, '/commands/checks', violatedPaths, []))
+  const bootstrap = installCommandsOf(resolveField(cfg.commands?.bootstrap, '/commands/bootstrap', violatedPaths, []))
 
   // Folds a root CLAUDE.md's port-overrides block over the port-resolved values above — never a second, hand-rolled resolution.
   const portResolved: PortResolved = { branches, models, modules, reviewCycleCap, concurrency, sessionRequiredPaths }
@@ -191,6 +199,7 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs' | 'clau
     ticketPrefix,
     tracker,
     checks,
+    bootstrap,
     docs: { engineering: docPathOf(cfg.docs?.engineering, '/docs/engineering', violatedPaths), design: docPathOf(cfg.docs?.design, '/docs/design', violatedPaths) },
     displayVocabulary,
     budgetGate,

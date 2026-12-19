@@ -2,12 +2,31 @@
 import type { PageStateKind } from '@/renderer/components/page-state'
 import { okDependency } from '@/renderer/components/readiness'
 import type { Dependency, QueryLike } from '@/renderer/components/readiness'
-import { CREATE_LABELS_REFUSED, REPO_INVOKE_ERROR, labelsCreatedCopy, labelsFailedCopy, labelsUnreadableCopy, registryBannerCopy } from '@/renderer/pages/repositories/copy'
+import { blankRunRows, checkDraftsOf, checksOf } from '@/renderer/components/check-rows-model'
+import type { CheckDraft } from '@/renderer/components/check-rows-model'
+import {
+  CREATE_LABELS_REFUSED,
+  OPEN_PR,
+  REPO_INVOKE_ERROR,
+  checksAlreadyProposedToast,
+  checksAlreadySetToast,
+  checksFailedToast,
+  checksInvalidToast,
+  checksProposedToast,
+  checksStaleToast,
+  checksUnparseableToast,
+  labelsCreatedCopy,
+  labelsFailedCopy,
+  labelsUnreadableCopy,
+  registryBannerCopy,
+} from '@/renderer/pages/repositories/copy'
 import type { RegistryErrorReason } from '@/renderer/pages/repositories/copy'
 import type { CreateLabelsResult } from '@/types/adoption'
+import type { ProposeChecksResult } from '@/types/checks-proposal'
 import type { RegistryFailureKind, ReposAddResponse, ReposListResponse, ReposRemoveResponse } from '@/types/ipc'
 import type { ActionToast } from '@/types/toast'
-import type { RepositoryEntry } from '@/utils/repos'
+import { sameChecks } from '@/utils/repos'
+import type { CheckEntry, RepositoryEntry } from '@/utils/repos'
 
 interface ListQuery {
   readonly data: ReposListResponse | undefined
@@ -46,8 +65,54 @@ export function registryFailureCopy(kind: RegistryFailureKind): string {
   return registryBannerCopy({ path: 'registry.json', reason: registryReason(kind) })
 }
 
-function toast(tone: ActionToast['tone'], title: string): ActionToast {
-  return { tone, title, description: null, action: null, cancel: null }
+function toast(tone: ActionToast['tone'], title: string, action: ActionToast['action'] = null): ActionToast {
+  return { tone, title, description: null, action, cancel: null }
+}
+
+export interface ChecksEdit {
+  readonly from: readonly CheckEntry[]
+  readonly draft: readonly CheckDraft[]
+}
+
+export function startChecksEdit(checks: readonly CheckEntry[]): ChecksEdit {
+  return { from: checks, draft: checkDraftsOf(checks) }
+}
+
+interface ChecksSave {
+  readonly invalidRows: readonly number[]
+  readonly blocked: 'blank-run' | 'unchanged' | null
+  readonly to: CheckEntry[]
+}
+
+export function checksSave(edit: ChecksEdit): ChecksSave {
+  const invalidRows = blankRunRows(edit.draft)
+  const to = checksOf(edit.draft)
+  const blocked = invalidRows.length > 0 ? 'blank-run' : sameChecks(to, edit.from) ? 'unchanged' : null
+  return { invalidRows, blocked, to }
+}
+
+/** Every `ok` reply closes the editor; a failure keeps the draft so nothing typed is lost. */
+export function closesChecksEditor(result: ProposeChecksResult): boolean {
+  return result.ok
+}
+
+export function proposeChecksToast(repo: string, result: ProposeChecksResult, openUrl: (url: string) => void): ActionToast {
+  const openPr = (url: string) => ({ label: OPEN_PR, onClick: () => openUrl(url) })
+  if (result.ok) {
+    if (result.kind === 'already-set') return toast('info', checksAlreadySetToast(result.integration))
+    if (result.kind === 'already-proposed') return toast('info', checksAlreadyProposedToast(result.number), openPr(result.url))
+    return toast('success', checksProposedToast(result.number, repo), openPr(result.url))
+  }
+  switch (result.kind) {
+    case 'stale':
+      return toast('error', checksStaleToast(result.integration))
+    case 'unparseable':
+      return toast('error', checksUnparseableToast(result.integration))
+    case 'invalid':
+      return toast('error', checksInvalidToast(result.message))
+    case 'failed':
+      return toast('error', checksFailedToast(result.message))
+  }
 }
 
 export function addResultToast(result: ReposAddResponse): ActionToast | null {

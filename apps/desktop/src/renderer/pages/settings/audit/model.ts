@@ -3,7 +3,7 @@ import type { AuditEntry, AuditRowView, AuditTarget, LabelAuditEntry, PurgeAudit
 import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { ReleaseAuditEntry } from '@/types/release'
 import type { TicketAuditEntry } from '@/types/ticket-writes'
-import { isAdoptAuditEntry, isAllowAuditEntry, isAnalyzeAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLabelsCreateAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isTicketAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
+import { isAdoptAuditEntry, isAllowAuditEntry, isAnalyzeAuditEntry, isChecksProposeAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLabelsCreateAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isTicketAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
 import type { ActionOutput, ReposListResponse } from '@/types/ipc'
 import { okDependency, optionalDependency } from '@/renderer/components/readiness'
 import type { Dependency, QueryLike } from '@/renderer/components/readiness'
@@ -142,7 +142,7 @@ export function outcomeOf(entry: AuditEntry): Outcome {
   if (isTicketAuditEntry(entry)) return ticketOutcome(entry.result)
   if (isPurgeAuditEntry(entry)) return purgeOutcome(entry.result)
   if (isAnalyzeAuditEntry(entry)) return releaseOutcome(entry.result === 'failed' ? 'failed' : 'applied')
-  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isAdoptAuditEntry(entry) || isLabelsCreateAuditEntry(entry) || isUpgradeAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
+  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isChecksProposeAuditEntry(entry) || isAdoptAuditEntry(entry) || isLabelsCreateAuditEntry(entry) || isUpgradeAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
   return isReleaseAuditEntry(entry) ? releaseOutcome(entry.result) : reclaimOutcome(entry.result)
 }
 
@@ -189,6 +189,7 @@ export function detailOf(entry: AuditEntry): string | null {
   if (isPurgeAuditEntry(entry)) return entry.failure === null ? `Directory ${entry.path}.` : `Directory ${entry.path}. ${entry.failure}`
   if (isAllowAuditEntry(entry)) return entry.failure === null ? `Allow ${entry.rule}.` : `Allow ${entry.rule}. ${entry.failure}`
   if (isLinearConnectAuditEntry(entry)) return entry.failure === null ? `Connect Linear team ${entry.team}.` : `Connect Linear team ${entry.team}. ${entry.failure}`
+  if (isChecksProposeAuditEntry(entry)) return entry.failure === null ? `Update checks: opened #${String(entry.number)}.` : `Update checks. ${entry.failure}`
   if (isLabelMigrationAuditEntry(entry)) return entry.failure === null ? `Label migration: ${entry.op} ${entry.target}.` : `Label migration: ${entry.op} ${entry.target}. ${entry.failure}`
   if (isAdoptAuditEntry(entry)) {
     const adopted = entry.number === null ? 'Adopt port.' : `Adopt port: created ${String(entry.githubLabels.length)} labels, opened #${String(entry.number)}.`
@@ -237,7 +238,7 @@ export function targetOf(entry: AuditEntry): AuditTarget {
   if (isTicketAuditEntry(entry)) return { kind: 'ticket' }
   if (entry.action === 'worktree-reclaim' || isPurgeAuditEntry(entry)) return { kind: 'worktree' }
   if (isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return { kind: 'pull-request', number: entry.number }
-  if (isAnalyzeAuditEntry(entry)) return entry.number === null ? { kind: 'repository' } : { kind: 'pull-request', number: entry.number }
+  if (isAnalyzeAuditEntry(entry) || isChecksProposeAuditEntry(entry)) return entry.number === null ? { kind: 'repository' } : { kind: 'pull-request', number: entry.number }
   return isReleaseAuditEntry(entry) ? { kind: 'release' } : { kind: 'repository' }
 }
 

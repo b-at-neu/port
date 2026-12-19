@@ -1,12 +1,9 @@
 // Pure: the check rows' draft, which rows lack a run command, and the config entries a draft becomes.
+import type { CheckEntry } from '@/utils/repos'
+
 export interface CheckDraft {
   readonly run: string
   readonly fix: string
-}
-
-export interface CheckEntry {
-  readonly run: string
-  readonly fix: string | null
 }
 
 export function checkDraftsOf(checks: readonly CheckEntry[]): readonly CheckDraft[] {
