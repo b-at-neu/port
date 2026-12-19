@@ -136,7 +136,7 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
     name: 'repositories-upgrade-confirm',
     scenario: 'attention',
     target: { hash: '#/settings?section=repositories&repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="repo-entry"]' },
-    variant: { name: 'confirm', click: 'button:has-text("Update config")', ready: '[data-slot="alert-dialog-content"]' },
+    variant: { name: 'confirm', click: '#repo-fixture-acme-sprockets button:has-text("Update config")', ready: '[data-slot="alert-dialog-content"]' },
   },
   { name: 'telemetry-notice', scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: '[data-slot="telemetry-notice"]' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
