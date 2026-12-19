@@ -58,19 +58,30 @@ interface SessionRequiredCopy {
   readonly launchLine: string | null
 }
 
+const CANT_EDIT_CLAUSE = /\b(?:can't|can’t|cannot|can not)\s+edit\b/i
+
+function sessionReason(reason: string, ownership: OwnershipSummary): string {
+  const trimmed = reason.trim().replace(/\.+$/, '')
+  if (ownership.kind !== 'app') return trimmed
+  const kept = trimmed.split(/\s+—\s+|\.\s+/).filter((clause) => !CANT_EDIT_CLAUSE.test(clause))
+  return kept.join('. ').trim().replace(/\.+$/, '')
+}
+
 /** The `SESSION REQUIRED` banner — names the fact that
- *  no agent picks it up and that the operator implements it in their own session. An app-owned repository runs the plan itself and asks per edit. */
+ *  no agent picks it up and that the operator implements it in their own session. An app-owned repository runs the plan itself and asks per edit, so its note drops the terminal-only "can't edit" clause. */
 export function sessionRequiredCopy(number: number, title: string, reason: string, ownership: OwnershipSummary): SessionRequiredCopy {
+  const cleaned = sessionReason(reason, ownership)
   if (ownership.kind === 'app') {
+    const ask = 'port runs it as usual and asks you in Needs you before each protected edit.'
     return {
       banner: 'This plan edits protected paths.',
-      note: `${reason}. port runs it as usual and asks you in Needs you before each protected edit.`,
+      note: cleaned === '' ? ask : `${cleaned}. ${ask}`,
       launchLine: null,
     }
   }
   return {
     banner: "⚠️ You'll run this one yourself.",
-    note: `The plan is marked session-required: ${reason}. Approving labels it \`plan approved\`, but no agent will ever pick it up — open a named session and implement #${String(number)} there.`,
+    note: `The plan is marked session-required: ${cleaned}. Approving labels it \`plan approved\`, but no agent will ever pick it up — open a named session and implement #${String(number)} there.`,
     launchLine: `claude -n "#${String(number)}: ${title}"`,
   }
 }
