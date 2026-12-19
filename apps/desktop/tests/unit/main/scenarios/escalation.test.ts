@@ -73,6 +73,19 @@ describe('a pull request at the review cycle cap', () => {
   })
 })
 
+describe('Request changes on an approved pull request', () => {
+  const approved = (reviewCycleCount: number): ReconciledItem => pullRequest(ticketAt('merge', { kind: 'waiting-on-you', gate: 'merge', detail: 'approved' }, { reviewCycles: reviewCycleCount }), { reviewCycleCount })
+
+  it('stays available under the cap without a grant', () => {
+    expect(decisionsOver(approved(CAP - 1)).revise).toMatchObject({ available: true, context: { cyclesUsed: CAP - 1, cap: CAP, grantsCycle: false } })
+  })
+
+  it('stays available at and over the cap, carrying its own grant', () => {
+    expect(decisionsOver(approved(CAP)).revise).toMatchObject({ available: true, context: { cyclesUsed: CAP, cap: CAP, grantsCycle: true } })
+    expect(decisionsOver(approved(CAP + 1)).revise).toMatchObject({ available: true, context: { grantsCycle: true } })
+  })
+})
+
 describe('the ways out of an escalated pull request', () => {
   const escalated = (cause: string | null, sha = 'sha1'): ReconciledItem => {
     const marker = cause === null ? '' : `\n<!-- port:escalation ${cause} ${sha} -->`

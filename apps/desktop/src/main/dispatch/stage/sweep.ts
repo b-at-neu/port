@@ -7,6 +7,7 @@ import type { InterruptedStage, StageRestartResult, StageResumeResult } from '@/
 import { sameRef } from '@/utils/pipeline/item-ref'
 import { pathOps } from '@/main/platform/paths'
 import { removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
+import { isLeftover, restoreLockfiles } from '@/main/dispatch/stage/leftover'
 import type { SweepContext } from '@/main/dispatch/context'
 import { restartStage, resumeStage } from '@/main/dispatch/stage/recover'
 import { autoResumable, clearedByRecheck, networkGivenUp, orphanedRunning, staleInterrupted } from '@/main/dispatch/stage/stale'
@@ -53,13 +54,14 @@ export function createInterruptedSweeper(ctx: SweepContext): InterruptedSweeper 
   // The entry may have been resumed while this pass awaited GitHub; a running session's worktree must never go.
   async function clearEntry(entry: InterruptedStage): Promise<boolean> {
     if (!runs.list().some((e) => e.id === entry.id)) return false
-    const removed = (await ctx.fs.exists(entry.worktree.path)) ? await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: false }) : null
+    let removed = (await ctx.fs.exists(entry.worktree.path)) ? await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: false }) : null
+    if (removed?.outcome === 'dirty' && (await restoreLockfiles(ctx.git, entry.worktree.path))) removed = await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: false })
     if (!runs.list().some((e) => e.id === entry.id)) return false
-    if (removed === null || removed.outcome === 'removed') {
+    // A stale leftover is only a note: the ticket moved on, so the record goes and the worktree stays listed on the Worktrees page.
+    if (removed === null || removed.outcome === 'removed' || isLeftover(entry)) {
       await runs.cleared(entry.repoId, entry.id)
       return true
     }
-    if (entry.reason === 'cleanup-failed') return false
     const detail = removed.outcome === 'dirty' ? 'it has uncommitted changes' : removed.message.trim()
     console.error(`[stage] could not remove ${entry.worktree.path}: ${detail}`)
     await runs.interrupt(entry.repoId, entry.id, { reason: 'cleanup-failed', detail, resetsAt: null, costUsd: entry.costUsd, outcome: null })

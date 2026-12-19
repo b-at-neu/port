@@ -177,7 +177,7 @@ export function decisionsFor(params: DecisionsForParams): Readonly<Record<Operat
   if (item.kind !== 'pull-request' || !atGate(view, 'merge', 'merge') || item.headRefOid === null) {
     revise = refused('not-applicable')
   } else {
-    revise = cyclesUsed >= effectiveCap ? refused('cycle-cap') : { available: true, context: { headRefOid: item.headRefOid, cyclesUsed, cap: effectiveCap } }
+    revise = { available: true, context: { headRefOid: item.headRefOid, cyclesUsed, cap: effectiveCap, grantsCycle: cyclesUsed >= effectiveCap } }
   }
 
   let grant: DecisionAvailability

@@ -14,6 +14,7 @@ import { resumePromptOf } from '@/main/dispatch/stage/recover'
 import { loadStageLaunch } from '@/main/dispatch/stage/instructions'
 import { pathOps } from '@/main/platform/paths'
 import { readStagePrompt, stagePromptsDir } from '@/main/sessions/hosting/stage-prompt-store'
+import { isLeftover, restoreLockfiles } from '@/main/dispatch/stage/leftover'
 import { createStageWorktree, releaseStageBranch, sweepSessionBranches } from '@/main/repos/worktree/stage-worktree'
 import { headSha, removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
 import { HANDBACK_NUDGE_PROMPT, isTransientNetworkFailure, missingHandbackStep, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
@@ -156,7 +157,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
 
   /** An interrupted entry for this ticket and agent, with its session and worktree intact and no reset still pending, is resumed instead of launched fresh — its work is kept. `null` falls through to a fresh launch. */
   async function resumeInterrupted(request: StageLaunchRequest): Promise<StageLaunchResult | null> {
-    const entry = runs.list(request.entry.id).find((e) => e.repoId === request.entry.id && e.number === request.number && e.agent === request.agent && e.claudeSessionId !== null && (e.resetsAt === null || Date.parse(e.resetsAt) <= ctx.clock.now().getTime()))
+    const entry = runs.list(request.entry.id).find((e) => e.repoId === request.entry.id && e.number === request.number && e.agent === request.agent && e.stage === request.stage && !isLeftover(e) && e.claudeSessionId !== null && (e.resetsAt === null || Date.parse(e.resetsAt) <= ctx.clock.now().getTime()))
     if (entry === undefined || !(await ctx.fs.exists(entry.worktree.path))) return null
     const { ticketPrefix } = request.entry.config
     const result = await resume({ entry, root: { path: request.entry.path, sessionRequiredPaths: request.entry.config.sessionRequiredPaths, ticketPrefix }, prompt: resumePromptOf(ticketPrefix, entry.kind, entry.number) })
@@ -326,9 +327,12 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
   }
 
   /** Removes a closed session's worktree and releases its stage branch once the removal succeeded. */
-  async function dismissAndRelease(sessionKey: SessionKey): Promise<SessionDismissResult> {
-    const dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
+  async function dismissAndRelease(sessionKey: SessionKey, restoreLockfilesFirst = false): Promise<SessionDismissResult> {
     const held = tracked.get(sessionKey)
+    let dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
+    if (restoreLockfilesFirst && !dismissResult.ok && dismissResult.kind === 'worktree-dirty' && held !== undefined && (await restoreLockfiles(ctx.git, held.path))) {
+      dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
+    }
     if (dismissResult.ok && held !== undefined && held.branch !== null) await releaseStageBranch(ctx, { root: held.root, branch: held.branch, baseSha: held.baseSha })
     return dismissResult
   }
@@ -370,7 +374,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         if (plan !== null) await runs.plan(repoId, runId, plan)
         const heldPath = tracked.get(sessionKey)?.path
         const pushedHead = outcome.handback?.token === 'refreshed' && heldPath !== undefined ? await headSha(ctx.git, heldPath) : null
-        const dismissResult = await dismissAndRelease(sessionKey)
+        const dismissResult = await dismissAndRelease(sessionKey, true)
         const worktree = dismissResult.ok ? 'removed' : dismissResult.kind === 'worktree-dirty' ? 'kept-dirty' : dismissResult.kind === 'worktree-remove-failed' ? 'remove-failed' : outcome.worktree
         tracked.delete(sessionKey)
         const finished = { ...outcome, worktree }
