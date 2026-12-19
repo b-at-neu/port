@@ -12,6 +12,7 @@ const text = (value: string, isError = false): ToolResult => ({ content: [{ type
 
 export function releaseNotesTools(ctx: AppContext, entry: ReadyEntry): FlowToolset {
   const gate = createNotesGate()
+  let published = false
 
   async function readRelease(): Promise<ToolResult> {
     const response = await releaseStatusOf(ctx, { repoId: entry.id })
@@ -40,6 +41,7 @@ export function releaseNotesTools(ctx: AppContext, entry: ReadyEntry): FlowTools
     const result = await releaseRunOf(ctx, { repoId: entry.id, step: 'publish', version: approved.version, notes: approved.notes })
     switch (result.kind) {
       case 'published':
+        published = true
         return text(JSON.stringify({ published: result.url }))
       case 'refused':
         return text(result.message, true)
@@ -64,5 +66,6 @@ export function releaseNotesTools(ctx: AppContext, entry: ReadyEntry): FlowTools
     onApproved: ({ card }) => {
       if (card.kind === 'release-notes') gate.approve(card.input.notes)
     },
+    finished: () => published,
   }
 }

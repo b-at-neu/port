@@ -28,6 +28,8 @@ Call `propose_release_notes` with `notes` and `checks`, then wait. It returns on
 
 ## 5. Report
 
-After `propose_release_notes` returns, report the release URL, or the refusal or failure message verbatim, in one sentence. Never claim a publish the tool did not report.
+After `propose_release_notes` returns, report the release URL, or the refusal or failure message verbatim, in one sentence. When the tool reports a publish, give the URL as a markdown link in that sentence. Never claim a publish the tool did not report.
+
+Once the release is published, the session ends after that sentence, so do not ask a follow-up question.
 
 If the session was restored after a restart, start again from `read_release`.
