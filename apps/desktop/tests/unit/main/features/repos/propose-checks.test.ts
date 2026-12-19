@@ -40,7 +40,7 @@ function scenario(options: { readonly openPr?: boolean; readonly checks?: readon
   const git: Platform['git'] = () => Promise.resolve({ ok: true as const, stdout: '', stderr: '' })
   const platform = { git, fs: createFakeFs(), githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir }, info: () => ({ app: APP_SEMVER, electron: '0', node: '0', chromium: '0', commit: null, releaseBuild: true }) }
   const ctx = createTestContext({ repositories: [readyEntry()], platform })
-  const propose = (from: readonly CheckEntry[], to: readonly CheckEntry[]): Promise<ProposeChecksResult> => callAction(ctx, 'repos.proposeChecks', { repoId: ID, from, to })
+  const propose = (from: readonly CheckEntry[], to: readonly CheckEntry[]): Promise<ProposeChecksResult> => callAction(ctx, 'repos.proposeChecks', { repoId: ID, from: [...from], to: [...to] })
   const audit = (): { action: string; checks: string[]; number: number | null; result: string }[] => {
     try {
       return readFileSync(join(dir, 'writes.jsonl'), 'utf8')
