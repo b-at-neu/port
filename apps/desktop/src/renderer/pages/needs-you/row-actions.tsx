@@ -19,6 +19,7 @@ import {
   FORCE_DISPATCH_WARNING,
   copiedPathToast,
   copyPathFailedToast,
+  discardPending,
   forceDispatchLead,
   forceDispatchPending,
   forceDispatchTitle,
@@ -27,8 +28,11 @@ import {
 import { dismissedKeys, visibleItems } from '@/renderer/pages/needs-you/dismissed'
 import { dismissKeyOf } from '@/renderer/pages/needs-you/dismiss-key'
 import {
+  discardConfirm,
+  discardToastOf,
   findHeld,
   findInterrupted,
+  findLeftover,
   forceDispatchToastOf,
   intentOf,
   labelActionToastOf,
@@ -96,6 +100,16 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       pending: ({ id }) => restartPending(findInterrupted(items, id)?.number ?? null),
       id: ({ id }) => `restart:${id}`,
       result: (result, { id }) => restartToastOf(findInterrupted(items, id)?.number ?? null, result),
+    },
+    invalidates: ['board.snapshot'],
+  })
+
+  const discard = useActionMutation('stage.discard', {
+    confirm: ({ id }) => discardConfirm(findLeftover(items, id)),
+    toast: {
+      pending: ({ id }) => discardPending(findLeftover(items, id)?.number ?? null),
+      id: ({ id }) => `discard:${id}`,
+      result: (result, { id }) => discardToastOf(findLeftover(items, id)?.number ?? null, result),
     },
     invalidates: ['board.snapshot'],
   })
@@ -201,6 +215,9 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       case 'restart':
         restart.request({ id: intent.id })
         return
+      case 'discard':
+        discard.request({ id: intent.id })
+        return
       case 'copy-path':
         void copyPath(intent.path, intent.label)
         return
@@ -221,6 +238,7 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
   const dialogs = (
     <>
       {restart.confirmDialog}
+      {discard.confirmDialog}
       {override.confirmDialog}
       {force.confirmDialog}
     </>

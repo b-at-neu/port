@@ -170,9 +170,9 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
     const description = descriptionOf(ticketPrefix, candidate.agent, candidate.number)
     pass.state.launching.set(description, candidate.number)
     try {
-      const claimed = await claim(ctx, entry, candidate, resolvedByRef.get(refKey(candidate)))
-      if (!claimed) continue
       try {
+        const claimed = await claim(ctx, entry, candidate, resolvedByRef.get(refKey(candidate)))
+        if (!claimed) continue
         const result = await stageLauncher.launch({
           entry,
           agent: candidate.agent,

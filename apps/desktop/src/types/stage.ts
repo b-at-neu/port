@@ -63,6 +63,12 @@ export type StageRestartResult =
   | { readonly kind: 'label-refused'; readonly reason: string }
   | { readonly kind: 'unknown-stage' }
 
+export type StageDiscardResult =
+  | { readonly kind: 'ok' }
+  | { readonly kind: 'unknown-stage' }
+  | { readonly kind: 'not-leftover' }
+  | { readonly kind: 'worktree-remove-failed'; readonly detail: string }
+
 export type StageInstructionsResult = { readonly ok: true; readonly text: string } | { readonly ok: false; readonly message: string }
 
 /** The bundled agent file's `description`, body and tool lists — structurally the SDK's `AgentDefinition` minus `model`, which the stage's own config supplies. */

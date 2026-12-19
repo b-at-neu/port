@@ -85,6 +85,7 @@ import { foldersList } from '@/main/features/folders/actions/list'
 import { foldersChoose } from '@/main/features/folders/actions/choose'
 import { stageResume } from '@/main/features/stage/actions/resume'
 import { stageRestart } from '@/main/features/stage/actions/restart'
+import { stageDiscard } from '@/main/features/stage/actions/discard'
 import { heldForceDispatch } from '@/main/features/held/actions/force-dispatch'
 import { stackRetryLink } from '@/main/features/stack/actions/retry-link'
 import { notifyNeedsYou } from '@/main/features/notify/actions/needs-you'
@@ -194,6 +195,7 @@ export const actions = [
   foldersChoose,
   stageResume,
   stageRestart,
+  stageDiscard,
   heldForceDispatch,
   stackRetryLink,
   notifyNeedsYou,

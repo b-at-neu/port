@@ -142,6 +142,12 @@ export async function applyStageTransition(ctx: StateWriteContext, params: Apply
 
   const landed = landedOn(ticketEvent)
   const incident = params.snapshot === undefined || landed === null ? null : stageHandbackIntent({ key: landed, action: actionOf(ticketEvent) }, record.agent, record.number, params.snapshot.item, params.snapshot.at, entry.config.ticketPrefix)
-  const outcome = await writeEvent(ctx, { request: requestFor(entry, record, ticketEvent, ticket, resolved, incident), repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, auditDir: params.auditDir })
+  const write = (current: Ticket | null) => writeEvent(ctx, { request: requestFor(entry, record, ticketEvent, current, resolved, incident), repoRoot: entry.path, ticketPrefix: entry.config.ticketPrefix, auditDir: params.auditDir })
+  let outcome = await write(ticket)
+  if (outcome.kind === 'precondition-failed') {
+    // The rev was read before two awaited GitHub reads, and a run change in between bumps it. One retry on the fresh rev, only when the table still accepts the event.
+    const fresh = ctx.stores.pipelineState.ticket(entry.id, { kind: record.kind, number: record.number })
+    if (fresh !== null && fresh.rev !== ticket?.rev && accepts(fresh, ticketEvent, { kind: record.kind, number: record.number }, entry.id)) outcome = await write(fresh)
+  }
   return stateMoved(outcome) ? { kind: 'applied' } : refusalOf(outcome)
 }
