@@ -126,8 +126,8 @@ export interface ApplyItemOverrideParams {
   readonly auditDir: string
 }
 
-/** `cycle-cap`: revise would only escalate straight back. `rebase-decisions`: an escalation whose decision blocks port can't parse. `agent-live`: a stage session is still waiting on this blocked issue, so the answer belongs in that session. */
-export type DecisionRefusal = ActionRefusal | 'cycle-cap' | 'rebase-decisions' | 'agent-live'
+/** `rebase-decisions`: an escalation whose decision blocks port can't parse. `agent-live`: a stage session is still waiting on this blocked issue, so the answer belongs in that session. */
+export type DecisionRefusal = ActionRefusal | 'rebase-decisions' | 'agent-live'
 
 /** `null` when no escalation reason was found; the dialog shows the cap warning before a route is picked. `decisions` is empty for a non-rebase escalation. An issue carries neither a reason nor a cap. `routes` is every route this escalation offers; main refuses any other. */
 export interface UnblockContext {
@@ -149,6 +149,8 @@ export interface ReviseContext {
   readonly headRefOid: string
   readonly cyclesUsed: number
   readonly cap: number
+  /** True when the PR is at the cap, so the request also posts a cycle grant. */
+  readonly grantsCycle: boolean
 }
 
 export interface GrantContext {

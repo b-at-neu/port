@@ -2,6 +2,7 @@
 import type { OverrideStage } from '@/types/actions'
 import type { BoardItemRow } from '@/types/board'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
+import { pendingFor } from '@/renderer/actions/pending-for'
 import { overrideConfirm, overridePending, overrideResultToast } from '@/renderer/pipeline/move-copy'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
 
@@ -21,5 +22,5 @@ export function useItemOverride(row: BoardItemRow) {
     mutation.request({ repoId, kind, number, to, expected: ticketViewOfItem(row.item) })
   }
 
-  return { request, pending: mutation.pending, confirmDialog: mutation.confirmDialog }
+  return { request, pending: pendingFor(mutation.pendingInput, row.item), confirmDialog: mutation.confirmDialog }
 }

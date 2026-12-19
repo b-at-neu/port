@@ -18,6 +18,7 @@ function eventOf(item: NeedsYouItem): string {
     case 'blocked':
       return newestMoveAt(item.row, true)
     case 'stage-interrupted':
+    case 'worktree-leftover':
       return `${item.interrupted.id}@${item.interrupted.interruptedAt}`
     case 'usage-limit':
       return `${item.resetsAt ?? ''}|${item.entries.map((entry) => entry.id).sort().join(',')}`

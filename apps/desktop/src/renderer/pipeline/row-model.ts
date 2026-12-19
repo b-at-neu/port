@@ -78,7 +78,7 @@ export function agentSummaryOf(agents: readonly AttachedAgent[], sessions: reado
 export function decisionNoteFor(row: BoardItemRow): string | null {
   for (const decision of OPERATOR_DECISIONS) {
     const availability = row.decisions[decision]
-    if (!availability.available && (availability.reason === 'cycle-cap' || availability.reason === 'rebase-decisions' || availability.reason === 'agent-live')) {
+    if (!availability.available && (availability.reason === 'rebase-decisions' || availability.reason === 'agent-live')) {
       return decisionRefusalNote(availability.reason, row.ticket.ref.number)
     }
   }
