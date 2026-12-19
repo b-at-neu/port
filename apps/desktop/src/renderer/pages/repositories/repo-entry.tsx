@@ -38,8 +38,8 @@ function Banners({ banners, onAction }: { readonly banners: readonly EntryBanner
   if (banners.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
-      {banners.map((banner) => (
-        <ErrorBanner key={banner.key} tone={banner.tone} message={banner.message} action={banner.action === undefined ? undefined : { label: banner.action.label, onClick: () => onAction(banner.action?.kind ?? 'open-config') }} />
+      {banners.map(({ key, tone, message, action }) => (
+        <ErrorBanner key={key} tone={tone} message={message} action={action === undefined ? undefined : { label: action.label, onClick: () => onAction(action.kind) }} />
       ))}
     </div>
   )

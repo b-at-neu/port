@@ -21,23 +21,7 @@ import { heldGateCopy } from '@/renderer/pages/repositories/version-copy'
 import type { PillStatus } from '@/types/components'
 import { holdOf } from '@/utils/repo-hold'
 import type { AppliedOverride, RepoCompatibility, RepoProblem, RepositoryEntry } from '@/utils/repos'
-import { isReadyRepo } from '@/utils/repos'
-
-/** The config file itself is broken, as opposed to the folder being gone or never adopted. */
-export function isConfigError(problem: RepoProblem): boolean {
-  switch (problem.kind) {
-    case 'config-malformed':
-    case 'config-invalid':
-    case 'config-unreadable':
-    case 'config-ref-unreadable':
-    case 'effective-config-unreadable':
-      return true
-    case 'directory-missing':
-    case 'not-a-git-repository':
-    case 'not-port-managed':
-      return false
-  }
-}
+import { isConfigError, isReadyRepo } from '@/utils/repos'
 
 interface HeaderPill {
   readonly status: PillStatus

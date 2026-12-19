@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { bannerFor, entryBanners, entryHeaderPill, isConfigError, overrideFor, unmatchedOverrides, updateConfigState } from '@/renderer/pages/repositories/entry-model'
+import { bannerFor, entryBanners, entryHeaderPill, overrideFor, unmatchedOverrides, updateConfigState } from '@/renderer/pages/repositories/entry-model'
+import { isConfigError } from '@/utils/repos'
 import type { AppliedOverride, RepoId, RepoProblem, RepositoryEntry } from '@/utils/repos'
 import { readyEntry } from '../../../../support/repo-config'
 

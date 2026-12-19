@@ -25,6 +25,7 @@ interface UpgradeControl {
   readonly confirmDialog: ReactNode
   readonly plan: UpgradePlanView | null
   readonly retry: (() => void) | null
+  readonly unreadableMessage: string | null
 }
 
 /** One upgrade per entry, shared by the bar's Update config button and the Upgrade section. */
@@ -46,6 +47,7 @@ export function useUpgrade(repoId: RepoId, config: ResolvedRepoConfig, compatibi
     confirmDialog: upgrade.confirmDialog,
     plan,
     retry: reply !== undefined && !reply.ok && reply.kind === 'unreadable' ? () => void query.refetch() : null,
+    unreadableMessage: reply !== undefined && !reply.ok && reply.kind === 'unreadable' ? reply.message : null,
   }
 }
 
@@ -54,7 +56,7 @@ export function UpgradeSection({ control, compatibility }: { readonly control: U
   if (plan === null) {
     return control.retry === null ? null : (
       <SettingsSection title={SECTION_TITLE.upgrade}>
-        <ErrorBanner message={control.state.kind === 'disabled' ? control.state.reason : ''} action={{ label: UPGRADE_RETRY, onClick: control.retry }} />
+        <ErrorBanner message={control.unreadableMessage ?? (control.state.kind === 'disabled' ? control.state.reason : '')} action={{ label: UPGRADE_RETRY, onClick: control.retry }} />
       </SettingsSection>
     )
   }

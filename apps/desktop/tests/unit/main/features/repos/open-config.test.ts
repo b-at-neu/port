@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { pathOps } from '@/main/platform/paths'
 import type { OpenConfigResult } from '@/types/adoption'
 import type { RepoId } from '@/utils/repos'
 import { callAction, createTestContext } from '../../../../support/context'
 import { readyEntry } from '../../../../support/repo-config'
 
 const ID = 'repo-a' as RepoId
-const CONFIG = '/repo/.claude/port.config.json'
+const CONFIG = pathOps.join('/repo', '.claude', 'port.config.json')
 
 async function scenario(options: { readonly file: boolean; readonly openResult?: string; readonly id?: RepoId }) {
   const opened: string[] = []

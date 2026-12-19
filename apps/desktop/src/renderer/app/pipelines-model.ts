@@ -1,9 +1,8 @@
 // Pure projection onto the sidebar — one group per registered repository, plus the sessions that
 // belong to none.
 import { holdOf } from '@/utils/repo-hold'
-import { isReadyRepo, repoShortName } from '@/utils/repos'
+import { isConfigError, isReadyRepo, repoShortName } from '@/utils/repos'
 import type { RepoId, RepoProblem, RepositoryEntry } from '@/utils/repos'
-import { isConfigError } from '@/renderer/pages/repositories/entry-model'
 import { isRunningSession, openHandbackOf } from '@/utils/stage/live'
 import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'

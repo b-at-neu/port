@@ -29,6 +29,22 @@ export type RepoProblem =
   | { readonly kind: 'config-invalid'; readonly violations: readonly SchemaViolation[] }
   | { readonly kind: 'effective-config-unreadable'; readonly file: 'CLAUDE.md' | '.github/workflows/approval-check.yml'; readonly reason: RepoConfigReadFailureKind; readonly message: string }
 
+/** The config file itself is broken, as opposed to the folder being gone or never adopted. */
+export function isConfigError(problem: RepoProblem): boolean {
+  switch (problem.kind) {
+    case 'config-malformed':
+    case 'config-invalid':
+    case 'config-unreadable':
+    case 'config-ref-unreadable':
+    case 'effective-config-unreadable':
+      return true
+    case 'directory-missing':
+    case 'not-a-git-repository':
+    case 'not-port-managed':
+      return false
+  }
+}
+
 /** Non-disqualifying — carried on a `ready` entry, listed but never blocking. */
 export type RepoDiagnostic =
   | { readonly kind: 'permissions-missing' }
