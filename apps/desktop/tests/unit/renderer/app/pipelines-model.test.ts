@@ -9,7 +9,8 @@ import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
 import { readyEntry } from '../../../support/repo-config'
 import { stageSession } from '../../../support/session-snapshot'
-import { ticketAt } from '../../../support/tickets'
+import type { Run } from '@/utils/pipeline/ticket'
+import { runOf, ticketAt } from '../../../support/tickets'
 
 const REPO = 'repo-a' as RepoId
 const NUMBER = 7
@@ -75,6 +76,36 @@ describe('sidebar stage session rows', () => {
       expect(row?.phaseName).toBe(STAGE_TABLE.refresh.running.name)
       expect(row?.tone.palette).toBe('refresh')
     }
+  })
+
+  describe('against the ticket run records', () => {
+    const ticketWith = (...runs: Run[]) => itemWith(ticketAt('implement', { kind: 'running', runId: null }, { ticket: NUMBER, runs }))
+    const finished = { outcome: 'completed', endedAt: '2026-01-01T00:00:00Z' } as const
+
+    it.each([
+      { name: 'ready with a pending permission, run completed', phase: 'ready', permissions: [permission], run: finished, present: false },
+      { name: 'streaming, run completed', phase: 'streaming', permissions: [], run: finished, present: false },
+      { name: 'run interrupted', phase: 'streaming', permissions: [], run: { endedAt: '2026-01-01T00:00:00Z', interruption: { reason: 'error', detail: null, at: '2026-01-01T00:00:00Z', resetsAt: null } }, present: false },
+      { name: 'run blocked and still open', phase: 'ready', permissions: [], run: { outcome: 'blocked' }, present: true },
+      { name: 'run open', phase: 'streaming', permissions: [permission], run: {}, present: true },
+    ] as const)('$name', ({ phase, permissions, run, present }) => {
+      const session = stageSession({ repoId: REPO, stage: stageTag, phase, pendingPermissions: [...permissions] })
+      const rows = rowsFor([ticketWith(runOf({ sessionKey: session.sessionKey, ...run }))], [session])
+      expect(rows.some((row) => row.key === session.sessionKey)).toBe(present)
+    })
+
+    it('keeps a session no run names yet', () => {
+      const session = stageSession({ repoId: REPO, stage: stageTag })
+      const rows = rowsFor([ticketWith(runOf({ sessionKey: 'other' as Run['sessionKey'], ...finished }))], [session])
+      expect(rows.some((row) => row.key === session.sessionKey)).toBe(true)
+    })
+
+    it('hides the session of an earlier finished run and keeps the current one', () => {
+      const old = stageSession({ repoId: REPO, stage: stageTag, key: 'hosted-old' })
+      const current = stageSession({ repoId: REPO, stage: stageTag, key: 'hosted-current' })
+      const rows = rowsFor([ticketWith(runOf({ id: 'old', sessionKey: old.sessionKey, ...finished }), runOf({ id: 'new', sessionKey: current.sessionKey }))], [old, current])
+      expect(rows.map((row) => row.key)).toEqual([current.sessionKey])
+    })
   })
 
   it('lists a waiting stage session of a repository that is not ready', () => {

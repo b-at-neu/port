@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { applyRunChange, dispatchRecordOf, interruptedOf, interruptedRuns, isOpen, outcomeOf, recoverRuns, strandedRunsOf, unmatchedClaimOf } from '@/main/pipeline/runs'
+import { applyRunChange, dispatchRecordOf, interruptedOf, interruptedRuns, outcomeOf, recoverRuns, strandedRunsOf, unmatchedClaimOf } from '@/main/pipeline/runs'
 import { applyEvent } from '@/main/pipeline/transitions'
 import type { RunChange } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
-import { RUN_CAP, type Run, type Ticket } from '@/utils/pipeline/ticket'
+import { isOpen, RUN_CAP, type Run, type Ticket } from '@/utils/pipeline/ticket'
 import { NOW, REPO, runOf, ticketOf } from '../../../../support/tickets'
 
 const LATER = '2026-11-23T13:00:00.000Z'

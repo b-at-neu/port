@@ -1,8 +1,16 @@
 import type { HostedSessionSnapshot, SessionPhase } from '@/types/hosting'
+import { isOpen, type Run } from '@/utils/pipeline/ticket'
 
 /** A session still running: neither closing nor ended. */
 export function isRunningSession(phase: SessionPhase): boolean {
   return phase !== 'closing' && phase !== 'ended'
+}
+
+/** A running stage session whose run is still open; a session no run names yet (before run-start) counts as live. */
+export function isLiveStageSession(session: Pick<HostedSessionSnapshot, 'phase' | 'sessionKey'>, runs: readonly Run[]): boolean {
+  if (!isRunningSession(session.phase)) return false
+  const run = runs.find((candidate) => candidate.sessionKey === session.sessionKey)
+  return run === undefined || isOpen(run)
 }
 
 const HANDBACK_TEXT_CAP = 120

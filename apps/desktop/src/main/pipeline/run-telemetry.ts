@@ -1,9 +1,8 @@
 // Maps one committed run transition to at most one stage event. Never reads a number, title, path, branch or detail string into a payload.
-import { isOpen } from '@/main/pipeline/runs'
 import type { RunChange } from '@/types/stage-labels'
 import type { Telemetry, TrackProps } from '@/types/telemetry'
 import { DURATION_BUCKETS, bucketOf } from '@/utils/telemetry/properties'
-import type { InterruptedReason, Run } from '@/utils/pipeline/ticket'
+import { isOpen, type InterruptedReason, type Run } from '@/utils/pipeline/ticket'
 
 type FinishedOutcome = TrackProps<'stage_finished'>['outcome']
 type InterruptedEventReason = TrackProps<'stage_interrupted'>['reason']
