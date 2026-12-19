@@ -12,7 +12,7 @@ import { rerunChecks } from '@/main/pipeline/operator/rerun'
 import { applyStageTransition } from '@/main/pipeline/operator/stage'
 import { draftOf, noRelated, stackLinkIntent } from '@/main/pipeline/incidents/raise'
 import { linkStack } from '@/main/github/writes/stack-link'
-import type { DispatchContext } from '@/main/dispatch/context'
+import { requestRead, type DispatchContext } from '@/main/dispatch/context'
 
 const OBSERVED_LIMIT = 20
 
@@ -92,6 +92,7 @@ export async function runObservationPass(
   const fetchedAt = 'at' in repository.freshness.github ? repository.freshness.github.at : null
   const itemsByNumber = new Map(repository.items.map((item) => [item.number, item] as const))
 
+  let commentPosted = false
   for (const observation of observable) {
     const lastWriteAt = state.observedWriteAt.get(observation.number)
     if (fetchedAt !== null && lastWriteAt !== undefined && lastWriteAt >= fetchedAt) continue
@@ -115,6 +116,7 @@ export async function runObservationPass(
         else if (observation.kind === 'refresh-stuck') ctx.live.memos.refreshMemo.clear(entry.id, observation.number)
         else if (observation.kind === 'cycle-cap') ctx.telemetry.track('budget_gate_hit', { gate: 'review_cycle_cap' })
       }
+      if (result.comment?.kind === 'applied') commentPosted = true
       pushObserved(state, {
         kind: observation.kind,
         number: observation.number,
@@ -129,4 +131,5 @@ export async function runObservationPass(
     }
   }
   ctx.live.watcher.republish()
+  if (commentPosted) requestRead(ctx, entry.id)
 }

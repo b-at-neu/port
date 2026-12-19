@@ -11,15 +11,19 @@ export const CYCLE_CAP_ESCALATION_MARKER = 'review cycles reached the cap of'
 export const CYCLE_GRANT_LINE = '### Cycle grant'
 export const REBASE_DECISIONS_LINE = '### Rebase decisions'
 
-// A `### Cycle grant` or `### Rebase decisions` block, never both; a plain pull-request clear has no body.
+export const REVIEW_GRANT_LINE = '### Review grant'
+
+// A `### Cycle grant`, `### Review grant` or `### Rebase decisions` block, never together; a plain pull-request clear has no body.
 export function gateClearedBody(
   route: 'revision' | 'review' | 'implementation',
-  opts?: { readonly cycleGrant?: boolean; readonly rebaseDecisions?: readonly { readonly id: string; readonly path: string; readonly letter: string; readonly label: string }[] },
+  opts?: { readonly cycleGrant?: boolean; readonly reviewGrant?: boolean; readonly rebaseDecisions?: readonly { readonly id: string; readonly path: string; readonly letter: string; readonly label: string }[] },
 ): string | null {
   const target = `back to ${route}.`
   const base = `${GATE_CLEARED_HEADING}\nCleared by the operator in port: ${target}`
   const decisions = opts?.rebaseDecisions ?? []
-  if (opts?.cycleGrant && decisions.length > 0) throw new Error('a gate-cleared body carries a cycle grant or rebase decisions, never both')
+  if ((opts?.cycleGrant || opts?.reviewGrant) && decisions.length > 0) throw new Error('a gate-cleared body carries a grant or rebase decisions, never both')
+  if (opts?.cycleGrant && opts.reviewGrant) throw new Error('a gate-cleared body carries a cycle grant or a review grant, never both')
+  if (opts?.reviewGrant) return `${base}\n\n${REVIEW_GRANT_LINE}\nOne more review of this head; the head-review limit is unchanged.`
   if (decisions.length > 0) {
     const lines = decisions.map((d) => `- ${d.id} \`${d.path}\` — **${d.letter} ${d.label}**`)
     return `${base}\n\n${REBASE_DECISIONS_LINE}\n${lines.join('\n')}`
@@ -29,6 +33,6 @@ export function gateClearedBody(
 }
 
 /** The revise comment — FORMATS.md's "Changes requested" shape, verbatim. */
-export function changesRequestedBody(headRefOid: string, note: string): string {
-  return `${CHANGES_REQUESTED_HEADING}\nRequested by the operator on \`${headRefOid}\`, after approval:\n\n${note.trim()}`
+export function changesRequestedBody(headRefOid: string, note: string, after: 'approval' | 'escalation'): string {
+  return `${CHANGES_REQUESTED_HEADING}\nRequested by the operator on \`${headRefOid}\`, after ${after}:\n\n${note.trim()}`
 }

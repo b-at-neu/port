@@ -1,4 +1,4 @@
-import { decisionPlan, decisionsFor, isCycleCapEscalation, picksProblem, reviseNoteProblem } from '@/utils/actions/decide'
+import { decisionPlan, decisionsFor, escalationOf, isCycleCapEscalation, picksProblem, reviseNoteProblem } from '@/utils/actions/decide'
 import { changesRequestedBody, gateClearedBody } from '@/utils/actions/bodies'
 import type { ApplyItemDecisionParams, ItemDecisionResult, RebaseDecision, RebasePick } from '@/types/actions'
 import { ticketViewOf } from '@/utils/pipeline/stages'
@@ -49,6 +49,11 @@ export async function applyItemDecision(ctx: StateWriteContext, params: ApplyIte
     const problem = reviseNoteProblem(request.note, headRefOid)
     if (problem !== null) return { ok: false, reason: 'refused', refusal: 'note-invalid', problem }
   }
+  const unblockNote = request.decision === 'unblock' && request.note !== null && request.note.trim() !== '' ? request.note : null
+  if (unblockNote !== null) {
+    const problem = headRefOid === null ? 'no-head' : reviseNoteProblem(unblockNote, headRefOid)
+    if (problem !== null) return { ok: false, reason: 'refused', refusal: 'note-invalid', problem }
+  }
 
   const decisions = 'decisions' in availability.context ? availability.context.decisions : []
   const picks = request.picks ?? []
@@ -61,8 +66,9 @@ export async function applyItemDecision(ctx: StateWriteContext, params: ApplyIte
   let comment: WriteOutcome | null = null
   if (!request.skipComment) {
     const capped = 'cyclesUsed' in availability.context && availability.context.cyclesUsed >= availability.context.cap
-    const body = commentBody(request, item, decisions, picks, headRefOid, capped)
-    if (body !== null) {
+    const noteBody = unblockNote === null ? null : changesRequestedBody(headRefOid ?? '', unblockNote, 'escalation')
+    const bodies = [noteBody, commentBody(request, item, decisions, picks, headRefOid, capped)].filter((body) => body !== null)
+    for (const body of bodies) {
       comment = await ctx.tracker.postComment({
         request: { repoId: entry.id, repo: entry.config.repo, kind: item.kind, number: request.number, body, action: request.decision, scratchDir },
         repoRoot: entry.path,
@@ -89,10 +95,12 @@ export async function applyItemDecision(ctx: StateWriteContext, params: ApplyIte
 function commentBody(request: ApplyItemDecisionParams['request'], item: ReconciledItem, decisions: readonly RebaseDecision[], picks: readonly RebasePick[], headRefOid: string | null, capped: boolean): string | null {
   if (request.decision === 'grant') return gateClearedBody('revision', { cycleGrant: true })
   if (request.decision === 'unblock') {
+    if (request.route === 'refresh') return null
     const cycleGrant = request.route === 'revision' && (capped || isCycleCapEscalation(item.comments))
-    return gateClearedBody(request.route ?? 'review', { cycleGrant, rebaseDecisions: chosenOptions(decisions, picks) })
+    const reviewGrant = request.route === 'review' && escalationOf(item.comments).cause === 'sha-cap'
+    return gateClearedBody(request.route ?? 'review', { cycleGrant, reviewGrant, rebaseDecisions: chosenOptions(decisions, picks) })
   }
-  return changesRequestedBody(headRefOid ?? '', request.note ?? '')
+  return changesRequestedBody(headRefOid ?? '', request.note ?? '', 'approval')
 }
 
 function picksRefusal(decisions: readonly RebaseDecision[], picks: readonly RebasePick[]): string | null {
