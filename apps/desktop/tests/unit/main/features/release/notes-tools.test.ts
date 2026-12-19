@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { releaseNotesTools } from '@/main/features/release/notes/tools'
 import { releaseRunOf, releaseStatusOf } from '@/main/features/release/resolve'
 import { readAtDefaultRef } from '@/main/repos/config/harness'
-import { createTestContext } from '../../../support/context'
-import { readyEntry } from '../../../support/repo-config'
+import { createTestContext } from '../../../../support/context'
+import { readyEntry } from '../../../../support/repo-config'
 
 vi.mock('@/main/features/release/resolve', () => ({ releaseRunOf: vi.fn(), releaseStatusOf: vi.fn() }))
 vi.mock('@/main/repos/config/harness', () => ({ readAtDefaultRef: vi.fn() }))
@@ -11,11 +11,11 @@ vi.mock('@/main/repos/config/harness', () => ({ readAtDefaultRef: vi.fn() }))
 type RunResult = Awaited<ReturnType<typeof releaseRunOf>>
 
 const OUTCOMES: readonly { readonly name: string; readonly approve: boolean; readonly result: RunResult; readonly finished: boolean }[] = [
-  { name: 'no approval', approve: false, result: { kind: 'published', url: 'https://example.test/r' } as RunResult, finished: false },
-  { name: 'refused', approve: true, result: { kind: 'refused', message: 'moved' } as RunResult, finished: false },
-  { name: 'failed', approve: true, result: { kind: 'failed', step: 'tag', stderr: 'boom' } as RunResult, finished: false },
-  { name: 'opened', approve: true, result: { kind: 'opened' } as RunResult, finished: false },
-  { name: 'published', approve: true, result: { kind: 'published', url: 'https://example.test/r' } as RunResult, finished: true },
+  { name: 'no approval', approve: false, result: { kind: 'published', url: 'https://example.test/r' }, finished: false },
+  { name: 'refused', approve: true, result: { kind: 'refused', reason: 'state-changed', message: 'moved' }, finished: false },
+  { name: 'failed', approve: true, result: { kind: 'failed', step: 'publish', stderr: 'boom' }, finished: false },
+  { name: 'opened', approve: true, result: { kind: 'opened', bump: null }, finished: false },
+  { name: 'published', approve: true, result: { kind: 'published', url: 'https://example.test/r' }, finished: true },
 ]
 
 beforeEach(() => {
