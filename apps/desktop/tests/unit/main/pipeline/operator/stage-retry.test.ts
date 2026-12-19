@@ -17,7 +17,7 @@ function contextOf(revs: readonly number[]): StateWriteContext {
   for (const rev of revs) ticket.mockReturnValueOnce({ rev })
   ticket.mockReturnValue({ rev: revs[revs.length - 1] })
   return {
-    tracker: { readItemsByNumber: async () => ({ ok: true, resolved: [item], unavailable: [] }) },
+    tracker: { readItemsByNumber: () => Promise.resolve({ ok: true, resolved: [item], unavailable: [] }) },
     stores: { pipelineState: { ticket } },
   } as unknown as StateWriteContext
 }

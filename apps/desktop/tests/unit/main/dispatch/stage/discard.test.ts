@@ -30,11 +30,11 @@ function entryOf(reason: InterruptedStage['reason']): InterruptedStage {
 }
 
 function contextOf(entries: readonly InterruptedStage[], exists = true): { ctx: RecoverContext; cleared: ReturnType<typeof vi.fn> } {
-  const cleared = vi.fn(async () => undefined)
+  const cleared = vi.fn(() => Promise.resolve(undefined))
   const ctx = {
     stores: { runs: { list: () => entries, cleared } },
-    fs: { exists: async () => exists },
-    repos: { list: async () => ({ ok: true, repositories: [{ id: 'repo-1', path: '/repo', config: { sessionRequiredPaths: [], ticketPrefix: '#' } }] }) },
+    fs: { exists: () => Promise.resolve(exists) },
+    repos: { list: () => Promise.resolve({ ok: true, repositories: [{ id: 'repo-1', path: '/repo', config: { sessionRequiredPaths: [], ticketPrefix: '#' } }] }) },
   } as unknown as RecoverContext
   return { ctx, cleared }
 }

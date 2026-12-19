@@ -18,9 +18,9 @@ describe('isLockfileOnly', () => {
 
 function gitScript(status: CommandResult, restore: CommandResult = ok('')): { git: GitRunner; calls: string[][] } {
   const calls: string[][] = []
-  const git: GitRunner = async (args) => {
+  const git: GitRunner = (args) => {
     calls.push([...args])
-    return args[0] === 'status' ? status : restore
+    return Promise.resolve(args[0] === 'status' ? status : restore)
   }
   return { git, calls }
 }
