@@ -4,14 +4,9 @@ import type { StageRecord } from '@/types/dispatch'
 import type { InterruptedStage } from '@/types/stage'
 import type { RunChange, RunEvent, TableResult } from '@/types/stage-labels'
 import type { StageOutcome } from '@/types/stage-session'
-import { NETWORK_BACKOFF_MS, RUN_CAP, type Run, type Stage, type Ticket } from '@/utils/pipeline/ticket'
+import { isOpen, NETWORK_BACKOFF_MS, RUN_CAP, type Run, type Stage, type Ticket } from '@/utils/pipeline/ticket'
 
 const MOVED: TableResult = { ok: false, reason: 'moved' }
-
-/** A run whose session may still be going: launched, not interrupted, and not past a final outcome. */
-export function isOpen(run: Run): boolean {
-  return run.worktree !== null && run.interruption === null && (run.outcome === null || run.outcome === 'questions' || run.outcome === 'blocked')
-}
 
 /** A run closed because its ticket merged under it: finished, never waiting on anyone. */
 export function isSuperseded(run: Run): boolean {
