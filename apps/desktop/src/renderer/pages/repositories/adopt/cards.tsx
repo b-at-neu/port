@@ -1,31 +1,16 @@
 // The adopt page's four cards. Each field is a controlled input over the page's draft.
 import type { ReactNode } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/renderer/components/ui/button'
 import { Input } from '@/renderer/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/renderer/components/ui/select'
 import { Switch } from '@/renderer/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
-import { IconButton } from '@/renderer/components/icon-button'
+import { CheckRows } from '@/renderer/components/check-rows'
 import { InfoTip } from '@/renderer/components/info-tip'
 import { SettingsCard } from '@/renderer/components/settings-card'
 import { WIDE_CARD } from '@/renderer/lib/layout'
 import type { AdoptDraft, BranchSetup, FormProblems, Tracker } from '@/renderer/pages/repositories/adopt/model'
 import { withSetup } from '@/renderer/pages/repositories/adopt/model'
-import {
-  ADD_CHECK,
-  BLANK_CHECK,
-  CARD_TITLES,
-  FIELD_LABELS,
-  FIELD_TIPS,
-  INSTALL_PLACEHOLDER,
-  NO_RELEASE_BRANCH,
-  NO_RELEASE_WITHOUT_BRANCH,
-  PROBLEM_COPY,
-  REMOVE_CHECK,
-  SETUP_OPTIONS,
-  TRACKER_OPTIONS,
-} from '@/renderer/pages/repositories/adopt/copy'
+import { CARD_TITLES, FIELD_LABELS, FIELD_TIPS, INSTALL_PLACEHOLDER, NO_RELEASE_BRANCH, NO_RELEASE_WITHOUT_BRANCH, PROBLEM_COPY, SETUP_OPTIONS, TRACKER_OPTIONS } from '@/renderer/pages/repositories/adopt/copy'
 import { LinearFields } from '@/renderer/pages/repositories/adopt/linear-fields'
 import type { RepoId } from '@/utils/repos'
 
@@ -160,39 +145,14 @@ export function TicketsCard({ draft, repo, repoId, team, keyResolves, onChange }
   )
 }
 
-export function CommandsCard({ draft, problems, checkRows, onChange }: CardsProps) {
-  function setCheck(index: number, value: string): void {
-    onChange({ ...draft, checks: draft.checks.map((check, at) => (at === index ? value : check)) })
-  }
+export function CommandsCard({ draft, checkRows, onChange }: CardsProps) {
   return (
     <SettingsCard title={CARD_TITLES.commands} className={WIDE_CARD}>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Field field="install" id="adopt-install">
-          <Input id="adopt-install" value={draft.install} placeholder={INSTALL_PLACEHOLDER} onChange={(event) => onChange({ ...draft, install: event.target.value })} className="font-mono" />
-        </Field>
-        <div className="flex min-w-0 flex-col gap-1">
-          <InfoTip label={FIELD_LABELS.checks} tip={FIELD_TIPS.checks} />
-          {draft.checks.map((check, index) => {
-            const invalid = checkRows.includes(index)
-            const id = `adopt-check-${String(index)}`
-            return (
-              <div key={index} className="flex flex-col gap-1">
-                <div className="flex items-center gap-1">
-                  <Input id={id} aria-label={`${FIELD_LABELS.checks} ${String(index + 1)}`} value={check} aria-invalid={invalid} aria-describedby={invalid ? `${id}-problem` : undefined} onChange={(event) => setCheck(index, event.target.value)} className="font-mono" />
-                  <IconButton label={REMOVE_CHECK} onClick={() => onChange({ ...draft, checks: draft.checks.filter((_, at) => at !== index) })}>
-                    <Trash2 aria-hidden="true" className="size-4" />
-                  </IconButton>
-                </div>
-                {invalid ? <Problem id={`${id}-problem`} message={problems.checks === undefined ? BLANK_CHECK : PROBLEM_COPY[problems.checks]} /> : null}
-              </div>
-            )
-          })}
-          <Button variant="ghost" size="small" className="self-start" onClick={() => onChange({ ...draft, checks: [...draft.checks, ''] })}>
-            <Plus aria-hidden="true" />
-            {ADD_CHECK}
-          </Button>
-        </div>
+      <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
+        <InfoTip label={FIELD_LABELS.install} tip={FIELD_TIPS.install} htmlFor="adopt-install" />
+        <Input id="adopt-install" value={draft.install} placeholder={INSTALL_PLACEHOLDER} onChange={(event) => onChange({ ...draft, install: event.target.value })} className="max-w-md font-mono" />
       </div>
+      <CheckRows checks={draft.checks} invalidRows={checkRows} onChange={(checks) => onChange({ ...draft, checks })} />
     </SettingsCard>
   )
 }

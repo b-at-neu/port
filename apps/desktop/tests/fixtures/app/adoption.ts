@@ -23,7 +23,7 @@ export function fixtureInspectionFor(repoId: RepoId): AdoptionInspectionReply {
         packageManager: 'pnpm',
         bootstrap: ['pnpm install'],
         checks: [
-          { run: 'pnpm lint', fix: null },
+          { run: 'pnpm lint', fix: 'pnpm lint --fix' },
           { run: 'pnpm test', fix: null },
         ],
         modules: { approvalGate: true, release: true, scope: true },
