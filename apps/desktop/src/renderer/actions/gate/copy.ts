@@ -19,6 +19,21 @@ export function gateDisabledReason(ownership: OwnershipSummary): string | null {
   return null
 }
 
+export const FEEDBACK_LABEL = 'Feedback'
+export const FEEDBACK_PLACEHOLDER = 'What should change in this plan?'
+
+export function approveDisabledReason(ownership: OwnershipSummary, text: string): string | null {
+  const blocked = gateDisabledReason(ownership)
+  if (blocked !== null) return blocked
+  return text.trim() !== '' ? 'Clear the feedback to approve, or send it with Request changes.' : null
+}
+
+export function requestChangesDisabledReason(ownership: OwnershipSummary, text: string): string | null {
+  const blocked = gateDisabledReason(ownership)
+  if (blocked !== null) return blocked
+  return text.trim() === '' ? 'Write feedback first.' : null
+}
+
 /** #313, #331: the app makes the `autoPlan` swap itself while it owns the
  *  repository — the note no longer reads a claim. */
 export function autoPlanNoteCopy(ownership: OwnershipSummary): string {
