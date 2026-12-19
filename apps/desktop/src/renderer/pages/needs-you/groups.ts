@@ -13,6 +13,7 @@ const GROUP_OF: Readonly<Record<NeedsYouItem['kind'], NeedsYouGroupKey>> = {
   'stage-approval': 'approvals',
   'session-permission': 'permissions',
   'stage-interrupted': 'interrupted',
+  'worktree-leftover': 'leftover',
   'usage-limit': 'usage-limit',
   held: 'held',
   stalled: 'stalled',
@@ -37,5 +38,7 @@ export function groupNeedsYou(items: readonly NeedsYouItem[]): readonly NeedsYou
     if (members === undefined) byKey.set(key, [item])
     else members.push(item)
   }
-  return [...byKey].map(([key, members]) => ({ key, name: GROUP_NAMES[key], items: members }))
+  const groups = [...byKey].map(([key, members]) => ({ key, name: GROUP_NAMES[key], items: members }))
+  // Leftover worktrees are a note, so they sit after every actionable group.
+  return [...groups.filter((group) => group.key !== 'leftover'), ...groups.filter((group) => group.key === 'leftover')]
 }

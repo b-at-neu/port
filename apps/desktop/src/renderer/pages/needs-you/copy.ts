@@ -26,6 +26,7 @@ export const GROUP_NAMES: Readonly<Record<NeedsYouGroupKey, string>> = {
   'half-labelled': 'Label problems',
   'launch-failed': 'Launch failures',
   'stack-unlinked': 'Stack links',
+  leftover: 'Leftover worktrees',
 }
 
 export function nothingInRepoCopy(repo: string): string {
@@ -134,7 +135,7 @@ function flowWaitingCopy(item: Extract<NeedsYouItem, { readonly kind: 'flow-wait
   }
 }
 
-function interruptedCopy(item: Extract<NeedsYouItem, { readonly kind: 'stage-interrupted' }>, label: string): string {
+function interruptedCopy(item: Extract<NeedsYouItem, { readonly kind: 'stage-interrupted' | 'worktree-leftover' }>, label: string): string {
   const i = item.interrupted
   const phase = agentStageName(i.agent)
   switch (i.reason) {
@@ -159,7 +160,29 @@ function interruptedCopy(item: Extract<NeedsYouItem, { readonly kind: 'stage-int
   }
 }
 
-export const CLEANUP_FAILED_HELP = 'port retries the removal every few minutes. If it has uncommitted changes, commit or discard them there first. This row clears once the worktree is gone.'
+export const CLEANUP_FAILED_HELP = 'The run handed back. Its worktree has uncommitted changes, so port left it in place. Discard it, or open it to keep the changes.'
+
+export function discardTitle(number: number | null): string {
+  return number === null ? 'Discard this worktree?' : `Discard the worktree for #${String(number)}?`
+}
+
+export const DISCARD_DESCRIPTION = 'This deletes the worktree and its uncommitted changes. The PR and its pushed commits are not touched.'
+
+export function discardPending(number: number | null): string {
+  return `Discarding the worktree for ${ticketRef(number)}…`
+}
+
+export function discardedTitle(number: number | null): string {
+  return `Discarded the worktree for ${ticketRef(number)}`
+}
+
+export function discardFailedTitle(number: number | null, detail: string): string {
+  return `Couldn't remove the worktree for ${ticketRef(number)}: ${detail}`
+}
+
+export function noLeftoverTitle(number: number | null): string {
+  return `${ticketRef(number)} no longer has a leftover worktree`
+}
 
 export function copiedPathToast(label: string): string {
   return `Copied the worktree path for ${label}.`
@@ -250,6 +273,7 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
     case 'flow-waiting':
       return flowWaitingCopy(item)
     case 'stage-interrupted':
+    case 'worktree-leftover':
       return interruptedCopy(item, label)
     case 'usage-limit':
       return usageLimitCopy(item, now)
@@ -322,6 +346,7 @@ export const ACTION_LABELS = {
   answer: 'Answer',
   review: 'Review',
   copyPath: 'Copy path',
+  discard: 'Discard worktree',
   resume: 'Resume',
   resumeAll: 'Resume all',
   restart: 'Restart',
@@ -335,12 +360,9 @@ export const NOT_RUNNING_REPO_REASON = "This app isn't running this repository."
 
 export const NO_SESSION_ID_REASON = "This session ended before Claude started it, so there's nothing to resume."
 
-export const REVISE_CYCLE_CAP_REASON = 'This PR has used all its review cycles. Sending it back would escalate straight to needs human. Merge it and open a follow-up, or raise reviewCycleCap first.'
-
 export const DECISION_REFUSAL_COPY: Readonly<Record<DecisionRefusal, string>> = {
   'viewer-unknown': "Can't tell which account you're signed in as, so ownership can't be checked.",
   'not-owned': 'Someone else owns this item. Take it over in the cockpit before acting on it here.',
-  'cycle-cap': 'Already at the review cycle cap — unblocking would only escalate it straight back.',
   'rebase-decisions': "This rebase escalation's decisions couldn't be read. Answer them with unblock #N in the cockpit.",
   'not-applicable': "This action doesn't apply here.",
   'agent-live': "This item's agent is still waiting in its session. Answer it there and it clears the block itself.",

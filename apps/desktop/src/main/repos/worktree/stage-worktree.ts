@@ -101,6 +101,13 @@ async function checkPublished(git: GitRunner, root: string, branch: string, tip:
   return couldNotCheck(reasonOf(published))
 }
 
+/** The paths `git status` reports in a worktree, or `null` when the read fails — callers treat `null` as "not safe to force". */
+export async function dirtyPaths(git: GitRunner, root: string): Promise<readonly string[] | null> {
+  const status = await git(['status', '--porcelain', '--untracked-files=all'], root)
+  if (!status.ok) return null
+  return status.stdout.split('\n').filter((line) => line.trim() !== '').map((line) => line.slice(3).replace(/^"|"$/g, ''))
+}
+
 /** Removes a leftover worktree holding `branch` only when it is port's own, not live, clean and fully published; any doubt refuses. */
 async function reclaimWorktree(ctx: Pick<Platform, 'git' | 'fs'>, params: CreateStageWorktreeParams, branch: string, tip: string, path: string): Promise<PublishedCheck> {
   const { git } = ctx

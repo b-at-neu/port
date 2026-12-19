@@ -5,6 +5,7 @@ import type { RunChange, StageLabelResult } from '@/types/stage-labels'
 import type { EndedStage, StackLinkFailure, TickActionable } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import { descriptionOf } from '@/utils/tickets/key'
+import { isLeftover } from '@/main/dispatch/stage/leftover'
 
 /** The retry spacing after a failed launch, so a persistent failure does not relaunch on every pass. */
 export const REDISPATCH_FLOOR_MS = 270_000
@@ -144,7 +145,7 @@ export function liveStagesOf(records: readonly StageRecord[], prefix: string, la
 /** Live is a started run, a settling one, or a launch in flight. `null` unless this app owns the repository — a cockpit that is not dispatching has no liveness to report. */
 export function stageLivenessOf(prefix: string, state: RepoDispatcherState | undefined, records: readonly StageRecord[], pendingNumbers: ReadonlySet<number>, interrupted: readonly InterruptedStage[], now: Date): { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null {
   if (state === undefined || state.owner !== 'app') return null
-  return { live: [...liveStagesOf(records, prefix), ...settlingDescriptions(prefix, records, pendingNumbers, now), ...state.launching.keys()], interrupted: interrupted.map((i) => descriptionOf(prefix, i.agent, i.number)) }
+  return { live: [...liveStagesOf(records, prefix), ...settlingDescriptions(prefix, records, pendingNumbers, now), ...state.launching.keys()], interrupted: interrupted.filter((i) => !isLeftover(i)).map((i) => descriptionOf(prefix, i.agent, i.number)) }
 }
 
 export function liveStageSessionsOf(repoIds: readonly RepoId[], recordsOf: (repoId: RepoId) => readonly StageRecord[], nameOf: (repoId: RepoId) => string): readonly StageSessionSummary[] {

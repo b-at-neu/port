@@ -77,7 +77,7 @@ export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
       </div>
     )
   }
-  if (item.kind === 'stage-interrupted') {
+  if (item.kind === 'worktree-leftover') {
     return (
       <div className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
         <p className="whitespace-pre-wrap break-words font-mono">{item.interrupted.worktree.path}</p>

@@ -74,7 +74,7 @@ export function unblockCapNote(context: UnblockContext): string | null {
 }
 
 export function reviseConsequence(context: ReviseContext): string {
-  return `This takes the approval back, posts your note as "## Changes requested", and sends the PR to revision. ${String(context.cyclesUsed)} of ${String(context.cap)} review cycles used.`
+  return `This takes the approval back, posts your note as "## Changes requested", and sends the PR to revision. ${String(context.cyclesUsed)} of ${String(context.cap)} review cycles used.${context.grantsCycle ? ' This grants one more cycle, which still counts toward the cap.' : ''}`
 }
 
 export function reviseNoteHint(problem: 'empty' | 'too-long' | 'only-sha' | null): string | null {
