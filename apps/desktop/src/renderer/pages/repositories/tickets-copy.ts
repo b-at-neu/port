@@ -77,8 +77,6 @@ export const SWITCH_TO_LINEAR_HELPER = 'Take tickets from a Linear team instead 
 export const SWITCH_TO_LINEAR = 'Switch to Linear…'
 export const switchDialogTitle = (repo: string): string => `Switch ${repo} to Linear`
 export const ADD_KEY_TITLE = 'Add the Linear API key'
-export const CLOSE = 'Close'
-
 function toast(tone: ActionToast['tone'], title: string, action: ActionToast['action'] = null): ActionToast {
   return { tone, title, description: null, action, cancel: null }
 }
