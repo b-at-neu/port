@@ -100,7 +100,10 @@ export default async function ({ expect, fail, ok }: Reporter) {
     for (const rel of ['plugins/port/agents/review-agent.md', 'plugins/port/docs/FORMATS.md', 'plugins/port/tools/artifacts.mjs']) {
       expect(readFileSync(join(root, rel), 'utf8').includes(basisLine), 'zero-diff-review', `${rel} never names the basis line '${basisLine}'`);
     }
-    expect(readFileSync(join(root, 'plugins/port/agents/revise-agent.md'), 'utf8').includes('gh run rerun --job'), 'zero-diff-review', `plugins/port/agents/revise-agent.md never names 'gh run rerun --job'`);
+    const pluginRevise = readFileSync(join(root, 'plugins/port/agents/revise-agent.md'), 'utf8');
+    expect(pluginRevise.includes('gh run rerun --job'), 'zero-diff-review', `plugins/port/agents/revise-agent.md never names 'gh run rerun --job'`);
+    expect(!pluginRevise.includes('cannot be re-run: leave it'), 'zero-diff-review', `plugins/port/agents/revise-agent.md leaves an un-rerunnable check and hands back`);
+    expect(pluginRevise.includes('check-unfixable'), 'zero-diff-review', `plugins/port/agents/revise-agent.md never names the 'check-unfixable' escalation cause`);
     for (const rel of [skillRel, 'plugins/port/docs/RECOVERY.md', 'plugins/port/skills/pipeline/TICK-PROSE.md']) {
       const text = readFileSync(join(root, rel), 'utf8');
       expect(text.includes('Override review') && !text.includes('Back to review'), 'zero-diff-review', `${rel} must name the one-more-review option 'Override review', never 'Back to review'`);

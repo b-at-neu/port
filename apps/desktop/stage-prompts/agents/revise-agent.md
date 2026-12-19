@@ -81,10 +81,10 @@ Revise-agent specifics, identical in intent to `impl-agent`:
 Resolve `$INPUT` to a pull request number and capture its branches:
 
 ```bash
-gh pr view $INPUT --repo <repo> --json title,headRefName,baseRefName
+gh pr view $INPUT --repo <repo> --json title,headRefName,baseRefName,headRefOid
 ```
 
-If that fails it is an issue number: `gh pr list --repo <repo> --search "closes #$INPUT" --json number,title,headRefName,baseRefName`. If none is found, stop and report: "No open pull request found linked to issue #$INPUT. Nothing was changed."
+If that fails it is an issue number: `gh pr list --repo <repo> --search "closes #$INPUT" --json number,title,headRefName,baseRefName,headRefOid`. If none is found, stop and report: "No open pull request found linked to issue #$INPUT. Nothing was changed."
 
 **The ticket key.** `<key>` is the key on the first `Closes <key>` line of the pull request body — `#761` on a GitHub repository, `ENG-12` on a Linear one. Read it once from `gh pr view <pr-number> --repo <repo> --json body`; it names the ticket in every commit subject and `--issue` argument below, and the `closes` search above is case-insensitive.
 
@@ -115,7 +115,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
 
    **Never "fix" the excused approval-gate check** — its conclusion is a function of the pipeline's own labels, exactly as a quota-red deployment is infrastructure never to be chased.
 
-   **Operator-request mode.** When the newest `## Changes requested` comment is the newest of the three — the cockpit's `revise #N` route off an approved pull request — the work item is that comment's request text, applied **exactly**, and nothing beyond it:
+   **Operator-request mode.** When the newest `## Changes requested` comment is the newest of the three — the cockpit's `revise #N` route off an approved pull request, or an escalated pull request's "Send to revision" with an instruction — the work item is that comment's request text, applied **exactly**, and nothing beyond it:
 
    - **Skip step 3 entirely** (there is no findings list) **and skip step 6 entirely** (there are no threads to resolve).
    - **Commit subject:** `<key> address requested changes`.
@@ -167,9 +167,11 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
    - `pending` → already re-running; leave it.
    - `pass` → nothing to do.
    - `fail` → read the log with `gh run view <run-id> --repo <repo> --log-failed`, taking `<run-id>` from the link's `/actions/runs/<run-id>/`. If the log ties the failure to this diff, fix it like any other finding. Otherwise re-run that job once: `gh run rerun --job <job-id> --repo <repo>`, with `<job-id>` from the link's `/job/<job-id>`.
-   - A link with no `/job/` segment (a status context or external CI) cannot be re-run: leave it.
+   - A link with no `/job/` segment (a status context or external CI) cannot be re-run. Read whatever log or detail it links, and fix it if the cause is in this diff. If you cannot determine or fix the cause, it is still red: escalate below.
 
-   A re-run or left-alone check counts as skipped. Name it in the final report (`reran <name>`, or `cannot re-run <name>`); GitHub's rerun attempt is the durable record.
+   A re-run check counts as skipped. Name it in the final report (`reran <name>`); GitHub's rerun attempt is the durable record.
+
+   **Escalate when a check or finding that must be fixed is still red and you cannot determine or fix the cause** (an external check with an unreachable log, a failure no change in this diff explains). Do not hand back `revised` with nothing pushed: the zero-diff gate would only review the same head again. Write `.temp/escalation-<pr>.md` with a `## Pipeline Escalation` heading, a one-sentence reason, what you tried, and what a person must look at. Its last line is `<!-- port:escalation check-unfixable <headRefOid> -->`, with the head from pre-flight's `headRefOid`. Post it with `gh pr comment <pr-number> --repo <repo> --body-file .temp/escalation-<pr>.md`, then call `handback` with `token: "escalated"`. A finding skipped as not-an-issue is not a reason to escalate: it still hands back `revised`.
 
 4. **Run the checks.** Work through `commands.checks` **in order**, each as its own Bash call — never prefixed with `cd`, never concatenated, never with an extra command appended: no `2>&1`, no pipe into `tail`/`head`/`grep` (#205 — the reporter prints one `ok` line or one `FAIL` line per failure, so there is nothing to truncate), and no expansion to an absolute path (the harness preamble's "use absolute file paths" is wrong for a `commands.*` invocation specifically — the allowlist entry is the repo-relative string, run it exactly as configured). For each entry: run its `run` command; if it fails and the entry has a `fix`, run `fix` and re-run; if it still fails, fix the underlying code.
 
@@ -209,7 +211,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
 
 ## Handoff
 
-Call the `handback` tool with `token: "revised"`, then end your turn.
+Call the `handback` tool with `token: "revised"`, then end your turn. When a check or finding that must be fixed is still red and you posted the `check-unfixable` escalation instead, the token is `escalated`.
 
 The hand-back is the same **regardless of whether this cycle produced a new commit** — enforcement of "did this actually move anything" stays in one place, the zero-diff review gate, not duplicated here. But when the cycle ended with no new commit — a findings cycle where every flagged item was skipped as not-an-issue and nothing was pushed — say so plainly in the final report (e.g. "no new commit — head remains `<sha>`"), since the zero-diff gate will decline to open a new review cycle against this head rather than dispatching one. When the cycle re-ran a check instead, say so: "re-ran `<name>` — the zero-diff gate holds this at reviewing until it concludes, then re-reviews once."
 

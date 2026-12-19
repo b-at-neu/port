@@ -1,7 +1,8 @@
 // The scope flow's reading and build cards: what the session understood and how it would build it, each answered before the ticket proposal.
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/renderer/components/ui/button'
-import { CardPrimaryButton } from '@/renderer/session/card-primary'
+import { ChoiceButton } from '@/renderer/components/primary-button'
+import { feedbackPrimary } from '@/renderer/lib/primary-chord'
 import { Tabs, TabsList, TabsTrigger } from '@/renderer/components/ui/tabs'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Markdown } from '@/renderer/components/markdown'
@@ -91,6 +92,10 @@ interface FeedbackFooterProps {
   readonly children: (feedback: string) => ReactNode
 }
 
+function revising(feedback: string): boolean {
+  return feedbackPrimary(feedback) === 'revise'
+}
+
 function FeedbackFooter({ sending, error, placeholder, children }: FeedbackFooterProps) {
   const [feedback, setFeedback] = useState('')
   return (
@@ -125,12 +130,12 @@ export function ReadingCard({ input, sending, error, onDecide }: StepCardProps &
       <FeedbackFooter sending={sending} error={error} placeholder={READING_FEEDBACK_PLACEHOLDER}>
         {(feedback) => (
           <>
-            <Button variant="outline" size="small" disabled={feedback === '' || sending} onClick={() => onDecide({ kind: 'keep-editing', feedback })}>
+            <ChoiceButton primary={revising(feedback)} size="small" disabled={feedback === '' || sending} onClick={() => onDecide({ kind: 'keep-editing', feedback })}>
               {sending ? PROPOSAL_SENDING : READING_CORRECT}
-            </Button>
-            <CardPrimaryButton disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
+            </ChoiceButton>
+            <ChoiceButton primary={!revising(feedback)} size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
               {READING_APPROVE}
-            </CardPrimaryButton>
+            </ChoiceButton>
           </>
         )}
       </FeedbackFooter>
@@ -189,12 +194,12 @@ export function MockupCard({ input, sending, error, onDecide }: StepCardProps & 
       <FeedbackFooter sending={sending} error={error} placeholder={MOCKUPS_FEEDBACK_PLACEHOLDER}>
         {(feedback) => (
           <>
-            <Button variant="outline" size="small" disabled={feedback === '' || sending} title={feedback === '' ? MOCKUPS_KEEP_EDITING_TIP : undefined} onClick={() => onDecide({ kind: 'keep-editing', feedback })}>
+            <ChoiceButton primary={revising(feedback)} size="small" disabled={feedback === '' || sending} title={feedback === '' ? MOCKUPS_KEEP_EDITING_TIP : undefined} onClick={() => onDecide({ kind: 'keep-editing', feedback })}>
               {sending ? PROPOSAL_SENDING : MOCKUPS_KEEP_EDITING}
-            </Button>
-            <CardPrimaryButton disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
+            </ChoiceButton>
+            <ChoiceButton primary={!revising(feedback)} size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
               {MOCKUPS_APPROVE}
-            </CardPrimaryButton>
+            </ChoiceButton>
           </>
         )}
       </FeedbackFooter>
@@ -242,12 +247,12 @@ export function BuildCard({ input, sending, error, onDecide }: StepCardProps & {
             <Button variant="outline" size="small" disabled={sending} onClick={() => onDecide({ kind: 'overrule' })}>
               {input.major ? BUILD_OVERRULE_MAJOR : BUILD_OVERRULE_SKIP}
             </Button>
-            <Button variant="outline" size="small" disabled={feedback === '' || sending} onClick={() => onDecide({ kind: 'keep-editing', feedback })}>
+            <ChoiceButton primary={revising(feedback)} size="small" disabled={feedback === '' || sending} onClick={() => onDecide({ kind: 'keep-editing', feedback })}>
               {sending ? PROPOSAL_SENDING : BUILD_KEEP_EDITING}
-            </Button>
-            <CardPrimaryButton disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
+            </ChoiceButton>
+            <ChoiceButton primary={!revising(feedback)} size="small" disabled={sending} onClick={() => onDecide({ kind: 'approve' })}>
               {input.major ? BUILD_APPROVE_MAJOR : BUILD_APPROVE_SKIP}
-            </CardPrimaryButton>
+            </ChoiceButton>
           </>
         )}
       </FeedbackFooter>

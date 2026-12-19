@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { XIcon } from 'lucide-react'
+import { firePrimary } from '@/renderer/components/primary-button'
 import { cn } from '@/renderer/lib/utils'
 
 export function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
@@ -33,7 +34,7 @@ export function DialogOverlay({ className, ...props }: ComponentProps<typeof Dia
   )
 }
 
-export function DialogContent({ className, children, showCloseButton = true, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
+export function DialogContent({ className, children, showCloseButton = true, onKeyDown, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }) {
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -46,6 +47,10 @@ export function DialogContent({ className, children, showCloseButton = true, ...
           'duration-150 ease-out font-sans',
           className,
         )}
+        onKeyDown={(event) => {
+          onKeyDown?.(event)
+          firePrimary(event)
+        }}
         {...props}
       >
         {children}

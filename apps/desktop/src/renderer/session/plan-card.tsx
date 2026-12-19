@@ -1,7 +1,8 @@
 // The ExitPlanMode card: the plan as markdown, a feedback textarea, and the operator's three decisions.
 import { useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
-import { CardPrimaryButton } from '@/renderer/session/card-primary'
+import { ChoiceButton } from '@/renderer/components/primary-button'
+import { feedbackPrimary } from '@/renderer/lib/primary-chord'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Markdown } from '@/renderer/components/markdown'
 import { PhaseDot } from '@/renderer/components/phase-dot'
@@ -18,6 +19,7 @@ interface PlanCardProps {
 
 export function PlanCard({ plan, sending, error, onApprove, onKeepPlanning }: PlanCardProps) {
   const [feedback, setFeedback] = useState('')
+  const revising = feedbackPrimary(feedback) === 'revise'
 
   return (
     <div data-slot="plan-card" className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
@@ -29,15 +31,15 @@ export function PlanCard({ plan, sending, error, onApprove, onKeepPlanning }: Pl
       <Textarea value={feedback} onChange={(event) => setFeedback(event.target.value)} placeholder={PLAN_FEEDBACK_PLACEHOLDER} disabled={sending} rows={2} className="resize-none" />
       {error !== null ? <p className="text-meta text-destructive">{planAnswerFailed(error)}</p> : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="outline" size="small" disabled={feedback.trim() === '' || sending} onClick={() => onKeepPlanning(feedback.trim())}>
+        <ChoiceButton primary={revising} size="small" disabled={feedback.trim() === '' || sending} onClick={() => onKeepPlanning(feedback.trim())}>
           {sending ? PLAN_SENDING : PLAN_KEEP_PLANNING}
-        </Button>
+        </ChoiceButton>
         <Button variant="outline" size="small" disabled={sending} onClick={() => onApprove('default')}>
           {PLAN_APPROVE_ASK}
         </Button>
-        <CardPrimaryButton disabled={sending} onClick={() => onApprove('acceptEdits')}>
+        <ChoiceButton primary={!revising} size="small" disabled={sending} onClick={() => onApprove('acceptEdits')}>
           {PLAN_APPROVE_ACCEPT_EDITS}
-        </CardPrimaryButton>
+        </ChoiceButton>
       </div>
     </div>
   )

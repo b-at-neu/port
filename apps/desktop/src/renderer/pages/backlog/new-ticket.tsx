@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
+import { PrimaryButton } from '@/renderer/components/primary-button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
@@ -71,9 +72,9 @@ function NewTicketDialog({ repoId, onClose }: NewTicketProps & { readonly onClos
           <Button type="button" variant="outline" onClick={onClose}>
             {NEW_TICKET_CANCEL}
           </Button>
-          <Button type="submit" disabled={text.trim() === '' || start.pending}>
+          <PrimaryButton type="submit" disabled={text.trim() === '' || start.pending}>
             {start.pending ? NEW_TICKET_STARTING : NEW_TICKET_START}
-          </Button>
+          </PrimaryButton>
         </DialogFooter>
       </form>
     </DialogContent>

@@ -1,11 +1,14 @@
+import type { ReactNode } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { PrimaryButton } from '@/renderer/components/primary-button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { DialogFooter, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Markdown } from '@/renderer/components/markdown'
 import type { GatePreflight, GateVerdict } from '@/types/gate'
 import type { OwnershipSummary } from '@/types/writes'
 import { closeGateDialog } from '@/renderer/actions/gate/controller'
-import { assigneeNoteCopy, autoPlanNoteCopy, feedbackHint, gateDisabledReason, noPlanNoteCopy, primaryApproveLabel, refusedVerdictCopy, sessionRequiredCopy } from '@/renderer/actions/gate/copy'
+import { FEEDBACK_LABEL, FEEDBACK_PLACEHOLDER, approveDisabledReason, requestChangesDisabledReason, assigneeNoteCopy, autoPlanNoteCopy, feedbackHint, gateDisabledReason, noPlanNoteCopy, primaryApproveLabel, refusedVerdictCopy, sessionRequiredCopy } from '@/renderer/actions/gate/copy'
 
 function Aside({ line, note }: { readonly line: string; readonly note: string | null }) {
   return (
@@ -31,13 +34,29 @@ interface ReviewingProps {
   readonly preflight: GatePreflight
   readonly verdict: Extract<GateVerdict, { readonly kind: 'answerable' }>
   readonly ownership: OwnershipSummary
+  readonly text: string
+  readonly onTextChange: (text: string) => void
   readonly onCancel: () => void
   readonly onRequestChanges: () => void
   readonly onApprove: () => void
 }
 
-export function ReviewingStep({ preflight, verdict, ownership, onCancel, onRequestChanges, onApprove }: ReviewingProps) {
+function ReasonTip({ reason, children }: { readonly reason: string | null; readonly children: ReactNode }) {
+  if (reason === null) return children
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0}>{children}</span>
+      </TooltipTrigger>
+      <TooltipContent>{reason}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export function ReviewingStep({ preflight, verdict, ownership, text, onTextChange, onCancel, onRequestChanges, onApprove }: ReviewingProps) {
   const disabledReason = gateDisabledReason(ownership)
+  const requestChangesReason = requestChangesDisabledReason(ownership, text)
+  const approveReason = approveDisabledReason(ownership, text)
   const required = preflight.sessionRequired && preflight.sessionRequiredReason !== null ? sessionRequiredCopy(preflight.number, preflight.title, preflight.sessionRequiredReason, ownership) : null
 
   return (
@@ -64,50 +83,27 @@ export function ReviewingStep({ preflight, verdict, ownership, onCancel, onReque
         </p>
       ))}
       {verdict.noPlanBlock ? <p className="text-small text-muted-foreground">{noPlanNoteCopy()}</p> : null}
-      <Markdown source={preflight.planMarkdown ?? preflight.ticketMarkdown} className="max-h-[60vh] overflow-y-auto rounded-md border border-border p-3" />
+      <Markdown source={preflight.planMarkdown ?? preflight.ticketMarkdown} className="min-h-0 flex-1 overflow-y-auto rounded-md border border-border p-3" />
+      <label className="flex flex-col gap-1">
+        <span className="text-small text-muted-foreground">{FEEDBACK_LABEL}</span>
+        <Textarea value={text} onChange={(event) => onTextChange(event.target.value)} rows={3} placeholder={FEEDBACK_PLACEHOLDER} />
+      </label>
+      <p className="text-meta text-muted-foreground">{feedbackHint(preflight.number)}</p>
       {disabledReason !== null ? <Aside line={disabledReason} note={null} /> : null}
       <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-        <Button variant="outline" onClick={onRequestChanges} disabled={disabledReason !== null}>
-          Request changes
-        </Button>
-        <Button onClick={onApprove} disabled={disabledReason !== null}>
-          {primaryApproveLabel(preflight.sessionRequired, ownership)}
-        </Button>
-      </DialogFooter>
-    </>
-  )
-}
-
-interface FeedbackProps {
-  readonly number: number
-  readonly text: string
-  readonly onTextChange: (text: string) => void
-  readonly onCancel: () => void
-  readonly onBack: () => void
-  readonly onSubmit: () => void
-}
-
-export function FeedbackStep({ number, text, onTextChange, onCancel, onBack, onSubmit }: FeedbackProps) {
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>What should change?</DialogTitle>
-      </DialogHeader>
-      <Textarea value={text} onChange={(event) => onTextChange(event.target.value)} rows={4} />
-      <p className="text-meta text-muted-foreground">{feedbackHint(number)}</p>
-      <DialogFooter>
-        <Button variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button variant="outline" onClick={onBack}>
-          Back
-        </Button>
-        <Button onClick={onSubmit} disabled={text.trim() === ''}>
-          Post and request changes
-        </Button>
+        <ReasonTip reason={requestChangesReason}>
+          <Button variant="outline" onClick={onRequestChanges} disabled={requestChangesReason !== null}>
+            Request changes
+          </Button>
+        </ReasonTip>
+        <ReasonTip reason={approveReason}>
+          <PrimaryButton onClick={onApprove} disabled={approveReason !== null}>
+            {primaryApproveLabel(preflight.sessionRequired, ownership)}
+          </PrimaryButton>
+        </ReasonTip>
       </DialogFooter>
     </>
   )
@@ -125,7 +121,7 @@ export function RefusedStep({ number, verdict, onRetry }: { readonly number: num
         <Button variant="outline" onClick={onRetry}>
           Show me the current state
         </Button>
-        <Button onClick={closeGateDialog}>Dismiss</Button>
+        <PrimaryButton onClick={closeGateDialog}>Dismiss</PrimaryButton>
       </DialogFooter>
     </>
   )
@@ -139,7 +135,7 @@ export function ErrorStep({ line, note }: { readonly line: string; readonly note
       </DialogHeader>
       <p className="text-small text-muted-foreground">{note}</p>
       <DialogFooter>
-        <Button onClick={closeGateDialog}>Dismiss</Button>
+        <PrimaryButton onClick={closeGateDialog}>Dismiss</PrimaryButton>
       </DialogFooter>
     </>
   )
