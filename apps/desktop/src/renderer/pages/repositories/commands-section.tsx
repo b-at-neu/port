@@ -101,7 +101,7 @@ export function CommandsSection({ config, repoId }: CommandsSectionProps) {
         <Tooltip>
           <TooltipTrigger asChild>
             <span tabIndex={blockedReason === null ? undefined : 0}>
-              <Button size="small" disabled={blockedReason !== null || propose.pending} onClick={() => propose.request({ repoId, from: edit.from, to: save.to })}>
+              <Button size="small" disabled={blockedReason !== null || propose.pending} onClick={() => propose.request({ repoId, from: [...edit.from], to: [...save.to] })}>
                 {propose.pending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
                 {SAVE_CHECKS}
               </Button>
