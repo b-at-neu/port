@@ -9,7 +9,7 @@ vi.mock('@/main/pipeline/state/writer', () => ({ writeEvent: vi.fn() }))
 vi.mock('@/main/pipeline/transitions', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/main/pipeline/transitions')>()), accepts: vi.fn() }))
 
 const entry = { id: 'repo-1', path: '/repo', config: { owner: 'o', name: 'n', repo: 'o/n', ticketPrefix: '#' } } as unknown as ReadyEntry
-const record = { kind: 'issue', number: 7, agent: 'impl', stage: 'implementing' } as const
+const record = { kind: 'issue', number: 7, agent: 'impl', stage: 'implement' } as const
 const item = { kind: 'issue', number: 7, state: 'OPEN', assignees: [] }
 
 function contextOf(revs: readonly number[]): StateWriteContext {
