@@ -8,12 +8,13 @@ import { ticketViewOfItem } from '@/utils/pipeline/stages'
 
 export function useItemOverride(row: BoardItemRow) {
   const { repoId, kind, number } = row.item
+  const approvedHead = row.override.available && row.override.approvedHead
   const mutation = useActionMutation('item.override', {
-    confirm: ({ to }) => overrideConfirm(row.ticket.ref.number, to, row.liveStage),
+    confirm: ({ to }) => overrideConfirm(row.ticket.ref.number, to, row.liveStage, approvedHead),
     toast: {
       pending: overridePending(row.ticket.ref.number),
       id: () => `override:${repoId}:${String(number)}`,
-      result: (output, { to }) => overrideResultToast(row.ticket.ref.number, to, output, new Date()),
+      result: (output, { to }) => overrideResultToast(row.ticket.ref.number, to, output, new Date(), approvedHead),
     },
     invalidates: ['board.snapshot'],
   })

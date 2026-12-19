@@ -105,7 +105,7 @@ export type ItemActionResult = { readonly ok: true; readonly outcome: WriteOutco
 
 /** Which stages an override may move a ticket to, in `OVERRIDE_STAGES` order. */
 export type OverrideAvailability =
-  | { readonly available: true; readonly targets: readonly OverrideStage[]; readonly addAssignees: readonly string[] }
+  | { readonly available: true; readonly targets: readonly OverrideStage[]; readonly addAssignees: readonly string[]; readonly approvedHead: boolean }
   | { readonly available: false; readonly reason: ActionRefusal }
 
 export interface ItemOverrideRequest {

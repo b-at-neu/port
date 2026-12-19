@@ -62,6 +62,30 @@ describe('planTick — a stage that finished while the app was away', () => {
   })
 })
 
+describe('planTick — a review queued by an operator override', () => {
+  const overridden = (oid: string) =>
+    item({
+      number: 93,
+      kind: 'pull-request',
+      ticket: ticketAt('review', queuedAt(), { ticket: 25, pr: { number: 93, approvedAt: null }, history: [{ at: '2026-01-01T00:30:00.000Z', action: 'override', actor: 'op', to: { stage: 'review', status: 'queued' }, legacy: null }] }),
+      headRefOid: '4f1b201',
+      reviews: [{ body: '## Code Review — Cycle 3 · approved\n0 open', submittedAt: '2026-01-01T00:20:00.000Z', commitOid: oid }],
+      mergeable: 'MERGEABLE',
+    })
+
+  it('adopts the approval on the current head and dispatches nothing', () => {
+    const report = plan([overridden('4f1b201')])
+    expect(report.observations.filter((o) => o.kind === 'adopt')).toEqual([{ kind: 'adopt', number: 93, itemKind: 'pull-request', agent: 'review', stage: 'review', handback: { token: 'approved', arg: null }, evidence: 'held-verdict' }])
+    expect(report.actionable).toEqual([])
+  })
+
+  it('dispatches one review when the newest approval is on an older commit', () => {
+    const report = plan([overridden('older')])
+    expect(report.observations.filter((o) => o.kind === 'adopt')).toEqual([])
+    expect(report.actionable.map((a) => ({ number: a.number, stage: a.stage }))).toEqual([{ number: 93, stage: 'review' }])
+  })
+})
+
 describe('planTick — impl on an issue whose pull request is already open', () => {
   const planApproved = (overrides: Partial<ReconciledItem> = {}) => item({ number: 749, ticket: ticketAt('implement', queuedAt(), { ticket: 749 }), ...overrides })
 
