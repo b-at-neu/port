@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { PrimaryButton } from '@/renderer/components/primary-button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { DialogFooter, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog'
 import { Textarea } from '@/renderer/components/ui/textarea'
@@ -99,9 +100,9 @@ export function ReviewingStep({ preflight, verdict, ownership, text, onTextChang
           </Button>
         </ReasonTip>
         <ReasonTip reason={approveReason}>
-          <Button onClick={onApprove} disabled={approveReason !== null}>
+          <PrimaryButton onClick={onApprove} disabled={approveReason !== null}>
             {primaryApproveLabel(preflight.sessionRequired, ownership)}
-          </Button>
+          </PrimaryButton>
         </ReasonTip>
       </DialogFooter>
     </>
@@ -120,7 +121,7 @@ export function RefusedStep({ number, verdict, onRetry }: { readonly number: num
         <Button variant="outline" onClick={onRetry}>
           Show me the current state
         </Button>
-        <Button onClick={closeGateDialog}>Dismiss</Button>
+        <PrimaryButton onClick={closeGateDialog}>Dismiss</PrimaryButton>
       </DialogFooter>
     </>
   )
@@ -134,7 +135,7 @@ export function ErrorStep({ line, note }: { readonly line: string; readonly note
       </DialogHeader>
       <p className="text-small text-muted-foreground">{note}</p>
       <DialogFooter>
-        <Button onClick={closeGateDialog}>Dismiss</Button>
+        <PrimaryButton onClick={closeGateDialog}>Dismiss</PrimaryButton>
       </DialogFooter>
     </>
   )

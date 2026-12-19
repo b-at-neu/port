@@ -3,6 +3,7 @@ import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog'
 import { XIcon } from 'lucide-react'
 import { cn } from '@/renderer/lib/utils'
 import { Button } from '@/renderer/components/ui/button'
+import { firePrimary } from '@/renderer/components/primary-button'
 
 export function AlertDialog(props: ComponentProps<typeof AlertDialogPrimitive.Root>) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
@@ -30,7 +31,7 @@ export function AlertDialogOverlay({ className, ...props }: ComponentProps<typeo
   )
 }
 
-export function AlertDialogContent({ className, children, showCloseButton = true, ...props }: ComponentProps<typeof AlertDialogPrimitive.Content> & { showCloseButton?: boolean }) {
+export function AlertDialogContent({ className, children, showCloseButton = true, onKeyDown, ...props }: ComponentProps<typeof AlertDialogPrimitive.Content> & { showCloseButton?: boolean }) {
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -43,6 +44,10 @@ export function AlertDialogContent({ className, children, showCloseButton = true
           'duration-150 ease-out font-sans',
           className,
         )}
+        onKeyDown={(event) => {
+          onKeyDown?.(event)
+          firePrimary(event)
+        }}
         {...props}
       >
         {children}

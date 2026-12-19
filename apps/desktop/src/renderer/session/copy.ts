@@ -157,8 +157,6 @@ export function removeAttachmentLabel(name: string): string {
 export const PIPELINE_SEND_BLOCKED = "The terminal pipeline runs in a terminal session, not in port. port runs this repository's pipeline itself."
 export const STAGE_COMMAND_BLOCKED = "port commands don't run inside a stage session. Start them from a new session."
 
-export const CARD_SHORTCUT_CTRL = 'Ctrl'
-
 export const QUESTION_HEADING = 'Claude is asking'
 export const QUESTION_SEND = 'Send answers'
 export const QUESTION_SKIP = 'Skip question'

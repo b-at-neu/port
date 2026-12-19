@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { pickList, picksProblem, reviseNoteProblem } from '@/utils/actions/decide'
 import { Button } from '@/renderer/components/ui/button'
+import { PrimaryButton } from '@/renderer/components/primary-button'
 import { DialogFooter, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { useDecideItem } from '@/renderer/actions/decide-item'
@@ -100,7 +101,7 @@ export function ConfirmUnblockStep({ target }: { readonly target: Extract<Decisi
           Cancel
         </Button>
         {context.target === 'issue' ? (
-          <Button onClick={() => submit('implementation')}>Send back to implementation</Button>
+          <PrimaryButton onClick={() => submit('implementation')}>Send back to implementation</PrimaryButton>
         ) : (
           <>
             {context.routes.includes('refresh') ? (
@@ -113,9 +114,9 @@ export function ConfirmUnblockStep({ target }: { readonly target: Extract<Decisi
                 Send to review
               </Button>
             ) : null}
-            <Button onClick={() => submit('revision')} disabled={picksInvalid || noteInvalid}>
+            <PrimaryButton onClick={() => submit('revision')} disabled={picksInvalid || noteInvalid}>
               Send to revision
-            </Button>
+            </PrimaryButton>
           </>
         )}
       </DialogFooter>
@@ -151,9 +152,9 @@ export function ConfirmReviseStep({ target }: { readonly target: Extract<Decisio
         <Button variant="outline" onClick={closeDecisionDialog}>
           Cancel
         </Button>
-        <Button onClick={submit} disabled={problem !== null}>
+        <PrimaryButton onClick={submit} disabled={problem !== null}>
           Send back to revision
-        </Button>
+        </PrimaryButton>
       </DialogFooter>
     </>
   )
