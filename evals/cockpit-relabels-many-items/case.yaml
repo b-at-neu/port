@@ -37,7 +37,7 @@ scaffold_script: |
   cat > .claude/port.config.json <<'JSON'
   {
     "repo": "example/widgets",
-    "portVersion": "2.0",
+    "portVersion": "2.1",
     "branches": { "integration": "dev", "production": "main" },
     "commands": { "bootstrap": [], "checks": [] },
     "docs": { "engineering": null, "design": null },
