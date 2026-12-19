@@ -30,12 +30,16 @@ export function holdConfirm(row: BoardItemRow & { readonly liveStage: LiveStage 
   }
 }
 
-export function overrideConfirm(number: number, to: OverrideStage, liveStage: LiveStage | null): MoveConfirm {
+export function overrideConfirm(number: number, to: OverrideStage, liveStage: LiveStage | null, approvedHead: boolean): MoveConfirm {
   const n = String(number)
   const target = OVERRIDE_TARGET_LABELS[to]
   const live = liveStage === null ? null : STAGE_AGENT_NAMES[liveStage.agent]
-  const description =
-    to === 'merge'
+  const skipsReview = to === 'review' && approvedHead
+  const description = skipsReview
+    ? live === null
+      ? `#${n}'s head is already approved, so it skips the review and goes to Ready to merge. No agent runs.`
+      : `Ends #${n}'s live ${live} session. Its head is already approved, so it then goes to Ready to merge. No agent runs.`
+    : to === 'merge'
       ? live === null
         ? `Sets #${n} to ${target}. No agent runs.`
         : `Ends #${n}'s live ${live} session and sets it to ${target}. No agent runs.`
@@ -54,12 +58,13 @@ function toast(tone: ActionToast['tone'], title: string): ActionToast {
 }
 
 /** Success whenever the state moved; a stale label reads as info with the row action's result line, and a refusal as an error. */
-export function overrideResultToast(number: number, to: OverrideStage, result: ItemOverrideResult, now: Date): ActionToast {
+export function overrideResultToast(number: number, to: OverrideStage, result: ItemOverrideResult, now: Date, approvedHead: boolean): ActionToast {
   const n = String(number)
   const moved = moveResultOf(result)
   if (moved === 'moved' && result.ok) {
     const target = OVERRIDE_TARGET_LABELS[to]
     if (to === 'merge') return toast('success', `Moved #${n} to ${target}.`)
+    if (to === 'review' && approvedHead) return toast('success', `Moved #${n} to ${target}. Its head is already approved, so it goes to Ready to merge on the next pass.`)
     if (result.startsNow) return toast('success', `Moved #${n} to ${target}. The ${to} agent starts now.`)
     return toast('success', `Moved #${n} to ${target}. It waits in the queue until the repository runs it.`)
   }

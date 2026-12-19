@@ -60,6 +60,17 @@ describe('overrideFor', () => {
     expect(targets(itemAt('plan', queuedAt('new'), { pr: null }))).toEqual(['implement'])
   })
 
+  it('reports whether the head already carries an approving review', () => {
+    const base = itemAt('revise', RUNNING, { pr: PR })
+    const reviewed = (oid: string) => ({ ...base, headRefOid: 'sha1', reviews: [{ body: '## Code Review — Cycle 1 · approved\n0 open', submittedAt: NOW, commitOid: oid }] })
+    const approved = (item: ReconciledItem) => {
+      const result = overrideFor({ view: ticketViewOfItem(item), item, viewer: 'op' })
+      return result.available && result.approvedHead
+    }
+    expect(approved(reviewed('sha1'))).toBe(true)
+    expect(approved(reviewed('older'))).toBe(false)
+  })
+
   it('refuses a viewer who is unknown or does not own the ticket', () => {
     expect(targets(itemAt('implement', RUNNING), null)).toBe('viewer-unknown')
     expect(targets(itemAt('implement', RUNNING, {}, ['someone-else']))).toBe('not-owned')

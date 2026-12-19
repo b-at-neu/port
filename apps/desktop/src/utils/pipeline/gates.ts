@@ -12,7 +12,7 @@ export interface CommentNode {
   readonly createdAt: string
 }
 
-const CODE_REVIEW_PREFIX = '## Code Review'
+export const CODE_REVIEW_PREFIX = '## Code Review'
 const GATE_CLEARED_PREFIX = '## Gate cleared'
 const ESCALATION_PREFIX = '## Pipeline Escalation'
 const WITHDRAWN_PREFIX = '## Approval withdrawn'
