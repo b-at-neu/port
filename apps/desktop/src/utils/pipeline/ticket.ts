@@ -109,6 +109,11 @@ export const runSchema = z.object({
 export type Run = z.infer<typeof runSchema>
 export type RunAsking = z.infer<typeof askingSchema>
 
+/** A run whose session may still be going: launched, not interrupted, and not past a final outcome. */
+export function isOpen(run: Run): boolean {
+  return run.worktree !== null && run.interruption === null && (run.outcome === null || run.outcome === 'questions' || run.outcome === 'blocked')
+}
+
 export const eventSchema = z.object({
   at: timestamp,
   action: z.string().min(1),
