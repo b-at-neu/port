@@ -2,7 +2,8 @@
 // belong to none.
 import { holdOf } from '@/utils/repo-hold'
 import { isReadyRepo, repoShortName } from '@/utils/repos'
-import type { RepoId, RepositoryEntry } from '@/utils/repos'
+import type { RepoId, RepoProblem, RepositoryEntry } from '@/utils/repos'
+import { isConfigError } from '@/renderer/pages/repositories/entry-model'
 import { isRunningSession, openHandbackOf } from '@/utils/stage/live'
 import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
@@ -12,7 +13,7 @@ import type { TicketIndex } from '@/types/ticket'
 import { repoNeedsYou } from '@/renderer/pipeline/needs-you'
 import { ticketIndex, ticketLabel, ticketLabelFor } from '@/utils/tickets/ticket'
 import type { PhaseTone } from '@/types/components'
-import type { PipelineRow, PipelineSessionRow, RepoPill, RunStateDisplay, SidebarModel } from '@/types/shell'
+import type { NotReadyNotice, PipelineRow, PipelineSessionRow, RepoPill, RunStateDisplay, SidebarModel } from '@/types/shell'
 import type { Readiness } from '@/renderer/components/readiness'
 import { PILL_FAILED, PILL_LOADING, PILL_TIMED_OUT } from '@/renderer/app/repo-pill'
 import { liveStageOf, STAGE_TABLE, stageNameOf, ticketViewOfItem } from '@/utils/pipeline/stages'
@@ -99,6 +100,20 @@ function pillFor(readiness: Readiness, snapshot: BoardSnapshot | undefined, repo
   return { kind: 'run-state', display, status: 'idle', label: 'Stopped' }
 }
 
+/** The run pill the sidebar shows for a repository, for a screen that has no sidebar row to read it from. */
+export function repoRunPill(readiness: Readiness, snapshot: BoardSnapshot | undefined, repoId: RepoId, sessions: readonly HostedSessionSnapshot[]): RepoPill {
+  const owner: DispatchOwner = snapshot?.dispatch.find((d) => d.repoId === repoId)?.owner ?? 'none'
+  return pillFor(readiness, snapshot, repoId, owner, sessions)
+}
+
+/** Whether the Linear API key is known to be absent. `unknown` until the status has loaded. */
+export type LinearKeyState = 'present' | 'missing' | 'unknown'
+
+function noticeOf(problem: RepoProblem): NotReadyNotice {
+  if (problem.kind === 'not-port-managed') return 'adopt'
+  return isConfigError(problem) ? 'config-error' : 'not-ready'
+}
+
 /** Lists every live session, and their dots pulse — in red while the session needs the operator. A not-`ready` repository gets a bare row with no menu; before the first read a ready row's pill is loading. Every row carries its own user sessions, and the rest go to `otherSessions`. */
 export function pipelinesModel(
   repos: readonly RepositoryEntry[],
@@ -107,11 +122,12 @@ export function pipelinesModel(
   needsYou: readonly NeedsYouItem[],
   sessions: readonly HostedSessionSnapshot[] = [],
   marks?: SessionMarks,
+  linearKey: LinearKeyState = 'unknown',
 ): SidebarModel {
   const userSessions = orderSessions(sessions, marks)
   const registered = new Set<RepoId>(repos.map((entry) => entry.id))
   return {
-    repos: repoRows(repos, snapshot, readiness, needsYou, sessions, userSessions),
+    repos: repoRows(repos, snapshot, readiness, needsYou, sessions, userSessions, linearKey),
     otherSessions: userSessions.filter((session) => session.repoId === null || !registered.has(session.repoId)),
   }
 }
@@ -123,6 +139,7 @@ function repoRows(
   needsYou: readonly NeedsYouItem[],
   sessions: readonly HostedSessionSnapshot[],
   userSessions: readonly HostedSessionSnapshot[],
+  linearKey: LinearKeyState,
 ): readonly PipelineRow[] {
   const needsYouNumbers = new Map<RepoId, Set<number>>()
   for (const item of needsYou) {
@@ -140,7 +157,7 @@ function repoRows(
     const stageSessions = sessions.filter((s) => isRunningSession(s.phase) && s.stage !== null && s.repoId === entry.id)
     const stageRows = stageSessions.map((s) => stageRowFor(entry.id, s, index, prefix))
     const ownSessions = userSessions.filter((session) => session.repoId === entry.id)
-    if (!isReadyRepo(entry)) return { ready: false, repoId: entry.id, name: entry.displayName, label: entry.displayName, sessions: stageRows, userSessions: ownSessions }
+    if (!isReadyRepo(entry)) return { ready: false, repoId: entry.id, name: entry.displayName, label: entry.displayName, notice: noticeOf(entry.problem), sessions: stageRows, userSessions: ownSessions }
 
     const tick = snapshot?.tick.find((t) => t.repoId === entry.id)
     const numbers = needsYouNumbers.get(entry.id) ?? new Set<number>()
@@ -159,6 +176,7 @@ function repoRows(
       pill: pillFor(readiness, snapshot, entry.id, owner, sessions),
       owner,
       held,
+      needsKey: entry.config.tracker === 'linear' && linearKey === 'missing',
       unreadableMessage: dispatchStatus?.unreadableMessage ?? null,
       inFlight: tick?.claims.length ?? 0,
       needsYouCount: held === null ? repoNeedsYou(needsYou, entry.id) : 0,

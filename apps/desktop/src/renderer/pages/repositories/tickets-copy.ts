@@ -4,8 +4,6 @@ import type { ActionToast } from '@/types/toast'
 
 export const TICKETS_INVOKE_ERROR = "Couldn't load the Linear connection. Try again."
 
-export const trackerSummary = (repo: string, tracker: 'github' | 'linear' | undefined, team: string): string => (tracker === 'linear' ? `${repo} takes its tickets from Linear team ${team}.` : `${repo} takes its tickets from GitHub issues.`)
-
 export const KEY_HELP = "Create a personal API key in Linear's settings. port checks it, then stores it encrypted on this computer for every Linear repository."
 export const KEY_STORED_BODY = 'Encrypted on this computer. Every Linear repository uses it.'
 export const KEY_FROM_ENV_BODY = 'port is using the LINEAR_API_KEY environment variable. Save a key here to store it encrypted instead.'
@@ -66,14 +64,20 @@ export const AUTOMATIONS_ADVICE =
 
 export const PASS_CHECK_FIRST = 'Pass the setup check first.'
 export const OPEN_CONFIG_PR = 'Open config PR'
-export const connectedLine = (team: string): string => `Connected. port reads tickets from Linear team ${team}.`
 export const connectTitle = (repo: string, team: string): string => `Switch ${repo} to Linear team ${team}?`
 export const connectDescription = (integration: string, team: string): string =>
   `port opens a PR into ${integration} that sets tracker to linear and ticketPrefix to ${team}. New tickets come from Linear once it's merged and on the default branch. Tickets already in the pipeline stay GitHub issues, so finish them first.`
 export const CONNECT_CONFIRM = 'Open PR'
 export const OPENING_PR = 'Opening the config PR…'
 
-export const SECTION_TITLES = { summary: 'Tracker', key: 'Linear API key', team: 'Team', setup: 'Setup check', connect: 'Connect' } as const
+export const SECTION_TITLES = { key: 'Linear API key', team: 'Team', setup: 'Setup check' } as const
+
+export const trackerLabel = (tracker: 'github' | 'linear' | undefined, team: string): string => (tracker === 'linear' ? `Linear team ${team}` : 'GitHub issues')
+export const SWITCH_TO_LINEAR_HELPER = 'Take tickets from a Linear team instead of GitHub issues.'
+export const SWITCH_TO_LINEAR = 'Switch to Linear…'
+export const switchDialogTitle = (repo: string): string => `Switch ${repo} to Linear`
+export const ADD_KEY_TITLE = 'Add the Linear API key'
+export const CLOSE = 'Close'
 
 function toast(tone: ActionToast['tone'], title: string, action: ActionToast['action'] = null): ActionToast {
   return { tone, title, description: null, action, cancel: null }

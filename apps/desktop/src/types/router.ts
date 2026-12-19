@@ -25,7 +25,7 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 export const LOG_VIEWS = ['audit', 'incidents', 'denials', 'worktrees'] as const
 export type LogView = (typeof LOG_VIEWS)[number]
 
-/** The key is `section`, not `tab`, because `RepoSearch.tab` already owns `tab` with another type across the route tree. `log` only means something with `section: 'logs'`; `repo` applies to every log view, `number` only to `log: 'audit'`, and `group` and `sort` only to `log: 'denials'`. */
+/** The key is `section`, not `tab`, because `RepoSearch.tab` already owns `tab` with another type across the route tree. `log` only means something with `section: 'logs'`; `repo` applies to every log view and to `section: 'repositories'` (that entry opens and scrolls into view), `number` only to `log: 'audit'`, and `group` and `sort` only to `log: 'denials'`. */
 export interface SettingsSearch {
   readonly section?: SettingsSection
   readonly log?: LogView
@@ -35,13 +35,10 @@ export interface SettingsSearch {
   readonly sort?: DenialSort
 }
 
-export type RepoTab = 'overview' | 'tickets'
-
 export interface RepoSearch {
-  readonly tab?: RepoTab
   /** The Logs view a retired `tab=worktrees|denials` link now belongs to; the route redirects on it. */
   readonly movedTo?: Extract<LogView, 'worktrees' | 'denials'> | null
-  /** The Tickets tab's chosen Linear team key, kept in the URL so a reload keeps it. */
+  /** Seeds the adopt form's Linear team key. */
   readonly team?: string | null
 }
 

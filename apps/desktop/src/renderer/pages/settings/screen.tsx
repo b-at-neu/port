@@ -1,4 +1,4 @@
-// The Settings screen: five tabs. General, Connections and Usage read as one narrow column of sections; Repositories keeps the card grid; Logs runs edge to edge under its own segmented control.
+// The Settings screen: five tabs. General, Repositories, Connections and Usage read as one narrow column of sections; Logs runs edge to edge under its own segmented control.
 // Only the active tab mounts, so a tab's queries do not run until it opens.
 import type { ReactNode } from 'react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/renderer/components/ui/tabs'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import { SETTINGS_SECTIONS } from '@/types/router'
 import type { SettingsSection } from '@/types/router'
-import { SECTION_LABEL, SETTINGS_COLUMN, SETTINGS_GRID, SETTINGS_TITLE } from '@/renderer/pages/settings/copy'
+import { SECTION_LABEL, SETTINGS_COLUMN, SETTINGS_TITLE } from '@/renderer/pages/settings/copy'
 import { GeneralTab } from '@/renderer/pages/settings/general-tab'
 import { ConnectionsTab } from '@/renderer/pages/settings/connections-tab'
 import { UsageTab } from '@/renderer/pages/settings/usage-tab'
@@ -28,7 +28,7 @@ function TabBody({ section, repositoriesTab }: { readonly section: SettingsSecti
         </div>
       )
     case 'repositories':
-      return <div className={SETTINGS_GRID}>{repositoriesTab}</div>
+      return <div className={SETTINGS_COLUMN}>{repositoriesTab}</div>
     case 'connections':
       return (
         <div className={SETTINGS_COLUMN}>

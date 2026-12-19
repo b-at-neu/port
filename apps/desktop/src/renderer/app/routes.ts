@@ -74,6 +74,7 @@ export function settingsSearchFromRaw(search: Readonly<Record<string, unknown>>)
   const { section, log, group, sort } = search
   const legacy = typeof section === 'string' && Object.hasOwn(LEGACY_SECTIONS, section) ? LEGACY_SECTIONS[section] : undefined
   const parsed: SettingsSection = legacy?.section ?? (typeof section === 'string' && Object.hasOwn(SECTION_IDS, section) ? (section as SettingsSection) : 'general')
+  if (parsed === 'repositories') return { section: parsed, repo: repoOf(search) }
   if (parsed !== 'logs') return { section: parsed }
   const view: LogView = legacy?.log ?? (log === 'incidents' || log === 'denials' || log === 'worktrees' ? log : 'audit')
   if (view === 'audit') return { section: parsed, log: view, ...auditSearchFromRaw(search) }
@@ -84,7 +85,6 @@ export function settingsSearchFromRaw(search: Readonly<Record<string, unknown>>)
 export function repoSearchFromRaw(search: Readonly<Record<string, unknown>>): RepoSearch {
   const { tab, team } = search
   return {
-    tab: tab === 'tickets' ? tab : 'overview',
     movedTo: tab === 'worktrees' || tab === 'denials' ? tab : null,
     team: typeof team === 'string' && /^[A-Z][A-Z0-9]{0,6}$/.test(team) ? team : null,
   }
