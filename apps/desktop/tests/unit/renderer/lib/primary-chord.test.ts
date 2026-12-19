@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isPrimaryChord } from '@/renderer/session/card-shortcut'
+import { feedbackPrimary, isPrimaryChord, primaryChordLabel } from '@/renderer/lib/primary-chord'
 
 const NONE = { key: 'Enter', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, isComposing: false }
 
@@ -16,5 +16,26 @@ describe('isPrimaryChord', () => {
     ['Ctrl+other key', { ...NONE, key: 'a', ctrlKey: true }, false, false],
   ])('%s', (_name, key, mac, expected) => {
     expect(isPrimaryChord(key, mac)).toBe(expected)
+  })
+})
+
+describe('primaryChordLabel', () => {
+  it.each([
+    [true, '⌘ ↵'],
+    [false, 'Ctrl ↵'],
+  ])('mac=%s', (mac, expected) => {
+    expect(primaryChordLabel(mac)).toBe(expected)
+  })
+})
+
+describe('feedbackPrimary', () => {
+  it.each([
+    ['', 'approve'],
+    ['   ', 'approve'],
+    ['\n', 'approve'],
+    ['fix x', 'revise'],
+    ['  fix  ', 'revise'],
+  ])('%j', (feedback, expected) => {
+    expect(feedbackPrimary(feedback)).toBe(expected)
   })
 })

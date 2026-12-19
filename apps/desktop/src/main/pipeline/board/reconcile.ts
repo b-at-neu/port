@@ -69,8 +69,8 @@ function denialsFreshness(denials: DenialsRead): FreshnessEntry {
 function statusOf(
   role: StageRole | null,
   sessionsAvailable: boolean,
-  agents: readonly AttachedAgent[],
-  sessions: readonly AttachedSession[],
+  allAgents: readonly AttachedAgent[],
+  allSessions: readonly AttachedSession[],
   claimedAt: string | null,
   sessionsScannedAt: string | null,
 ): { readonly status: ItemStatus; readonly statusEvidence: StatusEvidence | null } {
@@ -79,6 +79,12 @@ function statusOf(
   if (role === 'gate') return { status: 'gated', statusEvidence: null }
   if (role === 'terminal') return { status: 'terminal', statusEvidence: null }
   if (!sessionsAvailable) return { status: 'in-flight', statusEvidence: 'sessions-unavailable' }
+  // An earlier stage's dormant session must not read as this run stalling.
+  const claimMs = claimedAt === null ? Number.NaN : Date.parse(claimedAt)
+  const sinceClaim = <T extends { readonly lastActivityAt: string }>(attached: readonly T[]): readonly T[] =>
+    Number.isNaN(claimMs) ? attached : attached.filter((a) => !(Date.parse(a.lastActivityAt) < claimMs))
+  const agents = sinceClaim(allAgents)
+  const sessions = sinceClaim(allSessions)
   if (agents.some((a) => a.activity !== 'dormant')) return { status: 'in-flight', statusEvidence: 'agent-active' }
   if (agents.length === 0 && sessions.some((s) => s.activity !== 'dormant')) return { status: 'in-flight', statusEvidence: 'session-active' }
   if (agents.length > 0 || sessions.length > 0) return { status: 'stalled', statusEvidence: 'all-dormant' }

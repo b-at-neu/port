@@ -1,8 +1,8 @@
 // The propose_release_notes card: the draft notes to edit and the operator's decisions. Publishing sends the edited text, never the agent's.
 import { useState } from 'react'
 import { ConfirmDialog } from '@/renderer/components/confirm-dialog'
-import { Button } from '@/renderer/components/ui/button'
-import { CardPrimaryButton } from '@/renderer/session/card-primary'
+import { ChoiceButton } from '@/renderer/components/primary-button'
+import { feedbackPrimary } from '@/renderer/lib/primary-chord'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import {
@@ -34,6 +34,7 @@ export function ReleaseNotesCard({ input, subject, sending, error, onDecide }: R
   const [feedback, setFeedback] = useState('')
   const [confirming, setConfirming] = useState(false)
   const blank = notes.trim() === ''
+  const revising = feedbackPrimary(feedback) === 'revise'
 
   return (
     <div data-slot="release-notes-card" className="flex flex-col gap-2 px-4 py-2">
@@ -42,15 +43,15 @@ export function ReleaseNotesCard({ input, subject, sending, error, onDecide }: R
       <Textarea value={feedback} onChange={(event) => setFeedback(event.target.value)} placeholder={RELEASE_NOTES_FEEDBACK_PLACEHOLDER} disabled={sending} rows={2} className="resize-none" />
       {error !== null ? <p className="text-meta text-destructive">{cardAnswerFailed(error)}</p> : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="outline" size="small" disabled={feedback.trim() === '' || sending} onClick={() => onDecide({ kind: 'keep-editing', feedback: feedback.trim() })}>
+        <ChoiceButton primary={revising} size="small" disabled={feedback.trim() === '' || sending} onClick={() => onDecide({ kind: 'keep-editing', feedback: feedback.trim() })}>
           {sending ? RELEASE_NOTES_SENDING : RELEASE_NOTES_ASK}
-        </Button>
+        </ChoiceButton>
         <Tooltip>
           <TooltipTrigger asChild>
             <span>
-              <CardPrimaryButton disabled={blank || sending} onClick={() => setConfirming(true)}>
+              <ChoiceButton primary={!revising} size="small" disabled={blank || sending} onClick={() => setConfirming(true)}>
                 {releaseNotesPublish(subject)}
-              </CardPrimaryButton>
+              </ChoiceButton>
             </span>
           </TooltipTrigger>
           {blank ? <TooltipContent>{RELEASE_NOTES_BLANK_TOOLTIP}</TooltipContent> : null}

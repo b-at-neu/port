@@ -22,7 +22,7 @@ export const OPERATOR_DECISIONS = ['unblock', 'revise', 'grant'] as const
 export type OperatorDecision = (typeof OPERATOR_DECISIONS)[number]
 
 /** Unblock's own fork — which trigger the cleared item goes back to. */
-export const UNBLOCK_ROUTES = ['revision', 'review', 'implementation'] as const
+export const UNBLOCK_ROUTES = ['revision', 'review', 'implementation', 'refresh'] as const
 export type UnblockRoute = (typeof UNBLOCK_ROUTES)[number]
 
 /** One typed operator write; `moves.ts` says what each does to a ticket. */
@@ -137,6 +137,12 @@ export interface UnblockContext {
   readonly cap: number
   readonly decisions: readonly RebaseDecision[]
   readonly routes: readonly UnblockRoute[]
+  /** The pull request's head, `null` for an issue; a revision note is refused without it. */
+  readonly headRefOid: string | null
+  /** True when revision already escalated as unfixable on this very head, so an unguided retry will likely stop again. */
+  readonly revisionWarning: boolean
+  /** True when the escalation was the per-head review limit; sending it to review then grants one more. */
+  readonly shaCap: boolean
 }
 
 export interface ReviseContext {

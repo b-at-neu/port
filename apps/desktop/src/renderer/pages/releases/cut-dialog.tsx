@@ -1,6 +1,7 @@
 // The Cut release dialog: pick the version, see what the release will carry, then open the pull requests.
 import { useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
+import { PrimaryButton } from '@/renderer/components/primary-button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog'
 import { Input } from '@/renderer/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/renderer/components/ui/select'
@@ -54,7 +55,7 @@ function CutForm({ status, onCancel, onConfirm }: CutDialogProps) {
         <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
-        <Button
+        <PrimaryButton
           disabled={version === null}
           onClick={() => {
             if (version === null) return
@@ -63,7 +64,7 @@ function CutForm({ status, onCancel, onConfirm }: CutDialogProps) {
           }}
         >
           {OPEN_RELEASE_PR}
-        </Button>
+        </PrimaryButton>
       </DialogFooter>
     </>
   )

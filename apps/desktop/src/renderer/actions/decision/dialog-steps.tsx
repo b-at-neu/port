@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { pickList, picksProblem, reviseNoteProblem } from '@/utils/actions/decide'
 import { Button } from '@/renderer/components/ui/button'
+import { PrimaryButton } from '@/renderer/components/primary-button'
 import { DialogFooter, DialogHeader, DialogTitle } from '@/renderer/components/ui/dialog'
 import { Textarea } from '@/renderer/components/ui/textarea'
 import { useDecideItem } from '@/renderer/actions/decide-item'
 import type { RebaseDecision, UnblockRoute } from '@/types/actions'
 import type { DecisionTarget } from '@/types/decision'
 import { closeDecisionDialog } from '@/renderer/actions/decision/controller'
-import { dialogTitle, picksHint, rebaseLegend, rebaseOptionLabel, reviseConsequence, reviseNoteHint, unblockCapNote, unblockConsequence, unblockReasonLine } from '@/renderer/actions/decision/copy'
+import { dialogTitle, picksHint, rebaseLegend, rebaseOptionLabel, reviseConsequence, reviseNoteHint, UNBLOCK_NOTE_LABEL, UNBLOCK_OPTIONS_HEADING, unblockCapNote, unblockConsequence, unblockReasonLine, unblockRevisionWarning, unblockRouteLines } from '@/renderer/actions/decision/copy'
 
 type Picks = Readonly<Record<string, string>>
 
@@ -39,6 +40,11 @@ function RebaseDecisionFields({ decisions, picks, onPick }: { readonly decisions
   )
 }
 
+function NoteHint({ problem }: { readonly problem: ReturnType<typeof reviseNoteProblem> }) {
+  const hint = problem === 'too-long' || problem === 'only-sha' ? reviseNoteHint(problem) : null
+  return hint === null ? null : <p className="text-meta text-muted-foreground">{hint}</p>
+}
+
 export function ConfirmUnblockStep({ target }: { readonly target: Extract<DecisionTarget, { readonly decision: 'unblock' }> }) {
   const { repoId, number, expected, context } = target
   const { decisions } = context
@@ -48,11 +54,18 @@ export function ConfirmUnblockStep({ target }: { readonly target: Extract<Decisi
   const hint = picksHint(decisions, picks)
   const picksInvalid = decisions.length > 0 && picksProblem(decisions, pickList(decisions, picks)) !== null
 
+  const [note, setNote] = useState('')
+  const offersNote = context.target === 'pull-request' && decisions.length === 0 && context.headRefOid !== null && context.routes.includes('revision')
+  const noteProblem = offersNote && context.headRefOid !== null ? reviseNoteProblem(note, context.headRefOid) : null
+  const noteInvalid = noteProblem !== null && noteProblem !== 'empty'
+  const warning = decisions.length === 0 ? unblockRevisionWarning(context) : null
+
   function submit(route: UnblockRoute): void {
     const chosen = decisions.length === 0 ? null : pickList(decisions, picks)
     if (chosen !== null && picksProblem(decisions, chosen) !== null) return
+    const instruction = route === 'revision' && offersNote && note.trim() !== '' ? note : null
     closeDecisionDialog()
-    void decide.perform({ repoId, number, expected, decision: 'unblock', route, note: null, skipComment: false, picks: chosen })
+    void decide.perform({ repoId, number, expected, decision: 'unblock', route, note: instruction, skipComment: false, picks: chosen })
   }
 
   return (
@@ -63,6 +76,24 @@ export function ConfirmUnblockStep({ target }: { readonly target: Extract<Decisi
       <p className="text-small text-muted-foreground">{unblockReasonLine(context)}</p>
       <RebaseDecisionFields decisions={decisions} picks={picks} onPick={(id, letter) => setPicks((current) => ({ ...current, [id]: letter }))} />
       <p className="text-small text-muted-foreground">{unblockConsequence(context)}</p>
+      {context.target === 'pull-request' && decisions.length === 0 ? (
+        <>
+          <p className="text-small font-medium">{UNBLOCK_OPTIONS_HEADING}</p>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-small text-muted-foreground">
+            {unblockRouteLines(context).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {warning !== null ? <p className="text-small text-attention-pill-foreground">{warning}</p> : null}
+      {offersNote ? (
+        <label className="flex flex-col gap-1">
+          <span className="text-small text-muted-foreground">{UNBLOCK_NOTE_LABEL}</span>
+          <Textarea value={note} onChange={(event) => setNote(event.target.value)} rows={3} />
+        </label>
+      ) : null}
+      {offersNote ? <NoteHint problem={noteProblem} /> : null}
       {capNote !== null ? <p className="text-small text-attention-pill-foreground">{capNote}</p> : null}
       {hint !== null ? <p className="text-meta text-muted-foreground">{hint}</p> : null}
       <DialogFooter>
@@ -70,17 +101,22 @@ export function ConfirmUnblockStep({ target }: { readonly target: Extract<Decisi
           Cancel
         </Button>
         {context.target === 'issue' ? (
-          <Button onClick={() => submit('implementation')}>Send back to implementation</Button>
+          <PrimaryButton onClick={() => submit('implementation')}>Send back to implementation</PrimaryButton>
         ) : (
           <>
+            {context.routes.includes('refresh') ? (
+              <Button variant="outline" onClick={() => submit('refresh')}>
+                Refresh branch
+              </Button>
+            ) : null}
             {context.routes.includes('review') ? (
               <Button variant="outline" onClick={() => submit('review')}>
                 Send to review
               </Button>
             ) : null}
-            <Button onClick={() => submit('revision')} disabled={picksInvalid}>
+            <PrimaryButton onClick={() => submit('revision')} disabled={picksInvalid || noteInvalid}>
               Send to revision
-            </Button>
+            </PrimaryButton>
           </>
         )}
       </DialogFooter>
@@ -116,9 +152,9 @@ export function ConfirmReviseStep({ target }: { readonly target: Extract<Decisio
         <Button variant="outline" onClick={closeDecisionDialog}>
           Cancel
         </Button>
-        <Button onClick={submit} disabled={problem !== null}>
+        <PrimaryButton onClick={submit} disabled={problem !== null}>
           Send back to revision
-        </Button>
+        </PrimaryButton>
       </DialogFooter>
     </>
   )

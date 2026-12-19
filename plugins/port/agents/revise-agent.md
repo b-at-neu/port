@@ -95,10 +95,10 @@ Revise-agent specifics, identical in intent to `impl-agent`:
 Resolve `$INPUT` to a pull request number and capture its branches:
 
 ```bash
-gh pr view $INPUT --repo <repo> --json labels,title,headRefName,baseRefName
+gh pr view $INPUT --repo <repo> --json labels,title,headRefName,baseRefName,headRefOid
 ```
 
-If that fails it is an issue number: `gh pr list --repo <repo> --search "closes #$INPUT" --json number,title,headRefName,baseRefName`. If none is found, stop and report: "No open pull request found linked to issue #$INPUT. Nothing was changed."
+If that fails it is an issue number: `gh pr list --repo <repo> --search "closes #$INPUT" --json number,title,headRefName,baseRefName,headRefOid`. If none is found, stop and report: "No open pull request found linked to issue #$INPUT. Nothing was changed."
 
 Confirm the pull request is labeled `<labels.revising>` and not `<labels.needsYou>`. If not, stop, report the current labels, and change nothing. **Refresh mode** applies when the cockpit's prompt says "refresh mode", or when the newest of `## Rebase required` / `## Code Review` / `## Changes requested` / `## Approval withdrawn` on the pull request is `## Rebase required` — skip everything below and follow **Refresh mode** at the end of this file. `<labels.approved>` is never present here: the cockpit withdraws approval before it dispatches you.
 
@@ -186,9 +186,11 @@ The cockpit set `<labels.revising>` before it dispatched you, so there is no lab
    - `pending` → already re-running; leave it.
    - `pass` → nothing to do.
    - `fail` → read the log with `gh run view <run-id> --repo <repo> --log-failed`, taking `<run-id>` from the link's `/actions/runs/<run-id>/`. If the log ties the failure to this diff, fix it like any other finding. Otherwise re-run that job once: `gh run rerun --job <job-id> --repo <repo>`, with `<job-id>` from the link's `/job/<job-id>`.
-   - A link with no `/job/` segment (a status context or external CI) cannot be re-run: leave it.
+   - A link with no `/job/` segment (a status context or external CI) cannot be re-run. Read whatever log or detail it links, and fix it if the cause is in this diff. If you cannot determine or fix the cause, it is still red: escalate below.
 
-   A re-run or left-alone check counts as skipped. Name it in the final report (`reran <name>`, or `cannot re-run <name>`); GitHub's rerun attempt is the durable record.
+   A re-run check counts as skipped. Name it in the final report (`reran <name>`); GitHub's rerun attempt is the durable record.
+
+   **Escalate when a check or finding that must be fixed is still red and you cannot determine or fix the cause.** Write `.temp/escalation-<pr>.md` with a `## Pipeline Escalation` heading, a one-sentence reason, what you tried, and what a person must look at. Its last line is `<!-- port:escalation check-unfixable <headRefOid> -->`, with the head from pre-flight's `headRefOid`. Then follow step e's path: `gh pr comment <pr-number> --repo <repo> --body-file .temp/escalation-<pr>.md`, re-read labels, add `<labels.needsYou>` on the pull request and the issue, keep `<labels.revising>`, and end with a plain report. A finding skipped as not-an-issue is not a reason to escalate.
 
 4. **Run the checks.** Work through `commands.checks` **in order**, each as its own Bash call — never prefixed with `cd`, never concatenated, never with an extra command appended: no `2>&1`, no pipe into `tail`/`head`/`grep` (#205 — the reporter prints one `ok` line or one `FAIL` line per failure, so there is nothing to truncate), and no expansion to an absolute path (the harness preamble's "use absolute file paths" is wrong for a `commands.*` invocation specifically — the allowlist entry is the repo-relative string, run it exactly as configured). For each entry: run its `run` command; if it fails and the entry has a `fix`, run `fix` and re-run; if it still fails, fix the underlying code.
 

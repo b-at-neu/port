@@ -26,7 +26,7 @@ const input = z
     const reject = (path: 'route' | 'note' | 'picks' | 'skipComment', message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
     if (value.decision === 'unblock') {
       if (value.route === null) reject('route', "'route' is required for 'unblock'")
-      if (value.note !== null) reject('note', "'note' must be null for 'unblock'")
+      if (value.note !== null && value.route !== 'revision') reject('note', "'note' must be null for 'unblock' unless the route is 'revision'")
     } else if (value.decision === 'grant') {
       if (value.route !== null) reject('route', "'route' must be null for 'grant'")
       if (value.note !== null) reject('note', "'note' must be null for 'grant'")
