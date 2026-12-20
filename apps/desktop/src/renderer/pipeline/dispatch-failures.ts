@@ -1,3 +1,4 @@
+import type { BoardSnapshot } from '@/types/board'
 import type { DispatchRecord } from '@/types/dispatch'
 
 export interface FailingDispatch {
@@ -16,12 +17,28 @@ export function failingDispatches(recent: readonly DispatchRecord[]): readonly F
   for (const records of groups.values()) {
     const ordered = records.map((record, index) => ({ record, index })).sort((a, b) => Date.parse(a.record.at) - Date.parse(b.record.at) || a.index - b.index)
     const newest = ordered[ordered.length - 1]?.record
-    if (newest?.state !== 'failed') continue
+    if (newest?.state !== 'failed' || newest.leftover?.discarded === true) continue
     const tail = ordered.map((entry) => entry.record).reverse()
     const firstOther = tail.findIndex((record) => record.state !== 'failed')
     failing.push({ record: newest, attempts: firstOther === -1 ? tail.length : firstOther })
   }
   return failing
+}
+
+/** The worktrees holding a stage back: undiscarded leftovers of failing launches, and the worktrees of cleanup-failed runs. */
+export function blockingLeftoverPaths(snapshot: BoardSnapshot): ReadonlySet<string> {
+  const paths = new Set<string>()
+  for (const dispatch of snapshot.dispatch) {
+    if (dispatch.state.kind === 'active') {
+      for (const { record } of failingDispatches(dispatch.state.recent)) {
+        if (record.leftover !== null) paths.add(record.leftover.path)
+      }
+    }
+    for (const interrupted of dispatch.interrupted) {
+      if (interrupted.reason === 'cleanup-failed') paths.add(interrupted.worktree.path)
+    }
+  }
+  return paths
 }
 
 /** The repository's newest record overall, only when it is a failure. */

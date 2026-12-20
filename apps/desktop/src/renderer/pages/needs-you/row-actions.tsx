@@ -7,6 +7,7 @@ import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { TickContention } from '@/types/tick'
 import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
+import { useDiscardLeftover } from '@/renderer/actions/leftover/use-discard-leftover'
 import { ipcQueryOptions } from '@/renderer/data/query'
 import { showActionToast } from '@/renderer/lib/background-action'
 import { needsYouItems } from '@/renderer/pipeline/needs-you'
@@ -24,6 +25,7 @@ import {
   forceDispatchPending,
   forceDispatchTitle,
   restartPending,
+  ticketRef,
 } from '@/renderer/pages/needs-you/copy'
 import { dismissedKeys, visibleItems } from '@/renderer/pages/needs-you/dismissed'
 import { dismissKeyOf } from '@/renderer/pages/needs-you/dismiss-key'
@@ -113,6 +115,8 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
     },
     invalidates: ['board.snapshot'],
   })
+
+  const discardLeftover = useDiscardLeftover((path) => ticketRef(items.find((item) => item.kind === 'dispatch-failed' && item.record.leftover?.path === path)?.number ?? null))
 
   const override = useActionMutation('item.override', {
     confirm: ({ repoId, number, expected }) => overrideConfirm(overrideShownOf(items, repoId, number), stageNameOf(expected)),
@@ -218,6 +222,9 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       case 'discard':
         discard.request({ id: intent.id })
         return
+      case 'discard-leftover':
+        discardLeftover.request({ id: intent.repoId, path: intent.path })
+        return
       case 'copy-path':
         void copyPath(intent.path, intent.label)
         return
@@ -239,6 +246,7 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
     <>
       {restart.confirmDialog}
       {discard.confirmDialog}
+      {discardLeftover.confirmDialog}
       {override.confirmDialog}
       {force.confirmDialog}
     </>

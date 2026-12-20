@@ -1,6 +1,7 @@
 // The expanded body of a Needs you row, one branch per kind that has detail.
 import { useState } from 'react'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
+import { LEFTOVER_HELP } from '@/renderer/actions/leftover/copy'
 import { QuestionCard } from '@/renderer/session/question-card'
 import { QUESTION_SKIPPED_MESSAGE } from '@/renderer/session/copy'
 import { CLEANUP_FAILED_HELP, LAUNCH_FAILED_HELP, LAUNCH_FAILED_NO_DETAIL, SHARED_FILES_LABEL, STACK_LINK_HELP, usageLimitEntryLine } from '@/renderer/pages/needs-you/copy'
@@ -65,7 +66,7 @@ export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
     return (
       <div className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
         <p className="whitespace-pre-wrap break-words font-mono">{item.record.detail ?? LAUNCH_FAILED_NO_DETAIL}</p>
-        <p>{LAUNCH_FAILED_HELP}</p>
+        <p>{item.record.leftover === null ? LAUNCH_FAILED_HELP : LEFTOVER_HELP}</p>
       </div>
     )
   }

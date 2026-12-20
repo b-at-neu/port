@@ -30,6 +30,8 @@ describe('selectDispatches', () => {
     ['an ended, classified run with a pending write', [record({})], new Set([7]), false],
     ['a failed run inside the floor', [record({ state: 'failed', at: ago(10_000), endedAt: null, outcome: null })], new Set<number>(), false],
     ['a failed run at the floor', [record({ state: 'failed', at: ago(REDISPATCH_FLOOR_MS), endedAt: null, outcome: null })], new Set<number>(), true],
+    ['a failed run inside the floor whose leftover was discarded', [record({ state: 'failed', at: ago(10_000), endedAt: null, outcome: null, leftover: { path: '/w/7-x', discarded: true } })], new Set<number>(), true],
+    ['a failed run inside the floor with its leftover still on disk', [record({ state: 'failed', at: ago(10_000), endedAt: null, outcome: null, leftover: { path: '/w/7-x', discarded: false } })], new Set<number>(), false],
     ['a failed run inside the floor with a pending write', [record({ state: 'failed', at: ago(10_000), endedAt: null, outcome: null })], new Set([7]), false],
     ['a failed run at the floor with a pending write', [record({ state: 'failed', at: ago(REDISPATCH_FLOOR_MS), endedAt: null, outcome: null })], new Set([7]), true],
     ['a different agent on the same number', [record({ agent: 'review', state: 'started', endedAt: null, outcome: null })], new Set<number>(), true],

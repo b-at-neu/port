@@ -39,7 +39,7 @@ function session(repoId: RepoId, path: string, phase: HostedSessionSnapshot['pha
 }
 
 const titles = new Map([[`${A}#36`, 'Paginate']])
-const rowFor = (reports: readonly RepoReport[], sessions: readonly HostedSessionSnapshot[] = []) => worktreeRows(reports, sessions, titles)
+const rowFor = (reports: readonly RepoReport[], sessions: readonly HostedSessionSnapshot[] = [], blockers: ReadonlySet<string> = new Set()) => worktreeRows(reports, sessions, titles, blockers)
 
 describe('worktreeRows status', () => {
   it.each([
@@ -70,6 +70,14 @@ describe('worktreeRows sessions and removal', () => {
   ])('with $name', ({ sessions, live, leftover, removal }) => {
     const row = rowFor(reports, sessions)[0]
     expect([row?.live, row?.leftover, row?.removal.kind]).toEqual([live, leftover, removal])
+  })
+
+  it.each([
+    { name: 'no session', sessions: [], blocking: true, removal: 'discard-leftover' },
+    { name: 'a running session', sessions: [session(A, '/w/impl-36', 'streaming', '2026-01-02')], blocking: false, removal: 'none' },
+  ])('offers a discard for a blocking worktree with $name', ({ sessions, blocking, removal }) => {
+    const row = rowFor(reports, sessions, new Set(['/w/impl-36']))[0]
+    expect([row?.blocking, row?.removal.kind]).toEqual([blocking, removal])
   })
 
   it('reports the newest session of any phase as the last one', () => {
