@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { CommandResult } from '@/types/platform'
 import type { CreateStageWorktreeParams } from '@/types/workspace'
 import { createStageWorktree } from '@/main/repos/worktree/stage-worktree'
+import { pathOps } from '@/main/platform/paths'
 
 const ROOT = '/repo'
+const WORKTREE = pathOps.join(ROOT, '.claude', 'worktrees', 'impl-12')
 const SHA = 'a1b2c3'
 
 const ok = (stdout = ''): CommandResult => ({ ok: true, stdout, stderr: '' })
@@ -37,7 +39,7 @@ describe('createStageWorktree', () => {
 
     expect(result).toMatchObject({ ok: true, branch: '12-add-the-thing', baseSha: SHA, baseLabel: '12-add-the-thing' })
     expect(calls).toContainEqual(['rev-parse', '--verify', 'refs/remotes/origin/dev^{commit}'])
-    expect(calls).toContainEqual(['worktree', 'add', '--detach', '/repo/.claude/worktrees/impl-12', SHA])
+    expect(calls).toContainEqual(['worktree', 'add', '--detach', WORKTREE, SHA])
   })
 
   it('starts from origin\'s tip of an existing ticket branch and never reads or writes the local branch', async () => {
@@ -47,7 +49,7 @@ describe('createStageWorktree', () => {
     expect(result).toMatchObject({ ok: true, branch: '12-existing-name' })
     expect(calls).toContainEqual(['rev-parse', '--verify', 'refs/remotes/origin/12-existing-name^{commit}'])
     expect(calls.some((args) => args[0] === 'for-each-ref' || args[0] === 'config' || args[0] === 'branch')).toBe(false)
-    expect(calls.find((args) => args[0] === 'worktree')).toEqual(['worktree', 'add', '--detach', '/repo/.claude/worktrees/impl-12', SHA])
+    expect(calls.find((args) => args[0] === 'worktree')).toEqual(['worktree', 'add', '--detach', WORKTREE, SHA])
   })
 
   it('starts a revise run detached at the pull request head and pushes to it', async () => {
@@ -71,6 +73,6 @@ describe('createStageWorktree', () => {
     const result = await createStageWorktree(ctx, paramsOf({}))
 
     expect(result.ok).toBe(false)
-    expect(calls).toContainEqual(['worktree', 'remove', '--force', '/repo/.claude/worktrees/impl-12'])
+    expect(calls).toContainEqual(['worktree', 'remove', '--force', WORKTREE])
   })
 })
