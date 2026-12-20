@@ -219,7 +219,7 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
       }
       const matched = rowByKey.get(rowKey(dispatch.repoId, interrupted.number)) ?? null
       items.push({
-        kind: 'stage-interrupted',
+        kind: interrupted.reason === 'cleanup-failed' ? 'worktree-leftover' : 'stage-interrupted',
         repoId: dispatch.repoId,
         repo: matched?.item.repo ?? null,
         number: interrupted.number,

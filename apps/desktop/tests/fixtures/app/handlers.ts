@@ -112,7 +112,9 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     // --- Writes, never a side effect ---------------------------------------
     'repos.add': () => ({ ok: true, outcome: 'cancelled' }),
     'repos.remove': () => ({ ok: true, repositories: fixtureRepositoriesFor(scenario) }),
+    'repos.openConfig': () => ({ ok: true, path: '.claude/port.config.json' }),
     'repos.adopt': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
+    'repos.proposeChecks': () => ({ ok: true, kind: 'proposed', number: 1, url: 'https://github.com/acme/widgets/pull/1' }),
     'repos.upgradePlan': (request) => fixtureUpgradePlanFor(request.repoId),
     'repos.upgrade': () => ({ kind: 'refused', reason: 'Not available in fixture mode.' }),
     'repos.createLabels': () => ({ ok: false, kind: 'refused', message: 'Not available in fixture mode.', created: [] }),
@@ -187,6 +189,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
 
     'stage.resume': () => ({ kind: 'unknown-stage' }),
     'stage.restart': () => ({ kind: 'unknown-stage' }),
+    'stage.discard': () => ({ kind: 'unknown-stage' }),
     'held.forceDispatch': () => ({ kind: 'ok' }),
     'stack.retryLink': () => ({ kind: 'ok' }),
     'notify.needsYou': () => undefined,

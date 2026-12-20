@@ -29,6 +29,22 @@ export type RepoProblem =
   | { readonly kind: 'config-invalid'; readonly violations: readonly SchemaViolation[] }
   | { readonly kind: 'effective-config-unreadable'; readonly file: 'CLAUDE.md' | '.github/workflows/approval-check.yml'; readonly reason: RepoConfigReadFailureKind; readonly message: string }
 
+/** The config file itself is broken, as opposed to the folder being gone or never adopted. */
+export function isConfigError(problem: RepoProblem): boolean {
+  switch (problem.kind) {
+    case 'config-malformed':
+    case 'config-invalid':
+    case 'config-unreadable':
+    case 'config-ref-unreadable':
+    case 'effective-config-unreadable':
+      return true
+    case 'directory-missing':
+    case 'not-a-git-repository':
+    case 'not-port-managed':
+      return false
+  }
+}
+
 /** Non-disqualifying — carried on a `ready` entry, listed but never blocking. */
 export type RepoDiagnostic =
   | { readonly kind: 'permissions-missing' }
@@ -46,6 +62,20 @@ export type RepoDiagnostic =
 export interface CheckDisposition {
   readonly disposition: 'blocking' | 'infrastructure'
   readonly source: 'approval-gate' | 'CLAUDE.md'
+}
+
+/** One `commands.checks` entry: the command, and the command that repairs it when it fails (`null` for none). */
+export interface CheckEntry {
+  readonly run: string
+  readonly fix: string | null
+}
+
+/** Order matters: the checks run in sequence. */
+export function sameChecks(a: readonly CheckEntry[], b: readonly CheckEntry[]): boolean {
+  return a.length === b.length && a.every((check, index) => {
+    const other = b[index]
+    return other !== undefined && check.run === other.run && check.fix === other.fix
+  })
 }
 
 /** Everything a repository's config resolves to once it is `ready` — `owner`/`name` split off `repo`, every absent key defaulted off the imported schema, `labels` exposed only as a resolved vocabulary. */
@@ -66,8 +96,10 @@ export interface ResolvedRepoConfig {
   readonly ticketPrefix: string
   /** `tracker` in `.claude/port.config.json`: where the repository's tickets live. Absent reads as `github`; `inspectRepository` always sets it. */
   readonly tracker?: TrackerVendor
-  /** The `run` of each `commands.checks` entry, in order, read from `.claude/port.config.json` alone. Absent reads as `[]`; `inspectRepository` always sets it. */
-  readonly checks?: readonly string[]
+  /** Each `commands.checks` entry's `run` and `fix`, in order, read from `.claude/port.config.json` alone. Absent reads as `[]`; `inspectRepository` always sets it. */
+  readonly checks?: readonly CheckEntry[]
+  /** `commands.bootstrap`, in order. Absent reads as `[]`; `inspectRepository` always sets it. */
+  readonly bootstrap?: readonly string[]
   /** `docs.engineering` and `docs.design` from `.claude/port.config.json`; never overridable from `CLAUDE.md`. Absent reads as both null; `inspectRepository` always sets it. */
   readonly docs?: { readonly engineering: string | null; readonly design: string | null }
   /** The seven labels the app shows and reads, resolved from `labels`/`states` and the `CLAUDE.md` overrides. */

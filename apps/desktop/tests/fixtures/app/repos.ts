@@ -23,7 +23,11 @@ const WIDGETS_CONFIG: ResolvedRepoConfig = {
   modules: CONFIG_DEFAULTS.modules,
   reviewCycleCap: CONFIG_DEFAULTS.reviewCycleCap,
   ticketPrefix: CONFIG_DEFAULTS.ticketPrefix,
-  checks: ['node scripts/checks.ts', 'pnpm lint'],
+  checks: [
+    { run: 'node scripts/checks.ts', fix: null },
+    { run: 'pnpm lint', fix: 'pnpm lint --fix' },
+  ],
+  bootstrap: ['pnpm install'],
   displayVocabulary: WIDGETS_VOCABULARY,
   budgetGate: false,
   concurrency: CONFIG_DEFAULTS.concurrency,

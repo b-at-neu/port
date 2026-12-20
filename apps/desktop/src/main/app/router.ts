@@ -2,10 +2,12 @@ import type { z } from 'zod'
 import { appInfo } from '@/main/features/app/actions/info'
 import { reposList } from '@/main/features/repos/actions/list'
 import { reposAdd } from '@/main/features/repos/actions/add'
+import { reposOpenConfig } from '@/main/features/repos/actions/open-config'
 import { reposRemove } from '@/main/features/repos/actions/remove'
 import { reposAdopt } from '@/main/features/repos/actions/adopt'
 import { reposInspectAdoption } from '@/main/features/repos/actions/inspect-adoption'
 import { reposCreateLabels } from '@/main/features/repos/actions/create-labels'
+import { reposProposeChecks } from '@/main/features/repos/actions/propose-checks'
 import { reposUpgrade } from '@/main/features/repos/actions/upgrade'
 import { reposUpgradePlan } from '@/main/features/repos/actions/upgrade-plan'
 import { worktreesReport } from '@/main/features/worktrees/actions/report'
@@ -85,6 +87,7 @@ import { foldersList } from '@/main/features/folders/actions/list'
 import { foldersChoose } from '@/main/features/folders/actions/choose'
 import { stageResume } from '@/main/features/stage/actions/resume'
 import { stageRestart } from '@/main/features/stage/actions/restart'
+import { stageDiscard } from '@/main/features/stage/actions/discard'
 import { heldForceDispatch } from '@/main/features/held/actions/force-dispatch'
 import { stackRetryLink } from '@/main/features/stack/actions/retry-link'
 import { notifyNeedsYou } from '@/main/features/notify/actions/needs-you'
@@ -113,10 +116,12 @@ export const actions = [
   reposList,
   reposAdd,
   reposRemove,
+  reposOpenConfig,
   reposInspectAdoption,
   reposAdopt,
   reposUpgradePlan,
   reposUpgrade,
+  reposProposeChecks,
   reposCreateLabels,
   worktreesReport,
   worktreesCount,
@@ -194,6 +199,7 @@ export const actions = [
   foldersChoose,
   stageResume,
   stageRestart,
+  stageDiscard,
   heldForceDispatch,
   stackRetryLink,
   notifyNeedsYou,

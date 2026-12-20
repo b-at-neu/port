@@ -5,7 +5,8 @@ import { readyEntryOf } from '@/main/pipeline/context'
 import { releaseStageBranch } from '@/main/repos/worktree/stage-worktree'
 import { removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
 import type { RecoverContext } from '@/main/dispatch/context'
-import type { ResolvedStageRoot, StageResumeResult, StageRestartResult } from '@/types/stage'
+import { isLeftover } from '@/main/dispatch/stage/leftover'
+import type { ResolvedStageRoot, StageDiscardResult, StageResumeResult, StageRestartResult } from '@/types/stage'
 import type { PipelineItemKind } from '@/types/github'
 import type { RepoId } from '@/utils/repos'
 import { itemKey } from '@/utils/tickets/key'
@@ -45,6 +46,24 @@ export async function resumeStage(ctx: RecoverContext, id: string): Promise<Stag
   if (result.ok) return { kind: 'ok', sessionKey: result.sessionKey }
   if (result.kind === 'at-capacity') return { kind: 'at-capacity', limit: result.limit }
   return { kind: 'start-failed', message: result.message }
+}
+
+/** Force-removes a leftover's worktree, releases its stage branch, then clears the record. A failed removal leaves the record alone. */
+export async function discardStageWorktree(ctx: RecoverContext, id: string): Promise<StageDiscardResult> {
+  const entry = ctx.stores.runs.list().find((e) => e.id === id)
+  if (entry === undefined) return { kind: 'unknown-stage' }
+  if (!isLeftover(entry)) return { kind: 'not-leftover' }
+
+  if (await ctx.fs.exists(entry.worktree.path)) {
+    const removed = await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: true })
+    if (removed.outcome !== 'removed') return { kind: 'worktree-remove-failed', detail: removed.outcome === 'dirty' ? 'it has uncommitted changes' : removed.message.trim() }
+  }
+
+  const root = await readyRootOf(ctx, entry.repoId)
+  if (entry.worktree.branch !== null && root !== null) await releaseStageBranch(ctx, { root: root.path, branch: entry.worktree.branch, baseSha: entry.worktree.baseSha })
+
+  await ctx.stores.runs.cleared(entry.repoId, id)
+  return { kind: 'ok' }
 }
 
 /** Removes the kept worktree without force, applies the existing `retry` plan, then clears the run's interruption. Stops at the first failure; a dirty worktree never reaches the label step. */

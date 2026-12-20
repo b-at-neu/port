@@ -67,7 +67,9 @@ export async function applyItemDecision(ctx: StateWriteContext, params: ApplyIte
   if (!request.skipComment) {
     const capped = 'cyclesUsed' in availability.context && availability.context.cyclesUsed >= availability.context.cap
     const noteBody = unblockNote === null ? null : changesRequestedBody(headRefOid ?? '', unblockNote, 'escalation')
-    const bodies = [noteBody, commentBody(request, item, decisions, picks, headRefOid, capped)].filter((body) => body !== null)
+    // The grant goes last: the cap lifts only for a grant newer than the last review cycle.
+    const reviseGrant = request.decision === 'revise' && 'grantsCycle' in availability.context && availability.context.grantsCycle ? gateClearedBody('revision', { cycleGrant: true }) : null
+    const bodies = [noteBody, commentBody(request, item, decisions, picks, headRefOid, capped), reviseGrant].filter((body) => body !== null)
     for (const body of bodies) {
       comment = await ctx.tracker.postComment({
         request: { repoId: entry.id, repo: entry.config.repo, kind: item.kind, number: request.number, body, action: request.decision, scratchDir },

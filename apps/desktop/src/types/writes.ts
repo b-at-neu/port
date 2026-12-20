@@ -221,6 +221,19 @@ export interface LinearConnectAuditEntry {
   readonly failure: string | null
 }
 
+/** One attempt to open a config pull request replacing `commands.checks`; `checks` are the new runs, `call` is the last argv that ran. */
+export interface ChecksProposeAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'checks-propose'
+  readonly checks: readonly string[]
+  readonly number: number | null
+  readonly call: readonly string[] | null
+  readonly result: 'applied' | 'failed'
+  readonly failure: string | null
+}
+
 /** One adoption attempt that reached the write phase; `call` is the last argv that ran. */
 export interface AdoptAuditEntry {
   readonly at: string
@@ -307,18 +320,19 @@ export interface AllowWriteContext {
 
 export type ConfigPrResult = { readonly ok: true; readonly number: number; readonly url: string } | { readonly ok: false; readonly step: 'commit' | 'pr'; readonly message: string }
 
-export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | AdoptAuditEntry | LabelsCreateAuditEntry | LabelMigrationAuditEntry | UpgradeAuditEntry | TicketAuditEntry | AnalyzeAuditEntry
+export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | ChecksProposeAuditEntry | AdoptAuditEntry | LabelsCreateAuditEntry | LabelMigrationAuditEntry | UpgradeAuditEntry | TicketAuditEntry | AnalyzeAuditEntry
 
 const RELEASE_ACTIONS: readonly string[] = ['release-bump', 'release-pr', 'release-publish', 'release-hook']
 const TICKET_ACTIONS: readonly string[] = ['ticket-create', 'ticket-update', 'ticket-link-parent', 'ticket-block']
 
-// The worktree, release, allow, linear-connect, adopt, labels-create, upgrade, re-run, retarget and ticket actions are the only `action` values `LabelAuditEntry` never takes.
+// The worktree, release, allow, linear-connect, checks-propose, adopt, labels-create, upgrade, re-run, retarget and ticket actions are the only `action` values `LabelAuditEntry` never takes.
 export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
   return (
     entry.action !== 'worktree-reclaim' &&
     entry.action !== 'worktree-purge' &&
     entry.action !== 'allow-propose' &&
     entry.action !== 'linear-connect' &&
+    entry.action !== 'checks-propose' &&
     entry.action !== 'repo-adopt' &&
     entry.action !== 'labels-create' &&
     entry.action !== 'repo-upgrade' &&
@@ -339,6 +353,10 @@ export function isTicketAuditEntry(entry: AuditEntry): entry is TicketAuditEntry
 
 export function isLinearConnectAuditEntry(entry: AuditEntry): entry is LinearConnectAuditEntry {
   return entry.action === 'linear-connect'
+}
+
+export function isChecksProposeAuditEntry(entry: AuditEntry): entry is ChecksProposeAuditEntry {
+  return entry.action === 'checks-propose'
 }
 
 export function isLabelMigrationAuditEntry(entry: AuditEntry): entry is LabelMigrationAuditEntry {

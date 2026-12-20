@@ -1,10 +1,10 @@
 // What each Needs you row offers, where a click goes, and how each write's result reads.
-import type { DecisionRefusal, ItemActionResult, ItemOverrideResult, OverrideStage } from '@/types/actions'
+import type { ItemActionResult, ItemOverrideResult, OverrideStage } from '@/types/actions'
 import type { NeedsYouItem } from '@/types/board'
 import type { SessionKey } from '@/types/hosting'
 import type { ActionInput } from '@/types/ipc'
 import type { HeldForceDispatchResult, StackRetryLinkResult } from '@/types/dispatch'
-import type { InterruptedStage, StageRestartResult, StageResumeResult } from '@/types/stage'
+import type { InterruptedStage, StageDiscardResult, StageRestartResult, StageResumeResult } from '@/types/stage'
 import type { ActionToast } from '@/types/toast'
 import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
 import type { openDecision } from '@/renderer/actions/decision/controller'
@@ -14,18 +14,22 @@ import { primaryLine } from '@/renderer/session/permission/copy'
 import {
   ACTION_LABELS,
   DECISION_REFUSAL_COPY,
+  DISCARD_DESCRIPTION,
   NOT_RUNNING_REPO_REASON,
   NO_SESSION_ID_REASON,
   OPEN_SESSION_LABEL,
   REFRESH_LABEL,
-  REVISE_CYCLE_CAP_REASON,
   RESTART_CONFIRM_LABEL,
   UNREADABLE_STATE_REASON,
+  discardFailedTitle,
+  discardTitle,
+  discardedTitle,
   forceDispatchedTitle,
   labelActionDoneTitle,
   labelActionFailedTitle,
   labelOf,
   notHeldTitle,
+  noLeftoverTitle,
   notOwnedTitle,
   notTrackedAsInterrupted,
   overrideRestartDescription,
@@ -49,7 +53,7 @@ import {
   stackLinkRetriedTitle,
 } from '@/renderer/pages/needs-you/copy'
 
-type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'force' | 'retry-link' | 'copy-path'
+type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'force' | 'retry-link' | 'copy-path' | 'discard'
 
 export interface NeedsYouAction {
   readonly label: string
@@ -63,16 +67,12 @@ type KindOf<K extends NeedsYouItem['kind']> = Extract<NeedsYouItem, { readonly k
 
 const STALE_AFTER_MS = 5 * 60_000
 
-function reviseDisabledReason(reason: DecisionRefusal): string {
-  return reason === 'cycle-cap' ? REVISE_CYCLE_CAP_REASON : DECISION_REFUSAL_COPY[reason]
-}
-
 function readyToMergeAction(item: KindOf<'ready-to-merge'>): NeedsYouAction {
   const open = { label: ACTION_LABELS.openPr, kind: 'open', disabledReason: null } as const
   const revise = item.row.decisions.revise
   if (revise.available) return { ...open, secondaryLabel: DECISION_BUTTON_LABELS.revise, secondaryDisabledReason: null }
   if (revise.reason === 'not-applicable') return open
-  return { ...open, secondaryLabel: DECISION_BUTTON_LABELS.revise, secondaryDisabledReason: reviseDisabledReason(revise.reason) }
+  return { ...open, secondaryLabel: DECISION_BUTTON_LABELS.revise, secondaryDisabledReason: DECISION_REFUSAL_COPY[revise.reason] }
 }
 
 function unblockAction(item: KindOf<'needs-human' | 'blocked'>): NeedsYouAction {
@@ -110,7 +110,6 @@ function stalledAction(item: NeedsYouItem): NeedsYouAction {
 }
 
 function interruptedAction(item: KindOf<'stage-interrupted'>): NeedsYouAction {
-  if (item.interrupted.reason === 'cleanup-failed') return { label: ACTION_LABELS.copyPath, kind: 'copy-path', disabledReason: null }
   return { label: ACTION_LABELS.resume, kind: 'resume', disabledReason: item.interrupted.claudeSessionId === null ? NO_SESSION_ID_REASON : null, secondaryLabel: ACTION_LABELS.restart }
 }
 
@@ -138,6 +137,8 @@ export function actionFor(item: NeedsYouItem, now: Date = new Date()): NeedsYouA
       return { label: ACTION_LABELS.review, kind: 'open', disabledReason: null }
     case 'stage-interrupted':
       return interruptedAction(item)
+    case 'worktree-leftover':
+      return { label: ACTION_LABELS.discard, kind: 'discard', disabledReason: null, secondaryLabel: ACTION_LABELS.copyPath, secondaryDisabledReason: null }
     case 'usage-limit':
       return resumeAllAction(item, now)
     case 'half-labelled':
@@ -160,6 +161,7 @@ export type NeedsYouIntent =
   | { readonly kind: 'resume'; readonly id: string; readonly number: number }
   | { readonly kind: 'resume-all'; readonly entries: readonly InterruptedStage[] }
   | { readonly kind: 'restart'; readonly id: string }
+  | { readonly kind: 'discard'; readonly id: string }
   | { readonly kind: 'copy-path'; readonly path: string; readonly label: string }
   | { readonly kind: 'force'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
   | { readonly kind: 'retry-link'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
@@ -198,6 +200,10 @@ function shownNumberOf(item: NeedsYouItem): string {
   return String(item.ticket?.number ?? item.number)
 }
 
+function copyPathIntent(item: KindOf<'worktree-leftover'>): NeedsYouIntent {
+  return { kind: 'copy-path', path: item.interrupted.worktree.path, label: labelOf(item) }
+}
+
 /** The primary click's intent, or `null` when the action is disabled or has nothing to act on. */
 export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIntent | null {
   const action = actionFor(item, now)
@@ -217,8 +223,10 @@ export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIn
       return item.kind === 'stage-interrupted' ? { kind: 'resume', id: item.interrupted.id, number: item.interrupted.number } : null
     case 'resume-all':
       return item.kind === 'usage-limit' ? { kind: 'resume-all', entries: item.entries } : null
+    case 'discard':
+      return item.kind === 'worktree-leftover' ? { kind: 'discard', id: item.interrupted.id } : null
     case 'copy-path':
-      return item.kind === 'stage-interrupted' ? { kind: 'copy-path', path: item.interrupted.worktree.path, label: labelOf(item) } : null
+      return item.kind === 'worktree-leftover' ? copyPathIntent(item) : null
     case 'force':
       return item.kind === 'held' && item.repoId !== null && item.number !== null ? { kind: 'force', repoId: item.repoId, number: item.number } : null
     case 'retry-link':
@@ -238,6 +246,8 @@ export function secondaryIntentOf(item: NeedsYouItem, now: Date = new Date()): N
   switch (item.kind) {
     case 'stage-interrupted':
       return action.kind === 'resume' ? { kind: 'restart', id: item.interrupted.id } : null
+    case 'worktree-leftover':
+      return copyPathIntent(item)
     case 'held':
       return action.kind === 'grant' && item.url !== null ? { kind: 'url', url: item.url } : null
     case 'ready-to-merge':
@@ -259,8 +269,8 @@ export function hasDetail(item: NeedsYouItem): boolean {
       return true
     case 'stack-unlinked':
       return item.failure.cause === 'write-failed'
-    case 'stage-interrupted':
-      return item.interrupted.reason === 'cleanup-failed'
+    case 'worktree-leftover':
+      return true
     case 'session-permission':
       return primaryLine(item.permission.toolName, item.permission.input, item.root) !== null
     default:
@@ -282,6 +292,27 @@ export function staleForMs(dataUpdatedAt: number, now: Date): number | null {
 export function findInterrupted(items: readonly NeedsYouItem[], id: string): InterruptedStage | undefined {
   for (const item of items) if (item.kind === 'stage-interrupted' && item.interrupted.id === id) return item.interrupted
   return undefined
+}
+
+export function findLeftover(items: readonly NeedsYouItem[], id: string): InterruptedStage | undefined {
+  for (const item of items) if (item.kind === 'worktree-leftover' && item.interrupted.id === id) return item.interrupted
+  return undefined
+}
+
+export function discardConfirm(leftover: InterruptedStage | undefined): ConfirmSpec {
+  return { title: discardTitle(leftover?.number ?? null), description: DISCARD_DESCRIPTION, confirmLabel: ACTION_LABELS.discard, tone: 'destructive' }
+}
+
+export function discardToastOf(number: number | null, result: StageDiscardResult): ActionToast {
+  switch (result.kind) {
+    case 'ok':
+      return toast('success', discardedTitle(number))
+    case 'worktree-remove-failed':
+      return toast('error', discardFailedTitle(number, result.detail))
+    case 'not-leftover':
+    case 'unknown-stage':
+      return toast('info', noLeftoverTitle(number))
+  }
 }
 
 export function findHeld(items: readonly NeedsYouItem[], repoId: string, number: number): KindOf<'held'> | undefined {

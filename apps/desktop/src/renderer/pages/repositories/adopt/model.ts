@@ -1,4 +1,6 @@
 // Pure: the adopt form's draft, its validation, and what the confirm dialog says it will do.
+import { blankRunRows, checkDraftsOf, checksOf } from '@/renderer/components/check-rows-model'
+import type { CheckDraft } from '@/renderer/components/check-rows-model'
 import { setupModel } from '@/renderer/pages/repositories/tickets-model'
 import type { AdoptionInspection, AdoptPrefill } from '@/types/adoption'
 import type { ActionOutput } from '@/types/ipc'
@@ -20,7 +22,7 @@ export interface AdoptDraft {
   /** Kept while the setup is One branch, so switching back restores it. */
   readonly production: string
   readonly install: string
-  readonly checks: readonly string[]
+  readonly checks: readonly CheckDraft[]
   readonly modules: AdoptForm['modules']
 }
 
@@ -39,7 +41,7 @@ export function draftOf(prefill: AdoptPrefill, seedTeam: string | null): AdoptDr
     integration: prefill.integration,
     production: prefill.production ?? '',
     install: prefill.bootstrap[0] ?? '',
-    checks: prefill.checks.map((check) => check.run),
+    checks: checkDraftsOf(prefill.checks),
     modules: prefill.modules,
   }
 }
@@ -72,8 +74,7 @@ export type FormOutcome =
 export function formOf(draft: AdoptDraft, prefill: AdoptPrefill): FormOutcome {
   const integration = draft.integration.trim()
   const production = draft.production.trim()
-  const checks = draft.checks.map((check) => check.trim())
-  const checkRows = checks.flatMap((check, index) => (check === '' ? [index] : []))
+  const checkRows = blankRunRows(draft.checks)
 
   const productionProblem = draft.setup === 'one' ? null : (branchProblem(production, 'blank-production') ?? (production === integration ? 'same-branch' : null))
   const entries: readonly (readonly [ProblemField, ProblemKey | null])[] = [
@@ -88,6 +89,7 @@ export function formOf(draft: AdoptDraft, prefill: AdoptPrefill): FormOutcome {
   if (Object.keys(problems).length > 0 || prefill.repo === null) return { ok: false, problems, checkRows }
 
   const install = draft.install.trim()
+  const checks = checksOf(draft.checks)
   return {
     ok: true,
     form: {
@@ -96,9 +98,12 @@ export function formOf(draft: AdoptDraft, prefill: AdoptPrefill): FormOutcome {
       ticketPrefix: draft.tracker === 'linear' ? draft.team : null,
       integration,
       production: draft.setup === 'one' ? null : production,
-      packageManager: packageManagerOf(install, checks),
+      packageManager: packageManagerOf(
+        install,
+        checks.map((check) => check.run),
+      ),
       bootstrap: install === '' ? [] : [install],
-      checks: checks.map((run) => ({ run, fix: null })),
+      checks,
       modules: draft.modules,
     },
   }

@@ -33,7 +33,15 @@ describe('draftOf', () => {
     expect(result.setup).toBe(setup)
     expect(result.production).toBe(production)
     expect(result.install).toBe('pnpm install')
-    expect(result.checks).toEqual(['pnpm lint', 'pnpm test'])
+    expect(result.checks).toEqual([
+      { run: 'pnpm lint', fix: '' },
+      { run: 'pnpm test', fix: '' },
+    ])
+  })
+
+  it('keeps a prefilled fix', () => {
+    const result = draftOf({ ...twoBranch, checks: [{ run: 'pnpm lint', fix: 'pnpm lint --fix' }] }, null)
+    expect(result.checks).toEqual([{ run: 'pnpm lint', fix: 'pnpm lint --fix' }])
   })
 })
 
@@ -71,7 +79,8 @@ describe('formOf', () => {
     ['a blank release branch', { ...draft, production: '' }, twoBranch, 'production', 'blank-production'],
     ['an unsafe release branch', { ...draft, production: 'a b' }, twoBranch, 'production', 'unsafe-branch'],
     ['the same branch twice', { ...draft, production: 'dev' }, twoBranch, 'production', 'same-branch'],
-    ['a blank check', { ...draft, checks: ['pnpm lint', ' '] }, twoBranch, 'checks', 'blank-check'],
+    ['a blank check', { ...draft, checks: [{ run: 'pnpm lint', fix: '' }, { run: ' ', fix: '' }] }, twoBranch, 'checks', 'blank-check'],
+    ['a check with only a fix', { ...draft, checks: [{ run: '', fix: 'pnpm lint --fix' }] }, twoBranch, 'checks', 'blank-check'],
   ] as const satisfies readonly (readonly [string, AdoptDraft, AdoptPrefill, string, string])[])('%s is a problem', (_name, input, prefill, field, key) => {
     const outcome = formOf(input, prefill)
     expect(outcome.ok).toBe(false)
@@ -79,8 +88,28 @@ describe('formOf', () => {
   })
 
   it('names the blank check rows', () => {
-    const outcome = formOf({ ...draft, checks: ['', 'pnpm test', ''] }, twoBranch)
+    const outcome = formOf({ ...draft, checks: [{ run: '', fix: '' }, { run: 'pnpm test', fix: '' }, { run: '', fix: 'x' }] }, twoBranch)
     expect(outcome.ok === false && outcome.checkRows).toEqual([0, 2])
+  })
+
+  it.each([
+    ['a blank fix', [{ run: 'pnpm lint', fix: '  ' }], [{ run: 'pnpm lint', fix: null }]],
+    ['a padded fix', [{ run: 'pnpm lint', fix: '  pnpm lint --fix ' }], [{ run: 'pnpm lint', fix: 'pnpm lint --fix' }]],
+    [
+      'the acceptance pair',
+      [
+        { run: 'pnpm lint', fix: 'pnpm lint --fix' },
+        { run: 'pnpm typecheck', fix: '' },
+      ],
+      [
+        { run: 'pnpm lint', fix: 'pnpm lint --fix' },
+        { run: 'pnpm typecheck', fix: null },
+      ],
+    ],
+  ] as const)('writes %s as trimmed config entries', (_name, checks, expected) => {
+    const outcome = formOf({ ...draft, checks }, twoBranch)
+    expect(outcome.ok && outcome.form.checks).toEqual(expected)
+    if (outcome.ok) expect(adoptFormSchema.parse(outcome.form)).toEqual(outcome.form)
   })
 
   it('ignores the release branch text under one branch', () => {

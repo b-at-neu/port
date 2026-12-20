@@ -54,7 +54,7 @@ export function SessionPane({ snapshot, tab, entries, live, firstIndex, onReveal
 
   const checks = useMemo<ChecksView>(() => {
     const repo = repos.data?.ok === true ? repos.data.repositories.find((candidate) => candidate.id === snapshot.repoId) : undefined
-    const configured = repo !== undefined && 'config' in repo ? (repo.config.checks ?? []) : []
+    const configured = repo !== undefined && 'config' in repo ? (repo.config.checks ?? []).map((check) => check.run) : []
     const rows = checkRowsOf(configured, entries)
     return { configured, rows, state: checksStateOf(snapshot.repoId, configured, rows) }
   }, [repos.data, snapshot.repoId, entries])

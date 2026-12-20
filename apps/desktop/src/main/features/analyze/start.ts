@@ -30,7 +30,7 @@ export async function factsMessage(ctx: AppContext, entry: ReadyEntry): Promise<
   const engineering = await stateOf(ctx, entry.path, entry.config.docs?.engineering ?? null, targets.engineering)
   const design = await stateOf(ctx, entry.path, entry.config.docs?.design ?? null, targets.design)
   const templates = pathOps.join(ctx.stagePrompts, 'flows', 'templates')
-  const checks = entry.config.checks ?? []
+  const checks = (entry.config.checks ?? []).map((check) => check.run)
   const lastAnalyze = engineering === 'present' ? await lastAnalyzeFact(ctx, entry, targets.engineering) : []
   return [
     `Analyze ${entry.config.repo}.`,

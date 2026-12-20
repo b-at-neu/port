@@ -117,7 +117,7 @@ export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPane
           </div>
         ) : null}
       </div>
-      <PaneControls row={row} />
+      <PaneControls key={`${row.item.repoId}#${String(row.item.number)}`} row={row} />
       <PhaseList view={view} details={phaseDetails} extraCurrentLine={agentSummary} />
       <SessionList links={ticketSessions.links} now={now} loading={sessionIndex.isPending} error={sessionIndex.isError} onOpen={openSession} />
       <Button variant="ghost" size="small" className="self-start" onClick={() => void navigate({ to: ROUTE_IDS.settings, search: { section: 'logs', log: 'audit', repo: item.repoId, number: item.number } })}>

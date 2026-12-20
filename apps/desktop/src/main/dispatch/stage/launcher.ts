@@ -8,12 +8,14 @@ import type { StageAgent } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import type { AskQuestion } from '@/utils/hosting/controls'
 import type { StageResumeRequest } from '@/types/stage'
-import type { InterruptedReason, Run, StagePlanFile } from '@/utils/pipeline/ticket'
+import { isOpen, type InterruptedReason, type Run, type StagePlanFile } from '@/utils/pipeline/ticket'
+import { isRunningSession } from '@/utils/stage/live'
 import type { StageLaunchContext } from '@/main/dispatch/context'
 import { resumePromptOf } from '@/main/dispatch/stage/recover'
 import { loadStageLaunch } from '@/main/dispatch/stage/instructions'
 import { pathOps } from '@/main/platform/paths'
 import { readStagePrompt, stagePromptsDir } from '@/main/sessions/hosting/stage-prompt-store'
+import { isLeftover, restoreLockfiles } from '@/main/dispatch/stage/leftover'
 import { createStageWorktree, releaseStageBranch, sweepSessionBranches } from '@/main/repos/worktree/stage-worktree'
 import { headSha, removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
 import { HANDBACK_NUDGE_PROMPT, isTransientNetworkFailure, missingHandbackStep, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
@@ -156,7 +158,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
 
   /** An interrupted entry for this ticket and agent, with its session and worktree intact and no reset still pending, is resumed instead of launched fresh — its work is kept. `null` falls through to a fresh launch. */
   async function resumeInterrupted(request: StageLaunchRequest): Promise<StageLaunchResult | null> {
-    const entry = runs.list(request.entry.id).find((e) => e.repoId === request.entry.id && e.number === request.number && e.agent === request.agent && e.claudeSessionId !== null && (e.resetsAt === null || Date.parse(e.resetsAt) <= ctx.clock.now().getTime()))
+    const entry = runs.list(request.entry.id).find((e) => e.repoId === request.entry.id && e.number === request.number && e.agent === request.agent && e.stage === request.stage && !isLeftover(e) && e.claudeSessionId !== null && (e.resetsAt === null || Date.parse(e.resetsAt) <= ctx.clock.now().getTime()))
     if (entry === undefined || !(await ctx.fs.exists(entry.worktree.path))) return null
     const { ticketPrefix } = request.entry.config
     const result = await resume({ entry, root: { path: request.entry.path, sessionRequiredPaths: request.entry.config.sessionRequiredPaths, ticketPrefix }, prompt: resumePromptOf(ticketPrefix, entry.kind, entry.number) })
@@ -257,9 +259,30 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     return { ok: true, sessionKey }
   }
 
+  /** Closes an untracked, still-running stage session whose run is no longer open; closing ends the pump, which cancels its pending permissions. */
+  function closeIfRunFinished(snapshot: HostedSessionSnapshot): void {
+    const { stage, repoId } = snapshot
+    if (stage === null || repoId === null || !isRunningSession(snapshot.phase) || tracked.has(snapshot.sessionKey)) return
+    const run = runs.runsOf(repoId, stage.kind, stage.number).find((candidate) => candidate.sessionKey === snapshot.sessionKey)
+    if (run === undefined || isOpen(run)) return
+    const why = run.outcome ?? run.interruption?.reason ?? 'ended'
+    console.warn(`[stage] closing session ${snapshot.sessionKey} for ${stage.agent} #${String(stage.number)}: run ${run.id} already ${why}; phase ${snapshot.phase}, ${String(snapshot.pendingPermissions.length)} pending permission(s), hand-back ${snapshot.recordedHandback?.kind ?? 'none'}`)
+    serialize(async () => {
+      await ctx.live.hostedStore.close(snapshot.sessionKey)
+    })
+  }
+
+  function sweepFinishedRuns(): void {
+    for (const snapshot of ctx.live.hostedStore.list()) closeIfRunFinished(snapshot)
+  }
+
   function observe(snapshot: HostedSessionSnapshot): void {
     const entry = tracked.get(snapshot.sessionKey)
-    if (entry === undefined || entry.lastOutcome === 'completed') return
+    if (entry === undefined) {
+      closeIfRunFinished(snapshot)
+      return
+    }
+    if (entry.lastOutcome === 'completed') return
 
     if (!entry.sawSessionId && snapshot.claudeSessionId !== null) {
       entry.sawSessionId = true
@@ -313,7 +336,10 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     entry.blockedIdle = outcome.kind === 'blocked' && snapshot.phase !== 'streaming'
 
     const settled = outcome
-    serialize(() => settle(snapshot.sessionKey, entry.repoId, entry.runId, settled, reason))
+    serialize(async () => {
+      await settle(snapshot.sessionKey, entry.repoId, entry.runId, settled, reason)
+      sweepFinishedRuns()
+    })
   }
 
   /** Read before the worktree is removed; only a completed `plan-written` hand-back carries a plan. */
@@ -326,9 +352,12 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
   }
 
   /** Removes a closed session's worktree and releases its stage branch once the removal succeeded. */
-  async function dismissAndRelease(sessionKey: SessionKey): Promise<SessionDismissResult> {
-    const dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
+  async function dismissAndRelease(sessionKey: SessionKey, restoreLockfilesFirst = false): Promise<SessionDismissResult> {
     const held = tracked.get(sessionKey)
+    let dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
+    if (restoreLockfilesFirst && !dismissResult.ok && dismissResult.kind === 'worktree-dirty' && held !== undefined && (await restoreLockfiles(ctx.git, held.path))) {
+      dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
+    }
     if (dismissResult.ok && held !== undefined && held.branch !== null) await releaseStageBranch(ctx, { root: held.root, branch: held.branch, baseSha: held.baseSha })
     return dismissResult
   }
@@ -338,14 +367,16 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     const found = [...tracked.entries()].find(([, entry]) => entry.repoId === repoId && entry.runId === runId)
     if (found?.[1].lastOutcome === 'completed') return
     await runs.interrupt(repoId, runId, { reason: 'superseded-by-merge', detail: null, resetsAt: null, costUsd: null, outcome: null })
-    if (found === undefined) return
-    const [sessionKey, entry] = found
-    entry.superseded = true
-    const closed = await ctx.live.hostedStore.close(sessionKey)
-    if (!closed.ok) {
-      await dismissAndRelease(sessionKey)
-      tracked.delete(sessionKey)
+    if (found !== undefined) {
+      const [sessionKey, entry] = found
+      entry.superseded = true
+      const closed = await ctx.live.hostedStore.close(sessionKey)
+      if (!closed.ok) {
+        await dismissAndRelease(sessionKey)
+        tracked.delete(sessionKey)
+      }
     }
+    sweepFinishedRuns()
   }
 
   /** Each write lands before `onOutcome`, so a hand-back is on disk before its label write starts. */
@@ -370,7 +401,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         if (plan !== null) await runs.plan(repoId, runId, plan)
         const heldPath = tracked.get(sessionKey)?.path
         const pushedHead = outcome.handback?.token === 'refreshed' && heldPath !== undefined ? await headSha(ctx.git, heldPath) : null
-        const dismissResult = await dismissAndRelease(sessionKey)
+        const dismissResult = await dismissAndRelease(sessionKey, true)
         const worktree = dismissResult.ok ? 'removed' : dismissResult.kind === 'worktree-dirty' ? 'kept-dirty' : dismissResult.kind === 'worktree-remove-failed' ? 'remove-failed' : outcome.worktree
         tracked.delete(sessionKey)
         const finished = { ...outcome, worktree }

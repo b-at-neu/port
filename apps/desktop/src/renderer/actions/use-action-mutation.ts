@@ -63,5 +63,5 @@ export function useActionMutation<N extends MutationName>(name: N, options: Acti
           },
         })
 
-  return { request, perform: run, pending: mutation.isPending, confirmDialog }
+  return { request, perform: run, pending: mutation.isPending, pendingInput: mutation.isPending ? (mutation.variables ?? null) : null, confirmDialog }
 }

@@ -1,14 +1,13 @@
 // Every string the adopt page renders. No DOM here.
 import type { ActionToast } from '@/types/toast'
 import type { AdoptCreated, AdoptResult } from '@/types/adoption'
+import { BLANK_RUN } from '@/renderer/components/check-rows-copy'
 import type { ProblemKey } from '@/renderer/pages/repositories/adopt/model'
 
 export const ADOPT_BUTTON = 'Adopt…'
 export const ADOPTING = 'Adopting…'
 export const TRY_AGAIN = 'Try again'
 export const RESCAN = 'Rescan'
-export const ADD_CHECK = 'Add check'
-export const REMOVE_CHECK = 'Remove check'
 export const FIX_FIELDS_FIRST = 'Fix the fields marked below first.'
 export const NO_GITHUB_ORIGIN = "This checkout's `origin` isn't a GitHub repository, so port can't adopt it. Point `origin` at GitHub, then rescan."
 export const ALREADY_MANAGED = 'port already manages this repository on its default branch. Rescan to open it.'
@@ -32,7 +31,6 @@ export const FIELD_LABELS = {
   tracker: 'Tracker',
   repository: 'Repository',
   install: 'Install',
-  checks: 'Checks before push',
 } as const
 
 export const FIELD_TIPS: Readonly<Record<keyof typeof FIELD_LABELS, string>> = {
@@ -45,7 +43,6 @@ export const FIELD_TIPS: Readonly<Record<keyof typeof FIELD_LABELS, string>> = {
   tracker: "Where port reads and writes this repository's tickets. With Linear, PRs still carry port's labels on GitHub.",
   repository: "The GitHub repository port reads tickets from and opens PRs on, taken from this checkout's `origin`.",
   install: 'Runs once in each fresh worktree before an agent starts, usually the dependency install. Leave it empty if nothing needs installing.',
-  checks: 'Commands agents run in order before they open a PR. Each one must pass.',
 }
 
 export const SETUP_OPTIONS = { two: 'Two branches', one: 'One branch' } as const
@@ -65,12 +62,10 @@ export const PROBLEM_COPY: Readonly<Record<ProblemKey, string>> = {
   'unsafe-branch': 'Use only letters, digits, `.`, `_`, `-` and `/`.',
   'blank-production': 'Name the release branch, or choose One branch.',
   'same-branch': 'The release branch has to differ from Where PRs merge.',
-  'blank-check': 'Enter a command, or remove this check.',
+  'blank-check': BLANK_RUN,
   'no-github-origin': NO_GITHUB_ORIGIN,
   'no-team': GATE_COPY['no-team'],
 }
-
-export const BLANK_CHECK = PROBLEM_COPY['blank-check']
 
 export const createdNow = (count: number): string => `Created on GitHub now: ${String(count)} label${count === 1 ? '' : 's'}`
 export const nothingToCreate = (total: number): string => `Nothing to create on GitHub: all ${String(total)} labels exist.`

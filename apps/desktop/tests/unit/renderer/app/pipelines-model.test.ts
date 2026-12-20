@@ -5,11 +5,12 @@ import type { Readiness } from '@/renderer/components/readiness'
 import type { HostedSessionSnapshot, PendingPermission } from '@/types/hosting'
 import type { ReconciledItem } from '@/types/state'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
-import type { RepoId, RepositoryEntry } from '@/utils/repos'
+import type { RepoId, RepoProblem, RepositoryEntry } from '@/utils/repos'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
 import { readyEntry } from '../../../support/repo-config'
 import { stageSession } from '../../../support/session-snapshot'
-import { ticketAt } from '../../../support/tickets'
+import type { Run } from '@/utils/pipeline/ticket'
+import { runOf, ticketAt } from '../../../support/tickets'
 
 const REPO = 'repo-a' as RepoId
 const NUMBER = 7
@@ -77,6 +78,36 @@ describe('sidebar stage session rows', () => {
     }
   })
 
+  describe('against the ticket run records', () => {
+    const ticketWith = (...runs: Run[]) => itemWith(ticketAt('implement', { kind: 'running', runId: null }, { ticket: NUMBER, runs }))
+    const finished = { outcome: 'completed', endedAt: '2026-01-01T00:00:00Z' } as const
+
+    it.each([
+      { name: 'ready with a pending permission, run completed', phase: 'ready', permissions: [permission], run: finished, present: false },
+      { name: 'streaming, run completed', phase: 'streaming', permissions: [], run: finished, present: false },
+      { name: 'run interrupted', phase: 'streaming', permissions: [], run: { endedAt: '2026-01-01T00:00:00Z', interruption: { reason: 'error', detail: null, at: '2026-01-01T00:00:00Z', resetsAt: null } }, present: false },
+      { name: 'run blocked and still open', phase: 'ready', permissions: [], run: { outcome: 'blocked' }, present: true },
+      { name: 'run open', phase: 'streaming', permissions: [permission], run: {}, present: true },
+    ] as const)('$name', ({ phase, permissions, run, present }) => {
+      const session = stageSession({ repoId: REPO, stage: stageTag, phase, pendingPermissions: [...permissions] })
+      const rows = rowsFor([ticketWith(runOf({ sessionKey: session.sessionKey, ...run }))], [session])
+      expect(rows.some((row) => row.key === session.sessionKey)).toBe(present)
+    })
+
+    it('keeps a session no run names yet', () => {
+      const session = stageSession({ repoId: REPO, stage: stageTag })
+      const rows = rowsFor([ticketWith(runOf({ sessionKey: 'other' as Run['sessionKey'], ...finished }))], [session])
+      expect(rows.some((row) => row.key === session.sessionKey)).toBe(true)
+    })
+
+    it('hides the session of an earlier finished run and keeps the current one', () => {
+      const old = stageSession({ repoId: REPO, stage: stageTag, key: 'hosted-old' })
+      const current = stageSession({ repoId: REPO, stage: stageTag, key: 'hosted-current' })
+      const rows = rowsFor([ticketWith(runOf({ id: 'old', sessionKey: old.sessionKey, ...finished }), runOf({ id: 'new', sessionKey: current.sessionKey }))], [old, current])
+      expect(rows.map((row) => row.key)).toEqual([current.sessionKey])
+    })
+  })
+
   it('lists a waiting stage session of a repository that is not ready', () => {
     const session = stageSession({ repoId: REPO, stage: stageTag, pendingPermissions: [permission] })
     const entry = { id: REPO, path: '/repo', displayName: 'repo', problem: { kind: 'directory-missing' as const }, diagnostics: [] }
@@ -127,6 +158,34 @@ describe('repository pill', () => {
   ] satisfies readonly { name: string; readiness: Readiness; snapshot: BoardSnapshot; expected: object }[])('$name', ({ readiness, snapshot, expected }) => {
     const row = pipelinesModel([readyEntry({ id: REPO })], snapshot, readiness, NUMBERS_NONE, []).repos[0]
     expect(row?.ready === true ? row.pill : null).toMatchObject(expected)
+  })
+})
+
+describe('not-ready row notice', () => {
+  it.each([
+    { problem: { kind: 'not-port-managed', carriedBy: [], ref: 'main' }, notice: 'adopt' },
+    { problem: { kind: 'config-malformed', message: 'bad' }, notice: 'config-error' },
+    { problem: { kind: 'config-invalid', violations: [] }, notice: 'config-error' },
+    { problem: { kind: 'config-unreadable', reason: 'io', message: 'bad' }, notice: 'config-error' },
+    { problem: { kind: 'directory-missing' }, notice: 'not-ready' },
+    { problem: { kind: 'not-a-git-repository' }, notice: 'not-ready' },
+  ] satisfies readonly { problem: RepoProblem; notice: string }[])('$problem.kind → $notice', ({ problem, notice }) => {
+    const entry: RepositoryEntry = { id: REPO, path: '/repo', displayName: 'repo', problem, diagnostics: [] }
+    const row = pipelinesModel([entry], undefined, READY, NUMBERS_NONE, []).repos[0]
+    expect(row?.ready === false ? row.notice : null).toBe(notice)
+  })
+})
+
+describe('repository row needs key', () => {
+  it.each([
+    { tracker: 'linear', key: 'missing', expected: true },
+    { tracker: 'linear', key: 'unknown', expected: false },
+    { tracker: 'linear', key: 'present', expected: false },
+    { tracker: 'github', key: 'missing', expected: false },
+  ] as const)('$tracker with a $key key', ({ tracker, key, expected }) => {
+    const entry = readyEntry({ id: REPO }, { tracker })
+    const row = pipelinesModel([entry], boardSnapshot([repositoryState([])]), READY, NUMBERS_NONE, [], undefined, key).repos[0]
+    expect(row?.ready === true ? row.needsKey : null).toBe(expected)
   })
 })
 

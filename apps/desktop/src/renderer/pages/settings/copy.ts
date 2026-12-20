@@ -20,7 +20,6 @@ export const LOG_LABEL: Readonly<Record<LogView, string>> = {
   worktrees: 'Worktrees',
 }
 
-export const SETTINGS_GRID = 'grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3'
 export const SETTINGS_COLUMN = 'flex flex-col gap-6'
 
 export function cardReadError(subject: string): string {

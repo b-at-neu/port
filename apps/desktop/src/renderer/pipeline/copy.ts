@@ -2,7 +2,6 @@
 import type { ItemStatus, RepositoryFreshness } from '@/types/state'
 import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { BlockedOnTag, BoardColumnKey, SourceHealth, SourceKind, TicketSessionLink } from '@/types/board'
-import { defaultNameOf } from '@/utils/labels/display'
 import type { Event, Stage } from '@/utils/pipeline/ticket'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
 import type { ActionRefusal, ItemActionResult, OperatorAction, OperatorDecision } from '@/types/actions'
@@ -93,11 +92,10 @@ export function openPrLinkLabel(number: number | null): string {
 
 export const DECISION_BUTTON_LABELS: Readonly<Record<OperatorDecision, string>> = { unblock: 'Unblock', revise: 'Request changes', grant: 'Grant one more cycle' }
 
-/** The row's note for a `cycle-cap`, `rebase-decisions` or `agent-live` refusal; every other refusal is silent. */
+/** The row's note for a `rebase-decisions` or `agent-live` refusal; every other refusal is silent. */
 export function decisionRefusalNote(reason: string, number: number): string | null {
   const n = String(number)
   if (reason === 'agent-live') return `#${n}'s agent is still waiting in its session. Answer it there and it clears the block itself.`
-  if (reason === 'cycle-cap') return `PR #${n} has used all its review cycles. Sending it back would escalate straight to "${defaultNameOf('needsYou')}". Merge it and open a follow-up, or raise reviewCycleCap.`
   if (reason === 'rebase-decisions') return `PR #${n} is waiting on rebase decisions port couldn't read — answer them with unblock #${n} in the cockpit.`
   return null
 }

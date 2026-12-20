@@ -1,7 +1,6 @@
 // The mirror writes that follow no transition: the terminal state of a merged pull request, and the per-poll retry of a failed mirror.
 import { retargetPullRequest } from '@/main/github/writes/retarget'
 import type { StateWriteContext } from '@/main/pipeline/context'
-import { isOpen } from '@/main/pipeline/runs'
 import type { StageLauncherHandle } from '@/types/stage'
 import { closeOrder, retargetsAfterClose } from '@/main/pipeline/state/retarget'
 import { mirrorItem } from '@/main/pipeline/state/writer'
@@ -11,7 +10,7 @@ import type { ClosedPull } from '@/types/github'
 import type { TicketRef } from '@/types/pipeline-state'
 import type { ItemRef } from '@/types/tracker'
 import type { WriteOutcome } from '@/types/writes'
-import type { Ticket } from '@/utils/pipeline/ticket'
+import { isOpen, type Ticket } from '@/utils/pipeline/ticket'
 
 type FinishContext = StateWriteContext & { readonly live: { readonly stageLauncher: Pick<StageLauncherHandle, 'supersede'> } }
 
