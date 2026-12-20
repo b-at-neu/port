@@ -33,6 +33,7 @@ import { createControlsTracker } from '@/main/sessions/hosting/controls'
 
 import { createPermissionBroker } from '@/main/sessions/hosting/permissions'
 import { stagePolicy } from '@/main/sessions/hosting/stage-policy'
+import { STAGE_CARDS } from '@/main/sessions/hosting/present-plan-tool'
 import { flowPolicy, flowToolName, type FlowCardTool } from '@/main/sessions/hosting/flow-policy'
 import { createHookDenialTracker } from '@/main/sessions/hosting/hook-denials'
 import { createSendQueue } from '@/main/sessions/hosting/send-queue'
@@ -120,7 +121,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
   const controls = createControlsTracker({ defaults: params.defaults, onChange: () => emitStatus() })
   // Created before buildSessionOptions so an un-preapproved tool call routes through canUseTool, not a silent auto-deny.
   const pauseToolNames = params.flow === null ? [] : params.flow.tools.filter((tool) => tool.pause === true || tool.card !== undefined).map((tool) => tool.name)
-  const cards: Record<string, FlowCardTool> = {}
+  const cards: Record<string, FlowCardTool> = params.stage !== null ? { ...STAGE_CARDS } : {}
   for (const tool of params.flow?.tools ?? []) if (tool.card !== undefined) cards[flowToolName(tool.name)] = tool.card
   const flowDecide =
     params.flow === null ? null : flowPolicy({ cwd: params.cwd, writePaths: params.flow.writePaths, ...(params.flow.fenceHint !== undefined ? { fenceHint: params.flow.fenceHint } : {}), toolNames: params.flow.tools.map((tool) => tool.name), ...(params.flow.builtInTools !== undefined ? { builtInTools: params.flow.builtInTools } : {}), pauseToolNames, cards, pathOps })

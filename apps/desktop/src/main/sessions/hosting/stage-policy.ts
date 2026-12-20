@@ -2,6 +2,8 @@
 import type { PathOps } from '@/types/platform'
 import type { StagePolicyDecision } from '@/types/hosting'
 import { PORT_TOOLS } from '@/main/sessions/hosting/handback-tools'
+import { STAGE_CARDS } from '@/main/sessions/hosting/present-plan-tool'
+import { invalidCardMessage, validateCardInput } from '@/utils/flow/cards'
 
 /** `**` is any depth, `*` is one path segment, anything else is escaped. */
 export function globToRegExp(glob: string): RegExp {
@@ -53,6 +55,13 @@ export function explainFirstMessage(relPath: string): string {
 /** `stagePolicy({ cwd, sessionRequiredPaths, editAllow, pathOps })` returns the one function a stage session's `canUseTool` consults first. The fail direction is deny — an unrecognized edit shape is never paused, since a pause stalls a slot until an operator notices, and a path outside `cwd` is never protected-ask, since the worktree is the stage's whole world. A protected edit with no recorded reason (`explained`) is denied with the explain-first message, outside the denial ledger. */
 export function stagePolicy(params: StagePolicyParams): (toolName: string, input: Readonly<Record<string, unknown>>, explained: (relPath: string) => boolean) => StagePolicyDecision {
   return (toolName, input, explained) => {
+    const card = STAGE_CARDS[toolName]
+    if (card !== undefined) {
+      const validated = validateCardInput(card.kind, input)
+      if (!validated.ok) return { kind: 'deny', message: invalidCardMessage(toolName.slice(toolName.lastIndexOf('__') + 2), validated.problems), ledger: false }
+      return { kind: 'ask', protectedPath: null }
+    }
+
     if (PORT_TOOLS.has(toolName)) return { kind: 'allow' }
 
     if (INTERACTION_TOOLS.has(toolName)) return { kind: 'ask', protectedPath: null }

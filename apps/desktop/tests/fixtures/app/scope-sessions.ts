@@ -1,4 +1,4 @@
-// The scope flow's reading, build and proposal cards as pending interactions on a session that would otherwise look like the documents one.
+// The scope flow's reading, build and proposal cards, and the plan stage's review card, as pending interactions on a session that would otherwise look like the documents one.
 import type { HostedSessionSnapshot, PendingPermission, SessionKey } from '@/types/hosting'
 import type { PendingInteraction } from '@/utils/hosting/controls'
 import type { MockupEntry } from '@/utils/scope/mockups'
@@ -9,6 +9,7 @@ export const BUILD_MAJOR_KEY = 'fixture-session-build-major' as SessionKey
 export const BUILD_SKIP_KEY = 'fixture-session-build-skip' as SessionKey
 export const PROPOSAL_KEY = 'fixture-session-proposal' as SessionKey
 export const MOCKUPS_KEY = 'fixture-session-mockups' as SessionKey
+export const PLAN_REVIEW_KEY = 'fixture-session-plan-review' as SessionKey
 
 /** A flat placeholder screen as a data URL, so the fixture needs no captured file. */
 function screen(label: string, colour: string): string {
@@ -40,6 +41,24 @@ const PROPOSAL: TicketProposal = {
   existing: [],
   order: ['T2', 'T3'],
 }
+
+const PLAN = `## Overview
+
+- Add an invoice CSV export to the billing screen.
+- Stream rows through a writer so a busy month never sits in memory.
+
+## Changes
+
+- \`src/billing/invoice-csv.ts\` — new: the streaming writer
+- \`src/billing/export-route.ts\` — new: serves the file for a chosen month
+- \`src/ui/billing.tsx\` — the Export button and month picker
+
+## Implementation
+
+- [ ] Write the CSV writer with one row per invoice.
+- [ ] Add the export route and read invoices page by page.
+- [ ] Wire the button and the month picker.
+`
 
 const CARDS: readonly { readonly key: SessionKey; readonly title: string; readonly toolName: string; readonly interaction: PendingInteraction }[] = [
   {
@@ -96,6 +115,12 @@ const CARDS: readonly { readonly key: SessionKey; readonly title: string; readon
         ],
       },
     },
+  },
+  {
+    key: PLAN_REVIEW_KEY,
+    title: 'Plan invoice export',
+    toolName: 'mcp__port__present_plan',
+    interaction: { kind: 'plan-review', input: { plan: PLAN } },
   },
   {
     key: PROPOSAL_KEY,

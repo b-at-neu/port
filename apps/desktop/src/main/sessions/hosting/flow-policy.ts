@@ -3,7 +3,7 @@ import type { PathOps } from '@/types/platform'
 import type { StagePolicyDecision } from '@/types/hosting'
 import type { FlowCardSpec } from '@/types/flow'
 import type { StageAgentDefinition } from '@/types/stage'
-import { validateCardInput } from '@/utils/flow/cards'
+import { invalidCardMessage, validateCardInput } from '@/utils/flow/cards'
 import { readOnlyShell } from '@/main/sessions/hosting/readonly-shell'
 import { EDIT_TOOLS, INTERACTION_TOOLS, editPathOf, globToRegExp } from '@/main/sessions/hosting/stage-policy'
 
@@ -59,7 +59,7 @@ export function flowPolicy(params: FlowPolicyParams): FlowDecide {
       if (card === undefined) return { kind: 'ask', protectedPath: null }
       const bare = toolName.slice(flowToolName('').length)
       const validated = validateCardInput(card.kind, input)
-      if (!validated.ok) return { kind: 'deny', message: `The ${bare} input is invalid: ${validated.problems}. Fix it and call ${bare} again.` }
+      if (!validated.ok) return { kind: 'deny', message: invalidCardMessage(bare, validated.problems) }
       const refusal = card.ready?.(validated.input) ?? null
       return refusal === null ? { kind: 'ask', protectedPath: null } : { kind: 'deny', message: refusal }
     }

@@ -7,6 +7,7 @@ import type { HostedSessionSnapshot } from '@/types/hosting'
 import { QuestionCard } from '@/renderer/session/question-card'
 import { PlanCard } from '@/renderer/session/plan-card'
 import { DocumentsCard } from '@/renderer/session/documents-card'
+import { PlanReviewCard } from '@/renderer/session/plan-review-card'
 import { ProposalCard } from '@/renderer/session/proposal-card'
 import { ReleaseNotesCard } from '@/renderer/session/release-notes-card'
 import { BuildCard, MockupCard, ReadingCard } from '@/renderer/session/scope-step-cards'
@@ -111,6 +112,9 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
     }
     if (interaction.kind === 'release-notes') {
       return <ReleaseNotesCard key={permission.permissionId} input={interaction.input} subject={snapshot.flow?.subject ?? ''} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
+    }
+    if (interaction.kind === 'plan-review') {
+      return <PlanReviewCard key={permission.permissionId} plan={interaction.input.plan} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
     }
     if (interaction.kind === 'plugins') {
       return <PluginsCard key={permission.permissionId} input={interaction.input} sending={permissionAnswer.pending} error={documentsError} onApprove={approve} onDecline={() => decline(PLUGINS_DECLINED_MESSAGE)} />

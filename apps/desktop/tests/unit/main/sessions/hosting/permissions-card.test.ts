@@ -18,7 +18,10 @@ const minorBuild = { major: false, why: 'One line.' }
 const NOTES = flowToolName('propose_release_notes')
 const draft = { notes: '- draft' }
 
-const cards: Record<string, FlowCardTool> = { [READING]: { kind: 'reading' }, [BUILD]: { kind: 'build' }, [PROPOSE]: { kind: 'proposal' }, [NOTES]: { kind: 'release-notes' } }
+const PRESENT_PLAN = 'mcp__port__present_plan'
+const planDraft = { plan: '## Overview\n\n- Do it.' }
+
+const cards: Record<string, FlowCardTool> = { [READING]: { kind: 'reading' }, [BUILD]: { kind: 'build' }, [PROPOSE]: { kind: 'proposal' }, [NOTES]: { kind: 'release-notes' }, [PRESENT_PLAN]: { kind: 'plan-review' } }
 
 function setup() {
   const onCardApproved = vi.fn()
@@ -98,6 +101,34 @@ describe('answerCard', () => {
     const { broker, ask } = setup()
     void ask(tool, input)
     expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', decision)).toEqual({ ok: false, kind: 'decision-not-allowed' })
+  })
+
+  it('allows an approved plan review and opens the gate once', async () => {
+    const { broker, ask, onCardApproved } = setup()
+    const result = ask(PRESENT_PLAN, planDraft)
+    expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', { kind: 'approve' })).toEqual({ ok: true })
+    await expect(result).resolves.toMatchObject({ behavior: 'allow' })
+    expect(onCardApproved).toHaveBeenCalledTimes(1)
+    expect(onCardApproved).toHaveBeenCalledWith({ card: { kind: 'plan-review', input: planDraft }, overruled: false })
+  })
+
+  it('denies requested changes on a plan review with the feedback, naming the tool', async () => {
+    const { broker, ask, onCardApproved } = setup()
+    const result = ask(PRESENT_PLAN, planDraft)
+    expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', { kind: 'keep-editing', feedback: 'Split the migration.' })).toEqual({ ok: true })
+    await expect(result).resolves.toMatchObject({ behavior: 'deny', message: expect.stringMatching(/Split the migration\.[\s\S]*present_plan/) as string })
+    expect(onCardApproved).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a recut', { kind: 'recut', shape: 'epic' }],
+    ['a publish', { kind: 'publish', notes: 'x' }],
+    ['an overrule', { kind: 'overrule' }],
+  ] as const)('refuses %s of a plan review as not allowed', (_name, decision: CardDecision) => {
+    const { broker, ask } = setup()
+    void ask(PRESENT_PLAN, planDraft)
+    expect(broker.answerCard(broker.pending()[0]?.permissionId ?? '', decision)).toEqual({ ok: false, kind: 'decision-not-allowed' })
+    expect(broker.pending()).toHaveLength(1)
   })
 
   it('reports an unknown id and a prompt that is not a card', () => {

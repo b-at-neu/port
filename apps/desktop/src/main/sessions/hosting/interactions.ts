@@ -101,7 +101,7 @@ export function cardDenyResult(card: FlowCard, decision: Exclude<CardDecision, {
   return { behavior: 'deny', message: cardDenyMessage(card, decision), toolUseID }
 }
 
-const REVISE_TOOLS: Readonly<Record<FlowCard['kind'], string>> = { reading: 'confirm_reading', build: 'propose_build', proposal: 'propose_tickets', mockups: 'show_mockups', 'release-notes': 'propose_release_notes' }
+const REVISE_TOOLS: Readonly<Record<FlowCard['kind'], string>> = { reading: 'confirm_reading', build: 'propose_build', proposal: 'propose_tickets', mockups: 'show_mockups', 'release-notes': 'propose_release_notes', 'plan-review': 'present_plan' }
 
 function cardDenyMessage(card: FlowCard, decision: Exclude<CardDecision, { kind: 'approve' | 'publish' }>): string {
   if (decision.kind === 'recut') return `The operator wants this as ${decision.shape === 'epic' ? 'an epic' : 'one ticket'}. Re-cut it and call propose_tickets again.`
