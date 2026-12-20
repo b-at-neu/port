@@ -97,6 +97,8 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'worktrees.report': (request) => fixtureWorktreesReport(now, request.id),
     'worktrees.reclaim': (request) => fixtureWorktreesReclaim(now, request.force),
     'worktrees.purge': () => fixtureWorktreesPurge(now),
+    'worktrees.discardLeftover': () => ({ ok: true }),
+    'worktrees.changes': () => ({ ok: true, paths: ['apps/desktop/src/renderer/lib/setup-copy.ts'] }),
 
     'transcript.tailOpen': (request) => ({ ok: true, tailId: 'fixture-tail', source: transcriptSourceFor(request.sessionId, request.agentId, now), entries: fixtureAttachEntries(now) }),
     'transcript.tailPoll': () => ({ ok: true, source: transcriptSourceFor('fixture-session', null, now), appended: [], patched: [], hasMore: false }),

@@ -112,7 +112,13 @@ export interface CreateStageWorktreeParams {
 /** `branch` is `null` for a detached worktree; `baseLabel` is the branch, or `origin/<ref>` when detached. `reclaimed` is the absolute path of a leftover worktree this call removed, else `null`. */
 export type CreateStageWorktreeResult =
   | { readonly ok: true; readonly path: string; readonly branch: string | null; readonly baseSha: string; readonly baseLabel: string; readonly reclaimed: string | null }
-  /** `leftover` is set when a leftover worktree holding the branch refused its reclaim. */
-  | { readonly ok: false; readonly message: string; readonly leftover?: true }
+  /** `leftover` is set when a leftover worktree holding the branch refused its reclaim; `discardable` is its path when only uncommitted changes stand in the way. */
+  | { readonly ok: false; readonly message: string; readonly leftover?: true; readonly discardable?: string }
 
 export type ReleaseBranchOutcome = 'deleted' | 'kept'
+
+export type DiscardWorktreeOutcome =
+  | { readonly kind: 'removed' }
+  | { readonly kind: 'foreign' }
+  | { readonly kind: 'live' }
+  | { readonly kind: 'failed'; readonly message: string }

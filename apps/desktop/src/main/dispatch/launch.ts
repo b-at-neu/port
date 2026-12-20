@@ -67,8 +67,8 @@ export interface LaunchPass {
 }
 
 /** A launch that never produced a session still shows as a run, ended the instant it started. */
-async function recordFailure(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable, message: string): Promise<void> {
-  await ctx.stores.runs.launchFailed(entry.id, { stage: candidate.stage, kind: candidate.kind, number: candidate.number, agent: candidate.agent, model: entry.config.models[candidate.agent], title: null, message })
+async function recordFailure(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable, message: string, leftover: string | null): Promise<void> {
+  await ctx.stores.runs.launchFailed(entry.id, { stage: candidate.stage, kind: candidate.kind, number: candidate.number, agent: candidate.agent, model: entry.config.models[candidate.agent], title: null, message, leftover })
 }
 
 /** Undoes a claim whose launch failed; a refused rollback is left to the stall ladder. */
@@ -77,9 +77,9 @@ async function rollback(ctx: DispatchContext, entry: ReadyEntry, candidate: Tick
 }
 
 /** A launch that never produced a session: undoes the claim when it made one, records the failure and raises its incident. */
-async function launchFailed(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable, cause: StageLaunchFailureCause | `claim-${string}`, message: string, undo: boolean): Promise<void> {
+async function launchFailed(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable, cause: StageLaunchFailureCause | `claim-${string}`, message: string, undo: boolean, leftover: string | null = null): Promise<void> {
   if (undo) await rollback(ctx, entry, candidate)
-  await recordFailure(ctx, entry, candidate, message)
+  await recordFailure(ctx, entry, candidate, message, leftover)
   createRaiser(ctx.stores.incidentLog.record, () => entry.config.repo)(entry.id, candidate, launchFailedIntent(candidate, cause), { kind: 'failed' })
 }
 
@@ -148,7 +148,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
     if (candidate.agent === 'review') {
       if (candidate.cycle === null) {
         const message = `Couldn't count the earlier reviews on pull request #${candidate.number}, so the review wasn't started.`
-        await recordFailure(ctx, entry, candidate, message)
+        await recordFailure(ctx, entry, candidate, message, null)
         continue
       }
       review = reviewDispatchFacts({ priorReviews: candidate.cycle.count, author: resolvedByRef.get(refKey(candidate))?.author ?? null, viewer })
@@ -198,7 +198,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
           await rollback(ctx, entry, candidate)
           waiting += 1
         } else {
-          await launchFailed(ctx, entry, candidate, result.cause, result.message, true)
+          await launchFailed(ctx, entry, candidate, result.cause, result.message, true, result.leftover ?? null)
         }
       } catch (error) {
         await launchFailed(ctx, entry, candidate, 'threw', error instanceof Error ? error.message : String(error), true)

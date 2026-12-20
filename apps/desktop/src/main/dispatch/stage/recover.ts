@@ -2,7 +2,8 @@
 // from the dispatch loop itself. Nothing here restarts anything on its own.
 import { applyRetry } from '@/main/pipeline/operator/apply'
 import { readyEntryOf } from '@/main/pipeline/context'
-import { releaseStageBranch } from '@/main/repos/worktree/stage-worktree'
+import { discardLeftoverWorktree, releaseStageBranch } from '@/main/repos/worktree/stage-worktree'
+import { liveWorktreesOf } from '@/main/dispatch/stage/live-worktrees'
 import { removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
 import type { RecoverContext } from '@/main/dispatch/context'
 import { isLeftover } from '@/main/dispatch/stage/leftover'
@@ -54,13 +55,14 @@ export async function discardStageWorktree(ctx: RecoverContext, id: string): Pro
   if (entry === undefined) return { kind: 'unknown-stage' }
   if (!isLeftover(entry)) return { kind: 'not-leftover' }
 
-  if (await ctx.fs.exists(entry.worktree.path)) {
-    const removed = await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: true })
-    if (removed.outcome !== 'removed') return { kind: 'worktree-remove-failed', detail: removed.outcome === 'dirty' ? 'it has uncommitted changes' : removed.message.trim() }
-  }
-
   const root = await readyRootOf(ctx, entry.repoId)
-  if (entry.worktree.branch !== null && root !== null) await releaseStageBranch(ctx, { root: root.path, branch: entry.worktree.branch, baseSha: entry.worktree.baseSha })
+  if (root === null) return { kind: 'worktree-remove-failed', detail: `repository ${entry.repoId} is no longer configured` }
+
+  const removed = await discardLeftoverWorktree(ctx, { root: root.path, path: entry.worktree.path, liveWorktrees: liveWorktreesOf(ctx.live.hostedStore) })
+  if (removed.kind === 'live' || removed.kind === 'foreign') return removed
+  if (removed.kind === 'failed') return { kind: 'worktree-remove-failed', detail: removed.message }
+
+  if (entry.worktree.branch !== null) await releaseStageBranch(ctx, { root: root.path, branch: entry.worktree.branch, baseSha: entry.worktree.baseSha })
 
   await ctx.stores.runs.cleared(entry.repoId, id)
   return { kind: 'ok' }

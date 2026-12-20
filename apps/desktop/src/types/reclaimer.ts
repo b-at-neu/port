@@ -135,6 +135,17 @@ export type WorktreesPurgeResult =
     }
   | ({ readonly ok: false; readonly readAt: string; readonly call: readonly string[] | null } & ReclaimerFailure)
 
+/** The uncommitted paths of a stage worktree, for the discard confirm. `unreadable` never blocks the discard. */
+export type WorktreeChangesResult =
+  | { readonly ok: true; readonly paths: readonly string[] }
+  | { readonly ok: false; readonly kind: 'foreign' | 'unknown-repo' | 'unreadable' }
+
+/** A refusal is a typed reply, not a throw: the operator sees it as a toast. */
+export type DiscardLeftoverResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly kind: 'unknown-repo' | 'foreign' | 'live' }
+  | { readonly ok: false; readonly kind: 'remove-failed'; readonly message: string }
+
 /** What `orphanVerdict` needs to know about a directory's own `.git` entry. */
 export interface OrphanInput {
   readonly gitEntry: 'dir' | 'file' | 'none' | 'unreadable'

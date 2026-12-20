@@ -12,7 +12,7 @@ const OUTCOME: StageOutcome = { kind: 'completed', detail: null, costUsd: null, 
 const CANDIDATE: TickActionable = { number: 7, kind: 'pull-request', stage: 'revise', mode: 'revise', agent: 'revise', unchecked: false, stackedOn: null, cycle: null }
 
 function record(overrides: Partial<StageRecord>): StageRecord {
-  const base: StageRecord = { runId: 'r', sessionKey: null, agent: 'revise', stage: 'revise', number: 7, kind: 'pull-request', state: 'ended', at: ago(10_000), endedAt: ago(1_000), detail: null, outcome: OUTCOME, claudeSessionId: null, operatorJoinedAt: null }
+  const base: StageRecord = { runId: 'r', sessionKey: null, agent: 'revise', stage: 'revise', number: 7, kind: 'pull-request', state: 'ended', at: ago(10_000), endedAt: ago(1_000), detail: null, outcome: OUTCOME, claudeSessionId: null, operatorJoinedAt: null, leftover: null }
   return { ...base, ...overrides }
 }
 
