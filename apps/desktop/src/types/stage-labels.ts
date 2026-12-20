@@ -39,6 +39,7 @@ export type RunChange =
   | { readonly kind: 'asking'; readonly asking: RunAsking | null }
   | { readonly kind: 'plan'; readonly plan: StagePlanFile }
   | { readonly kind: 'cleared' }
+  | { readonly kind: 'leftover-discarded' }
   | { readonly kind: 'quit' }
 
 /** A change to one of a ticket's runs. It writes no history row and never moves the ticket. */

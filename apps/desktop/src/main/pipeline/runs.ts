@@ -45,6 +45,8 @@ function changed(run: Run, change: RunChange, at: string): Run {
       return JSON.stringify(run.plan) === JSON.stringify(change.plan) ? run : { ...run, plan: change.plan }
     case 'interrupted':
       return interrupt(run, change, at)
+    case 'leftover-discarded':
+      return run.leftover === null || run.leftover.discardedAt !== null ? run : { ...run, leftover: { ...run.leftover, discardedAt: at } }
     case 'quit':
       return isOpen(run) ? interrupt(run, { kind: 'interrupted', reason: 'quit', detail: null, resetsAt: null, costUsd: null, outcome: null }, at) : run
     case 'resumed':
@@ -152,6 +154,7 @@ export function dispatchRecordOf(run: Run): StageRecord {
     outcome: failed ? null : outcomeOf(run),
     claudeSessionId: run.claudeSessionId,
     operatorJoinedAt: run.operatorJoinedAt,
+    leftover: run.leftover === null ? null : { path: run.leftover.path, discarded: run.leftover.discardedAt !== null },
   }
 }
 

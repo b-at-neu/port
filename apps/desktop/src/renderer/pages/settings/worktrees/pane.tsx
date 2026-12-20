@@ -5,7 +5,9 @@ import { PaneCloseButton } from '@/renderer/components/pane-close-button'
 import { Button } from '@/renderer/components/ui/button'
 import { formatAgoSince } from '@/renderer/lib/time'
 import { issueUrl } from '@/renderer/pages/settings/worktrees/columns'
+import { DISCARD_LEFTOVER_LABEL } from '@/renderer/actions/leftover/copy'
 import {
+  BLOCKING_CALLOUT,
   CLOSE_PANE_LABEL,
   DELETE_FOLDER_ACTION,
   FIELD_LABEL,
@@ -35,7 +37,7 @@ interface WorktreePaneProps {
 function RemovalFooter({ row, onRemove }: { readonly row: WorktreeRowView; readonly onRemove: () => void }) {
   const { removal } = row
   if (removal.kind === 'none') return <p className="text-small text-muted-foreground">{NO_REMOVAL_COPY[removal.reason]}</p>
-  const label = removal.kind === 'purge' ? DELETE_FOLDER_ACTION : removal.kind === 'forced' ? forcedActionLabel(removal.flags) : REMOVE_ACTION
+  const label = removal.kind === 'purge' ? DELETE_FOLDER_ACTION : removal.kind === 'forced' ? forcedActionLabel(removal.flags) : removal.kind === 'discard-leftover' ? DISCARD_LEFTOVER_LABEL : REMOVE_ACTION
   return (
     <Button variant="destructive" size="small" onClick={onRemove} className="self-start">
       {label}
@@ -83,6 +85,11 @@ export function WorktreePane({ row, now, onClose, onRemove, onOpenIncidents }: W
           ]}
         />
       )}
+      {row.blocking ? (
+        <div className="rounded-md bg-muted p-2 text-small text-foreground">
+          <p>{BLOCKING_CALLOUT}</p>
+        </div>
+      ) : null}
       {row.leftover ? (
         <div className="flex flex-col items-start gap-1 rounded-md bg-muted p-2 text-small text-foreground">
           <p>{LEFTOVER_CALLOUT}</p>

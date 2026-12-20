@@ -1,6 +1,6 @@
 // Creates and releases the worktrees stage sessions run in, always from a fresh fetch of origin and never from the main checkout's HEAD.
 import type { CommandResult, GitRunner } from '@/types/platform'
-import type { CreateStageWorktreeParams, CreateStageWorktreeResult, ReleaseBranchOutcome } from '@/types/workspace'
+import type { CreateStageWorktreeParams, CreateStageWorktreeResult, DiscardWorktreeOutcome, ReleaseBranchOutcome } from '@/types/workspace'
 import type { Platform } from '@/main/platform'
 import { pathOps as ops } from '@/main/platform/paths'
 import { defaultRandom, ensureIgnored, hex6 } from '@/main/repos/worktree/worktree'
@@ -73,15 +73,24 @@ async function planStart(git: GitRunner, params: CreateStageWorktreeParams): Pro
   return { ok: true, plan: { branch: name, start, baseLabel: name } }
 }
 
-type BranchCheck = { readonly ok: true; readonly exists: boolean; readonly reclaimed: string | null } | { readonly ok: false; readonly message: string; readonly leftover?: true }
+type BranchCheck = { readonly ok: true; readonly exists: boolean; readonly reclaimed: string | null } | { readonly ok: false; readonly message: string; readonly leftover?: true; readonly discardable?: string }
 
-/** A folder name narrows the candidates for ownership; it is not proof, so the clean and published checks still gate the removal. */
-function isOwnStageWorktree(root: string, token: string, path: string): boolean {
+type PublishedCheck = { readonly ok: true } | { readonly ok: false; readonly message: string; readonly discardable?: string }
+
+function isStageFolder(root: string, path: string, token: string): boolean {
   if (!ops.samePath(ops.dirname(path), ops.join(root, '.claude', 'worktrees'))) return false
   return new RegExp(`^(plan|impl|review|revise)-${token}(-[0-9a-f]{6})?$`).test(ops.basename(path))
 }
 
-type PublishedCheck = { readonly ok: true } | { readonly ok: false; readonly message: string }
+/** A folder name narrows the candidates for ownership; it is not proof, so the clean and published checks still gate the removal. */
+function isOwnStageWorktree(root: string, token: string, path: string): boolean {
+  return isStageFolder(root, path, token)
+}
+
+/** Whether `path` is shaped like a stage worktree of any ticket: directly under `.claude/worktrees`, named `<agent>-<token>[-<hex6>]`. */
+export function isStageWorktree(root: string, path: string): boolean {
+  return isStageFolder(root, path, '(?:[A-Za-z0-9]+-)?[0-9]+')
+}
 
 async function checkPublished(git: GitRunner, root: string, branch: string, tip: string, path: string): Promise<PublishedCheck> {
   const unpublished = failed(`Branch ${branch} is checked out in ${path} with commits that aren't on origin. Push the branch, then retry.`)
@@ -123,7 +132,7 @@ async function reclaimWorktree(ctx: Pick<Platform, 'git' | 'fs'>, params: Create
   if (present) {
     const status = await git(['status', '--porcelain', '--untracked-files=all'], path)
     if (!status.ok) return failed(`Couldn't check the leftover worktree at ${path}: ${reasonOf(status)}. Retry, or remove it with: git worktree remove "${path}"`)
-    if (status.stdout.trim() !== '') return failed(`${prefix}, which has uncommitted or untracked changes. Commit and push or discard them, then retry — or remove it with: git worktree remove --force "${path}"`)
+    if (status.stdout.trim() !== '') return { ok: false, message: `${prefix}, which has uncommitted changes from an earlier run. Discard the worktree from Needs you or Settings → Worktrees, and the stage starts on its next turn.`, discardable: path }
   }
 
   const published = await checkPublished(git, root, branch, tip, path)
@@ -132,6 +141,25 @@ async function reclaimWorktree(ctx: Pick<Platform, 'git' | 'fs'>, params: Create
   const removed = present ? await git(['worktree', 'remove', path], root) : await git(['worktree', 'prune'], root)
   if (!removed.ok) return failed(`Couldn't remove the leftover worktree at ${path}: ${reasonOf(removed)}.`)
   return { ok: true }
+}
+
+interface DiscardLeftoverParams {
+  readonly root: string
+  readonly path: string
+  readonly liveWorktrees: ReadonlySet<string>
+}
+
+/** Force-removes a stage worktree and its uncommitted changes; a foreign or live one is refused. The branch is never touched, so committed work survives. */
+export async function discardLeftoverWorktree(ctx: Pick<Platform, 'git' | 'fs'>, params: DiscardLeftoverParams): Promise<DiscardWorktreeOutcome> {
+  const { root, path, liveWorktrees } = params
+  if (!isStageWorktree(root, path)) return { kind: 'foreign' }
+  for (const live of liveWorktrees) {
+    if (ops.samePath(live, path)) return { kind: 'live' }
+  }
+  const present = await ctx.fs.exists(path)
+  const removed = present ? await ctx.git(['worktree', 'remove', '--force', path], root) : await ctx.git(['worktree', 'prune'], root)
+  if (!removed.ok) return { kind: 'failed', message: reasonOf(removed).split('\n')[0] ?? reasonOf(removed) }
+  return { kind: 'removed' }
 }
 
 async function checkLocalBranch(ctx: Pick<Platform, 'git' | 'fs'>, params: CreateStageWorktreeParams, branch: string, start: string): Promise<BranchCheck> {

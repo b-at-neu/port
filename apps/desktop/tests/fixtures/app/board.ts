@@ -354,6 +354,7 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
     networkRetries: 0,
     asking: null,
     plan: null,
+    leftover: null,
   }
   const runsOf = (_repoId: RepoId, kind: string, number: number) => (attention && kind === 'issue' && number === 54 ? [stalled] : [])
 
@@ -396,6 +397,7 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
                     sessionKey: 'fixture-stage-impl-38' as SessionKey,
                     claudeSessionId: 'fixture-session-impl-38',
                     operatorJoinedAt: offsetMinutes(now, -1),
+                    leftover: null,
                   },
                   {
                     agent: 'plan',
@@ -408,6 +410,7 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
                     sessionKey: null,
                     claudeSessionId: 'fixture-session-plan-38',
                     operatorJoinedAt: null,
+                    leftover: null,
                   },
                 ],
               },

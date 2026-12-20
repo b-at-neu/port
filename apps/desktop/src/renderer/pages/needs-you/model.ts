@@ -6,7 +6,10 @@ import type { ActionInput } from '@/types/ipc'
 import type { HeldForceDispatchResult, StackRetryLinkResult } from '@/types/dispatch'
 import type { InterruptedStage, StageDiscardResult, StageRestartResult, StageResumeResult } from '@/types/stage'
 import type { ActionToast } from '@/types/toast'
+import { createElement } from 'react'
 import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
+import { LeftoverChanges } from '@/renderer/actions/leftover/changes'
+import { DISCARD_LEFTOVER_FOREIGN, DISCARD_LEFTOVER_LABEL, discardLeftoverLive } from '@/renderer/actions/leftover/copy'
 import type { openDecision } from '@/renderer/actions/decision/controller'
 import { DECISION_BUTTON_LABELS, actionResultCopy, moveResultOf } from '@/renderer/pipeline/copy'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
@@ -51,9 +54,10 @@ import {
   stackLinkNotFailedTitle,
   stackLinkNotOwnedTitle,
   stackLinkRetriedTitle,
+  ticketRef,
 } from '@/renderer/pages/needs-you/copy'
 
-type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'force' | 'retry-link' | 'copy-path' | 'discard'
+type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'force' | 'retry-link' | 'copy-path' | 'discard' | 'discard-leftover'
 
 export interface NeedsYouAction {
   readonly label: string
@@ -144,6 +148,7 @@ export function actionFor(item: NeedsYouItem, now: Date = new Date()): NeedsYouA
     case 'half-labelled':
       return { label: ACTION_LABELS.openOnGitHub, kind: 'open', disabledReason: null }
     case 'dispatch-failed':
+      if (item.record.leftover !== null && !item.record.leftover.discarded) return { label: DISCARD_LEFTOVER_LABEL, kind: 'discard-leftover', disabledReason: null, secondaryLabel: ACTION_LABELS.openTicket, secondaryDisabledReason: null }
       return { label: ACTION_LABELS.openTicket, kind: 'open', disabledReason: null }
     case 'stack-unlinked':
       return { label: ACTION_LABELS.retryLink, kind: 'retry-link', disabledReason: null, secondaryLabel: ACTION_LABELS.openPr, secondaryDisabledReason: null }
@@ -162,6 +167,7 @@ export type NeedsYouIntent =
   | { readonly kind: 'resume-all'; readonly entries: readonly InterruptedStage[] }
   | { readonly kind: 'restart'; readonly id: string }
   | { readonly kind: 'discard'; readonly id: string }
+  | { readonly kind: 'discard-leftover'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly path: string }
   | { readonly kind: 'copy-path'; readonly path: string; readonly label: string }
   | { readonly kind: 'force'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
   | { readonly kind: 'retry-link'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
@@ -225,6 +231,8 @@ export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIn
       return item.kind === 'usage-limit' ? { kind: 'resume-all', entries: item.entries } : null
     case 'discard':
       return item.kind === 'worktree-leftover' ? { kind: 'discard', id: item.interrupted.id } : null
+    case 'discard-leftover':
+      return item.kind === 'dispatch-failed' && item.record.leftover !== null && item.repoId !== null ? { kind: 'discard-leftover', repoId: item.repoId, path: item.record.leftover.path } : null
     case 'copy-path':
       return item.kind === 'worktree-leftover' ? copyPathIntent(item) : null
     case 'force':
@@ -254,6 +262,8 @@ export function secondaryIntentOf(item: NeedsYouItem, now: Date = new Date()): N
       return decisionIntent(item, 'revise')
     case 'stack-unlinked':
       return item.url === null ? null : { kind: 'url', url: item.url }
+    case 'dispatch-failed':
+      return action.kind === 'discard-leftover' && item.url !== null ? { kind: 'url', url: item.url } : null
     default:
       return null
   }
@@ -300,7 +310,8 @@ export function findLeftover(items: readonly NeedsYouItem[], id: string): Interr
 }
 
 export function discardConfirm(leftover: InterruptedStage | undefined): ConfirmSpec {
-  return { title: discardTitle(leftover?.number ?? null), description: DISCARD_DESCRIPTION, confirmLabel: ACTION_LABELS.discard, tone: 'destructive' }
+  const description = leftover === undefined ? DISCARD_DESCRIPTION : createElement(LeftoverChanges, { repoId: leftover.repoId, path: leftover.worktree.path })
+  return { title: discardTitle(leftover?.number ?? null), description, confirmLabel: ACTION_LABELS.discard, tone: 'destructive' }
 }
 
 export function discardToastOf(number: number | null, result: StageDiscardResult): ActionToast {
@@ -309,6 +320,10 @@ export function discardToastOf(number: number | null, result: StageDiscardResult
       return toast('success', discardedTitle(number))
     case 'worktree-remove-failed':
       return toast('error', discardFailedTitle(number, result.detail))
+    case 'live':
+      return toast('error', discardLeftoverLive(ticketRef(number)))
+    case 'foreign':
+      return toast('error', DISCARD_LEFTOVER_FOREIGN)
     case 'not-leftover':
     case 'unknown-stage':
       return toast('info', noLeftoverTitle(number))

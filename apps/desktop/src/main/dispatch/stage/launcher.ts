@@ -16,6 +16,7 @@ import { loadStageLaunch } from '@/main/dispatch/stage/instructions'
 import { pathOps } from '@/main/platform/paths'
 import { readStagePrompt, stagePromptsDir } from '@/main/sessions/hosting/stage-prompt-store'
 import { isLeftover, restoreLockfiles } from '@/main/dispatch/stage/leftover'
+import { liveWorktreesOf } from '@/main/dispatch/stage/live-worktrees'
 import { createStageWorktree, releaseStageBranch, sweepSessionBranches } from '@/main/repos/worktree/stage-worktree'
 import { headSha, removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
 import { HANDBACK_NUDGE_PROMPT, isTransientNetworkFailure, missingHandbackStep, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
@@ -176,13 +177,10 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     if (resumed !== null) return resumed
 
     // Only a live hosted session holds a worktree: an open run whose session died must not block the reclaim.
-    const liveWorktrees = new Set<string>()
-    for (const snapshot of ctx.live.hostedStore.list()) {
-      if (snapshot.phase !== 'ended' && snapshot.workspace.worktree !== null) liveWorktrees.add(snapshot.workspace.worktree.path)
-    }
+    const liveWorktrees = liveWorktreesOf(ctx.live.hostedStore)
 
     const wt = await createStageWorktree(ctx, { root, agent: request.agent, number: request.number, integration: request.entry.config.branches.integration, stackBase: request.stackBase, ticketPrefix: request.entry.config.ticketPrefix, target: request.target, liveWorktrees })
-    if (!wt.ok) return { ok: false, kind: 'failed', message: `Couldn't create the stage worktree: ${wt.message}`, cause: wt.leftover === true ? 'leftover-worktree' : 'worktree' }
+    if (!wt.ok) return { ok: false, kind: 'failed', message: `Couldn't create the stage worktree: ${wt.message}`, cause: wt.leftover === true ? 'leftover-worktree' : 'worktree', ...(wt.discardable === undefined ? {} : { leftover: wt.discardable }) }
 
     const reclaimed = wt.reclaimed
     if (reclaimed !== null) {
@@ -254,6 +252,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       networkRetries: 0,
       asking: null,
       plan: null,
+      leftover: null,
     }
     await runs.start(request.entry.id, run)
     return { ok: true, sessionKey }

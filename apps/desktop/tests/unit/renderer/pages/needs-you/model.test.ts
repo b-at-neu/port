@@ -33,6 +33,24 @@ describe('stack-unlinked row', () => {
   })
 })
 
+describe('dispatch-failed row', () => {
+  const row = (leftover: { path: string; discarded: boolean } | null) =>
+    ({ kind: 'dispatch-failed', repoId: 'repo-a', repo: 'o/r', number: 4, title: null, url: 'https://example.test/4', ticket: null, at: null, matchedRow: null, record: { leftover } }) as unknown as NeedsYouItem
+
+  it('offers discarding the worktree when a leftover blocks the launch', () => {
+    const item = row({ path: '/w/4-x', discarded: false })
+    expect(actionFor(item).kind).toBe('discard-leftover')
+    expect(intentOf(item)).toEqual({ kind: 'discard-leftover', repoId: 'repo-a', path: '/w/4-x' })
+  })
+
+  it.each([
+    ['no leftover', null],
+    ['a discarded leftover', { path: '/w/4-x', discarded: true }],
+  ] as const)('does not offer a discard for %s', (_name, leftover) => {
+    expect(actionFor(row(leftover)).kind).not.toBe('discard-leftover')
+  })
+})
+
 describe('emptyStateOf', () => {
   it.each([
     ['dismissed items stay hidden', { dismissedCount: 2, dismissedShown: false }, 'show-dismissed'],

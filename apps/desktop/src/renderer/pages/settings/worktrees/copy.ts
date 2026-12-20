@@ -135,6 +135,7 @@ export const NO_SESSION_RECORDED = 'None recorded'
 export const UNTRACKED_LABEL = 'Untracked folder'
 export const UNTRACKED_HINT = 'git doesn’t track this folder, so only deleting it clears it.'
 export const LEFTOVER_CALLOUT = 'This ticket is merged or closed and no session is using the worktree. Incidents reports it as a leftover worktree.'
+export const BLOCKING_CALLOUT = "A stage can't start until this worktree is gone. It holds uncommitted changes from an earlier run."
 export const OPEN_INCIDENTS_LINK = 'Open in Incidents'
 export const DIRTY_UNKNOWN = 'Couldn’t check'
 export const DIRTY_NONE = 'None'

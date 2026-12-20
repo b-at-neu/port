@@ -14,6 +14,8 @@ import { worktreesReport } from '@/main/features/worktrees/actions/report'
 import { worktreesCount } from '@/main/features/worktrees/actions/count'
 import { worktreesReclaim } from '@/main/features/worktrees/actions/reclaim'
 import { worktreesPurge } from '@/main/features/worktrees/actions/purge'
+import { worktreesDiscardLeftover } from '@/main/features/worktrees/actions/discard-leftover'
+import { worktreesChanges } from '@/main/features/worktrees/actions/changes'
 import { historyScan } from '@/main/features/history/actions/scan'
 import { transcriptTailOpen } from '@/main/features/transcript/actions/tail-open'
 import { transcriptTailPoll } from '@/main/features/transcript/actions/tail-poll'
@@ -128,6 +130,8 @@ export const actions = [
   worktreesCount,
   worktreesReclaim,
   worktreesPurge,
+  worktreesDiscardLeftover,
+  worktreesChanges,
   historyScan,
   transcriptTailOpen,
   transcriptTailPoll,

@@ -26,6 +26,7 @@ export function runOf(overrides: Partial<Run> = {}): Run {
     networkRetries: 0,
     asking: null,
     plan: null,
+    leftover: null,
     ...overrides,
   }
 }
