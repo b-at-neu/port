@@ -10,7 +10,7 @@ export const PRESENT_PLAN_TOOL = 'mcp__port__present_plan'
 export const STAGE_CARDS: Readonly<Record<string, FlowCardSpec>> = { [PRESENT_PLAN_TOOL]: { kind: 'plan-review' } }
 
 export function presentPlanHandler(): () => Promise<ToolResult> {
-  return async () => ({ content: [{ type: 'text', text: 'The operator approved the plan.' }] })
+  return () => Promise.resolve({ content: [{ type: 'text', text: 'The operator approved the plan.' }] })
 }
 
 export function presentPlanToolDefinition(sdk: Pick<SdkModule, 'tool'>) {
