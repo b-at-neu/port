@@ -324,6 +324,7 @@ const SIDEBAR_DOT_LABELS = {
   mockups: 'Mockups to check',
   proposal: 'Tickets to approve',
   'release-notes': 'Release notes to approve',
+  'plan-review': 'Plan ready for review',
   plugins: 'Plugins to review',
   'plugin-install': 'Plugin to install',
   skill: 'Skill to review',

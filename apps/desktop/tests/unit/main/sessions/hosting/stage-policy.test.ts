@@ -12,6 +12,14 @@ describe('stagePolicy', () => {
     expect(policy(tool, {}, () => false)).toEqual({ kind: 'allow' })
   })
 
+  it('pauses a valid present_plan call on its card', () => {
+    expect(policy('mcp__port__present_plan', { plan: '## Overview' }, () => false)).toEqual({ kind: 'ask', protectedPath: null })
+  })
+
+  it.each([{ plan: '   ' }, {}])('denies an invalid present_plan call outside the ledger, naming the tool', (input) => {
+    expect(policy('mcp__port__present_plan', input, () => false)).toMatchObject({ kind: 'deny', ledger: false, message: expect.stringContaining('present_plan') as string })
+  })
+
   it.each(['Bash', 'mcp__other__check_artifact', 'mcp__other__handback', 'mcp__port_app__check_artifact'])('still denies %s', (tool) => {
     expect(policy(tool, {}, () => false)).toMatchObject({ kind: 'deny' })
   })
