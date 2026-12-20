@@ -68,6 +68,7 @@ import { sessionTaskStop } from '@/main/features/session/actions/task-stop'
 import { sessionPlanUsage } from '@/main/features/session/actions/plan-usage'
 import { sessionQueueCancel } from '@/main/features/session/actions/queue-cancel'
 import { sessionQueueEdit } from '@/main/features/session/actions/queue-edit'
+import { ghStackExtension } from '@/main/features/gh/actions/stack-extension'
 import { ghStatus } from '@/main/features/gh/actions/status'
 import { linearStatusAction } from '@/main/features/linear/actions/status'
 import { linearSave } from '@/main/features/linear/actions/save'
@@ -181,6 +182,7 @@ export const actions = [
   sessionQueueCancel,
   sessionQueueEdit,
   ghStatus,
+  ghStackExtension,
   linearStatusAction,
   linearSave,
   linearClear,

@@ -11,6 +11,7 @@ export const STEP_LABEL: Readonly<Record<ChecklistStepId, string>> = {
   'claude-sign-in': 'Sign in to Claude Code',
   'gh-install': 'Install gh',
   'gh-sign-in': 'Sign in to gh',
+  'gh-stack': 'Install gh-stack',
   repo: 'Add a repository',
 }
 export const INSTALL_GUIDE_LABEL = 'Install guide'
@@ -53,6 +54,11 @@ export const GH_SIGNED_OUT_PREFIX = 'gh is signed out. Run '
 export const GH_LOGIN_COMMAND = 'gh auth login'
 export const GH_SIGNED_OUT_SUFFIX = '.'
 export const GH_UNKNOWN = "Couldn't check gh."
+export const GH_STACK_INSTALLED = 'The gh-stack extension is installed.'
+export const GH_STACK_MISSING_PREFIX = "The gh-stack extension isn't installed. Run "
+export const GH_STACK_INSTALL_COMMAND = 'gh extension install github/gh-stack'
+export const GH_STACK_MISSING_SUFFIX = ', then check again.'
+export const GH_STACK_UNKNOWN = "Couldn't check gh's extensions."
 export const PICK_FOLDER = 'Pick a folder that holds a port-managed repository.'
 
 export function verifiedBody(elapsedMs: number): string {

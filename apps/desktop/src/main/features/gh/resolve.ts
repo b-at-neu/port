@@ -1,6 +1,6 @@
 // `'gh:status'`'s composition — the footer's status dot. This file never
 // throws for a gh failure itself; every outcome is a value.
-import type { GhStatus } from '@/types/gh'
+import type { GhStackExtension, GhStatus } from '@/types/gh'
 import type { AppContext } from '@/main/app/context'
 import type { CommandResult } from '@/types/platform'
 
@@ -50,5 +50,21 @@ export async function readGhStatus(ctx: Pick<AppContext, 'run' | 'clock'>): Prom
   if (result.ok) return { kind: 'signed-in', checkedAt, ...parseGhAuthStatus(`${result.stdout}\n${result.stderr}`) }
   if (result.kind === 'nonzero') return { kind: 'signed-out', checkedAt }
   if (result.kind === 'not-found') return { kind: 'missing', checkedAt }
+  return { kind: 'unknown', message: messageFor(result), checkedAt }
+}
+
+const STACK_EXTENSION_REPO = 'github/gh-stack'
+
+/** True when any `gh extension list` row is published from `github/gh-stack`; a different extension also named `stack` does not count. */
+export function parseGhExtensions(stdout: string): boolean {
+  return stdout.split(/\r?\n/).some((line) => line.split('\t')[1]?.trim().toLowerCase() === STACK_EXTENSION_REPO)
+}
+
+export async function readGhStackExtension(ctx: Pick<AppContext, 'run' | 'clock'>): Promise<GhStackExtension> {
+  const checkedAt = ctx.clock.now().toISOString()
+  const result = await ctx.run('gh', ['extension', 'list'], { timeoutMs: 8_000 })
+  if (result.ok) return { kind: parseGhExtensions(result.stdout) ? 'installed' : 'missing', checkedAt }
+  if (result.kind === 'not-found') return { kind: 'gh-missing', checkedAt }
+  if (result.kind === 'nonzero') return { kind: 'unknown', message: result.stderr.trim() || 'gh extension list failed', checkedAt }
   return { kind: 'unknown', message: messageFor(result), checkedAt }
 }
