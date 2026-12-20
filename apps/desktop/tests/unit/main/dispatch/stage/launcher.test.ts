@@ -38,7 +38,7 @@ interface StartRequest {
 
 const AGENT_FILE ='---\nname: impl-agent\ndescription: implements\n---\nbody'
 
-async function resumedLauncher() {
+async function resumedLauncher(status: { stdout: string } = { stdout: '' }) {
   const interrupt = vi.fn(() => Promise.resolve())
   const close = vi.fn(() => Promise.resolve({ ok: true as const }))
   const recordOutcome = vi.fn()
@@ -49,6 +49,7 @@ async function resumedLauncher() {
   const track = vi.fn()
   const ctx = {
     telemetry: { track },
+    git: () => Promise.resolve({ ok: true as const, stdout: status.stdout, stderr: '' }),
     fs: { readText: (file: string) => Promise.resolve(file.endsWith('impl-agent.md') ? { ok: true as const, value: AGENT_FILE } : { ok: false as const, kind: 'not-found' as const, message: 'missing' }) },
     paths: { userData: '/user' },
     clock: { now: () => new Date('2026-01-01T00:02:00Z') },
@@ -129,6 +130,56 @@ describe('stage launcher — a missing hand-back', () => {
     launcher.observe(readyAfter('2026-01-01T00:03:00Z'))
 
     await vi.waitFor(() => expect(interrupt).toHaveBeenCalledWith(REPO, 'run-1', expect.objectContaining({ reason: 'no-handback' })))
+  })
+})
+
+describe('stage launcher — a hand-back with a dirty worktree', () => {
+  const handedBack = (at: string): HostedSessionSnapshot => ({ ...readyAfter(at), recordedHandback: { kind: 'handback', token: 'pr-opened', arg: '#8', runId: 'run-1', at: 1 } })
+
+  it('prompts with the dirty paths and records no outcome', async () => {
+    const { launcher, send, recordOutcome } = await resumedLauncher({ stdout: ' M src/a.ts\n M pnpm-lock.yaml\n' })
+
+    launcher.observe(handedBack('2026-01-01T00:03:00Z'))
+
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    expect(send.mock.calls[1]?.[1]).toContain('src/a.ts')
+    expect(send.mock.calls[1]?.[1]).not.toContain('pnpm-lock.yaml')
+    expect(recordOutcome).not.toHaveBeenCalled()
+  })
+
+  it('settles a second hand-back once the tree is clean', async () => {
+    const status = { stdout: '?? scratch.txt\n' }
+    const { launcher, send, recordOutcome } = await resumedLauncher(status)
+
+    launcher.observe(handedBack('2026-01-01T00:03:00Z'))
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    status.stdout = ''
+    launcher.observe(handedBack('2026-01-01T00:04:00Z'))
+
+    await vi.waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1))
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it('settles when the tree is still dirty after the prompt cap', async () => {
+    const { launcher, send, recordOutcome } = await resumedLauncher({ stdout: '?? scratch.txt\n' })
+
+    launcher.observe(handedBack('2026-01-01T00:03:00Z'))
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    launcher.observe(handedBack('2026-01-01T00:04:00Z'))
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3))
+    launcher.observe(handedBack('2026-01-01T00:05:00Z'))
+
+    await vi.waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1))
+    expect(send).toHaveBeenCalledTimes(3)
+  })
+
+  it('settles a lockfile-only tree without a prompt', async () => {
+    const { launcher, send, recordOutcome } = await resumedLauncher({ stdout: ' M pnpm-lock.yaml\n' })
+
+    launcher.observe(handedBack('2026-01-01T00:03:00Z'))
+
+    await vi.waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1))
+    expect(send).toHaveBeenCalledTimes(1)
   })
 })
 

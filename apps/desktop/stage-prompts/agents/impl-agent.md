@@ -114,13 +114,7 @@ Three-way outcome, carried into step 2:
 - **Zero matches** → fresh start.
 - **Two or more matches** → fresh start, naming every match in the final message so the operator can see the orphans.
 
-**Session branch.** A session started by the desktop app is already on its branch. Run:
-
-```bash
-git branch --show-current
-```
-
-When it prints a name starting `<token>-`, that is the **session branch**, and it replaces the lookup's outcome: **adopted** when the lookup's matches include it, **fresh start** otherwise. Any other output, including empty, leaves the lookup's outcome as it stands. Step 3's "Fresh branch, first commit" pushes to the session branch when there is one, and derives the slug only otherwise.
+**Session branch.** A session started by the desktop app runs in a **detached** worktree, so no branch is ever checked out, and the stage context names the branch to push to on its `branch:` line. When that line is present and its value starts `<token>-`, it is the **session branch**, and it replaces the lookup's outcome: **adopted** when the lookup's matches include it, **fresh start** otherwise. Without a `branch:` line, the lookup's outcome stands. Step 3's "Fresh branch, first commit" pushes to the session branch when there is one, and derives the slug only otherwise.
 
 The governing rule, stated once and true for every branch point below: **every failure in the resume path degrades to a fresh start** — resume is an optimisation, never a correctness dependency. A missed resume costs one re-implementation, the cost this ticket is already paying; a wrongly-adopted branch would ship another attempt's commits under this issue, which review would have to catch.
 
@@ -171,7 +165,7 @@ The governing rule, stated once and true for every branch point below: **every f
 
    Before every commit, call the `check_artifact` tool with `kind: "commit"`, `file: ".temp/commit-msg.txt"`, `issue: "<key>"`. An error result means rewrite `.temp/commit-msg.txt` and call it again — never `git commit` past a failing check.
 
-   **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push -u origin HEAD:<session branch>`. Otherwise derive the slug once and never re-derive it: `git push -u origin HEAD:<token>-ticket-name-in-kebab-case`. Every checkpoint after reuses the same name: `git push origin HEAD:<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
+   **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push origin HEAD:refs/heads/<session branch>`. Otherwise derive the slug once and never re-derive it: `git push origin HEAD:refs/heads/<token>-ticket-name-in-kebab-case`. Never pass `-u`: a detached HEAD has nothing to track. Every checkpoint after reuses the same name: `git push origin HEAD:refs/heads/<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:refs/heads/<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
 
 4. **Blockers — report back, stay resumable.** If something the plan did not cover blocks you and you cannot resolve it within the plan's intent: **push the checkpoint first**, by the same idiom as step 3 — the blocker may outlive this run, and the branch, not this run, is what a resumed attempt continues from. Then write the blocker text to `.temp/blocker-N.md` (the Write tool creates `.temp/`) and post it:
 
@@ -202,9 +196,11 @@ The governing rule, stated once and true for every branch point below: **every f
 6. **Final push, and open the pull request.** Push whatever remains, by the same idiom as every checkpoint before it — the adopted branch's name, or the session branch or slug chosen at the first checkpoint of a fresh branch, never a freshly derived one:
 
    ```bash
-   git push origin HEAD:<branch>                       # fresh branch, unchanged since the first checkpoint
-   git push --force-with-lease origin HEAD:<branch>     # adopted branch
+   git push origin HEAD:refs/heads/<branch>                       # fresh branch, unchanged since the first checkpoint
+   git push --force-with-lease origin HEAD:refs/heads/<branch>     # adopted branch
    ```
+
+   Then run `git status --porcelain`: it must show nothing but lockfiles. Commit and push anything else, or revert it if it doesn't belong in this change — port sends you back to do exactly that if you hand back with a dirty tree.
 
    Then write the pull request body to `.temp/pr-N.md` (Write tool) following the **pull request description format** in `${CLAUDE_PLUGIN_ROOT}/docs/FORMATS.md` → "Pull request description" — the validator is authoritative on the exact shape. Carry any `**operator-only**` prefix from the issue's `## Testing` into `## Testing plan` **verbatim** — it is the only thing telling the human which box only they can tick.
 

@@ -13,7 +13,7 @@ You are the Revise agent (Stage 4) of the pipeline in `${CLAUDE_PLUGIN_ROOT}/doc
 
 **Input:** a pull request number or an issue number (referred to below as `$INPUT`).
 
-**Your environment:** your **own isolated git worktree**. You repoint it to the pull request's branch (step 2). No manual symlinks or environment files are needed.
+**Your environment:** your **own isolated git worktree**, which starts detached at the pull request head. You repoint it to the pull request's branch (step 2). No manual symlinks or environment files are needed. **Before every `handback`, `git status --porcelain` must show nothing but lockfiles** — commit and push anything else, or revert it. port sends you back to do exactly that if you hand back with a dirty tree.
 
 ## Read the configuration first
 
