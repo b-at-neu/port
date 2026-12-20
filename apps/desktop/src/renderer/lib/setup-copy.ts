@@ -11,7 +11,7 @@ export const STEP_LABEL: Readonly<Record<ChecklistStepId, string>> = {
   'claude-sign-in': 'Sign in to Claude Code',
   'gh-install': 'Install gh',
   'gh-sign-in': 'Sign in to gh',
-  'gh-stack': 'Install the gh-stack extension',
+  'gh-stack': 'Install gh-stack',
   repo: 'Add a repository',
 }
 export const INSTALL_GUIDE_LABEL = 'Install guide'
