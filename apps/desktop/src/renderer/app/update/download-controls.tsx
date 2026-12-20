@@ -1,4 +1,4 @@
-// One block for every download state, shared by the sidebar card and the About status line.
+// The stacked block for every download state, built for the sidebar card; Settings uses the horizontal `UpdateBanner`.
 import { useQueryClient } from '@tanstack/react-query'
 import { CircleArrowUp, CircleCheck, Loader2 } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
@@ -7,13 +7,13 @@ import { UPDATE_DOWNLOAD_PROGRESS_LABEL } from '@/renderer/app/update/copy'
 import { ReleaseNotesLink } from '@/renderer/app/update/release-notes-link'
 import type { AvailableRelease, UpdateDownloadView } from '@/types/update'
 
-function StateIcon({ kind }: { readonly kind: UpdateDownloadView['kind'] }) {
+export function StateIcon({ kind }: { readonly kind: UpdateDownloadView['kind'] }) {
   if (kind === 'downloading' || kind === 'restarting') return <Loader2 aria-hidden="true" className="size-4 shrink-0 animate-spin text-primary-text" />
   if (kind === 'ready' || kind === 'restart-pending') return <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-primary-text" />
   return <CircleArrowUp aria-hidden="true" className="size-4 shrink-0 text-primary-text" />
 }
 
-function ProgressBar({ percent }: { readonly percent: number | null }) {
+export function ProgressBar({ percent }: { readonly percent: number | null }) {
   return (
     <div
       role="progressbar"

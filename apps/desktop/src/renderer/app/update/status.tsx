@@ -1,4 +1,4 @@
-// The Settings → About update status line.
+// The Settings → Updates controls: the check button beside the version, the update banner and the error below it.
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/u
 import { exactTime } from '@/renderer/lib/time'
 import { checkForUpdates, useUpdateCheckPending } from '@/renderer/app/update/actions'
 import { UPDATE_CHECK_LABEL, UPDATE_RETRY_LABEL, UPDATE_UNAVAILABLE } from '@/renderer/app/update/copy'
-import { DownloadControls } from '@/renderer/app/update/download-controls'
+import { UpdateBanner } from '@/renderer/app/update/banner'
 import { downloadViewOf, statusOf } from '@/renderer/app/update/model'
 import { useUpdateDownload } from '@/renderer/app/update/use-update-download'
 import { useUpdateState } from '@/renderer/app/update/use-update-state'
@@ -20,41 +20,30 @@ function CheckedAgo({ state, ago }: { readonly state: UpdateState; readonly ago:
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="text-small text-muted-foreground">· checked {ago}</span>
+        <span className="text-small text-muted-foreground">Checked {ago}</span>
       </TooltipTrigger>
       <TooltipContent>{exactTime(state.checkedAt)}</TooltipContent>
     </Tooltip>
   )
 }
 
-interface StatusBodyProps {
-  readonly state: UpdateState
-  readonly checkPending: boolean
-  readonly check: () => void
-}
-
-function StatusBody({ state, checkPending, check }: StatusBodyProps) {
+function CheckControlBody({ state }: { readonly state: UpdateState }) {
+  const client = useQueryClient()
+  const checkPending = useUpdateCheckPending()
+  const download = useUpdateDownload().data
   const [now] = useState(() => Date.now())
   const view = statusOf(state, now)
-  const { release } = view
-  const download = useUpdateDownload().data
-  const busy = checkPending || view.kind === 'checking'
-
-  if (view.kind === 'error') {
-    return (
-      <div data-slot="update-status" data-state={view.kind}>
-        <ErrorBanner message={view.text} action={{ label: UPDATE_RETRY_LABEL, onClick: check }} />
-      </div>
-    )
-  }
+  const downloadKind = view.release === null ? null : downloadViewOf(view.release, download).kind
+  const busy = checkPending || view.kind === 'checking' || downloadKind === 'downloading' || downloadKind === 'restarting'
+  const showText = view.kind !== 'available' && view.kind !== 'error'
+  const showButton = (view.canCheck || view.kind === 'checking') && view.kind !== 'error'
 
   return (
-    <div data-slot="update-status" data-state={view.kind} className="flex flex-wrap items-center gap-2">
-      {release === null ? <span className="text-small tabular-nums text-foreground">{view.text}</span> : <DownloadControls view={downloadViewOf(release, download)} release={release} />}
-      {view.checkedAgo !== null ? <CheckedAgo state={state} ago={view.checkedAgo} /> : null}
-      {view.canCheck || view.kind === 'checking' ? (
-        <Button variant="outline" size="small" disabled={busy} onClick={check}>
-          {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+    <div data-slot="update-check" data-state={view.kind} className="flex items-center gap-2">
+      {showText ? view.checkedAgo !== null ? <CheckedAgo state={state} ago={view.checkedAgo} /> : <span className="text-small tabular-nums text-foreground">{view.text}</span> : null}
+      {showButton ? (
+        <Button variant="outline" size="small" disabled={busy} onClick={() => void checkForUpdates(client)}>
+          {checkPending || view.kind === 'checking' ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
           {UPDATE_CHECK_LABEL}
         </Button>
       ) : null}
@@ -62,14 +51,31 @@ function StatusBody({ state, checkPending, check }: StatusBodyProps) {
   )
 }
 
-export function UpdateStatus() {
-  const client = useQueryClient()
+export function UpdateCheckControl() {
   const query = useUpdateState()
-  const checkPending = useUpdateCheckPending()
   if (query.status === 'pending') return <Skeleton className="h-4 w-40" />
   if (query.status === 'error') return <p className="text-small text-muted-foreground">{UPDATE_UNAVAILABLE}</p>
 
   const { data: state } = query
   const key = state.kind === 'up-to-date' ? `${state.kind}-${state.checkedAt}` : state.kind
-  return <StatusBody key={key} state={state} checkPending={checkPending} check={() => void checkForUpdates(client)} />
+  return <CheckControlBody key={key} state={state} />
+}
+
+export function UpdateBannerSlot() {
+  const state = useUpdateState().data
+  const download = useUpdateDownload().data
+  if (state?.kind !== 'available') return null
+  return <UpdateBanner view={downloadViewOf(state.release, download)} release={state.release} current={state.current} />
+}
+
+export function UpdateErrorSlot() {
+  const client = useQueryClient()
+  const state = useUpdateState().data
+  const [now] = useState(() => Date.now())
+  if (state?.kind !== 'error') return null
+  return (
+    <div data-slot="update-error" className="pt-2">
+      <ErrorBanner message={statusOf(state, now).text} action={{ label: UPDATE_RETRY_LABEL, onClick: () => void checkForUpdates(client) }} />
+    </div>
+  )
 }
