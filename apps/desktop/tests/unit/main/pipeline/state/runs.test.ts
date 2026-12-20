@@ -31,6 +31,19 @@ describe('applyRunChange — the table', () => {
     expect(onlyRun(change(held, 'run-1', next).ticket)).toMatchObject(expected)
   })
 
+  it('leftover-discarded stamps an undiscarded leftover once and ignores a run with none', () => {
+    const none = running('run-1', [runOf()])
+    expect(change(none, 'run-1', { kind: 'leftover-discarded' }).changed).toBe(false)
+
+    const pending = running('run-1', [runOf({ leftover: { path: '/w/impl-1', discardedAt: null } })])
+    const stamped = change(pending, 'run-1', { kind: 'leftover-discarded' })
+    expect(onlyRun(stamped.ticket).leftover).toEqual({ path: '/w/impl-1', discardedAt: LATER })
+
+    const again = change(stamped.ticket, 'run-1', { kind: 'leftover-discarded' }, '2026-11-23T14:00:00.000Z')
+    expect(again.changed).toBe(false)
+    expect(onlyRun(again.ticket).leftover?.discardedAt).toBe(LATER)
+  })
+
   it('reports no change for a session id or join that is already set', () => {
     const set = running('run-1', [runOf({ claudeSessionId: 'sdk-0', operatorJoinedAt: NOW })])
     expect(change(set, 'run-1', { kind: 'session', claudeSessionId: 'sdk-1' }).changed).toBe(false)
@@ -124,6 +137,12 @@ describe('the projections', () => {
     ['an interruption with no outcome', runOf({ endedAt: LATER, interruption: { reason: 'crash', detail: null, at: LATER, resetsAt: null } }), { state: 'ended', outcome: { kind: 'interrupted' } }],
   ])('dispatchRecordOf reads %s', (_name, run, expected) => {
     expect(dispatchRecordOf(run)).toMatchObject({ runId: run.id, at: run.startedAt, ...expected })
+  })
+
+  it('dispatchRecordOf projects a leftover with whether it was discarded', () => {
+    expect(dispatchRecordOf(runOf()).leftover).toBeNull()
+    expect(dispatchRecordOf(runOf({ leftover: { path: '/w/impl-1', discardedAt: null } })).leftover).toEqual({ path: '/w/impl-1', discarded: false })
+    expect(dispatchRecordOf(runOf({ leftover: { path: '/w/impl-1', discardedAt: LATER } })).leftover).toEqual({ path: '/w/impl-1', discarded: true })
   })
 
   it('interruptedRuns leaves out a superseded run and keeps an errored one', () => {
