@@ -3,7 +3,7 @@
 import type { RuntimeDiagnosis, RuntimePreflight, RuntimeProbe } from '@/types/runtime'
 import { RUNTIME_API_KEY_NOTE, RUNTIME_COPY } from '@/renderer/lib/runtime-copy'
 import { PILL_LABEL } from '@/renderer/lib/runtime-model'
-import type { GhStatus } from '@/types/gh'
+import type { GhStackExtension, GhStatus } from '@/types/gh'
 import type { ReposListResponse } from '@/types/ipc'
 import type { RepositoryEntry } from '@/utils/repos'
 import type { QueryState, SetupAction, SetupStep } from '@/types/setup'
@@ -19,6 +19,11 @@ import {
   GH_SIGNED_IN,
   GH_SIGNED_OUT_PREFIX,
   GH_SIGNED_OUT_SUFFIX,
+  GH_STACK_INSTALL_COMMAND,
+  GH_STACK_INSTALLED,
+  GH_STACK_MISSING_PREFIX,
+  GH_STACK_MISSING_SUFFIX,
+  GH_STACK_UNKNOWN,
   GH_UNKNOWN,
   NEEDS_YOU,
   PICK_FOLDER,
@@ -28,7 +33,7 @@ import {
   verifiedBody,
 } from '@/renderer/lib/setup-copy'
 
-export const CHECKLIST_STEP_IDS = ['claude-install', 'claude-sign-in', 'gh-install', 'gh-sign-in', 'repo'] as const
+export const CHECKLIST_STEP_IDS = ['claude-install', 'claude-sign-in', 'gh-install', 'gh-sign-in', 'gh-stack', 'repo'] as const
 export type ChecklistStepId = (typeof CHECKLIST_STEP_IDS)[number]
 
 /** `blockedBy` holds the 1-based numbers of the earlier steps this one still waits on. */
@@ -42,6 +47,7 @@ export interface SetupModel {
   readonly claude: SetupStep
   readonly claudeApiKeyNote: string | null
   readonly gh: SetupStep
+  readonly ghStack: SetupStep
   readonly repo: SetupStep
   readonly steps: readonly ChecklistStep[]
   readonly complete: boolean
@@ -50,22 +56,33 @@ export interface SetupModel {
 const CLAUDE_NOT_INSTALLED: readonly RuntimeDiagnosis[] = ['cli-missing', 'bundled-fallback', 'cli-unusable']
 
 // An unread query is never a done step.
-function stepsOf(preflight: QueryState<RuntimePreflight>, probe: RuntimeProbe | null, gh: QueryState<GhStatus>, repos: QueryState<ReposListResponse>): readonly ChecklistStep[] {
+function stepsOf(
+  preflight: QueryState<RuntimePreflight>,
+  probe: RuntimeProbe | null,
+  gh: QueryState<GhStatus>,
+  stack: QueryState<GhStackExtension>,
+  repos: QueryState<ReposListResponse>,
+): readonly ChecklistStep[] {
   const diagnosis = probe?.diagnosis ?? preflight.data?.diagnosis
-  const done = [
-    diagnosis !== undefined && !CLAUDE_NOT_INSTALLED.includes(diagnosis),
-    diagnosis === 'verified' || diagnosis === 'unverified',
-    gh.data !== undefined && gh.data.kind !== 'missing',
-    gh.data?.kind === 'signed-in',
-    repos.data?.ok === true && repos.data.repositories.length > 0,
-  ]
-  const waitsOn = (id: ChecklistStepId): readonly number[] => {
-    if (id === 'claude-sign-in') return [1]
-    if (id === 'gh-sign-in') return [3]
-    if (id === 'repo') return [1, 2, 3, 4]
+  const done: Record<ChecklistStepId, boolean> = {
+    'claude-install': diagnosis !== undefined && !CLAUDE_NOT_INSTALLED.includes(diagnosis),
+    'claude-sign-in': diagnosis === 'verified' || diagnosis === 'unverified',
+    'gh-install': gh.data !== undefined && gh.data.kind !== 'missing',
+    'gh-sign-in': gh.data?.kind === 'signed-in',
+    'gh-stack': stack.data?.kind === 'installed',
+    repo: repos.data?.ok === true && repos.data.repositories.length > 0,
+  }
+  const waitsOn = (id: ChecklistStepId): readonly ChecklistStepId[] => {
+    if (id === 'claude-sign-in') return ['claude-install']
+    if (id === 'gh-sign-in' || id === 'gh-stack') return ['gh-install']
+    if (id === 'repo') return CHECKLIST_STEP_IDS.slice(0, CHECKLIST_STEP_IDS.indexOf('repo'))
     return []
   }
-  return CHECKLIST_STEP_IDS.map((id, index) => ({ id, done: done[index] === true, blockedBy: waitsOn(id).filter((number) => done[number - 1] !== true) }))
+  return CHECKLIST_STEP_IDS.map((id) => ({
+    id,
+    done: done[id],
+    blockedBy: waitsOn(id).filter((dep) => !done[dep]).map((dep) => CHECKLIST_STEP_IDS.indexOf(dep) + 1),
+  }))
 }
 
 const LOADING_STEP: SetupStep = { state: 'loading', pillStatus: 'idle', pillLabel: '', title: '', body: '', bodyCommand: null, bodySuffix: '', detail: null, action: null }
@@ -146,6 +163,17 @@ function ghStep(gh: QueryState<GhStatus>): SetupStep {
   return { state: 'unreachable', pillStatus: 'danger', pillLabel: COULDNT_CHECK, title: COULDNT_CHECK, body: GH_UNKNOWN, bodyCommand: null, bodySuffix: '', detail: status.message, action: UNREACHABLE_ACTION }
 }
 
+function ghStackStep(stack: QueryState<GhStackExtension>): SetupStep {
+  if (stack.status === 'pending') return LOADING_STEP
+  if (stack.status === 'error' || stack.data === undefined) return unreachableStep(SETUP_UNREACHABLE)
+
+  const result = stack.data
+  if (result.kind === 'installed') return doneStep(GH_STACK_INSTALLED)
+  if (result.kind === 'missing') return needsYouStep(GH_STACK_MISSING_PREFIX, GH_STACK_INSTALL_COMMAND, GH_STACK_MISSING_SUFFIX, UNREACHABLE_ACTION)
+  if (result.kind === 'gh-missing') return needsYouStep(GH_MISSING, null, '', UNREACHABLE_ACTION)
+  return { state: 'unreachable', pillStatus: 'danger', pillLabel: COULDNT_CHECK, title: COULDNT_CHECK, body: GH_STACK_UNKNOWN, bodyCommand: null, bodySuffix: '', detail: result.message, action: UNREACHABLE_ACTION }
+}
+
 function repoSummary(repositories: readonly RepositoryEntry[]): string {
   const first = repositories[0]
   if (first === undefined) return ''
@@ -164,16 +192,24 @@ function repoStep(repos: QueryState<ReposListResponse>): SetupStep {
 }
 
 /** `complete` is every step at `done` — a query in `error` is never `done`. */
-export function setupModel(preflight: QueryState<RuntimePreflight>, probe: RuntimeProbe | null, gh: QueryState<GhStatus>, repos: QueryState<ReposListResponse>): SetupModel {
+export function setupModel(
+  preflight: QueryState<RuntimePreflight>,
+  probe: RuntimeProbe | null,
+  gh: QueryState<GhStatus>,
+  stack: QueryState<GhStackExtension>,
+  repos: QueryState<ReposListResponse>,
+): SetupModel {
   const claude = claudeStep(preflight, probe)
   const ghResult = ghStep(gh)
+  const ghStack = ghStackStep(stack)
   const repo = repoStep(repos)
   return {
     claude,
     claudeApiKeyNote: probe?.apiKeyInEnvironment ?? false ? RUNTIME_API_KEY_NOTE : null,
     gh: ghResult,
+    ghStack,
     repo,
-    steps: stepsOf(preflight, probe, gh, repos),
-    complete: claude.state === 'done' && ghResult.state === 'done' && repo.state === 'done',
+    steps: stepsOf(preflight, probe, gh, stack, repos),
+    complete: claude.state === 'done' && ghResult.state === 'done' && ghStack.state === 'done' && repo.state === 'done',
   }
 }

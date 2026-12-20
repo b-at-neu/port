@@ -7,3 +7,8 @@ export type GhStatus =
   | { readonly kind: 'signed-out'; readonly checkedAt: string }
   | { readonly kind: 'missing'; readonly checkedAt: string }
   | { readonly kind: 'unknown'; readonly message: string; readonly checkedAt: string }
+
+// Whether `gh stack link` is available; never thrown. `gh-missing` means gh itself is not installed.
+export type GhStackExtension =
+  | { readonly kind: 'installed' | 'missing' | 'gh-missing'; readonly checkedAt: string }
+  | { readonly kind: 'unknown'; readonly message: string; readonly checkedAt: string }

@@ -84,6 +84,7 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'incidents-error', scenario: 'failing', target: { hash: '#/settings?section=logs&log=incidents', container: '#app', ready: "text=Couldn't read the incident log" } },
   { name: 'denials-empty', scenario: 'empty', target: { hash: '#/settings?section=logs&log=denials', container: '#app', ready: '[data-slot="denials-empty"]' } },
   { name: 'denials-error', scenario: 'failing', target: { hash: '#/settings?section=logs&log=denials', container: '#app', ready: "text=Couldn't read the denial ledger" } },
+  { name: 'setup-nothing-set-up', scenario: 'nothing-set-up', target: { hash: '#/setup', container: '#app', ready: 'text=gh extension install github/gh-stack' } },
   { name: 'board-unregistered', scenario: 'unregistered', target: { hash: '#/board', container: '#app', ready: 'text=Add a repository to see its pipeline.' } },
   { name: 'backlog-unregistered', scenario: 'unregistered', target: { hash: '#/backlog', container: '#app', ready: 'text=Register a repository to see its open tickets.' } },
   { name: 'repos-unregistered', scenario: 'unregistered', target: { hash: '#/settings?section=repositories', container: '#app', ready: 'text=Add a port-managed repository to see its pipeline.' } },
