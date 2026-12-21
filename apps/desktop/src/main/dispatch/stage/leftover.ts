@@ -5,9 +5,14 @@ import { dirtyPaths } from '@/main/repos/worktree/stage-worktree'
 
 const LOCKFILES: ReadonlySet<string> = new Set(['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb'])
 
-/** True when the list is non-empty and every path is a package-manager lockfile, which a bootstrap rewrites and never holds work. */
+/** The paths that aren't package-manager lockfiles, which a bootstrap rewrites and never holds work. */
+export function workPathsOf(paths: readonly string[]): readonly string[] {
+  return paths.filter((path) => !LOCKFILES.has(path.split('/').pop() ?? path))
+}
+
+/** True when the list is non-empty and every path is a lockfile. */
 export function isLockfileOnly(paths: readonly string[]): boolean {
-  return paths.length > 0 && paths.every((path) => LOCKFILES.has(path.split('/').pop() ?? path))
+  return paths.length > 0 && workPathsOf(paths).length === 0
 }
 
 /** Restores the lockfiles a bootstrap rewrote so the worktree is clean and a plain removal succeeds; `false` when something else is dirty or the restore fails, so the worktree is kept. */

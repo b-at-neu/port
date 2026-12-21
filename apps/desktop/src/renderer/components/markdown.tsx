@@ -39,11 +39,25 @@ function alignStyle(align: TableAlign | undefined): { readonly textAlign: 'left'
 }
 
 function ListItemNode({ item }: { readonly item: ListItem }) {
+  if (item.checked === null) {
+    return (
+      <li className="ml-0">
+        <span>{renderInline(item.inline)}</span>
+        {item.children.length > 0 ? <MarkdownBlocks nodes={item.children} /> : null}
+      </li>
+    )
+  }
   return (
-    <li className={cn('ml-0', item.checked !== null && 'flex list-none items-start gap-1.5')}>
-      {item.checked !== null ? <input type="checkbox" checked={item.checked} disabled className="mt-1" /> : null}
-      <span>{renderInline(item.inline)}</span>
-      {item.children.length > 0 ? <MarkdownBlocks nodes={item.children} /> : null}
+    <li className="ml-0 list-none">
+      <div className="flex items-start gap-1.5">
+        <input type="checkbox" checked={item.checked} disabled className="mt-1 size-3.5 shrink-0" />
+        <span className="min-w-0">{renderInline(item.inline)}</span>
+      </div>
+      {item.children.length > 0 ? (
+        <div className="pl-5">
+          <MarkdownBlocks nodes={item.children} />
+        </div>
+      ) : null}
     </li>
   )
 }

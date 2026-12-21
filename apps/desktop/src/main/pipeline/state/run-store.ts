@@ -51,6 +51,7 @@ export function createRunStore({ store, newId, now }: CreateRunStoreParams): Run
         networkRetries: 0,
         asking: null,
         plan: null,
+        leftover: failure.leftover === null ? null : { path: failure.leftover, discardedAt: null },
       }
       return log(`failed launch of #${String(failure.number)}`, store.startRun(repoId, run))
     },
@@ -61,6 +62,7 @@ export function createRunStore({ store, newId, now }: CreateRunStoreParams): Run
     ended: (repoId, runId, outcome) => change(repoId, runId, { kind: 'ended', outcome }),
     interrupt: (repoId, runId, interruption) => change(repoId, runId, { kind: 'interrupted', ...interruption }),
     cleared: (repoId, runId) => change(repoId, runId, { kind: 'cleared' }),
+    leftoverDiscarded: (repoId, runId) => change(repoId, runId, { kind: 'leftover-discarded' }),
     asking: (repoId, runId, asking) => change(repoId, runId, { kind: 'asking', asking }),
     quitAll: () => store.quitRuns(),
     list: (repoId) => interruptedRuns(store.allTickets()).filter((entry) => repoId === undefined || entry.repoId === repoId),

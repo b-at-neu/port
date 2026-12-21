@@ -104,15 +104,16 @@ export interface CreateStageWorktreeParams {
   readonly stackBase: string | null
   readonly ticketPrefix: string
   readonly target: StageWorktreeTarget
-  /** Worktree paths a live stage session owns; a leftover worktree holding the branch is only reclaimed when it is not among them. */
-  readonly liveWorktrees: ReadonlySet<string>
   readonly random?: () => string
 }
 
-/** `branch` is `null` for a detached worktree; `baseLabel` is the branch, or `origin/<ref>` when detached. `reclaimed` is the absolute path of a leftover worktree this call removed, else `null`. */
+/** Every stage worktree is detached. `branch` is the remote branch the stage pushes to (the impl branch, or the pull request head for revise), `null` for plan and review; `baseLabel` is the branch, or `origin/<ref>` for review. */
 export type CreateStageWorktreeResult =
-  | { readonly ok: true; readonly path: string; readonly branch: string | null; readonly baseSha: string; readonly baseLabel: string; readonly reclaimed: string | null }
-  /** `leftover` is set when a leftover worktree holding the branch refused its reclaim. */
-  | { readonly ok: false; readonly message: string; readonly leftover?: true }
+  | { readonly ok: true; readonly path: string; readonly branch: string | null; readonly baseSha: string; readonly baseLabel: string }
+  | { readonly ok: false; readonly message: string }
 
-export type ReleaseBranchOutcome = 'deleted' | 'kept'
+export type DiscardWorktreeOutcome =
+  | { readonly kind: 'removed' }
+  | { readonly kind: 'foreign' }
+  | { readonly kind: 'live' }
+  | { readonly kind: 'failed'; readonly message: string }

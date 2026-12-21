@@ -97,6 +97,8 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'worktrees.report': (request) => fixtureWorktreesReport(now, request.id),
     'worktrees.reclaim': (request) => fixtureWorktreesReclaim(now, request.force),
     'worktrees.purge': () => fixtureWorktreesPurge(now),
+    'worktrees.discardLeftover': () => ({ ok: true }),
+    'worktrees.changes': () => ({ ok: true, paths: ['apps/desktop/src/renderer/lib/setup-copy.ts'] }),
 
     'transcript.tailOpen': (request) => ({ ok: true, tailId: 'fixture-tail', source: transcriptSourceFor(request.sessionId, request.agentId, now), entries: fixtureAttachEntries(now) }),
     'transcript.tailPoll': () => ({ ok: true, source: transcriptSourceFor('fixture-session', null, now), appended: [], patched: [], hasMore: false }),
@@ -152,6 +154,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.restoreDiscard': () => ({ ok: true }),
 
     'gh.status': () => (scenario === 'nothing-set-up' ? { kind: 'signed-out', checkedAt: now.toISOString() } : { kind: 'signed-in', checkedAt: now.toISOString(), account: 'octo-operator', scopes: ['repo', 'read:org', 'workflow'] }),
+    'gh.stackExtension': () => ({ kind: scenario === 'nothing-set-up' ? 'missing' : 'installed', checkedAt: now.toISOString() }),
     'linear.status': () => (scenario === 'failing' ? { source: null, refusal: { kind: 'missing', message: 'No Linear API key. Add one in port, or set LINEAR_API_KEY.' } } : { source: 'stored', refusal: null }),
     'linear.save': () => ({ ok: true, viewer: { name: 'Octo Operator', organization: 'Octo' } }),
     'linear.clear': () => ({ ok: true }),

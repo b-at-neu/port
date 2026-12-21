@@ -99,6 +99,12 @@ export type DispatchControlResult =
 /** Who runs the pipeline for one ready repository, read fresh off `.port/cockpit.json` every pass, never cached. `absent` → `none`; `terminal` and `unreadable` stand on their own. */
 export type DispatchOwner = 'app' | 'none' | 'terminal' | 'unreadable'
 
+/** The worktree a failed launch could not reclaim because of uncommitted changes; `discarded` once the operator removed it. */
+export interface LaunchLeftover {
+  readonly path: string
+  readonly discarded: boolean
+}
+
 /** One stage-session launch this app's loop attempted, tracked from `started` through `ended` or `failed`. `detail` is set only on `failed`. Bounded to the newest 20 per repository. */
 export interface DispatchRecord {
   readonly agent: StageAgent
@@ -113,6 +119,7 @@ export interface DispatchRecord {
   readonly sessionKey: SessionKey | null
   readonly claudeSessionId: string | null
   readonly operatorJoinedAt: string | null
+  readonly leftover: LaunchLeftover | null
 }
 
 /** This app's own dispatch state for one ready repository, rendered only while `owner === 'app'`. `idle` covers both "nothing launched yet" and "nothing to report". */
@@ -247,6 +254,7 @@ export interface StageRecord {
   readonly outcome: StageOutcome | null
   readonly claudeSessionId: string | null
   readonly operatorJoinedAt: string | null
+  readonly leftover: LaunchLeftover | null
 }
 
 export interface StageLauncher {
@@ -254,10 +262,10 @@ export interface StageLauncher {
 }
 
 /** Which step of a launch failed — the incident log's condition for it. */
-export type StageLaunchFailureCause = 'worktree' | 'leftover-worktree' | 'instructions' | 'start' | 'prompt' | 'resume' | 'stack-base' | 'threw'
+export type StageLaunchFailureCause = 'worktree' | 'instructions' | 'start' | 'prompt' | 'resume' | 'stack-base' | 'threw'
 
 // `ok: true` promises the store holds a non-`ended` handle for `sessionKey`.
-export type StageLaunchResult = { readonly ok: true; readonly sessionKey: SessionKey } | { readonly ok: false; readonly kind: 'at-capacity'; readonly limit: number } | { readonly ok: false; readonly kind: 'failed'; readonly message: string; readonly cause: StageLaunchFailureCause }
+export type StageLaunchResult = { readonly ok: true; readonly sessionKey: SessionKey } | { readonly ok: false; readonly kind: 'at-capacity'; readonly limit: number } | { readonly ok: false; readonly kind: 'failed'; readonly message: string; readonly cause: StageLaunchFailureCause; readonly leftover?: string }
 
 export interface StageLaunchRequest {
   readonly entry: ReadyEntry

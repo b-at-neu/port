@@ -109,7 +109,7 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-export function buildStageContext(request: StageLaunchRequest, pluginRoot: string, pointers: Extract<StageConfigPointers, { readonly ok: true }>): readonly (readonly [string, string])[] {
+export function buildStageContext(request: StageLaunchRequest, pluginRoot: string, pointers: Extract<StageConfigPointers, { readonly ok: true }>, branch: string | null): readonly (readonly [string, string])[] {
   const { config, diagnostics } = request.entry
   const context: [string, string][] = [
     ['stage', request.agent],
@@ -121,6 +121,7 @@ export function buildStageContext(request: StageLaunchRequest, pluginRoot: strin
     ['branches.integration', config.branches.integration],
     ['branches.production', config.branches.production ?? 'null'],
   ]
+  if (branch !== null) context.push(['branch', branch])
   if (request.stackBase !== null) context.push(['stack.base', request.stackBase])
   if (request.stackUpstream !== null) context.push(['stack.upstream', request.stackUpstream])
   for (const [key, enabled] of Object.entries(config.modules)) context.push([`modules.${key}`, String(enabled)])
@@ -136,14 +137,14 @@ export function buildStageContext(request: StageLaunchRequest, pluginRoot: strin
 }
 
 /** The first message — only the dispatch line — and the inline agent, whose system prompt carries the stage context and the bundled instructions. */
-export async function loadStageLaunch(ctx: Pick<Platform, 'fs' | 'git'>, bundleRoot: string, request: StageLaunchRequest, worktreePath: string): Promise<StageLoadedInstructions> {
+export async function loadStageLaunch(ctx: Pick<Platform, 'fs' | 'git'>, bundleRoot: string, request: StageLaunchRequest, worktreePath: string, branch: string | null): Promise<StageLoadedInstructions> {
   if (pathOps.contains(worktreePath, bundleRoot)) return { ok: false, message: `the bundled stage prompts at ${bundleRoot} are inside the stage worktree` }
   const instructions = await loadStageInstructions(ctx, bundleRoot, request.agent)
   if (!instructions.ok) return instructions
   const pointers = await readStageConfigPointers(ctx, request.entry.path)
   if (!pointers.ok) return pointers
   const root = pathOps.toPosix(bundleRoot)
-  const prompt = composeStageSystemPrompt({ context: buildStageContext(request, root, pointers), instructions: instructions.text, source: root })
+  const prompt = composeStageSystemPrompt({ context: buildStageContext(request, root, pointers, branch), instructions: instructions.text, source: root })
   const definition = await loadStageAgentDefinition(ctx, { root: bundleRoot, agent: request.agent, prompt })
   if (!definition.ok) return definition
   return { ok: true, text: request.prompt, agent: { name: definition.name, definition: definition.definition, selfContained: true } }

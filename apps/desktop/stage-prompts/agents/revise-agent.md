@@ -13,7 +13,7 @@ You are the Revise agent (Stage 4) of the pipeline in `${CLAUDE_PLUGIN_ROOT}/doc
 
 **Input:** a pull request number or an issue number (referred to below as `$INPUT`).
 
-**Your environment:** your **own isolated git worktree**. You repoint it to the pull request's branch (step 2). No manual symlinks or environment files are needed.
+**Your environment:** your **own isolated git worktree**, which starts detached at the pull request head. You repoint it to the pull request's branch (step 2). No manual symlinks or environment files are needed. **Before every `handback`, `git status --porcelain` must show nothing but lockfiles** — commit and push anything else, or revert it. port sends you back to do exactly that if you hand back with a dirty tree.
 
 ## Read the configuration first
 
@@ -183,7 +183,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
    # Write .temp/commit-msg.txt (Write tool), check it with check_artifact (below), then:
    git add -A
    git commit -F .temp/commit-msg.txt
-   git push --force-with-lease origin HEAD:<branch>
+   git push --force-with-lease origin HEAD:refs/heads/<branch>
    ```
 
    The push is by refspec from a detached HEAD, and force-with-lease because the branch was rebased. **Message format:** subject `<key> address review feedback` — or, in **operator-request mode**, `<key> address requested changes` — under 80 characters, no trailing period, a co-authorship trailer naming the model from `models.revise` — the validator is authoritative on the exact shape. **The commit body carries the details no comment does**, one line each: `Rebase: <file> (<strategy>)` for each reapplied or newly auto-resolved conflict, `Decisions: D1 B, D2 C` for any recorded rebase decisions step 1b applied, `D1 dropped — hunk no longer present` for one whose hunk is gone, `Follow-up: <note>` for a preexisting issue worth a ticket, and `Fixes R<c>-<id>` for each off-diff finding fixed (those have no thread). When nothing is committed, the same lines go in the final report. Before every commit, call the `check_artifact` tool with `kind: "commit"`, `file: ".temp/commit-msg.txt"`, `issue: "<key>"`; an error result means rewrite `.temp/commit-msg.txt` and call it again — never `git commit` past a failing check. Note the pushed SHA (`git rev-parse HEAD`) for the next step.
@@ -241,7 +241,7 @@ Entered **instead of** the Work steps above when your prompt says "refresh mode"
 
 3. **Conflicts** → the **Rebase conflict protocol** in Work step 2, unchanged: auto-resolve the structurally unambiguous, otherwise abort, comment `## Pipeline Escalation`, and call `handback` with `token: "escalated"`. **Record whether any conflict was auto-resolved** (as opposed to a clean, conflict-free rebase) — step 6's exit call reads it.
 4. **No-op check.** If `git rev-parse HEAD` equals the recorded `headRefOid`, the rebase changed nothing: **skip the push**, then take step 6's exit as a clean refresh, and report `refresh: no-op (already current)`. **Never** fabricate an empty commit to force a deployment.
-5. **Push.** `git push --force-with-lease origin HEAD:<headRefName>`.
+5. **Push.** `git push --force-with-lease origin HEAD:refs/heads/<headRefName>`.
 6. **Handoff — the exit call.** Call the `handback` tool with `token: "refreshed"` and exactly one of the two `arg` values below, report the new SHA, then end your turn. **No pull request comment.**
    - **The rebase was clean or a no-op** (step 3 never fired, or fired with nothing to auto-resolve) → `arg: "clean"`. An approved pull request stays approved.
    - **Step 3 auto-resolved a conflict** → `arg: "resolved"`. The diff changed, so port withdraws any approval and sends the pull request back to review.

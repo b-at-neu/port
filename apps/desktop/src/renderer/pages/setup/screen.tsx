@@ -1,4 +1,4 @@
-// The Set up port screen — the shared five-step checklist inside the first-run form page. Checks never re-run on their own; every re-check is a button.
+// The Set up port screen — the shared checklist inside the first-run form page. Checks never re-run on their own; every re-check is a button.
 import { useNavigate } from '@tanstack/react-router'
 import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'

@@ -1,4 +1,4 @@
-// Interactive-session worktree creation and the shared removal path. Never deletes a branch here (`stage-worktree.ts` releases stage branches); never forces removal without an explicit caller choice. Through `GitRunner` only — never a direct subprocess call.
+// Interactive-session worktree creation and the shared removal path. Never deletes a branch here; never forces removal without an explicit caller choice. Through `GitRunner` only — never a direct subprocess call.
 import { randomBytes } from 'node:crypto'
 import type { GitRunner } from '@/types/platform'
 import type { Platform } from '@/main/platform'

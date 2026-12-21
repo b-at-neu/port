@@ -51,7 +51,7 @@ export function ownerOf(ownership: OwnershipRead): DispatchOwner {
 
 export function activeOrIdle(records: readonly StageRecord[]): DispatcherState {
   return records.length > 0
-    ? { kind: 'active', recent: records.map((r) => ({ agent: r.agent, number: r.number, kind: r.kind, state: r.state, at: r.at, detail: r.detail, outcome: r.outcome, sessionKey: r.sessionKey, claudeSessionId: r.claudeSessionId, operatorJoinedAt: r.operatorJoinedAt })) }
+    ? { kind: 'active', recent: records.map((r) => ({ agent: r.agent, number: r.number, kind: r.kind, state: r.state, at: r.at, detail: r.detail, outcome: r.outcome, sessionKey: r.sessionKey, claudeSessionId: r.claudeSessionId, operatorJoinedAt: r.operatorJoinedAt, leftover: r.leftover })) }
     : { kind: 'idle' }
 }
 
@@ -98,10 +98,10 @@ function classifying(record: StageRecord, now: Date): boolean {
   return record.state === 'ended' && record.outcome === null && !Number.isNaN(endedAt) && now.getTime() - endedAt < SETTLE_GRACE_MS
 }
 
-/** Whether a run's effects are still landing: it is started, its hand-back is being classified or written, or it failed within the retry spacing. */
+/** Whether a run's effects are still landing: it is started, its hand-back is being classified or written, or it failed within the retry spacing — which a discarded leftover no longer holds. */
 function unsettled(record: StageRecord, pendingNumbers: ReadonlySet<number>, now: Date): boolean {
   if (record.state === 'started') return true
-  if (record.state === 'failed') return now.getTime() - Date.parse(record.at) < REDISPATCH_FLOOR_MS
+  if (record.state === 'failed') return record.leftover?.discarded !== true && now.getTime() - Date.parse(record.at) < REDISPATCH_FLOOR_MS
   return classifying(record, now) || pendingNumbers.has(record.number)
 }
 

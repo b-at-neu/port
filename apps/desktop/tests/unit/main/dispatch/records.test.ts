@@ -12,7 +12,7 @@ const OUTCOME: StageOutcome = { kind: 'completed', detail: null, costUsd: null, 
 const CANDIDATE: TickActionable = { number: 7, kind: 'pull-request', stage: 'revise', mode: 'revise', agent: 'revise', unchecked: false, stackedOn: null, cycle: null }
 
 function record(overrides: Partial<StageRecord>): StageRecord {
-  const base: StageRecord = { runId: 'r', sessionKey: null, agent: 'revise', stage: 'revise', number: 7, kind: 'pull-request', state: 'ended', at: ago(10_000), endedAt: ago(1_000), detail: null, outcome: OUTCOME, claudeSessionId: null, operatorJoinedAt: null }
+  const base: StageRecord = { runId: 'r', sessionKey: null, agent: 'revise', stage: 'revise', number: 7, kind: 'pull-request', state: 'ended', at: ago(10_000), endedAt: ago(1_000), detail: null, outcome: OUTCOME, claudeSessionId: null, operatorJoinedAt: null, leftover: null }
   return { ...base, ...overrides }
 }
 
@@ -30,6 +30,8 @@ describe('selectDispatches', () => {
     ['an ended, classified run with a pending write', [record({})], new Set([7]), false],
     ['a failed run inside the floor', [record({ state: 'failed', at: ago(10_000), endedAt: null, outcome: null })], new Set<number>(), false],
     ['a failed run at the floor', [record({ state: 'failed', at: ago(REDISPATCH_FLOOR_MS), endedAt: null, outcome: null })], new Set<number>(), true],
+    ['a failed run inside the floor whose leftover was discarded', [record({ state: 'failed', at: ago(10_000), endedAt: null, outcome: null, leftover: { path: '/w/7-x', discarded: true } })], new Set<number>(), true],
+    ['a failed run inside the floor with its leftover still on disk', [record({ state: 'failed', at: ago(10_000), endedAt: null, outcome: null, leftover: { path: '/w/7-x', discarded: false } })], new Set<number>(), false],
     ['a failed run inside the floor with a pending write', [record({ state: 'failed', at: ago(10_000), endedAt: null, outcome: null })], new Set([7]), false],
     ['a failed run at the floor with a pending write', [record({ state: 'failed', at: ago(REDISPATCH_FLOOR_MS), endedAt: null, outcome: null })], new Set([7]), true],
     ['a different agent on the same number', [record({ agent: 'review', state: 'started', endedAt: null, outcome: null })], new Set<number>(), true],

@@ -12,7 +12,9 @@ import { optionalDependency, queryDependency, snapshotDependency } from '@/rende
 import { ReadinessStates } from '@/renderer/components/readiness-states'
 import { useListSelection } from '@/renderer/app/list-selection'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
+import { useDiscardLeftover } from '@/renderer/actions/leftover/use-discard-leftover'
 import { ipcQueryOptions, useIpcQuery } from '@/renderer/data/query'
+import { blockingLeftoverPaths } from '@/renderer/pipeline/dispatch-failures'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import { worktreeColumns } from '@/renderer/pages/settings/worktrees/columns'
 import { forcedConfirm, forcedPending, forcedToast, purgeConfirm, purgePending, purgeToast, reclaimConfirm, reclaimPending, reclaimToast } from '@/renderer/pages/settings/worktrees/model'
@@ -56,7 +58,8 @@ export function WorktreesTab() {
   const repoName = readyRepos.find((repo) => repo.id === repoId)?.config.repo ?? repoId ?? ''
   const now = new Date()
 
-  const rows = worktreeRows(reports, sessions.data ?? [], ticketTitles(snapshot.data))
+  const blockers = snapshot.data === undefined ? new Set<string>() : blockingLeftoverPaths(snapshot.data)
+  const rows = worktreeRows(reports, sessions.data ?? [], ticketTitles(snapshot.data), blockers)
   const selection = useListSelection(rows.map((row) => row.key), { value: selected, onChange: setSelected })
   const selectedRow = rows.find((row) => row.key === selection.selectedKey) ?? null
   const total = rows.length
@@ -87,6 +90,12 @@ export function WorktreesTab() {
     onResult: () => selection.clear(),
   })
 
+  const discardLeftover = useDiscardLeftover((path) => {
+    const row = rows.find((candidate) => candidate.path === path)
+    if (row === undefined) return path
+    return row.number === null ? row.name : `#${String(row.number)}`
+  })
+
   function setRepo(next: RepoId | null): void {
     setShown(TABLE_PAGE_SIZE)
     setSelected(null)
@@ -98,6 +107,7 @@ export function WorktreesTab() {
     if (removal.kind === 'reclaim') reclaim.request({ id: row.repoId, issue: removal.issue, force: null })
     else if (removal.kind === 'forced') forced.request({ id: row.repoId, issue: null, force: { path: row.path, ...removal.flags } })
     else if (removal.kind === 'purge') purge.request({ id: row.repoId, path: row.path })
+    else if (removal.kind === 'discard-leftover') discardLeftover.request({ id: row.repoId, path: row.path })
   }
 
   function openIncidents(row: WorktreeRowView): void {
@@ -169,6 +179,7 @@ export function WorktreesTab() {
       {reclaim.confirmDialog}
       {forced.confirmDialog}
       {purge.confirmDialog}
+      {discardLeftover.confirmDialog}
     </div>
   )
 }

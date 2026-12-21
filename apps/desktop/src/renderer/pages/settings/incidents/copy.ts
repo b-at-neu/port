@@ -37,7 +37,7 @@ export const BUCKET_MEANING: Readonly<Record<IncidentBucket, { readonly happened
   'liveness-reset': { happened: 'A stage session stopped showing activity.', did: 'port confirmed the stall and queued the stage to run again.' },
   'duplicate-head': { happened: 'A pull request reached its second review of the same commit.', did: 'port moved it to Needs you; a new commit is the way past it.' },
   'existing-work': { happened: 'An implement session stopped for a human while its branch already had an open pull request.', did: 'port filed it against that pull request.' },
-  'leftover-worktree': { happened: "A stage couldn't start because a worktree from an earlier run was still on disk.", did: 'port undid the launch; the ticket waits for its next turn.' },
+  'leftover-worktree': { happened: "A stage couldn't start because a worktree from an earlier run was still on disk.", did: 'port undid the launch; the ticket waits for its next turn. If the worktree has uncommitted changes, discard it from Needs you or Settings → Worktrees.' },
   'network-interrupt': { happened: 'A stage session stopped on a network error before handing back.', did: 'port logged it as a transient failure.' },
   'refused-write': { happened: "A write to GitHub was refused by its check, or a hand-back or stack link didn't apply.", did: 'port left GitHub as it was and logged why.' },
   'launch-failed': { happened: "A stage session didn't start, or ended within 15 seconds.", did: 'port undid any claim and recorded the failure on the ticket.' },

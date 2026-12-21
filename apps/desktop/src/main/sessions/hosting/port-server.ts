@@ -4,6 +4,7 @@ import { STAGE_MCP_SERVER, artifactToolDefinition } from '@/main/sessions/hostin
 import { askHumanToolDefinition, type AskHuman } from '@/main/sessions/hosting/ask-human-tool'
 import { explainToolDefinition } from '@/main/sessions/hosting/explain-tool'
 import { handbackToolDefinitions, type RecordHandback } from '@/main/sessions/hosting/handback-tools'
+import { presentPlanToolDefinition } from '@/main/sessions/hosting/present-plan-tool'
 import { worktreeRelPath } from '@/main/sessions/hosting/stage-policy'
 import type { CommandRunner, PathOps } from '@/types/platform'
 import type { StageMode } from '@/types/stage-labels'
@@ -17,6 +18,12 @@ export interface PortServerParams {
 }
 
 export function createPortServer(sdk: Pick<SdkModule, 'createSdkMcpServer' | 'tool'>, params: PortServerParams): McpSdkServerConfigWithInstance {
-  const tools = [artifactToolDefinition(sdk, params.artifact), askHumanToolDefinition(sdk, params.ask), explainToolDefinition(sdk, { relPathOf: (rawPath) => worktreeRelPath(params.artifact.cwd, rawPath, params.artifact.pathOps), record: params.explain }), ...handbackToolDefinitions(sdk, params.mode, params.record)]
+  const tools = [
+    artifactToolDefinition(sdk, params.artifact),
+    askHumanToolDefinition(sdk, params.ask),
+    explainToolDefinition(sdk, { relPathOf: (rawPath) => worktreeRelPath(params.artifact.cwd, rawPath, params.artifact.pathOps), record: params.explain }),
+    ...handbackToolDefinitions(sdk, params.mode, params.record),
+    ...(params.mode === 'plan' ? [presentPlanToolDefinition(sdk)] : []),
+  ]
   return sdk.createSdkMcpServer({ name: STAGE_MCP_SERVER, tools })
 }

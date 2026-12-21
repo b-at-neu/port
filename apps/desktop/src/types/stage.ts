@@ -67,6 +67,8 @@ export type StageDiscardResult =
   | { readonly kind: 'ok' }
   | { readonly kind: 'unknown-stage' }
   | { readonly kind: 'not-leftover' }
+  | { readonly kind: 'live' }
+  | { readonly kind: 'foreign' }
   | { readonly kind: 'worktree-remove-failed'; readonly detail: string }
 
 export type StageInstructionsResult = { readonly ok: true; readonly text: string } | { readonly ok: false; readonly message: string }
@@ -134,6 +136,8 @@ export interface LaunchFailure {
   readonly model: string
   readonly title: string | null
   readonly message: string
+  /** The worktree whose uncommitted changes blocked the launch, when only a discard clears it. */
+  readonly leftover: string | null
 }
 
 /** Every stage-session run a ticket carries. A write is one `RunChange` on the pipeline state, resolved once it is on disk and never rejecting; a read is a projection of `Ticket.runs`. */
@@ -151,6 +155,8 @@ export interface RunStore {
   interrupt(repoId: RepoId, runId: string, interruption: { readonly reason: InterruptedReason; readonly detail: string | null; readonly resetsAt: string | null; readonly costUsd: number | null; readonly outcome: StageOutcome | null }): Promise<void>
   /** The row leaves Needs you; the run stays as history. */
   cleared(repoId: RepoId, runId: string): Promise<void>
+  /** Stamps the discard on a failed launch's leftover worktree, so its retry floor no longer holds. */
+  leftoverDiscarded(repoId: RepoId, runId: string): Promise<void>
   /** The `ask_human` questions the session waits on, or `null` once none are pending. */
   asking(repoId: RepoId, runId: string, asking: RunAsking | null): Promise<void>
   /** Marks every open run `quit` — awaited at the quit path with a timeout the caller applies, since a hung write must never block quitting. */

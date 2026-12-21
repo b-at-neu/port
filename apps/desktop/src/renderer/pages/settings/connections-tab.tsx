@@ -18,7 +18,7 @@ export function ConnectionsTab() {
   const setup = useSetup()
   const overview = useConnectionOverview()
   const sourceLines = overview.lines.filter((line) => line.key.startsWith('source:'))
-  const settled = !setup.loading.claude && !setup.loading.gh && !setup.loading.repo
+  const settled = !setup.loading.claude && !setup.loading.gh && !setup.loading.stack && !setup.loading.repo
   const nothingDone = setup.model.steps.every((step) => !step.done)
 
   return (

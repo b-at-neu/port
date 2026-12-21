@@ -14,6 +14,8 @@ import { worktreesReport } from '@/main/features/worktrees/actions/report'
 import { worktreesCount } from '@/main/features/worktrees/actions/count'
 import { worktreesReclaim } from '@/main/features/worktrees/actions/reclaim'
 import { worktreesPurge } from '@/main/features/worktrees/actions/purge'
+import { worktreesDiscardLeftover } from '@/main/features/worktrees/actions/discard-leftover'
+import { worktreesChanges } from '@/main/features/worktrees/actions/changes'
 import { historyScan } from '@/main/features/history/actions/scan'
 import { transcriptTailOpen } from '@/main/features/transcript/actions/tail-open'
 import { transcriptTailPoll } from '@/main/features/transcript/actions/tail-poll'
@@ -68,6 +70,7 @@ import { sessionTaskStop } from '@/main/features/session/actions/task-stop'
 import { sessionPlanUsage } from '@/main/features/session/actions/plan-usage'
 import { sessionQueueCancel } from '@/main/features/session/actions/queue-cancel'
 import { sessionQueueEdit } from '@/main/features/session/actions/queue-edit'
+import { ghStackExtension } from '@/main/features/gh/actions/stack-extension'
 import { ghStatus } from '@/main/features/gh/actions/status'
 import { linearStatusAction } from '@/main/features/linear/actions/status'
 import { linearSave } from '@/main/features/linear/actions/save'
@@ -127,6 +130,8 @@ export const actions = [
   worktreesCount,
   worktreesReclaim,
   worktreesPurge,
+  worktreesDiscardLeftover,
+  worktreesChanges,
   historyScan,
   transcriptTailOpen,
   transcriptTailPoll,
@@ -181,6 +186,7 @@ export const actions = [
   sessionQueueCancel,
   sessionQueueEdit,
   ghStatus,
+  ghStackExtension,
   linearStatusAction,
   linearSave,
   linearClear,

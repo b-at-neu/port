@@ -105,6 +105,8 @@ export const runSchema = z.object({
   asking: askingSchema.nullable().default(null),
   /** Written before the run ends, so a `plan-written` hand-back can settle later without the transcript. */
   plan: planFileSchema.nullable().default(null),
+  /** The worktree a failed launch could not reclaim for its uncommitted changes, and when the operator discarded it. */
+  leftover: z.object({ path: z.string().min(1), discardedAt: timestamp.nullable() }).nullable().default(null),
 })
 export type Run = z.infer<typeof runSchema>
 export type RunAsking = z.infer<typeof askingSchema>
