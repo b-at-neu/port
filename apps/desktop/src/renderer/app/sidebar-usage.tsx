@@ -1,4 +1,4 @@
-// DESIGN §4 SidebarUsage — 5-hour usage row, always shown above the sidebar footer; — when there is no reading.
+// DESIGN §4 SidebarUsage — 5-hour usage row, always shown above the sidebar footer.
 import { useIpcQuery } from '@/renderer/data/query'
 import { useNow } from '@/renderer/lib/clock'
 import { usageMeterOf } from '@/renderer/session/controls-model'
