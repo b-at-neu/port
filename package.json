@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.335",
-    "@types/node": "^22.18.0",
+    "@types/node": "^22.20.8",
     "typescript": "^6.0.3"
   }
 }
