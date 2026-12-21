@@ -19,7 +19,7 @@ import { PLUGINS_DECLINED_MESSAGE, PLUGIN_INSTALL_DECLINED_MESSAGE } from '@/ren
 import { PermissionCard } from '@/renderer/session/permission/card'
 import { permissionsFor } from '@/renderer/session/permission/queue'
 import { needsYouOf } from '@/renderer/session/model'
-import { QUESTION_SKIPPED_MESSAGE } from '@/renderer/session/copy'
+import { cardAnswerError, QUESTION_SKIPPED_MESSAGE } from '@/renderer/session/copy'
 
 export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSnapshot }) {
   const key = snapshot.sessionKey
@@ -69,7 +69,7 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
   async function answerCard(decision: CardDecision): Promise<void> {
     setCardError(null)
     const result = await cardAnswer.perform({ sessionKey: key, permissionId: permission.permissionId, decision })
-    if (result !== 'unreachable' && !result.ok) setCardError(result.kind)
+    if (result !== 'unreachable' && !result.ok) setCardError(cardAnswerError(result))
   }
 
   async function answerPicks(picked: readonly string[]): Promise<void> {

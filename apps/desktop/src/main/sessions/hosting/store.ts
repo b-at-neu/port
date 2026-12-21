@@ -5,7 +5,7 @@ import type { HostedQueryFn } from '@/main/platform/sdk'
 import type { SessionWorkspace } from '@/types/workspace'
 import type { SessionReader } from '@/types/sessions'
 import type { RepoId } from '@/utils/repos'
-import type { CardDecision } from '@/utils/flow/cards'
+import type { CardDecision, CardKind } from '@/utils/flow/cards'
 import type { CardAnswerResult, PicksAnswerResult, PlanAnswerResult, PlanDecision, QuestionAnswerResult, SessionControls, SetControlsResult } from '@/utils/hosting/controls'
 import type { HostingPersistence } from '@/types/hosting-persistence'
 import type { ComposerAttachment } from '@/utils/hosting/attachments'
@@ -307,6 +307,11 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     return handle.answerCard(permissionId, decision)
   }
 
+  function pendingCardOf(sessionKey: SessionKey, kind: CardKind): string | null {
+    const pending = handles.get(sessionKey)?.snapshot().pendingPermissions ?? []
+    return pending.find((permission) => permission.interaction?.kind === kind)?.permissionId ?? null
+  }
+
   function answerPicks(sessionKey: SessionKey, permissionId: string, picked: readonly string[]): PicksAnswerResult {
     const handle = handles.get(sessionKey)
     if (!handle) return { ok: false, kind: 'unknown-session' }
@@ -402,6 +407,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     answerPlan,
     answerPicks,
     answerCard,
+    pendingCardOf,
     dismiss,
     snapshotOf: (sessionKey) => handles.get(sessionKey)?.snapshot() ?? null,
     cwdOf: (sessionKey) => handles.get(sessionKey)?.cwd ?? null,

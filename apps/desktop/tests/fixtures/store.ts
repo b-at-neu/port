@@ -42,6 +42,7 @@ export function storeStub(overrides: Partial<HostedStore> = {}): HostedStore {
     cancelQueued: unexpected('cancelQueued'),
     editQueued: unexpected('editQueued'),
     editResend: unexpected('editResend'),
+    pendingCardOf: unexpected('pendingCardOf'),
     ...overrides,
   }
 }
@@ -53,6 +54,7 @@ export const DISPATCH_STORE_DEFAULTS: Partial<HostedStore> = {
   list: () => [],
   closeAll: () => Promise.resolve(),
   snapshotOf: () => null,
+  pendingCardOf: () => null,
   cwdOf: () => null,
   capacity: () => Promise.resolve({ limit: 4, ceiling: 8 }),
   restorable: () => Promise.resolve([]),

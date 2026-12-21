@@ -228,7 +228,19 @@ export interface Dispatcher {
   recordResumedTurn(repoId: RepoId, runId: string): void
   /** `true` unless this app currently owns `repoId` — an unread repository (`'none'`) holds, the fail direction for `SESSION REQUIRED`. */
   holdsSessionRequired(repoId: RepoId): boolean
+  /** The plan session opened its review card: stores the plan file and moves the ticket to plan approval. */
+  presentPlan(repoId: RepoId, runId: string, plan: string): Promise<PlanWriteResult>
+  /** The operator kept editing: the ticket returns to running with its session. */
+  reopenPlan(repoId: RepoId, runId: string): Promise<PlanWriteResult>
+  /** Posts the plan as the issue body and approves it, in that order; any failure leaves the ticket at plan approval. */
+  approvePlan(repoId: RepoId, runId: string, plan: string, by: PlanApprover): Promise<PlanWriteResult>
 }
+
+/** What a plan-review write came to; a failure's message is shown to the operator or the agent. */
+export type PlanWriteResult = { readonly ok: true } | { readonly ok: false; readonly message: string }
+
+/** Who approves: the operator's click, or the ticket's own `auto plan`. */
+export type PlanApprover = 'operator' | 'auto'
 
 /** The tick's own view of a ticket when a hand-back decision was made, kept for the incident it may raise. */
 export interface StageSnapshot {

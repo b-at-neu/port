@@ -60,7 +60,11 @@ export type PlanDecision = { readonly kind: 'approve'; readonly mode: 'default' 
 
 export type PlanAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-plan' }
 
-export type CardAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-card' | 'decision-not-allowed' }
+export type CardAnswerResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-card' | 'decision-not-allowed' }
+  /** A plan review card's decision the ticket's state refused; the card stays open. */
+  | { readonly ok: false; readonly kind: 'plan-not-approved'; readonly message: string }
 
 // `picks-mismatch` means a picked id names no finding of the pending wrap-up.
 export type PicksAnswerResult = { readonly ok: true } | { readonly ok: false; readonly kind: 'unknown-session' | 'unknown-permission' | 'not-a-wrap-up' | 'picks-mismatch' }

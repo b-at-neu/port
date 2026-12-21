@@ -17,7 +17,8 @@ import { readStagePrompt, stagePromptsDir } from '@/main/sessions/hosting/stage-
 import { isLeftover, restoreLockfiles, workPathsOf } from '@/main/dispatch/stage/leftover'
 import { createStageWorktree, dirtyPaths, sweepSessionBranches } from '@/main/repos/worktree/stage-worktree'
 import { headSha, removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
-import { checksDirtyTree, dirtyHandbackPrompt, HANDBACK_NUDGE_PROMPT, isTransientNetworkFailure, missingHandbackStep, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
+import { createPlanCards } from '@/main/dispatch/stage/plan-card'
+import { checksDirtyTree, dirtyHandbackPrompt, handbackNudgePromptOf, isTransientNetworkFailure, missingHandbackStep, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
 import { proposedRule } from '@/main/dispatch/stage/rule'
 import { LEGACY_STAGE_SYSTEM_PROMPT, loadStageAgentDefinition } from '@/main/dispatch/stage/bundle'
 import { classifyHandback } from '@/main/pipeline/handback'
@@ -73,6 +74,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
   const runs = ctx.stores.runs
   const tracked = new Map<SessionKey, { readonly repoId: RepoId; readonly runId: string; readonly agent: StageAgent; readonly number: number; readonly path: string; lastSeenResultAt: string | null; sawSessionId: boolean; lastOutcome: StageOutcomeKind | null; blockedIdle: boolean; superseded: boolean; nudged: boolean; dirtyPrompts: number }>()
   const swept = new Set<string>()
+  const planCards = createPlanCards(ctx, tracked, finishApprovedPlan)
 
   // Serializes observe() per session key so two status pushes for the same session never race the hand-back.
   let chain: Promise<void> = Promise.resolve()
@@ -131,6 +133,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         sessionRequiredPaths: root.sessionRequiredPaths,
         onDeny: denialRecorder({ repoId: entry.repoId, agent: entry.agent, number: entry.number }),
         onAsk: askRecorder({ repoId: entry.repoId, runId: entry.id }),
+        ...(entry.agent === 'plan' ? { presentPlan: planCards.presentHook({ repoId: entry.repoId, runId: entry.id, number: entry.number, worktree: entry.worktree.path }) } : {}),
       },
     })
     if (!startResult.ok) {
@@ -196,6 +199,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         sessionRequiredPaths: request.entry.config.sessionRequiredPaths,
         onDeny,
         onAsk: askRecorder({ repoId: request.entry.id, runId }),
+        ...(request.agent === 'plan' ? { presentPlan: planCards.presentHook({ repoId: request.entry.id, runId, number: request.number, worktree: wt.path }) } : {}),
       },
     })
 
@@ -308,7 +312,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     if (step === 'wait') return
     if (step === 'nudge') {
       entry.nudged = true
-      if (ctx.live.hostedStore.send(snapshot.sessionKey, HANDBACK_NUDGE_PROMPT).ok) return
+      if (ctx.live.hostedStore.send(snapshot.sessionKey, handbackNudgePromptOf(entry.agent)).ok) return
     }
     if (step === 'nudge' || step === 'give-up') {
       outcome = { ...outcome, kind: 'interrupted', worktree: 'kept', handback: null, detail: 'no hand-back after one nudge' }
@@ -351,6 +355,21 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       return ctx.live.hostedStore.dismiss(sessionKey, 'remove')
     }
     return dismissResult
+  }
+
+  /** Ends a plan session the operator approved: its ticket has already moved on, so the run ends without a hand-back write and `observe` ignores the session's last result. */
+  async function finishApprovedPlan(sessionKey: SessionKey): Promise<void> {
+    const entry = tracked.get(sessionKey)
+    if (entry === undefined) return
+    entry.lastOutcome = 'completed'
+    const costUsd = ctx.live.hostedStore.snapshotOf(sessionKey)?.usage?.costUsd ?? null
+    await ctx.live.hostedStore.close(sessionKey)
+    const dismissResult = await dismissWorktree(sessionKey, true)
+    tracked.delete(sessionKey)
+    const worktree = dismissResult.ok ? 'removed' : dismissResult.kind === 'worktree-dirty' ? 'kept-dirty' : 'remove-failed'
+    const finished: StageOutcome = { kind: 'completed', detail: null, costUsd, resetsAt: null, worktree, operatorJoined: false, handback: { token: 'plan-written', arg: null } }
+    if (dismissResult.ok) await runs.ended(entry.repoId, entry.runId, finished)
+    else await runs.interrupt(entry.repoId, entry.runId, { reason: 'cleanup-failed', detail: cleanupFailureDetail(dismissResult), resetsAt: null, costUsd, outcome: finished })
   }
 
   /** Ends a run whose ticket merged: the interruption lands first, so the session's final snapshot only cleans up. */
@@ -419,5 +438,5 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     }
   }
 
-  return { launch, observe, resume, supersede }
+  return { launch, observe, resume, supersede, answerPlan: planCards.answerPlan, planCardOf: planCards.planCardOf }
 }

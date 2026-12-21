@@ -62,8 +62,10 @@ export function classifyHandback(params: ClassifyHandbackParams): StageOutcome |
 export type MissingHandbackStep = 'settle' | 'nudge' | 'wait' | 'give-up'
 
 /** Agent-facing text sent once into a session that ended its turn without calling a hand-back tool. */
-export const HANDBACK_NUDGE_PROMPT =
-  'You ended your turn without handing back. Call the `handback` tool with your stage\'s token — or `ask_human` if you need an answer, or `report_blocked` if something blocks you — then end your turn.'
+export function handbackNudgePromptOf(agent: StageAgent): string {
+  if (agent === 'plan') return 'You ended your turn without an approved plan. Call `present_plan` with your plan and wait for the operator\'s decision; do not end your turn unapproved. Use `ask_human` if you need an answer, or `report_blocked` if something blocks you.'
+  return 'You ended your turn without handing back. Call the `handback` tool with your stage\'s token — or `ask_human` if you need an answer, or `report_blocked` if something blocks you — then end your turn.'
+}
 
 export const DIRTY_HANDBACK_PROMPT_CAP = 2
 

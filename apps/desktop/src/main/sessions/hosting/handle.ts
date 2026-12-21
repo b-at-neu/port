@@ -33,7 +33,7 @@ import { createControlsTracker } from '@/main/sessions/hosting/controls'
 
 import { createPermissionBroker } from '@/main/sessions/hosting/permissions'
 import { stagePolicy } from '@/main/sessions/hosting/stage-policy'
-import { STAGE_CARDS } from '@/main/sessions/hosting/present-plan-tool'
+import { stageCardsOf } from '@/main/sessions/hosting/present-plan-tool'
 import { flowPolicy, flowToolName, type FlowCardTool } from '@/main/sessions/hosting/flow-policy'
 import { createHookDenialTracker } from '@/main/sessions/hosting/hook-denials'
 import { createSendQueue } from '@/main/sessions/hosting/send-queue'
@@ -85,7 +85,7 @@ interface CreateHostedHandleParams {
   /** Read before spawn and kept frozen on the handle for its whole life. */
   readonly history: SessionHistory
   /** Non-null only for a stage session: carried on the snapshot, drives `buildSessionOptions`'s stage branch, and builds the `stagePolicy` the permission broker consults first. */
-  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly runId: string; readonly portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman; readonly explain: (path: string, reason: string) => void }) => McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void; readonly onAsk?: (questions: readonly AskQuestion[] | null) => void } | null
+  readonly stage: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly runId: string; readonly portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman; readonly explain: (path: string, reason: string) => void }) => McpSdkServerConfigWithInstance; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly editAllow: readonly string[]; readonly disabledPlugins: readonly string[]; readonly skills: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void; readonly onAsk?: (questions: readonly AskQuestion[] | null) => void; readonly presentPlan?: () => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> } | null
   /** Non-null only for a flow session: carried on the snapshot, and builds the `flowPolicy` the broker and the PreToolUse hook both enforce. `mcpServer` is `null` when the flow declares no tools. */
   readonly flow: (FlowLaunch & { readonly mcpServer: McpSdkServerConfigWithInstance | null }) | null
 }
@@ -121,7 +121,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
   const controls = createControlsTracker({ defaults: params.defaults, onChange: () => emitStatus() })
   // Created before buildSessionOptions so an un-preapproved tool call routes through canUseTool, not a silent auto-deny.
   const pauseToolNames = params.flow === null ? [] : params.flow.tools.filter((tool) => tool.pause === true || tool.card !== undefined).map((tool) => tool.name)
-  const cards: Record<string, FlowCardTool> = params.stage !== null ? { ...STAGE_CARDS } : {}
+  const cards: Record<string, FlowCardTool> = params.stage !== null ? stageCardsOf(params.stage) : {}
   for (const tool of params.flow?.tools ?? []) if (tool.card !== undefined) cards[flowToolName(tool.name)] = tool.card
   const flowDecide =
     params.flow === null ? null : flowPolicy({ cwd: params.cwd, writePaths: params.flow.writePaths, ...(params.flow.fenceHint !== undefined ? { fenceHint: params.flow.fenceHint } : {}), toolNames: params.flow.tools.map((tool) => tool.name), ...(params.flow.builtInTools !== undefined ? { builtInTools: params.flow.builtInTools } : {}), pauseToolNames, cards, pathOps })

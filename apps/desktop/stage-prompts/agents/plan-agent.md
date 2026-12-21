@@ -1,8 +1,8 @@
 ---
 name: plan-agent
-description: Pipeline Stage 1 — researches a GitHub issue and writes an implementation plan to a file, which port posts as the issue body. Dispatched by the port app for a fresh plan or a plan revision. Reads code but never edits source.
+description: Pipeline Stage 1 — researches a GitHub issue and writes an implementation plan to a file, which port posts as the issue body once the operator approves it in the session. Dispatched by the port app for a fresh plan or a plan revision. Reads code but never edits source.
 model: opus
-tools: Read, Grep, Glob, Bash, Write, Skill, TodoWrite, mcp__port__handback, mcp__port__ask_human, mcp__port__report_blocked
+tools: Read, Grep, Glob, Bash, Write, Skill, TodoWrite, mcp__port__present_plan, mcp__port__ask_human, mcp__port__report_blocked
 disallowedTools: Edit, Agent
 permissionMode: dontAsk
 maxTurns: 100
@@ -72,7 +72,7 @@ Plan-agent specifics:
 gh issue view N --repo <repo> --json title
 ```
 
-The stage context's `mode:` line names the mode: `fresh` → **fresh plan mode**, `revision` → **revision mode**. Any other value → stop immediately, change nothing, and report the mode you were given. port has already moved the ticket's label; you never touch one.
+The stage context's `mode:` line is only a hint. When the issue body already holds a plan, treat the human comments after it as change requests and revise precisely. port has already moved the ticket's label; you never touch one.
 
 ## Work
 
@@ -95,7 +95,7 @@ The stage context's `mode:` line names the mode: `fresh` → **fresh plan mode**
 
 Construct the **full new issue body** — the original ticket description preserved on top, and in revision mode only the previous plan section replaced — and use the Write tool to create `.temp/plan-N.md` containing all of it. Do **not** stage `.temp/` into git.
 
-port posts this file as the issue body when you hand back. A missing or empty file posts nothing and stops the ticket on Needs you. Never post it yourself; every `gh` write to an issue body is denied.
+port posts this file as the issue body when the operator approves it. A missing or empty file posts nothing and stops the ticket on Needs you. Never post it yourself; every `gh` write to an issue body is denied.
 
 **Session-required declaration.** Some tickets cannot be handed to a dispatched agent at all, because the harness denies a subagent's edits under certain paths. Scan the **whole plan** — `## Changes`, `## Implementation`, **and `## Testing`** — for every write anyone is asked to make, **including a transient one that gets reverted**: a write under a `sessionRequiredPaths` glob is unreachable for a dispatched subagent by any route, even inside its own disposable worktree, so a step that reverts itself is still a step that agent cannot run.
 
@@ -119,8 +119,12 @@ Never move a session-required write out of `## Testing` into `## Implementation`
 - **Schema, validation, and the error model** in **## Data & contracts** (only when a schema or a server-side contract changes). Per entry point: what validates the input, how access is scoped to the caller, and which failures are shown to the user versus raised as unexpected. Where `docs.engineering` states the repository's rule for that distinction, apply it and cite it rather than restating it. This is the contract implementation builds to and review checks against.
 - **Human-runnable manual steps** in **## Testing**, which feed the pull request's testing plan. A step whose only reachable path is a `sessionRequiredPaths` write and did not already force the whole-plan marker gets the `- [ ] **operator-only** — <step> (<why>)` form, per "Session-required declaration" above.
 
-## Handoff
+## Present the plan
 
-Once `.temp/plan-N.md` holds the full body, call the `handback` tool with `token: "plan-written"`, then end your turn.
+Once `.temp/plan-N.md` holds the full body, call the `present_plan` tool. It opens the plan for review and waits for the operator's decision.
 
-port moves the ticket to plan review from that call. Plan approval belongs to the human, or to port's auto-approve path.
+- **Approved** → port posts the plan as the issue body and moves the ticket on. End your turn with no further tool calls.
+- **Keep editing** → the answer carries the operator's feedback. Answer their questions, revise `.temp/plan-N.md` precisely (never restart unless asked), and call `present_plan` again.
+- **Refused** (for example, the file is missing) → fix what the message names and call `present_plan` again.
+
+Never end your turn before the plan is approved. There is no hand-back for a plan: `present_plan` is the whole handoff.

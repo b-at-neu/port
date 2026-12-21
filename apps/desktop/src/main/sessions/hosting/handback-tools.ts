@@ -56,8 +56,8 @@ export function reportBlockedHandler(record: RecordHandback): (input: { reason: 
 export function handbackToolDefinitions(sdk: Pick<SdkModule, 'tool'>, mode: StageMode, record: RecordHandback) {
   const onHandback = handbackHandler(mode, record)
   const onBlocked = reportBlockedHandler(record)
-  return [
-    sdk.tool('handback', `Reports that this stage is finished. Call it last, then end your turn. Tokens for this stage: ${HANDBACK_TOKENS[mode].join(', ')}.`, handbackShape(mode), (args) => Promise.resolve(onHandback(args)), { alwaysLoad: true }),
-    sdk.tool('report_blocked', 'Reports that something outside the plan blocks this stage and a human must decide. Call it last, then end your turn.', reportBlockedShape, (args) => Promise.resolve(onBlocked(args)), { alwaysLoad: true }),
-  ]
+  const blocked = sdk.tool('report_blocked', 'Reports that something outside the plan blocks this stage and a human must decide. Call it last, then end your turn.', reportBlockedShape, (args) => Promise.resolve(onBlocked(args)), { alwaysLoad: true })
+  // A plan session leaves only through `present_plan` and the operator's approval.
+  if (mode === 'plan') return [blocked]
+  return [sdk.tool('handback', `Reports that this stage is finished. Call it last, then end your turn. Tokens for this stage: ${HANDBACK_TOKENS[mode].join(', ')}.`, handbackShape(mode), (args) => Promise.resolve(onHandback(args)), { alwaysLoad: true }), blocked]
 }

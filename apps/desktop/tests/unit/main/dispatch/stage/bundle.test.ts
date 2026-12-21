@@ -5,6 +5,7 @@ import { bundledArtifactsScript, loadFlowDefinition, loadStageAgentDefinition } 
 import { STAGE_PIPELINE_SECTIONS, extractSection } from '@/main/dispatch/stage/instructions'
 import { CHECK_ARTIFACT_TOOL } from '@/main/sessions/hosting/artifact-tool'
 import { ASK_HUMAN_TOOL } from '@/main/sessions/hosting/ask-human-tool'
+import { PRESENT_PLAN_TOOL } from '@/main/sessions/hosting/present-plan-tool'
 import { HANDBACK_TOOL, REPORT_BLOCKED_TOOL } from '@/main/sessions/hosting/handback-tools'
 import { readTextFile } from '@/main/platform/files'
 import { HANDBACK_TOKENS } from '@/utils/stage/handback-tokens'
@@ -24,14 +25,20 @@ describe('the bundled stage prompts', () => {
   it.each(Object.entries(AGENT_MODES))('%s-agent writes exactly its own hand-back tokens as tool calls and no text protocol', async (agent, modes) => {
     const text = await readFile(join(root, 'agents', `${agent}-agent.md`), 'utf8')
     const written = new Set([...text.matchAll(/token: "([a-z-]+)"/g)].map((match) => match[1]))
-    const expected = new Set(modes.flatMap((mode) => HANDBACK_TOKENS[mode]))
+    const expected = new Set(agent === 'plan' ? [] : modes.flatMap((mode) => HANDBACK_TOKENS[mode]))
     expect(written).toEqual(expected)
     expect(text).not.toMatch(/HANDBACK:|QUESTIONS FOR HUMAN:|^BLOCKED:/m)
   })
 
-  it.each(['plan', 'review'] as const)('lists the three hand-back tools in the %s agent', async (agent) => {
-    const loaded = await loadStageAgentDefinition({ fs: { readText: readTextFile } } as never, { root, agent, prompt: 'p' })
+  it('lists the three hand-back tools in the review agent', async () => {
+    const loaded = await loadStageAgentDefinition({ fs: { readText: readTextFile } } as never, { root, agent: 'review', prompt: 'p' })
     expect(loaded.ok && loaded.definition.tools).toEqual(expect.arrayContaining([HANDBACK_TOOL, REPORT_BLOCKED_TOOL, ASK_HUMAN_TOOL]))
+  })
+
+  it('gives the plan agent present_plan instead of a hand-back', async () => {
+    const loaded = await loadStageAgentDefinition({ fs: { readText: readTextFile } } as never, { root, agent: 'plan', prompt: 'p' })
+    expect(loaded.ok && loaded.definition.tools).toEqual(expect.arrayContaining([PRESENT_PLAN_TOOL, REPORT_BLOCKED_TOOL, ASK_HUMAN_TOOL]))
+    expect(loaded.ok && loaded.definition.tools).not.toContain(HANDBACK_TOOL)
   })
 
   it.each(STAGE_PIPELINE_SECTIONS)('injects a "%s" section of PIPELINE.md that names no retired label or command', async (title) => {

@@ -1,4 +1,6 @@
-import type { StageLauncher, StageLaunchResult, StageRecord } from '@/types/dispatch'
+import type { PlanApprover, StageLauncher, StageLaunchResult, StageRecord } from '@/types/dispatch'
+import type { CardDecision } from '@/utils/flow/cards'
+import type { CardAnswerResult } from '@/utils/hosting/controls'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { StageOutcome } from '@/types/stage-session'
 import type { InterruptedReason, Run, RunAsking, Stage, StagePlanFile } from '@/utils/pipeline/ticket'
@@ -111,6 +113,10 @@ export interface StageLauncherHandle extends StageLauncher {
   resume(request: StageResumeRequest): Promise<StageLaunchResult>
   /** Ends a run whose ticket merged under it, with no incident, hand-back or resume. */
   supersede(repoId: RepoId, runId: string): Promise<void>
+  /** Answers a live plan session's open review card. Approve posts the plan and moves the ticket on before it ends the session; keep editing reopens the ticket. `null` when the card is not one this launcher tracks, so the caller answers it as any other card. */
+  answerPlan(sessionKey: SessionKey, permissionId: string, decision: CardDecision, by: PlanApprover): Promise<CardAnswerResult | null>
+  /** The open `plan-review` card of the ticket's live plan session, or `null`. */
+  planCardOf(repoId: RepoId, number: number): { readonly sessionKey: SessionKey; readonly permissionId: string } | null
 }
 
 export interface ResolvedStageRoot {
