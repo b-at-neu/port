@@ -79,8 +79,7 @@ interface SessionRecord {
 }
 
 export function launchFailedIntent(record: SessionRecord, cause: StageLaunchFailureCause | `claim-${string}`): IncidentIntent {
-  const bucket: IncidentBucket = cause === 'leftover-worktree' ? 'leftover-worktree' : 'launch-failed'
-  return { bucket, stage: record.agent, condition: cause, decision: { action: 'stage-launch', detail: cause, intended: null }, inputs: { agent: record.agent, stage: record.stage } }
+  return { bucket: 'launch-failed', stage: record.agent, condition: cause, decision: { action: 'stage-launch', detail: cause, intended: null }, inputs: { agent: record.agent, stage: record.stage } }
 }
 
 interface EndedSession extends SessionRecord {

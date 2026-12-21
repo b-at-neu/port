@@ -262,7 +262,7 @@ export interface StageLauncher {
 }
 
 /** Which step of a launch failed — the incident log's condition for it. */
-export type StageLaunchFailureCause = 'worktree' | 'leftover-worktree' | 'instructions' | 'start' | 'prompt' | 'resume' | 'stack-base' | 'threw'
+export type StageLaunchFailureCause = 'worktree' | 'instructions' | 'start' | 'prompt' | 'resume' | 'stack-base' | 'threw'
 
 // `ok: true` promises the store holds a non-`ended` handle for `sessionKey`.
 export type StageLaunchResult = { readonly ok: true; readonly sessionKey: SessionKey } | { readonly ok: false; readonly kind: 'at-capacity'; readonly limit: number } | { readonly ok: false; readonly kind: 'failed'; readonly message: string; readonly cause: StageLaunchFailureCause; readonly leftover?: string }

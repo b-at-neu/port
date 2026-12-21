@@ -1,5 +1,4 @@
 // The real StageLauncher: a worktree, a hosted session, a send, and the hand-back watcher that closes and removes it.
-import type { RemoveSessionWorktreeOutcome } from '@/types/workspace'
 import type { StageLaunchRequest, StageLaunchResult } from '@/types/dispatch'
 import type { HostedSessionSnapshot, SessionDismissResult, SessionKey, SessionStartResult } from '@/types/hosting'
 
@@ -15,11 +14,10 @@ import { resumePromptOf } from '@/main/dispatch/stage/recover'
 import { loadStageLaunch } from '@/main/dispatch/stage/instructions'
 import { pathOps } from '@/main/platform/paths'
 import { readStagePrompt, stagePromptsDir } from '@/main/sessions/hosting/stage-prompt-store'
-import { isLeftover, restoreLockfiles } from '@/main/dispatch/stage/leftover'
-import { liveWorktreesOf } from '@/main/dispatch/stage/live-worktrees'
-import { createStageWorktree, releaseStageBranch, sweepSessionBranches } from '@/main/repos/worktree/stage-worktree'
+import { isLeftover, restoreLockfiles, workPathsOf } from '@/main/dispatch/stage/leftover'
+import { createStageWorktree, dirtyPaths, sweepSessionBranches } from '@/main/repos/worktree/stage-worktree'
 import { headSha, removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
-import { HANDBACK_NUDGE_PROMPT, isTransientNetworkFailure, missingHandbackStep, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
+import { checksDirtyTree, dirtyHandbackPrompt, HANDBACK_NUDGE_PROMPT, isTransientNetworkFailure, missingHandbackStep, SETTLE_FAILED_DETAIL } from '@/main/pipeline/handback'
 import { proposedRule } from '@/main/dispatch/stage/rule'
 import { LEGACY_STAGE_SYSTEM_PROMPT, loadStageAgentDefinition } from '@/main/dispatch/stage/bundle'
 import { classifyHandback } from '@/main/pipeline/handback'
@@ -73,14 +71,9 @@ function cleanupFailureDetail(result: Exclude<SessionDismissResult, { readonly o
 /** `bundleRoot` is the app's own `stage-prompts` folder, which a stage session may read; `artifactsScript` is the bundled `artifacts.mjs` its `check_artifact` tool runs. */
 export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string, artifactsScript: string): StageLauncherHandle {
   const runs = ctx.stores.runs
-  const tracked = new Map<SessionKey, { readonly repoId: RepoId; readonly runId: string; readonly agent: StageAgent; readonly number: number; readonly path: string; readonly root: string; readonly branch: string | null; readonly baseSha: string; lastSeenResultAt: string | null; sawSessionId: boolean; lastOutcome: StageOutcomeKind | null; blockedIdle: boolean; superseded: boolean; nudged: boolean }>()
+  const tracked = new Map<SessionKey, { readonly repoId: RepoId; readonly runId: string; readonly agent: StageAgent; readonly number: number; readonly path: string; lastSeenResultAt: string | null; sawSessionId: boolean; lastOutcome: StageOutcomeKind | null; blockedIdle: boolean; superseded: boolean; nudged: boolean; dirtyPrompts: number }>()
   const swept = new Set<string>()
 
-  async function removeAndRelease(root: string, path: string, branch: string | null, baseSha: string): Promise<RemoveSessionWorktreeOutcome> {
-    const removed = await removeSessionWorktreeAt(ctx, { path, force: false })
-    if (removed.outcome === 'removed' && branch !== null) await releaseStageBranch(ctx, { root, branch, baseSha })
-    return removed
-  }
   // Serializes observe() per session key so two status pushes for the same session never race the hand-back.
   let chain: Promise<void> = Promise.resolve()
 
@@ -152,7 +145,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       return { ok: false, kind: 'failed', message: `could not send the resume prompt: ${sendResult.kind}`, cause: 'resume' }
     }
 
-    tracked.set(sessionKey, { repoId: entry.repoId, runId: entry.id, agent: entry.agent, number: entry.number, path: entry.worktree.path, root: root.path, branch: entry.worktree.branch, baseSha: entry.worktree.baseSha, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false, superseded: false, nudged: false })
+    tracked.set(sessionKey, { repoId: entry.repoId, runId: entry.id, agent: entry.agent, number: entry.number, path: entry.worktree.path, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false, superseded: false, nudged: false, dirtyPrompts: 0 })
     await runs.resumed(entry.repoId, entry.id, sessionKey)
     return { ok: true, sessionKey }
   }
@@ -176,22 +169,12 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     const resumed = await resumeInterrupted(request)
     if (resumed !== null) return resumed
 
-    // Only a live hosted session holds a worktree: an open run whose session died must not block the reclaim.
-    const liveWorktrees = liveWorktreesOf(ctx.live.hostedStore)
+    const wt = await createStageWorktree(ctx, { root, agent: request.agent, number: request.number, integration: request.entry.config.branches.integration, stackBase: request.stackBase, ticketPrefix: request.entry.config.ticketPrefix, target: request.target })
+    if (!wt.ok) return { ok: false, kind: 'failed', message: `Couldn't create the stage worktree: ${wt.message}`, cause: 'worktree' }
 
-    const wt = await createStageWorktree(ctx, { root, agent: request.agent, number: request.number, integration: request.entry.config.branches.integration, stackBase: request.stackBase, ticketPrefix: request.entry.config.ticketPrefix, target: request.target, liveWorktrees })
-    if (!wt.ok) return { ok: false, kind: 'failed', message: `Couldn't create the stage worktree: ${wt.message}`, cause: wt.leftover === true ? 'leftover-worktree' : 'worktree', ...(wt.discardable === undefined ? {} : { leftover: wt.discardable }) }
-
-    const reclaimed = wt.reclaimed
-    if (reclaimed !== null) {
-      for (const superseded of runs.list()) {
-        if (pathOps.samePath(superseded.worktree.path, reclaimed)) await runs.cleared(superseded.repoId, superseded.id)
-      }
-    }
-
-    const instructions = await loadStageLaunch(ctx, bundleRoot, request, wt.path)
+    const instructions = await loadStageLaunch(ctx, bundleRoot, request, wt.path, wt.branch)
     if (!instructions.ok) {
-      await removeAndRelease(root, wt.path, wt.branch, wt.baseSha)
+      await removeSessionWorktreeAt(ctx, { path: wt.path, force: false })
       return { ok: false, kind: 'failed', message: `Couldn't load the stage instructions from the app's bundled stage prompts: ${instructions.message}`, cause: 'instructions' }
     }
 
@@ -202,7 +185,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       repoId: request.entry.id,
       mode: { kind: 'fresh' },
       initialTitle: stageTitle(request.title),
-      workspace: { folder: wt.path, root: request.entry.path, worktree: { path: wt.path, branch: wt.branch }, base: { sha: wt.baseSha, label: wt.baseLabel } },
+      workspace: { folder: wt.path, root: request.entry.path, worktree: { path: wt.path, branch: null }, base: { sha: wt.baseSha, label: wt.baseLabel } },
       stage: {
         tag: { agent: request.agent, number: request.number, kind: request.kind, stage: request.stage },
         agent: instructions.agent,
@@ -217,7 +200,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     })
 
     if (!startResult.ok) {
-      await removeAndRelease(root, wt.path, wt.branch, wt.baseSha)
+      await removeSessionWorktreeAt(ctx, { path: wt.path, force: false })
       if (startResult.kind === 'at-capacity') return { ok: false, kind: 'at-capacity', limit: startResult.limit }
       return { ok: false, kind: 'failed', message: startFailureMessage(startResult), cause: 'start' }
     }
@@ -226,11 +209,11 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     const sendResult = ctx.live.hostedStore.send(sessionKey, instructions.text)
     if (!sendResult.ok) {
       await ctx.live.hostedStore.close(sessionKey)
-      await removeAndRelease(root, wt.path, wt.branch, wt.baseSha)
+      await removeSessionWorktreeAt(ctx, { path: wt.path, force: false })
       return { ok: false, kind: 'failed', message: `could not send the stage prompt: ${sendResult.kind}`, cause: 'prompt' }
     }
 
-    tracked.set(sessionKey, { repoId: request.entry.id, runId, agent: request.agent, number: request.number, path: wt.path, root, branch: wt.branch, baseSha: wt.baseSha, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false, superseded: false, nudged: false })
+    tracked.set(sessionKey, { repoId: request.entry.id, runId, agent: request.agent, number: request.number, path: wt.path, lastSeenResultAt: null, sawSessionId: false, lastOutcome: null, blockedIdle: false, superseded: false, nudged: false, dirtyPrompts: 0 })
     const run: Run = {
       id: runId,
       stage: request.stage,
@@ -240,7 +223,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       title: request.title,
       sessionKey,
       claudeSessionId: null,
-      worktree: { path: wt.path, branch: wt.branch, baseSha: wt.baseSha },
+      worktree: { path: wt.path, branch: null, baseSha: wt.baseSha },
       startedAt: ctx.clock.now().toISOString(),
       endedAt: null,
       outcome: null,
@@ -335,7 +318,17 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     entry.blockedIdle = outcome.kind === 'blocked' && snapshot.phase !== 'streaming'
 
     const settled = outcome
+    const checkDirty = checksDirtyTree({ agent: entry.agent, outcome, phase: snapshot.phase, prompted: entry.dirtyPrompts })
     serialize(async () => {
+      if (checkDirty) {
+        const dirty = await dirtyPaths(ctx.git, entry.path)
+        const work = dirty === null ? [] : workPathsOf(dirty)
+        if (work.length > 0 && ctx.live.hostedStore.send(snapshot.sessionKey, dirtyHandbackPrompt(work)).ok) {
+          entry.dirtyPrompts += 1
+          entry.lastOutcome = null
+          return
+        }
+      }
       await settle(snapshot.sessionKey, entry.repoId, entry.runId, settled, reason)
       sweepFinishedRuns()
     })
@@ -350,14 +343,13 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     return read.value.trim() === '' ? { kind: 'empty' } : { kind: 'read', body: read.value }
   }
 
-  /** Removes a closed session's worktree and releases its stage branch once the removal succeeded. */
-  async function dismissAndRelease(sessionKey: SessionKey, restoreLockfilesFirst = false): Promise<SessionDismissResult> {
+  /** Removes a closed session's worktree; with `restoreLockfilesFirst`, a worktree dirty with lockfiles only is restored and removed on a retry. */
+  async function dismissWorktree(sessionKey: SessionKey, restoreLockfilesFirst = false): Promise<SessionDismissResult> {
     const held = tracked.get(sessionKey)
-    let dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
+    const dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
     if (restoreLockfilesFirst && !dismissResult.ok && dismissResult.kind === 'worktree-dirty' && held !== undefined && (await restoreLockfiles(ctx.git, held.path))) {
-      dismissResult = await ctx.live.hostedStore.dismiss(sessionKey, 'remove')
+      return ctx.live.hostedStore.dismiss(sessionKey, 'remove')
     }
-    if (dismissResult.ok && held !== undefined && held.branch !== null) await releaseStageBranch(ctx, { root: held.root, branch: held.branch, baseSha: held.baseSha })
     return dismissResult
   }
 
@@ -371,7 +363,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
       entry.superseded = true
       const closed = await ctx.live.hostedStore.close(sessionKey)
       if (!closed.ok) {
-        await dismissAndRelease(sessionKey)
+        await dismissWorktree(sessionKey)
         tracked.delete(sessionKey)
       }
     }
@@ -382,7 +374,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
   async function settle(sessionKey: SessionKey, repoId: RepoId, runId: string, outcome: StageOutcome, interruption?: InterruptedReason): Promise<void> {
     if (tracked.get(sessionKey)?.superseded === true) {
       await ctx.live.hostedStore.close(sessionKey)
-      await dismissAndRelease(sessionKey)
+      await dismissWorktree(sessionKey)
       tracked.delete(sessionKey)
       return
     }
@@ -400,7 +392,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         if (plan !== null) await runs.plan(repoId, runId, plan)
         const heldPath = tracked.get(sessionKey)?.path
         const pushedHead = outcome.handback?.token === 'refreshed' && heldPath !== undefined ? await headSha(ctx.git, heldPath) : null
-        const dismissResult = await dismissAndRelease(sessionKey, true)
+        const dismissResult = await dismissWorktree(sessionKey, true)
         const worktree = dismissResult.ok ? 'removed' : dismissResult.kind === 'worktree-dirty' ? 'kept-dirty' : dismissResult.kind === 'worktree-remove-failed' ? 'remove-failed' : outcome.worktree
         tracked.delete(sessionKey)
         const finished = { ...outcome, worktree }

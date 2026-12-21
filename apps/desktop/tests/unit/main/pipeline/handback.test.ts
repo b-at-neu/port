@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyHandback, isTransientNetworkFailure, missingHandbackStep } from '@/main/pipeline/handback'
+import { checksDirtyTree, classifyHandback, DIRTY_HANDBACK_PROMPT_CAP, dirtyHandbackPrompt, isTransientNetworkFailure, missingHandbackStep } from '@/main/pipeline/handback'
 import type { ClassifyHandbackParams } from '@/main/pipeline/handback'
 import type { SessionPhase } from '@/types/hosting'
 import type { StageOutcome } from '@/types/stage-session'
@@ -109,5 +109,36 @@ describe('missingHandbackStep', () => {
     ['bare completion, interrupting', bare, 'interrupting', false, 'wait'],
   ] as const satisfies readonly (readonly [string, StageOutcome, SessionPhase, boolean, string])[])('%s', (_name, outcomeIn, phase, nudged, expected) => {
     expect(missingHandbackStep({ outcome: outcomeIn, phase, nudged })).toBe(expected)
+  })
+})
+
+describe('checksDirtyTree', () => {
+  const outcome = (kind: StageOutcome['kind'], token: string | null): StageOutcome => ({ kind, detail: null, costUsd: null, resetsAt: null, worktree: 'kept', operatorJoined: false, handback: token === null ? null : { token, arg: null } })
+  const done = outcome('completed', 'pr-opened')
+
+  it.each([
+    ['impl, completed hand-back, ready', 'impl', done, 'ready', 0, true],
+    ['revise, completed hand-back, ready', 'revise', done, 'ready', 1, true],
+    ['at the prompt cap', 'impl', done, 'ready', DIRTY_HANDBACK_PROMPT_CAP, false],
+    ['plan', 'plan', done, 'ready', 0, false],
+    ['review', 'review', done, 'ready', 0, false],
+    ['bare completion', 'impl', outcome('completed', null), 'ready', 0, false],
+    ['blocked', 'impl', outcome('blocked', null), 'ready', 0, false],
+    ['ended session', 'impl', done, 'ended', 0, false],
+  ] as const)('%s', (_name, agent, outcomeIn, phase, prompted, expected) => {
+    expect(checksDirtyTree({ agent, outcome: outcomeIn, phase, prompted })).toBe(expected)
+  })
+})
+
+describe('dirtyHandbackPrompt', () => {
+  it('lists the paths', () => {
+    expect(dirtyHandbackPrompt(['src/a.ts', 'b.txt'])).toContain('uncommitted changes: src/a.ts, b.txt.')
+  })
+
+  it('caps the list at 20 paths and counts the rest', () => {
+    const paths = Array.from({ length: 23 }, (_, i) => `f${String(i)}.ts`)
+    const prompt = dirtyHandbackPrompt(paths)
+    expect(prompt).toContain('f19.ts, …and 3 more.')
+    expect(prompt).not.toContain('f20.ts')
   })
 })

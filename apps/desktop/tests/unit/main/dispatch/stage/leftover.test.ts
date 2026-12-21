@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { CommandResult, GitRunner } from '@/types/platform'
-import { isLeftover, isLockfileOnly, restoreLockfiles } from '@/main/dispatch/stage/leftover'
+import { isLeftover, isLockfileOnly, restoreLockfiles, workPathsOf } from '@/main/dispatch/stage/leftover'
+
+describe('workPathsOf', () => {
+  it.each([
+    [['package-lock.json', 'src/index.ts'], ['src/index.ts']],
+    [['apps/web/pnpm-lock.yaml'], []],
+    [['package.json', 'yarn.lock'], ['package.json']],
+    [[], []],
+  ])('%j → %j', (paths, expected) => {
+    expect(workPathsOf(paths)).toEqual(expected)
+  })
+})
 
 describe('isLockfileOnly', () => {
   it.each([
