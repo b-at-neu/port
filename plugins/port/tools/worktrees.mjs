@@ -2,7 +2,7 @@
 // Worktree reclamation — one deterministic call whose stdout is the report. `report`
 // classifies, `reclaim` also removes what is reclaimable, `purge --orphan` deletes one path.
 import { spawnSync } from 'node:child_process';
-import { readFileSync, existsSync, readdirSync, statSync, rmSync, realpathSync } from 'node:fs';
+import { readFileSync, existsSync, lstatSync, readdirSync, statSync, rmSync, realpathSync, unlinkSync } from 'node:fs';
 import { join, dirname, basename, relative, resolve, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -137,6 +137,19 @@ export function classifyRemovalFailure(code) {
   return 'unknown';
 }
 
+/** On Windows, git and fs.rmSync may follow directory junctions out of the worktree; unlink them first. */
+function unlinkJunctionsIn(dir) {
+  let entries;
+  try { entries = readdirSync(dir); } catch { return; }
+  for (const name of entries) {
+    const full = join(dir, name);
+    let st;
+    try { st = lstatSync(full); } catch { continue; }
+    if (st.isSymbolicLink()) { try { unlinkSync(full); } catch {} }
+    else if (st.isDirectory()) { unlinkJunctionsIn(full); }
+  }
+}
+
 /** Removes one already-classified, removable candidate: `git worktree remove`, then
  *  `fallbackDecision`, then `fs.rmSync` as recovery. `deps` is the injectable test seam. */
 export function removeWorktree(mainRoot, candidate, deps = {}) {
@@ -148,6 +161,7 @@ export function removeWorktree(mainRoot, candidate, deps = {}) {
     ...deps,
   };
 
+  if (process.platform === 'win32') unlinkJunctionsIn(candidate.path);
   // stdio: ['ignore', ...] so Git for Windows' own retry prompt can never wait on stdin.
   const removeRes = d.git(['-C', mainRoot, 'worktree', 'remove', '--force', candidate.path], { stdio: ['ignore', 'pipe', 'pipe'] });
   const gitError = removeRes.ok ? null : (removeRes.stderr.trim().split('\n')[0] || 'git worktree remove failed');
