@@ -88,7 +88,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.planUsage': () =>
       scenario === 'empty' || scenario === 'unregistered'
         ? null
-        : { fiveHour: { percent: 82, resetsAt: new Date(now.getTime() + 2 * 3_600_000).toISOString() }, meter: { showFrom: 70, warning: 75, critical: 90 } },
+        : { fiveHour: { percent: 82, resetsAt: new Date(now.getTime() + 2 * 3_600_000).toISOString() }, meter: { warning: 75, critical: 90 } },
     'session.capacity': () => ({ limit: 4, ceiling: 8 }),
     'session.capacitySet': () => ({ limit: 4, ceiling: 8 }),
     'session.restoreList': () => ({ entries: [] }),

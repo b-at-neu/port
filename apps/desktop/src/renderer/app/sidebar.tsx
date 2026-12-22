@@ -23,6 +23,7 @@ import { useCurrentRepo } from '@/renderer/app/use-current-repo'
 import { setSidebarCollapsed } from '@/renderer/app/prefs'
 import { ROUTE_IDS } from '@/renderer/app/routes'
 import { UpdateNotice, UpdateRailButton } from '@/renderer/app/update/notice'
+import { SidebarUsage } from '@/renderer/app/sidebar-usage'
 import type { RepoId } from '@/utils/repos'
 
 const RAIL_LINK_CLASS = 'relative flex size-8 items-center justify-center rounded-md hover:bg-accent outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -119,6 +120,7 @@ export function Sidebar() {
         </div>
       </ScrollArea>
       <UpdateNotice />
+      <SidebarUsage />
       <Separator />
       <SidebarFooter />
     </aside>

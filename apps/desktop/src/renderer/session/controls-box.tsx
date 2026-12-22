@@ -1,19 +1,17 @@
-// DESIGN §4 ControlsBox — model, mode and effort selects, the context and usage meters, cost and time; pinned under the pane's tabs.
+// DESIGN §4 ControlsBox — model, mode and effort selects, the context meter, cost and time; pinned under the pane's tabs.
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/renderer/components/ui/select'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { ContextMeter } from '@/renderer/components/context-meter'
-import { UsageMeter } from '@/renderer/components/usage-meter'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
-import { useIpcQuery } from '@/renderer/data/query'
 import { useNow } from '@/renderer/lib/clock'
 import { formatDuration } from '@/renderer/lib/time'
 import type { SessionControls, SessionEffort } from '@/utils/hosting/controls'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import { formatCost } from '@/utils/hosting/usage'
-import { DEFAULT_SELECT_VALUE, MODE_OPTIONS, controlsBoxState, effortLabel, sessionElapsedMs, usageMeterOf } from '@/renderer/session/controls-model'
+import { DEFAULT_SELECT_VALUE, MODE_OPTIONS, controlsBoxState, effortLabel, sessionElapsedMs } from '@/renderer/session/controls-model'
 import {
   controlsChangeFailed,
   COST_CAPTION,
@@ -35,20 +33,15 @@ interface Patch {
   readonly effort?: SessionEffort | null
 }
 
-const PLAN_USAGE_POLL_MS = 60_000
-
 const TRIGGER_CLASS = 'h-7 w-full min-w-0 text-small [&>span]:truncate'
 
 export function ControlsBox({ snapshot }: { readonly snapshot: HostedSessionSnapshot }) {
   const [pending, setPending] = useState<ControlField | null>(null)
   const setControls = useActionMutation('session.controlsSet')
-  const sessions = useIpcQuery('session.list')
-  const planUsage = useIpcQuery('session.planUsage', undefined, { refetchInterval: PLAN_USAGE_POLL_MS })
   const now = useNow()
   const { controls, models, usage } = snapshot
   const state = controlsBoxState(controls, models)
   const reason = controlsDisabledReason(snapshot.phase, snapshot.stage)
-  const usageMeter = usageMeterOf(sessions.data ?? [snapshot], planUsage.data ?? null, now)
   const elapsed = sessionElapsedMs(snapshot, now)
 
   async function apply(patch: Patch, field: ControlField): Promise<void> {
@@ -124,7 +117,6 @@ export function ControlsBox({ snapshot }: { readonly snapshot: HostedSessionSnap
       </div>
 
       <ContextMeter usage={usage} />
-      {usageMeter !== null ? <UsageMeter meter={usageMeter} now={now} /> : null}
 
       <div className="grid grid-cols-2 gap-2">
         <Reading caption={COST_CAPTION} value={formatCost(usage?.costUsd ?? null)} />

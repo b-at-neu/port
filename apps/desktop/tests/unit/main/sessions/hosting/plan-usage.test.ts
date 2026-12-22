@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HostedQuery } from '@/main/platform/sdk'
-import { readPlanUsage } from '@/main/sessions/hosting/plan-usage'
+import { DEFAULT_METER_THRESHOLDS, readPlanUsage } from '@/main/sessions/hosting/plan-usage'
 
 const RESETS = '2026-12-12T18:30:00.000Z'
 
@@ -33,7 +33,21 @@ afterEach(() => {
 describe('readPlanUsage', () => {
   it('narrows a valid answer', async () => {
     const result = await readPlanUsage(queryReturning(() => Promise.resolve(answer())), 'k')
-    expect(result).toEqual({ fiveHour: { percent: 87, resetsAt: RESETS }, meter: { showFrom: 70, warning: 75, critical: 90 } })
+    expect(result).toEqual({ fiveHour: { percent: 87, resetsAt: RESETS }, meter: { warning: 75, critical: 90 } })
+  })
+
+  it('uses a valid custom meter from the server', async () => {
+    const result = await readPlanUsage(queryReturning(() => Promise.resolve(withLimits({ meter: { warning: 60, critical: 80 } }))), 'k')
+    expect(result?.meter).toEqual({ warning: 60, critical: 80 })
+  })
+
+  it.each([
+    { name: 'missing meter', value: withLimits({ meter: null }) },
+    { name: 'out-of-order thresholds', value: withLimits({ meter: { warning: 95, critical: 90 } }) },
+    { name: 'threshold above 100', value: withLimits({ meter: { warning: 75, critical: 120 } }) },
+  ])('falls back to defaults for $name', async ({ value }) => {
+    const result = await readPlanUsage(queryReturning(() => Promise.resolve(value)), 'k')
+    expect(result?.meter).toEqual(DEFAULT_METER_THRESHOLDS)
   })
 
   it.each([
@@ -44,9 +58,6 @@ describe('readPlanUsage', () => {
     { name: 'non-numeric utilization', value: withLimits({ five_hour: { utilization: '87', resets_at: RESETS } }) },
     { name: 'negative utilization', value: withLimits({ five_hour: { utilization: -1, resets_at: RESETS } }) },
     { name: 'unparseable resets_at', value: withLimits({ five_hour: { utilization: 87, resets_at: 'soon' } }) },
-    { name: 'missing meter', value: withLimits({ meter: null }) },
-    { name: 'out-of-order thresholds', value: withLimits({ meter: { show_from: 80, warning: 75, critical: 90 } }) },
-    { name: 'threshold above 100', value: withLimits({ meter: { show_from: 70, warning: 75, critical: 120 } }) },
   ])('is null for $name', async ({ value }) => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     expect(await readPlanUsage(queryReturning(() => Promise.resolve(value)), 'k')).toBeNull()

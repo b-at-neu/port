@@ -5,6 +5,8 @@ import { isRecord } from '@/utils/guards'
 // The only reader of the SDK's experimental usage request; an SDK change is a fix in this file alone.
 export const PLAN_USAGE_TIMEOUT_MS = 10_000
 
+export const DEFAULT_METER_THRESHOLDS = { warning: 75, critical: 90 } as const
+
 function timeoutRejection(ms: number): Promise<never> {
   return new Promise((_resolve, reject) => {
     AbortSignal.timeout(ms).addEventListener('abort', () => reject(new Error(`Timed out after ${ms}ms`)), { once: true })
@@ -15,13 +17,21 @@ function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+function meterThresholds(value: unknown): PlanUsage['meter'] {
+  if (!isRecord(value)) return DEFAULT_METER_THRESHOLDS
+  const warning = finiteNumber(value['warning'])
+  const critical = finiteNumber(value['critical'])
+  if (warning === null || critical === null) return DEFAULT_METER_THRESHOLDS
+  if (!(warning >= 0 && warning <= critical && critical <= 100)) return DEFAULT_METER_THRESHOLDS
+  return { warning, critical }
+}
+
 function narrow(answer: unknown): PlanUsage | null {
   if (!isRecord(answer) || answer['rate_limits_available'] !== true) return null
   const limits = answer['rate_limits']
   if (!isRecord(limits)) return null
   const fiveHour = limits['five_hour']
-  const meter = limits['meter']
-  if (!isRecord(fiveHour) || !isRecord(meter)) return null
+  if (!isRecord(fiveHour)) return null
 
   const percent = finiteNumber(fiveHour['utilization'])
   if (percent === null || percent < 0) return null
@@ -30,13 +40,7 @@ function narrow(answer: unknown): PlanUsage | null {
   const resets = new Date(resetsAtRaw)
   if (Number.isNaN(resets.getTime())) return null
 
-  const showFrom = finiteNumber(meter['show_from'])
-  const warning = finiteNumber(meter['warning'])
-  const critical = finiteNumber(meter['critical'])
-  if (showFrom === null || warning === null || critical === null) return null
-  if (!(showFrom >= 0 && showFrom <= warning && warning <= critical && critical <= 100)) return null
-
-  return { fiveHour: { percent, resetsAt: resets.toISOString() }, meter: { showFrom, warning, critical } }
+  return { fiveHour: { percent, resetsAt: resets.toISOString() }, meter: meterThresholds(limits['meter']) }
 }
 
 /** `null` on any failure, timeout or unusable answer, so the bar hides rather than showing a wrong number. */

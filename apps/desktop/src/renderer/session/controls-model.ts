@@ -131,7 +131,6 @@ export function usageMeterOf(snapshots: readonly Pick<HostedSessionSnapshot, 'ra
 
   const percent = Math.min(100, Math.max(0, Math.round(plan.fiveHour.percent)))
   const reached = percent >= 100 || (event?.status === 'rejected' && event.window === 'five-hour')
-  if (percent < plan.meter.showFrom && !reached) return null
 
   const level = percent >= plan.meter.critical ? 'critical' : percent >= plan.meter.warning ? 'warning' : 'normal'
   const status = reached ? 'rejected' : level === 'critical' ? 'warning' : 'allowed'
