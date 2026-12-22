@@ -54,13 +54,20 @@ describe('readPlanUsage', () => {
     { name: 'rate limits unavailable', value: answer({ rate_limits_available: false }) },
     { name: 'rate_limits null', value: answer({ rate_limits: null }) },
     { name: 'not a record', value: 'nope' },
-    { name: 'missing utilization', value: withLimits({ five_hour: { resets_at: RESETS } }) },
-    { name: 'non-numeric utilization', value: withLimits({ five_hour: { utilization: '87', resets_at: RESETS } }) },
-    { name: 'negative utilization', value: withLimits({ five_hour: { utilization: -1, resets_at: RESETS } }) },
-    { name: 'unparseable resets_at', value: withLimits({ five_hour: { utilization: 87, resets_at: 'soon' } }) },
   ])('is null for $name', async ({ value }) => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     expect(await readPlanUsage(queryReturning(() => Promise.resolve(value)), 'k')).toBeNull()
+  })
+
+  it.each([
+    { name: 'five_hour not a record', value: withLimits({ five_hour: null }), expectedPercent: 0, expectedResetsAt: null },
+    { name: 'missing utilization', value: withLimits({ five_hour: { resets_at: RESETS } }), expectedPercent: 0, expectedResetsAt: RESETS },
+    { name: 'non-numeric utilization', value: withLimits({ five_hour: { utilization: '87', resets_at: RESETS } }), expectedPercent: 0, expectedResetsAt: RESETS },
+    { name: 'negative utilization', value: withLimits({ five_hour: { utilization: -1, resets_at: RESETS } }), expectedPercent: 0, expectedResetsAt: RESETS },
+    { name: 'unparseable resets_at', value: withLimits({ five_hour: { utilization: 87, resets_at: 'soon' } }), expectedPercent: 87, expectedResetsAt: null },
+  ])('treats $name as 0%', async ({ value, expectedPercent, expectedResetsAt }) => {
+    const result = await readPlanUsage(queryReturning(() => Promise.resolve(value)), 'k')
+    expect(result).toEqual({ fiveHour: { percent: expectedPercent, resetsAt: expectedResetsAt }, meter: DEFAULT_METER_THRESHOLDS })
   })
 
   it('is null when the call throws', async () => {

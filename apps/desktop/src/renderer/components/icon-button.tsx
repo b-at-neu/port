@@ -9,14 +9,15 @@ interface IconButtonProps {
   readonly expanded?: boolean
   readonly controls?: string
   readonly slot?: string
+  readonly disabled?: boolean
   readonly children: ReactNode
 }
 
-export function IconButton({ label, tooltip, onClick, expanded, controls, slot, children }: IconButtonProps) {
+export function IconButton({ label, tooltip, onClick, expanded, controls, slot, disabled, children }: IconButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label={label} aria-expanded={expanded} aria-controls={controls} {...(slot !== undefined ? { 'data-slot': slot } : {})} onClick={onClick} className="text-foreground-secondary">
+        <Button type="button" variant="ghost" size="icon" aria-label={label} aria-expanded={expanded} aria-controls={controls} disabled={disabled} {...(slot !== undefined ? { 'data-slot': slot } : {})} onClick={onClick} className="text-foreground-secondary">
           {children}
         </Button>
       </TooltipTrigger>
