@@ -164,3 +164,22 @@ What a screenshot run does to your desktop depends on the OS (`apps/desktop/scri
 - **Windows:** a background window appears with no focus; its taskbar button still appears.
 
 The same applies to `smoke:packaged`'s visual capture and to `pnpm --filter @port/desktop e2e`; the plain packaged smoke spec (fixtures off) deliberately launches normally. A new React route needs a capture (or, for a screen `main.ts` still hand-draws, a stated skip) target in `apps/desktop/tests/visual/targets.mts` — the table is exhaustive over the router's own `ROUTE_IDS`, so a route left unclassified fails `pnpm typecheck`. Adding a fixture for a new IPC channel is the same shape: `apps/desktop/tests/fixtures/app/handlers.ts`'s `FixtureHandlers` type is exhaustive over `IpcChannel`, so a channel with no canned answer fails `pnpm typecheck` there too.
+
+## Working on the token service
+
+`apps/web` is a Next.js workspace member that exposes `POST /token` and `POST /refresh`. It has no pages; a web UI can be added later on the same deployment.
+
+Common commands, run from the repository root:
+
+```bash
+pnpm install                          # bootstrap the workspace
+pnpm --filter @port/web dev           # start the dev server
+pnpm --filter @port/web typecheck     # type check
+pnpm --filter @port/web lint          # lint
+pnpm --filter @port/web test          # unit tests (pure logic only)
+pnpm --filter @port/web build         # build for Vercel
+```
+
+The service has no run-time dependencies beyond Next.js and Node's built-in `node:crypto`; no database and no external state. All six secrets come only from Vercel environment variables — `next build` needs none of them and must pass in CI without secrets set.
+
+Deploy steps, environment variables, rate-limit semantics, and the key-rotation runbook are in `apps/web/README.md`. Engineering standards for this workspace are in `docs/ENGINEERING.md` §10.
