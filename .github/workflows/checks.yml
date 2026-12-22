@@ -6,15 +6,16 @@
 # reported, so nothing else would notice.
 #
 # `pull_request` only — no `push`. A push to dev/main re-ran this whole
-# workflow under the same run-static-checks (<os>) names the release pull
+# workflow under the same run-static-checks names the release pull
 # request's own pull_request-triggered run already produced for the same
-# commit. Every `run-static-checks (<os>)` name has exactly one result per
+# commit. Every `run-static-checks` name has exactly one result per
 # head SHA.
 
 name: Checks
 
 on:
   pull_request:
+    branches: [dev]
 
 permissions:
   contents: read
@@ -25,11 +26,7 @@ concurrency:
 
 jobs:
   run-static-checks:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -44,21 +41,6 @@ jobs:
       - name: Static checks
         run: node scripts/checks.ts
 
-  # The strict release check: only a pull request into the production branch
-  # must have the release bump resolved (no `next`, no stale pin, no
-  # pre-release suffix). Skipped everywhere else, where `next` is expected.
-  run-release-check:
-    if: github.base_ref == 'main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-      - name: Release check
-        run: node scripts/release-check.ts
-
   # JSON Schema validation is platform-invariant, so running it three times
   # buys nothing; its `pipx` install and `for` loop are POSIX-shaped anyway.
   run-schema-fixtures:
@@ -66,25 +48,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      # Full JSON Schema validation needs a real validator, which the checks
-      # script deliberately does not depend on so it can run in an agent's
-      # worktree with no install. CI has no such constraint, so it does the
-      # part the script reports as skipped.
-      - name: Install a JSON Schema validator
-        run: pipx install check-jsonschema || pip install --user check-jsonschema
-      - name: Fixtures that must validate
-        run: |
-          check-jsonschema --schemafile schema/port.config.schema.json \
-            plugins/port/templates/port.config.json schema/fixtures/valid.*.json
-      - name: Fixtures that must be rejected
-        run: |
-          for f in schema/fixtures/invalid.*.json; do
-            if check-jsonschema --schemafile schema/port.config.schema.json "$f" >/dev/null 2>&1; then
-              echo "::error::$f validated but should have been rejected"
-              exit 1
-            fi
-            echo "correctly rejected: $f"
-          done
+      - uses: ./.github/actions/schema-fixtures
 
   # scripts/'s own type check. CI-only and out of commands.checks, the same
   # boundary run-app-checks draws below — a dispatched agent's worktree has
@@ -96,13 +60,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-pnpm
         with:
-          node-version: '22'
-          cache: 'pnpm'
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
+          install-args: --ignore-scripts
       - name: Typecheck scripts
         run: pnpm typecheck:scripts
 
@@ -118,15 +78,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: 'pnpm'
       # The CLI version is pinned in the root package.json so Dependabot
       # bumps it by PR; the validator's rules change between releases.
-      - name: Install Claude Code
-        run: pnpm install --frozen-lockfile --filter port-workspace
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          install-args: --filter port-workspace
       - name: Validate plugin
         run: pnpm exec claude plugin validate ./plugins/port --strict
       - name: Validate dev marketplace
@@ -135,43 +91,19 @@ jobs:
   # apps/desktop's typecheck/lint/test/build. Deliberately CI-only and out of
   # commands.checks — see CONTRIBUTING.md → "Working on the desktop app".
   run-app-checks:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-pnpm
         with:
-          node-version: '22'
-          cache: 'pnpm'
-      # Electron's postinstall pulls ~100 MB per platform per run otherwise.
-      # Keyed on the OS and the lockfile, and rooted under runner.temp so it
-      # can never appear in a diff. `runner` is only available in step-level
-      # `env`/`with`, not job-level `env` — GitHub rejects the workflow file
-      # outright (zero jobs scheduled) if it's hoisted up there.
-      - name: Cache Electron download
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/electron-cache
-          key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-        env:
-          ELECTRON_CACHE: ${{ runner.temp }}/electron-cache
+          electron-cache: 'true'
       - name: Typecheck
         run: pnpm typecheck
       - name: Lint
         run: pnpm lint
-      - name: Test
-        if: runner.os != 'Linux'
-        run: pnpm test
       # Per-file branch thresholds on the pure pipeline modules gate this step; the overall summary is report-only.
       - name: Test with coverage gate
-        if: runner.os == 'Linux'
         run: pnpm --filter @port/desktop test:coverage
       - name: Build
         run: pnpm build

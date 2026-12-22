@@ -60,7 +60,6 @@ export function extractJobBlock(lines: readonly string[], job: string): string[]
 }
 
 const MATRIXED_JOBS = ['run-static-checks', 'run-app-checks'];
-const RUNNER_LABELS = ['ubuntu-latest', 'macos-latest', 'windows-latest'];
 
 export default async function ({ expect, fail, note, ok }: Reporter) {
   // --- Self-test first: assert leadingToken/classifyAllowlist against synthetic inputs before trusting either against real files. ---
@@ -194,24 +193,27 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
 
   // --- CI workflow names every platform, per job, not just anywhere — removing a runner
   // from one job must never pass because another job still names it. ---
-  {
-    const rel = '.github/workflows/checks.yml';
+  for (const [rel, runnerLabels] of [
+    ['.github/workflows/checks.yml', ['ubuntu-latest']],
+    ['.github/workflows/checks-release.yml', ['ubuntu-latest', 'macos-latest', 'windows-latest']],
+  ] as const) {
     if (!existsSync(join(root, rel))) {
       fail('platform-matrix', `${rel} does not exist`);
-    } else {
-      const lines = readFileSync(join(root, rel), 'utf8').split(/\r?\n/);
-      for (const job of MATRIXED_JOBS) {
-        const block = extractJobBlock(lines, job);
-        if (!block) {
-          fail('platform-matrix', `${rel}: job block '${job}' not found — a renamed job must fail this check, not pass it vacuously`);
-          continue;
-        }
-        const text = block.join('\n');
-        for (const runnerLabel of RUNNER_LABELS) {
-          expect(text.includes(runnerLabel), 'platform-matrix', `${rel}: job '${job}' never names the runner label '${runnerLabel}'`);
-        }
-        expect(text.includes('runs-on: ${{ matrix.os }}'), 'platform-matrix', `${rel}: job '${job}' does not run on 'runs-on: \${{ matrix.os }}'`);
+      continue;
+    }
+    const lines = readFileSync(join(root, rel), 'utf8').split(/\r?\n/);
+    for (const job of MATRIXED_JOBS) {
+      const block = extractJobBlock(lines, job);
+      if (!block) {
+        fail('platform-matrix', `${rel}: job block '${job}' not found — a renamed job must fail this check, not pass it vacuously`);
+        continue;
       }
+      const text = block.join('\n');
+      for (const runnerLabel of runnerLabels) {
+        expect(text.includes(runnerLabel), 'platform-matrix', `${rel}: job '${job}' never names the runner label '${runnerLabel}'`);
+      }
+      const runsOn = runnerLabels.length === 1 ? `runs-on: ${runnerLabels[0]}` : 'runs-on: ${{ matrix.os }}';
+      expect(text.includes(runsOn), 'platform-matrix', `${rel}: job '${job}' does not run on '${runsOn}'`);
     }
   }
 

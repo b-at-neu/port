@@ -57,7 +57,9 @@ updates:
         update-types: [minor, patch]
         exclude-patterns: ['@anthropic-ai/claude-code']
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
       day: monday

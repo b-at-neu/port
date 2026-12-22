@@ -1,0 +1,34 @@
+name: Set up pnpm
+description: pnpm, Node 22 with the pnpm cache, an optional Electron download cache, and a lockfile install
+
+inputs:
+  install-args:
+    description: Extra arguments for pnpm install
+    default: ''
+  electron-cache:
+    description: Cache the Electron download between runs
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '22'
+        cache: 'pnpm'
+    # Electron's postinstall pulls ~100 MB per platform per run otherwise.
+    # Keyed on the OS and the lockfile, and rooted under runner.temp so it
+    # can never appear in a diff.
+    - name: Cache Electron download
+      if: inputs.electron-cache == 'true'
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/electron-cache
+        key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile $INSTALL_ARGS
+      env:
+        INSTALL_ARGS: ${{ inputs.install-args }}
+        ELECTRON_CACHE: ${{ runner.temp }}/electron-cache
