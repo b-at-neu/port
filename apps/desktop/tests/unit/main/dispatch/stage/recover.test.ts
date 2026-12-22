@@ -67,7 +67,7 @@ describe('restartStage — plan-seed branch', () => {
   })
 
   it('seeds the plan when a readable non-empty plan file exists and capacity is available', async () => {
-    const readText = (_: string) => Promise.resolve({ ok: true as const, value: '## Plan\nDo the thing.' })
+    const readText = () => Promise.resolve({ ok: true as const, value: '## Plan\nDo the thing.' })
     const { ctx, launch } = contextOf({ entries: [planEntry()], readText, limit: 1, openSessions: [] })
     const result = await restartStage(ctx, 'run-1')
     expect(result).toEqual({ kind: 'ok' })
@@ -76,7 +76,7 @@ describe('restartStage — plan-seed branch', () => {
   })
 
   it('does not seed when no session slot is available', async () => {
-    const readText = (_: string) => Promise.resolve({ ok: true as const, value: '## Plan\nDo the thing.' })
+    const readText = () => Promise.resolve({ ok: true as const, value: '## Plan\nDo the thing.' })
     const { ctx, launch } = contextOf({ entries: [planEntry()], readText, limit: 1, openSessions: [{ phase: 'running' }] })
     const result = await restartStage(ctx, 'run-1')
     expect(result).toEqual({ kind: 'ok' })
@@ -84,14 +84,14 @@ describe('restartStage — plan-seed branch', () => {
   })
 
   it('does not seed when the plan file is empty', async () => {
-    const readText = (_: string) => Promise.resolve({ ok: true as const, value: '   ' })
+    const readText = () => Promise.resolve({ ok: true as const, value: '   ' })
     const { ctx, launch } = contextOf({ entries: [planEntry()], readText })
     await restartStage(ctx, 'run-1')
     expect(launch).not.toHaveBeenCalled()
   })
 
   it('does not seed when the plan file cannot be read', async () => {
-    const readText = (_: string) => Promise.resolve({ ok: false as const, message: 'missing' })
+    const readText = () => Promise.resolve({ ok: false as const, message: 'missing' })
     const { ctx, launch } = contextOf({ entries: [planEntry()], readText })
     await restartStage(ctx, 'run-1')
     expect(launch).not.toHaveBeenCalled()
