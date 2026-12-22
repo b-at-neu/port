@@ -7,7 +7,6 @@ import type { DispatchOwner } from '@/types/dispatch'
 import type { PipelineFailureKind } from '@/types/github'
 import type { TickHeld } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
-import { needsYouKindOf } from '@/utils/pipeline/stages'
 import type { Gate, Hold } from '@/utils/pipeline/ticket'
 
 export type BoardGithubRead = { readonly kind: 'pending' } | { readonly kind: 'settled' } | { readonly kind: 'failed'; readonly failure: PipelineFailureKind; readonly message: string }
@@ -63,7 +62,7 @@ export function holdReasonsOf(row: BoardItemRow): readonly HoldReason[] {
   return reasons
 }
 
-export type PaneDecision = { readonly kind: 'review-plan' } | { readonly kind: 'decision'; readonly decision: OperatorDecision }
+export type PaneDecision = { readonly kind: 'decision'; readonly decision: OperatorDecision }
 
 export interface PaneControls {
   readonly toggle: 'hold' | 'resume' | null
@@ -73,7 +72,6 @@ export interface PaneControls {
 }
 
 function paneDecisionOf(row: BoardItemRow): PaneDecision | null {
-  if (row.item.kind === 'issue' && needsYouKindOf(row.view, false) === 'plan-review' && !row.autoApproving) return { kind: 'review-plan' }
   const decision = OPERATOR_DECISIONS.find((candidate) => row.decisions[candidate].available)
   return decision === undefined ? null : { kind: 'decision', decision }
 }

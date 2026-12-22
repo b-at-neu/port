@@ -58,7 +58,7 @@ export type RecoverContext = StateWriteContext &
     readonly stores: { readonly runs: RunStore }
     readonly live: {
       readonly hostedStore: Pick<HostedStore, 'list' | 'capacity'>
-      readonly stageLauncher: Pick<StageLauncherHandle, 'resume'>
+      readonly stageLauncher: Pick<StageLauncherHandle, 'resume' | 'launch'>
       readonly watcher: Pick<PipelineWatcher, 'snapshot'>
     }
   }

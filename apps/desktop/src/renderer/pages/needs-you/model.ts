@@ -57,7 +57,7 @@ import {
   ticketRef,
 } from '@/renderer/pages/needs-you/copy'
 
-type NeedsYouActionKind = 'review-plan' | 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'force' | 'retry-link' | 'copy-path' | 'discard' | 'discard-leftover'
+type NeedsYouActionKind = 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'force' | 'retry-link' | 'copy-path' | 'discard' | 'discard-leftover'
 
 export interface NeedsYouAction {
   readonly label: string
@@ -120,7 +120,7 @@ function interruptedAction(item: KindOf<'stage-interrupted'>): NeedsYouAction {
 export function actionFor(item: NeedsYouItem, now: Date = new Date()): NeedsYouAction {
   switch (item.kind) {
     case 'plan-review':
-      return { label: ACTION_LABELS.reviewPlan, kind: 'review-plan', disabledReason: null }
+      return { label: ACTION_LABELS.reviewPlan, kind: 'open', disabledReason: null }
     case 'ready-to-merge':
       return readyToMergeAction(item)
     case 'needs-human':
@@ -160,7 +160,6 @@ type DecisionRequest = Parameters<typeof openDecision>[0]
 export type NeedsYouIntent =
   | { readonly kind: 'url'; readonly url: string }
   | { readonly kind: 'session'; readonly sessionKey: SessionKey }
-  | { readonly kind: 'review-plan'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
   | { readonly kind: 'decision'; readonly request: DecisionRequest }
   | { readonly kind: 'expand' }
   | { readonly kind: 'resume'; readonly id: string; readonly number: number }
@@ -215,13 +214,12 @@ export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIn
   const action = actionFor(item, now)
   if (action.disabledReason !== null) return null
   switch (action.kind) {
-    case 'review-plan':
-      return item.repoId !== null && item.number !== null ? { kind: 'review-plan', repoId: item.repoId, number: item.number } : null
     case 'unblock':
     case 'grant':
       return decisionIntent(item, action.kind)
     case 'open':
       if (item.kind === 'flow-waiting' || item.kind === 'session-permission' || item.kind === 'stage-approval') return { kind: 'session', sessionKey: item.sessionKey }
+      if (item.kind === 'plan-review' && item.sessionKey != null) return { kind: 'session', sessionKey: item.sessionKey }
       return item.url === null ? null : { kind: 'url', url: item.url }
     case 'answer':
       return { kind: 'expand' }

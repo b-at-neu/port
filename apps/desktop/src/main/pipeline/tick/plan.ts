@@ -275,7 +275,7 @@ export function planTick(params: PlanTickParams): TickReport {
   const adopted = new Set(claimAdoptions.map((adoption) => adoption.number))
 
   const liveNumbers = new Set(startedTasks.map((description) => parseDescription(repository.ticketPrefix, description)?.number).filter((n): n is number => n !== undefined))
-  const { observations: repairObservations, reports: labelRepairs } = repairsOf({
+  const { reports: labelRepairs } = repairsOf({
     items: repository.items,
     endedStages,
     liveNumbers,
@@ -286,7 +286,6 @@ export function planTick(params: PlanTickParams): TickReport {
   const observations: readonly TickObservation[] = [
     ...claimAdoptions,
     ...triggerAdoptions,
-    ...repairObservations,
     ...observationsOf({
       repoId: repository.repoId,
       items: repository.items,

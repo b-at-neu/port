@@ -62,9 +62,5 @@ export function observationWrite(observation: WriteObservation, item: Reconciled
     }
     case 'withdraw-approval':
       return { move: { kind: 'revise' }, action: 'observe-withdraw-approval', comment: approvalWithdrawnComment(observation.red, observation.headRefOid) }
-    case 'plan-missing': {
-      const comment = '## Plan missing\nThis issue was at plan review but its body has no `## Implementation Plan` section, so it was moved back to be planned again.'
-      return { move: { kind: 'request-plan-changes' }, action: 'observe-plan-missing', comment }
-    }
   }
 }

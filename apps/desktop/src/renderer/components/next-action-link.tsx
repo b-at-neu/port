@@ -2,7 +2,6 @@
 import type { MouseEvent } from 'react'
 import type { BoardItemRow } from '@/types/board'
 import { nextActionFor } from '@/renderer/pipeline/row-model'
-import { openReviewDialog } from '@/renderer/actions/gate/controller'
 import { openDecision } from '@/renderer/actions/decision/controller'
 import { ticketViewOfItem } from '@/utils/pipeline/stages'
 
@@ -14,9 +13,6 @@ export function NextActionLink({ row }: { readonly row: BoardItemRow }) {
     event.stopPropagation()
     if (action === null) return
     switch (action.kind) {
-      case 'review-plan':
-        openReviewDialog(row.item.repoId, row.item.number)
-        return
       case 'open-pr':
         window.open(action.url, '_blank')
         return

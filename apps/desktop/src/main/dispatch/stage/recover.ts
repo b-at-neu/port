@@ -7,16 +7,25 @@ import { liveWorktreesOf } from '@/main/dispatch/stage/live-worktrees'
 import { removeSessionWorktreeAt } from '@/main/repos/worktree/worktree'
 import type { RecoverContext } from '@/main/dispatch/context'
 import { isLeftover } from '@/main/dispatch/stage/leftover'
+import { pathOps } from '@/main/platform/paths'
 import type { ResolvedStageRoot, StageDiscardResult, StageResumeResult, StageRestartResult } from '@/types/stage'
 import type { PipelineItemKind } from '@/types/github'
 import type { RepoId } from '@/utils/repos'
 import { itemKey } from '@/utils/tickets/key'
+import { bareTicketLabel } from '@/utils/tickets/ticket'
 
 /** Sent after a resumed session's `init`. */
 export const RESUME_PROMPT = 'You were interrupted. Continue your pipeline stage for <key> from where you stopped.'
 
 export function resumePromptOf(prefix: string, kind: PipelineItemKind, number: number): string {
   return RESUME_PROMPT.replace('<key>', itemKey(prefix, kind, number))
+}
+
+/** Sent when a plan session is restarted with a seeded draft from the previous run. */
+export const RESTART_PLAN_PROMPT = 'Plan stage for issue <key>. Run your pipeline stage for <key>. port has already moved its label. A draft plan from your previous session is at .temp/plan-<number>.md — review and refine it rather than starting from scratch. Follow your Pre-flight, Work, and Handoff steps exactly.'
+
+export function restartPlanPromptOf(prefix: string, kind: PipelineItemKind, number: number): string {
+  return RESTART_PLAN_PROMPT.replaceAll('<key>', itemKey(prefix, kind, number)).replace('<number>', String(number))
 }
 
 function freeSlotsOf(limit: number, open: number): number {
@@ -66,10 +75,16 @@ export async function discardStageWorktree(ctx: RecoverContext, id: string): Pro
   return { kind: 'ok' }
 }
 
-/** Removes the kept worktree without force, applies the existing `retry` plan, then clears the run's interruption. Stops at the first failure; a dirty worktree never reaches the label step. */
+/** Removes the kept worktree without force, applies the existing `retry` plan, then clears the run's interruption. Stops at the first failure; a dirty worktree never reaches the label step. For an interrupted plan session, reads the draft plan before removing the worktree and seeds it into the new session when capacity allows. */
 export async function restartStage(ctx: RecoverContext, id: string): Promise<StageRestartResult> {
   const entry = ctx.stores.runs.list().find((e) => e.id === id)
   if (entry === undefined) return { kind: 'unknown-stage' }
+
+  let planBody: string | undefined
+  if (entry.agent === 'plan') {
+    const planRead = await ctx.fs.readText(pathOps.join(entry.worktree.path, '.temp', `plan-${String(entry.number)}.md`))
+    if (planRead.ok && planRead.value.trim() !== '') planBody = planRead.value
+  }
 
   const removed = await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: false })
   if (removed.outcome === 'dirty') return { kind: 'worktree-dirty' }
@@ -85,5 +100,30 @@ export async function restartStage(ctx: RecoverContext, id: string): Promise<Sta
   if (!retried.ok) return { kind: 'label-refused', reason: retried.reason }
 
   await ctx.stores.runs.cleared(entry.repoId, id)
+
+  if (planBody !== undefined) {
+    const { limit } = await ctx.live.hostedStore.capacity()
+    const open = ctx.live.hostedStore.list().filter((s) => s.phase !== 'ended').length
+    if (freeSlotsOf(limit, open) > 0) {
+      const title = entry.title ?? bareTicketLabel(ready.config.ticketPrefix, entry.number, entry.kind)
+      await ctx.live.stageLauncher.launch({
+        entry: ready,
+        agent: 'plan',
+        stage: entry.stage,
+        number: entry.number,
+        kind: entry.kind,
+        mode: 'fresh',
+        model: entry.model,
+        prompt: restartPlanPromptOf(ready.config.ticketPrefix, entry.kind, entry.number),
+        title,
+        target: { kind: 'issue', title },
+        review: null,
+        stackBase: null,
+        stackUpstream: null,
+        seedPlan: planBody,
+      })
+    }
+  }
+
   return { kind: 'ok' }
 }
