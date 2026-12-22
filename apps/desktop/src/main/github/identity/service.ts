@@ -32,7 +32,7 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
   async function start(): Promise<DeviceFlowStart | { readonly error: string }> {
     if (GITHUB_CLIENT_ID === null) return { error: 'No GitHub App client ID configured.' }
 
-    // Cancel any existing flow first
+    cancelledBySignOut = false
     pendingFlow?.cancel()
     pendingFlow = null
     flowFailed = false
@@ -58,6 +58,7 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
       if (cancelled || cancelledBySignOut) return
 
       if (!pollResult.ok) {
+        flowFailed = true
         pendingFlow = null
         return
       }
@@ -81,7 +82,12 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
           login: userResult.value.login,
           userId: userResult.value.id,
         }
-        await sessionStore.write(session)
+        const writeResult = await sessionStore.write(session)
+        if (!writeResult.ok) {
+          flowFailed = true
+          pendingFlow = null
+          return
+        }
         cachedLogin = session.login
         pendingFlow = null
         return
@@ -98,7 +104,6 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
         return
       }
 
-      // denied, expired, error — end the flow
       pendingFlow = null
       flowFailed = true
     }
@@ -167,7 +172,6 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
     flowFailed = false
     cachedLogin = null
     await sessionStore.remove()
-    cancelledBySignOut = false
   }
 
   function identity(): string | null {
