@@ -36,7 +36,7 @@ export function ReleasePane({ release, repoId, now, onClose }: ReleasePaneProps)
         </Button>
       </div>
       <p className="text-meta font-medium text-muted-foreground">{NOTES_LABEL}</p>
-      {release.description.trim() === '' ? <p className="text-small text-muted-foreground">{NOTES_EMPTY}</p> : <Markdown source={release.description} className="text-small" />}
+      {release.description.trim() === '' ? <p className="text-small text-muted-foreground">{NOTES_EMPTY}</p> : <Markdown source={release.description} className="text-small" breaks />}
       <ReleaseIssues key={`${repoId}:${release.tagName}`} repoId={repoId} release={release} />
     </DetailPane>
   )

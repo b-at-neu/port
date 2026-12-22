@@ -4,6 +4,9 @@ export type InlineNode =
   | { readonly kind: 'code'; readonly value: string }
   | { readonly kind: 'strong'; readonly children: readonly InlineNode[] }
   | { readonly kind: 'emphasis'; readonly children: readonly InlineNode[] }
+  | { readonly kind: 'strikethrough'; readonly children: readonly InlineNode[] }
+  /** Emitted for `<br>`, `<br/>`, `<br />` (always) and for a literal `\n` when the `breaks` option is on. */
+  | { readonly kind: 'break' }
   /** Emitted only for an `http://`/`https://` href; every other scheme renders as literal `[text](href)` text instead. */
   | { readonly kind: 'link'; readonly text: string; readonly href: string }
 

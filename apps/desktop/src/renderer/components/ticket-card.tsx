@@ -12,6 +12,7 @@ import { HeldTag } from '@/renderer/components/held-tag'
 import { NextActionLink } from '@/renderer/components/next-action-link'
 import { PhasePill } from '@/renderer/components/phase-pill'
 import { PHASE_EDGE_CLASS } from '@/renderer/components/phase-classes'
+import { InlineMarkdown } from '@/renderer/components/markdown'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import type { useListSelection } from '@/renderer/app/list-selection'
 
@@ -77,7 +78,7 @@ export function TicketCard({ row, operatorJoined = false, rowProps }: TicketCard
         ) : null}
       </div>
       <div title={ref.title} className="line-clamp-2 break-words text-foreground">
-        {ref.title}
+        <InlineMarkdown source={ref.title} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <PhasePill tone={tone} label={phaseLabelFor(row)} className="shrink-0" />

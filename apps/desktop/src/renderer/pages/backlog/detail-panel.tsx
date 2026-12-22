@@ -6,7 +6,7 @@ import { DetailPane } from '@/renderer/components/detail-pane'
 import { PaneCloseButton } from '@/renderer/components/pane-close-button'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { OPEN_TICKET_LABEL } from '@/renderer/pipeline/copy'
-import { Markdown } from '@/renderer/components/markdown'
+import { InlineMarkdown, Markdown } from '@/renderer/components/markdown'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { useIpcQuery } from '@/renderer/data/query'
@@ -142,7 +142,7 @@ function BodySkeleton() {
 
 function DetailBody({ body }: { readonly body: string }) {
   if (body.trim() === '') return <p className="text-small text-muted-foreground">{BACKLOG_DETAIL_NO_BODY}</p>
-  return <Markdown source={body} />
+  return <Markdown source={body} breaks />
 }
 
 function DetailError({ query, number }: { readonly query: DetailQuery; readonly number: number }) {
@@ -251,7 +251,7 @@ export function BacklogDetailPane({ row, epic, now, onClose }: BacklogDetailPane
     <DetailPane onClose={onClose} data-slot="backlog-detail" data-ticket={row.number} aria-label={backlogDetailRegionAria(row.number)}>
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-2">
-          <h2 className="text-title font-semibold text-foreground">{row.title}</h2>
+          <h2 title={row.title} className="text-title font-semibold text-foreground"><InlineMarkdown source={row.title} /></h2>
           <PaneCloseButton label={BACKLOG_DETAIL_CLOSE} onClick={onClose} />
         </div>
         <div className="flex flex-wrap items-center gap-2 text-small text-muted-foreground">
