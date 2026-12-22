@@ -1,7 +1,7 @@
 // Pure "needs you" derivation, built on `projectBoard`'s own rows so
 // `actions`/`decisions` availability is reused, never re-derived.
 import type { BudgetNote } from '@/types/dispatch'
-import type { HostedSessionSnapshot } from '@/types/hosting'
+import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { InterruptedStage } from '@/types/stage'
 import type { RepoId } from '@/utils/repos'
 import type { TickHeld } from '@/types/tick'
@@ -236,12 +236,27 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
   const usageLimit = usageLimitItem(usageLimited, displayNameOf)
   if (usageLimit !== null) items.push(usageLimit)
 
+  // For plan sessions that are showing the plan-review card, map rowKey → { sessionKey, permissionId }
+  // so the plan-review item can open the live session directly instead of the gate dialog.
+  const planSessionByKey = new Map<string, { readonly sessionKey: SessionKey; readonly permissionId: string }>()
+  for (const session of sessions) {
+    if (session.stage === null || session.repoId === null || session.stage.agent !== 'plan') continue
+    const planReviewPermission = session.pendingPermissions.find((p) => p.interaction?.kind === 'plan-review')
+    if (planReviewPermission === undefined) continue
+    planSessionByKey.set(rowKey(session.repoId, session.stage.number), { sessionKey: session.sessionKey, permissionId: planReviewPermission.permissionId })
+  }
+
   for (const row of rows) {
     const kind = needsYouKindOf(ticketViewOfItem(row.item), row.autoApproving)
     if (kind === null) continue
     const viewer = viewerByRepo.get(row.item.repoId) ?? null
     if (viewer !== null && !row.item.assignees.includes(viewer)) continue
-    items.push({ kind, repoId: row.item.repoId, repo: row.item.repo, number: row.item.number, title: row.item.title, url: row.item.url, ticket: row.ticket.ref, at: row.item.updatedAt, matchedRow: row, row })
+    if (kind === 'plan-review') {
+      const planSession = planSessionByKey.get(rowKey(row.item.repoId, row.item.number))
+      items.push({ kind, repoId: row.item.repoId, repo: row.item.repo, number: row.item.number, title: row.item.title, url: row.item.url, ticket: row.ticket.ref, at: row.item.updatedAt, matchedRow: row, row, sessionKey: planSession?.sessionKey, permissionId: planSession?.permissionId })
+    } else {
+      items.push({ kind, repoId: row.item.repoId, repo: row.item.repo, number: row.item.number, title: row.item.title, url: row.item.url, ticket: row.ticket.ref, at: row.item.updatedAt, matchedRow: row, row })
+    }
   }
 
   for (const report of snapshot.tick) {

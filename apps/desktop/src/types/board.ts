@@ -256,7 +256,7 @@ interface NeedsYouItemBase {
 
 /** One row per (repo, number, kind) — an item with two reasons appears twice, each with its own action. */
 export type NeedsYouItem =
-  | (NeedsYouItemBase & { readonly kind: 'plan-review'; readonly row: BoardItemRow })
+  | (NeedsYouItemBase & { readonly kind: 'plan-review'; readonly row: BoardItemRow; readonly sessionKey?: SessionKey; readonly permissionId?: string })
   | (NeedsYouItemBase & { readonly kind: 'ready-to-merge'; readonly row: BoardItemRow })
   | (NeedsYouItemBase & { readonly kind: 'needs-human'; readonly row: BoardItemRow })
   | (NeedsYouItemBase & { readonly kind: 'blocked'; readonly row: BoardItemRow })

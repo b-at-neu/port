@@ -1,5 +1,4 @@
 import type { BoardSnapshot } from '@/types/board'
-import type { GateDecision } from '@/types/gate'
 import type { ReconciledItem } from '@/types/state'
 import type { WriteObservation } from '@/types/dispatch'
 import type { RepositoryEntry, RepoId } from '@/utils/repos'
@@ -219,22 +218,6 @@ export interface AutoApprovePlanParams {
   readonly entry: ReadyEntry
   readonly item: { readonly number: number; readonly assignees: readonly string[] }
   readonly auditDir: string
-}
-
-export interface GateAnswerParams {
-  readonly repoId: RepoId
-  readonly number: number
-  readonly decision: GateDecision
-  readonly feedback: string | null
-  /** A renderer-supplied `skipComment` can only ever suppress the comment write, never widen it. */
-  readonly skipComment: boolean
-  readonly auditDir: string
-  readonly scratchDir: string
-}
-
-export interface GatePreflightParams {
-  readonly repoId: RepoId
-  readonly number: number
 }
 
 export interface ApplyObservationResult {

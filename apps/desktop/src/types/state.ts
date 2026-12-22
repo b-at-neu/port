@@ -128,7 +128,7 @@ export interface ReconciledItem {
   readonly reviewCycleCount: number | null
   /** Copied straight off `PipelineItem`, pull-request only — `null` for an issue. Feeds `utils/pipeline/checks.ts`'s `rollupVerdict` for the approval-withdrawal observation, and `zeroDiffChecksOf` for the zero-diff gate on `readyForReview`. */
   readonly checkRollup: readonly CheckContext[] | null
-  /** Whether this issue's body carries `link.ts`'s own `IMPLEMENTATION_PLAN_HEADING`, trimmed-line exact — `null` for a pull request, never a second copy of the heading. Feeds `main/pipeline/tick/repair.ts`'s `plan-missing`/`plan-missing-approved` shapes. */
+  /** Whether this issue's body carries `link.ts`'s own `IMPLEMENTATION_PLAN_HEADING`, trimmed-line exact — `null` for a pull request, never a second copy of the heading. Feeds `main/pipeline/tick/repair.ts`'s `plan-missing-approved` shape. */
   readonly planPresent: boolean | null
   /** Copied straight off `PipelineItem` — the Board's "held on" dependency read, `null` for a pull request. */
   readonly blockers: BlockerRead | null

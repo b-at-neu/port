@@ -161,13 +161,6 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
     variants: [
       { name: 'detail', hash: '#/board?item=fixture-acme-widgets:38', ready: '[role="complementary"]' },
       { name: 'detail-sessions', hash: '#/board?item=fixture-acme-widgets:46', ready: '[role="complementary"]' },
-      { name: 'gate-review', click: 'text=Review plan', ready: '[data-slot="dialog-content"]' },
-      {
-        name: 'gate-review-feedback',
-        click: 'text=Review plan',
-        type: { selector: '[data-slot="dialog-content"] [data-slot="textarea"]', text: 'Split the migration into its own step.' },
-        ready: '[data-slot="dialog-content"] button:has-text("Request changes"):not([disabled])',
-      },
       { name: 'repo-empty', hash: '#/board?repo=fixture-acme-gadgets', ready: "text=Nothing assigned to you in this repository's pipeline." },
       { name: 'repo-scoped', hash: '#/board?repo=fixture-acme-widgets', ready: 'aside [data-slot="repo-screen"][data-active="true"]' },
       { name: 'sidebar-repo-collapsed', click: 'aside [data-slot="repo-group"] button[aria-label^="Collapse "]', ready: 'aside [data-slot="repo-group"] button[aria-label^="Expand "]', restore: 'aside [data-slot="repo-group"] button[aria-label^="Expand "]' },

@@ -97,7 +97,7 @@ describe('paneControlsOf', () => {
     { name: 'override with targets', row: row({ override: SOME_TARGETS }), expected: { overrideTargets: ['plan', 'review'] } },
     { name: 'override refused', row: row({ override: { available: false, reason: 'not-applicable' } }), expected: {} },
     { name: 'refresh available', row: row({ actions: { refresh: AVAILABLE } }), expected: { refresh: true } },
-    { name: 'issue at plan review', row: row({ status: PLAN_APPROVAL }), expected: { decision: { kind: 'review-plan' } } },
+    { name: 'issue at plan review', row: row({ status: PLAN_APPROVAL }), expected: {} },
     { name: 'plan review while auto-approving', row: row({ status: PLAN_APPROVAL, autoApproving: true }), expected: {} },
     { name: 'pull request at plan review', row: row({ status: PLAN_APPROVAL, kind: 'pull-request' }), expected: {} },
     { name: 'unblock and grant both available', row: row({ decisions: { unblock: CONTEXT, grant: CONTEXT } }), expected: { decision: { kind: 'decision', decision: 'unblock' } } },

@@ -79,9 +79,6 @@ export function actorName(actor: string, viewer: string | null): string {
   return viewer !== null && actor.toLowerCase() === viewer.toLowerCase() ? 'you' : `@${actor}`
 }
 
-// --- The plan gate ------------------------------------------------------------
-
-export const REVIEW_PLAN_LABEL = 'Review plan'
 export const OPEN_PR_LABEL = 'Open PR'
 export const OPEN_TICKET_LABEL = 'Open ticket'
 

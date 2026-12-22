@@ -73,8 +73,18 @@ export function staleInterrupted(input: StaleInput): StaleVerdict {
     const repo = input.repo
     if (!cleanReadAfter(repo, entry.interruptedAt)) return
     const item = repo.items.find((candidate) => candidate.kind === entry.kind && candidate.number === entry.number)
-    if (item === undefined) recheck.set(refKey(entry), { kind: entry.kind, number: entry.number })
-    else if (item.ticket?.stage !== entry.stage || item.ticket.status.kind !== 'running') clear.push(entry.id)
+    if (item === undefined) {
+      recheck.set(refKey(entry), { kind: entry.kind, number: entry.number })
+    } else {
+      const { ticket } = item
+      if (ticket === null || ticket.stage !== entry.stage) {
+        clear.push(entry.id)
+      } else if (entry.agent === 'plan' && ticket.status.kind === 'waiting-on-you' && ticket.status.gate === 'plan-approval') {
+        // Plan session interrupted while the ticket awaits plan approval — keep it for Restart.
+      } else if (ticket.status.kind !== 'running') {
+        clear.push(entry.id)
+      }
+    }
   })
 
   return { clear, recheck: [...recheck.values()] }
