@@ -3,6 +3,8 @@ import { Check, Loader2 } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { useIpcQuery } from '@/renderer/data/query'
+import { isMacPlatform } from '@/renderer/lib/platform'
+import { primaryChordLabel } from '@/renderer/lib/primary-chord'
 import {
   CANCEL,
   COPY_CODE,
@@ -65,6 +67,9 @@ export function GithubSignIn() {
         <Button variant="default" size="small" asChild>
           <a href={status.verificationUri} target="_blank" rel="noreferrer">
             {OPEN_GITHUB}
+            <kbd aria-hidden="true" className="ml-0.5 font-sans text-meta opacity-70">
+              {primaryChordLabel(isMacPlatform())}
+            </kbd>
           </a>
         </Button>
         <Button variant="ghost" size="small" disabled={cancel.pending} onClick={() => cancel.request(undefined)}>
@@ -82,7 +87,7 @@ export function GithubSignIn() {
     return (
       <>
         <span className="text-small text-muted-foreground">{SIGN_IN_FAILED}</span>
-        <Button variant="secondary" size="small" disabled={start.pending} onClick={() => void start.perform(undefined)}>
+        <Button variant="default" size="small" disabled={start.pending} onClick={() => void start.perform(undefined)}>
           {TRY_AGAIN}
         </Button>
       </>
