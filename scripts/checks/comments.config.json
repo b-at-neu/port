@@ -29,7 +29,6 @@
     "apps/desktop/src/renderer/data/invoke.ts",
     "apps/desktop/src/renderer/data/query.ts",
     "apps/desktop/src/renderer/data/subscriptions.ts",
-    "apps/desktop/src/renderer/actions/gate/copy.ts",
     "apps/desktop/src/renderer/lib/runtime-model.ts",
     "apps/desktop/src/renderer/lib/utils.ts",
     "apps/desktop/src/renderer/session/permission/copy.ts",
