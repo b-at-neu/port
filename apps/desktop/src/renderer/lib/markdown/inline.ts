@@ -32,8 +32,6 @@ function matchCodeSpan(src: string, at: number): Match | null {
 /** `<br>`, `<br/>` or `<br />` (case-insensitive) → break node, always, regardless of the `breaks` option. */
 function matchBr(src: string, at: number): Match | null {
   if (src[at] !== '<') return null
-  const slice = src.slice(at, at + 7)
-  const m = /^<br\s*\/?>$/i.exec(slice.slice(0, 7)) ?? /^<br\s*\/?>(?=\s)/i.exec(slice)
   // Try lengths 4, 5, 6 for <br>, <br/>, <br />.
   for (const len of [4, 5, 6]) {
     const candidate = src.slice(at, at + len)
@@ -41,7 +39,8 @@ function matchBr(src: string, at: number): Match | null {
       return { node: { kind: 'break' }, length: len }
     }
   }
-  return m !== null ? { node: { kind: 'break' }, length: m[0].length } : null
+  const m7 = /^<br\s*\/?>$/i.exec(src.slice(at, at + 7))
+  return m7 ? { node: { kind: 'break' }, length: m7[0].length } : null
 }
 
 /** Backslash escape: `\` followed by an ASCII punctuation character → that character as a literal. */

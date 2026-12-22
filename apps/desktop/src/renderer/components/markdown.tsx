@@ -8,7 +8,6 @@ import { cn } from '@/renderer/lib/utils'
 import { CodeBlock } from '@/renderer/components/code-block'
 
 // `links: false` renders a link as plain text, for use inside an element that is itself clickable.
-// In inline mode a `break` node renders as a space so a stray `<br>` never wraps a truncated title.
 function renderInline(nodes: readonly InlineNode[], links = true): ReactNode {
   return nodes.map((node, index): ReactNode => {
     switch (node.kind) {

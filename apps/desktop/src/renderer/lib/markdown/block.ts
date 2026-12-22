@@ -7,7 +7,6 @@ import type { BlockNode, ListItem, TableAlign, TableRow } from '@/types/markdown
 const ATX_HEADING = /^(#{1,6})\s+(.*)$/
 const THEMATIC_BREAK = /^(?:-{3,}|\*{3,}|_{3,})$/
 const FENCE_OPEN = /^(\s{0,3})(`{3,}|~{3,})\s*(\S*)\s*$/
-const FENCE_LINE = /^(`{3,}|~{3,})\s*(\S*)\s*$/
 const BLOCKQUOTE_LINE = /^>\s?(.*)$/
 const UNORDERED_ITEM = /^(\s*)[-*+]\s+(.*)$/
 const ORDERED_ITEM = /^(\s*)\d+\.\s+(.*)$/
@@ -23,7 +22,7 @@ function isBlank(line: string): boolean {
 }
 
 function isBlockStart(line: string): boolean {
-  return ATX_HEADING.test(line) || THEMATIC_BREAK.test(line.trim()) || FENCE_LINE.test(line) || FENCE_OPEN.test(line) || BLOCKQUOTE_LINE.test(line) || UNORDERED_ITEM.test(line) || ORDERED_ITEM.test(line)
+  return ATX_HEADING.test(line) || THEMATIC_BREAK.test(line.trim()) || FENCE_OPEN.test(line) || BLOCKQUOTE_LINE.test(line) || UNORDERED_ITEM.test(line) || ORDERED_ITEM.test(line)
 }
 
 function leadingSpaces(line: string): number {
