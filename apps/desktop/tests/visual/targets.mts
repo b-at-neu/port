@@ -144,6 +144,8 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'telemetry-notice', scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: '[data-slot="telemetry-notice"]' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
   { name: 'session-usage-reached', scenario: 'attention', target: { hash: '#/session?key=fixture-session-streaming', container: '#app', ready: '[data-slot="usage-meter"][data-status="rejected"]' } },
+  { name: 'sidebar-usage-critical', scenario: 'failing', target: { hash: '#/board', container: '#app', ready: 'aside [data-slot="usage-meter"][role="meter"]' } },
+  { name: 'sidebar-usage-zero', scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: 'aside [data-slot="usage-meter"][role="meter"]' } },
 ]
 
 const FIXTURE_SESSION_ID = 'fixture-session-streaming'

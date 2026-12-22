@@ -30,17 +30,22 @@ function narrow(answer: unknown): PlanUsage | null {
   if (!isRecord(answer) || answer['rate_limits_available'] !== true) return null
   const limits = answer['rate_limits']
   if (!isRecord(limits)) return null
+
+  const meter = meterThresholds(limits['meter'])
   const fiveHour = limits['five_hour']
-  if (!isRecord(fiveHour)) return null
+  if (!isRecord(fiveHour)) return { fiveHour: { percent: 0, resetsAt: null }, meter }
 
-  const percent = finiteNumber(fiveHour['utilization'])
-  if (percent === null || percent < 0) return null
+  const rawPercent = finiteNumber(fiveHour['utilization'])
+  const percent = rawPercent !== null && rawPercent >= 0 ? rawPercent : 0
+
   const resetsAtRaw = fiveHour['resets_at']
-  if (typeof resetsAtRaw !== 'string') return null
-  const resets = new Date(resetsAtRaw)
-  if (Number.isNaN(resets.getTime())) return null
+  let resetsAt: string | null = null
+  if (typeof resetsAtRaw === 'string') {
+    const resets = new Date(resetsAtRaw)
+    if (!Number.isNaN(resets.getTime())) resetsAt = resets.toISOString()
+  }
 
-  return { fiveHour: { percent, resetsAt: resets.toISOString() }, meter: meterThresholds(limits['meter']) }
+  return { fiveHour: { percent, resetsAt }, meter }
 }
 
 /** `null` on any failure, timeout or unusable answer, so the bar hides rather than showing a wrong number. */

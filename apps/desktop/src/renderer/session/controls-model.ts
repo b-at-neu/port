@@ -126,11 +126,13 @@ function newestRateLimit(snapshots: readonly Pick<HostedSessionSnapshot, 'rateLi
 export function usageMeterOf(snapshots: readonly Pick<HostedSessionSnapshot, 'rateLimit'>[], plan: PlanUsage | null, now: Date): UsageMeter | null {
   const event = newestRateLimit(snapshots, now)
   const eventOnly: UsageMeter | null = event === null ? null : { status: event.status, window: event.window, resetsAt: event.resetsAt, bar: null }
-  if (plan === null || new Date(plan.fiveHour.resetsAt).getTime() <= now.getTime()) return eventOnly
+  if (plan === null) return eventOnly
+  if (plan.fiveHour.resetsAt !== null && new Date(plan.fiveHour.resetsAt).getTime() <= now.getTime()) return eventOnly
   if (event !== null && event.status !== 'allowed' && event.window !== 'five-hour') return eventOnly
 
-  const percent = Math.min(100, Math.max(0, Math.round(plan.fiveHour.percent)))
-  const reached = percent >= 100 || (event?.status === 'rejected' && event.window === 'five-hour')
+  const raw = Math.min(100, Math.max(0, Math.round(plan.fiveHour.percent)))
+  const reached = raw >= 100 || (event?.status === 'rejected' && event.window === 'five-hour')
+  const percent = reached ? 100 : raw
 
   const level = percent >= plan.meter.critical ? 'critical' : percent >= plan.meter.warning ? 'warning' : 'normal'
   const status = reached ? 'rejected' : level === 'critical' ? 'warning' : 'allowed'
