@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json",
+  "$schema": "https://raw.githubusercontent.com/port-ai-app/port/main/schema/port.config.schema.json",
   "portVersion": "2.1",
   "tracker": "github",
   "repo": "OWNER/NAME",

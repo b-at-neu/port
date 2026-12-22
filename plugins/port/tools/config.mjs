@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const CONFIG_PATH = '.claude/port.config.json';
 const SETTINGS_PATH = '.claude/settings.json';
-const SCHEMA_ID = 'https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json';
+const SCHEMA_ID = 'https://raw.githubusercontent.com/port-ai-app/port/main/schema/port.config.schema.json';
 const REPO_PATTERN = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const LINEAR_TEAM_KEY = /^[A-Z][A-Z0-9]{0,6}$/;
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/;

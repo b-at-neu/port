@@ -74,7 +74,7 @@ export default {
     productName: 'port',
     version,
     author,
-    homepage: 'https://github.com/b-at-neu/port',
+    homepage: 'https://github.com/port-ai-app/port',
   },
   // Makes `dist` emit the latest*.yml update metadata and bake app-update.yml into the app.
   // Nothing is published from here: `dist` passes --publish never and the release workflow uploads.

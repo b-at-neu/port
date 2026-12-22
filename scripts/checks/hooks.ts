@@ -152,7 +152,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
         cwd: fixture,
         session_id: 'sess-5',
         tool_name: 'Bash',
-        tool_input: { command: 'gh pr edit 300 --repo b-at-neu/port --remove-label "approved" --add-label "needs revision"' },
+        tool_input: { command: 'gh pr edit 300 --repo port-ai-app/port --remove-label "approved" --add-label "needs revision"' },
         transcript_path: transcriptNamed,
       });
       lines = readLog();
@@ -170,7 +170,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
         cwd: fixture,
         session_id: 'sess-6',
         tool_name: 'Bash',
-        tool_input: { command: 'gh pr edit 300 --repo b-at-neu/port --remove-label "approved" --add-label "needs revision"' },
+        tool_input: { command: 'gh pr edit 300 --repo port-ai-app/port --remove-label "approved" --add-label "needs revision"' },
         transcript_path: transcriptOther,
       });
       lines = readLog();

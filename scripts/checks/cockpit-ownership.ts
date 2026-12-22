@@ -20,15 +20,15 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
   // natively, confirmed against every verdict the shared contract names. ---
   {
     const fixtures: ReadonlyArray<{ readonly label: string; readonly exists: boolean; readonly text: string | null; readonly repo: string; readonly expectKind: string }> = [
-      { label: 'no file at all', exists: false, text: null, repo: 'b-at-neu/port', expectKind: 'absent' },
-      { label: 'repo mismatch reads as absent', exists: true, text: JSON.stringify({ repo: 'other/repo', owner: 'app', since: '2026-10-06T14:02:11Z' }), repo: 'b-at-neu/port', expectKind: 'absent' },
-      { label: 'app owns it', exists: true, text: JSON.stringify({ repo: 'b-at-neu/port', owner: 'app', since: '2026-10-06T14:02:11Z' }), repo: 'b-at-neu/port', expectKind: 'app' },
-      { label: 'terminal owns it', exists: true, text: JSON.stringify({ repo: 'b-at-neu/port', owner: 'terminal', since: '2026-10-06T14:02:11Z' }), repo: 'b-at-neu/port', expectKind: 'terminal' },
-      { label: 'unparseable JSON', exists: true, text: 'not json', repo: 'b-at-neu/port', expectKind: 'unreadable' },
-      { label: 'an array reads as a repo mismatch, not unreadable', exists: true, text: '[]', repo: 'b-at-neu/port', expectKind: 'absent' },
-      { label: 'not an object', exists: true, text: '"just a string"', repo: 'b-at-neu/port', expectKind: 'unreadable' },
-      { label: 'missing since', exists: true, text: JSON.stringify({ repo: 'b-at-neu/port', owner: 'app' }), repo: 'b-at-neu/port', expectKind: 'unreadable' },
-      { label: 'unknown owner', exists: true, text: JSON.stringify({ repo: 'b-at-neu/port', owner: 'port-desktop', since: '2026-10-06T14:02:11Z' }), repo: 'b-at-neu/port', expectKind: 'unreadable' },
+      { label: 'no file at all', exists: false, text: null, repo: 'port-ai-app/port', expectKind: 'absent' },
+      { label: 'repo mismatch reads as absent', exists: true, text: JSON.stringify({ repo: 'other/repo', owner: 'app', since: '2026-10-06T14:02:11Z' }), repo: 'port-ai-app/port', expectKind: 'absent' },
+      { label: 'app owns it', exists: true, text: JSON.stringify({ repo: 'port-ai-app/port', owner: 'app', since: '2026-10-06T14:02:11Z' }), repo: 'port-ai-app/port', expectKind: 'app' },
+      { label: 'terminal owns it', exists: true, text: JSON.stringify({ repo: 'port-ai-app/port', owner: 'terminal', since: '2026-10-06T14:02:11Z' }), repo: 'port-ai-app/port', expectKind: 'terminal' },
+      { label: 'unparseable JSON', exists: true, text: 'not json', repo: 'port-ai-app/port', expectKind: 'unreadable' },
+      { label: 'an array reads as a repo mismatch, not unreadable', exists: true, text: '[]', repo: 'port-ai-app/port', expectKind: 'absent' },
+      { label: 'not an object', exists: true, text: '"just a string"', repo: 'port-ai-app/port', expectKind: 'unreadable' },
+      { label: 'missing since', exists: true, text: JSON.stringify({ repo: 'port-ai-app/port', owner: 'app' }), repo: 'port-ai-app/port', expectKind: 'unreadable' },
+      { label: 'unknown owner', exists: true, text: JSON.stringify({ repo: 'port-ai-app/port', owner: 'port-desktop', since: '2026-10-06T14:02:11Z' }), repo: 'port-ai-app/port', expectKind: 'unreadable' },
     ];
     for (const f of fixtures) {
       const verdict = hookClassify(f.exists, f.text, f.repo);
@@ -100,8 +100,8 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
     const subagentWho = { isSubagent: true, isOperatorWorktree: false, isManagedWorktree: true, agent: 'impl-agent', signal: 'agent_type' };
     const operatorWho = { isSubagent: false, isOperatorWorktree: true, isManagedWorktree: true, agent: null, signal: null };
     const path = join(root, '.port', 'cockpit.json');
-    const terminalContent = JSON.stringify({ repo: 'b-at-neu/port', owner: 'terminal', since: '2026-10-06T14:02:11Z' });
-    const appContent = JSON.stringify({ repo: 'b-at-neu/port', owner: 'app', since: '2026-10-06T14:02:11Z' });
+    const terminalContent = JSON.stringify({ repo: 'port-ai-app/port', owner: 'terminal', since: '2026-10-06T14:02:11Z' });
+    const appContent = JSON.stringify({ repo: 'port-ai-app/port', owner: 'app', since: '2026-10-06T14:02:11Z' });
 
     const allowedTakeover = cockpitWriteDenial({
       toolName: 'Write',
@@ -110,7 +110,7 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
       cockpitFilePath: path,
       isCockpitSession: true,
       content: terminalContent,
-      repo: 'b-at-neu/port',
+      repo: 'port-ai-app/port',
       currentOwnership: { kind: 'absent' },
     });
     expect(allowedTakeover === null, 'cockpit-ownership-write', () => `expected a terminal cockpit's own preflight Write (absent → terminal) to be allowed, got ${JSON.stringify(allowedTakeover)}`);
@@ -122,7 +122,7 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
       cockpitFilePath: path,
       isCockpitSession: true,
       content: terminalContent,
-      repo: 'b-at-neu/port',
+      repo: 'port-ai-app/port',
       currentOwnership: { kind: 'terminal', since: '2026-09-01T00:00:00Z' },
     });
     expect(allowedReentrant === null, 'cockpit-ownership-write', () => `expected a re-entrant terminal rewrite (terminal → terminal) to be allowed, got ${JSON.stringify(allowedReentrant)}`);
@@ -134,7 +134,7 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
       cockpitFilePath: path,
       isCockpitSession: true,
       content: terminalContent,
-      repo: 'b-at-neu/port',
+      repo: 'port-ai-app/port',
       currentOwnership: { kind: 'app', since: '2026-10-06T14:02:11Z' },
     });
     expect(deniedOverApp?.decision === 'deny', 'cockpit-ownership-write', () => `expected a terminal takeover attempt over an 'app' record to be denied — only Take over in the app may do that, got ${JSON.stringify(deniedOverApp)}`);
@@ -146,7 +146,7 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
       cockpitFilePath: path,
       isCockpitSession: true,
       content: appContent,
-      repo: 'b-at-neu/port',
+      repo: 'port-ai-app/port',
       currentOwnership: { kind: 'absent' },
     });
     expect(deniedAppContent?.decision === 'deny', 'cockpit-ownership-write', () => `expected a cockpit session writing owner 'app' to be denied — only the app's own main process writes that, got ${JSON.stringify(deniedAppContent)}`);
@@ -155,16 +155,16 @@ export default async function ({ fail, ok, expect, note }: Reporter) {
       ['subagent', subagentWho],
       ['operator worktree', operatorWho],
     ] as const) {
-      const denied = cockpitWriteDenial({ toolName: 'Write', who, filePath: path, cockpitFilePath: path, isCockpitSession: false, content: terminalContent, repo: 'b-at-neu/port', currentOwnership: { kind: 'absent' } });
+      const denied = cockpitWriteDenial({ toolName: 'Write', who, filePath: path, cockpitFilePath: path, isCockpitSession: false, content: terminalContent, repo: 'port-ai-app/port', currentOwnership: { kind: 'absent' } });
       expect(denied?.decision === 'deny', 'cockpit-ownership-write', () => `expected a ${label}'s Write to the ownership file to be denied — no exemption outside a cockpit session's own preflight, got ${JSON.stringify(denied)}`);
     }
 
     for (const toolName of ['Edit', 'NotebookEdit'] as const) {
-      const denied = cockpitWriteDenial({ toolName, who: cockpitWho, filePath: path, cockpitFilePath: path, isCockpitSession: true, content: terminalContent, repo: 'b-at-neu/port', currentOwnership: { kind: 'absent' } });
+      const denied = cockpitWriteDenial({ toolName, who: cockpitWho, filePath: path, cockpitFilePath: path, isCockpitSession: true, content: terminalContent, repo: 'port-ai-app/port', currentOwnership: { kind: 'absent' } });
       expect(denied?.decision === 'deny', 'cockpit-ownership-write', () => `expected ${toolName} to never qualify for the takeover exception — it carries no full content to classify, got ${JSON.stringify(denied)}`);
     }
 
-    const unaffected = cockpitWriteDenial({ toolName: 'Write', who: cockpitWho, filePath: join(root, '.port', 'denials.log'), cockpitFilePath: path, isCockpitSession: true, content: '', repo: 'b-at-neu/port', currentOwnership: { kind: 'absent' } });
+    const unaffected = cockpitWriteDenial({ toolName: 'Write', who: cockpitWho, filePath: join(root, '.port', 'denials.log'), cockpitFilePath: path, isCockpitSession: true, content: '', repo: 'port-ai-app/port', currentOwnership: { kind: 'absent' } });
     expect(unaffected === null, 'cockpit-ownership-write', () => `a write to a different path must not match on path equality, got ${JSON.stringify(unaffected)}`);
   }
 

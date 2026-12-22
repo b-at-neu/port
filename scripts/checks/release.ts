@@ -37,14 +37,14 @@ export function versionFileDisagreement(entries: { path: string; version: unknow
   return entries.map((e, i) => `'${e.path}' is '${versions[i] ?? 'missing'}'`).join(' but ');
 }
 
-/** `null` when the marketplace's single plugin entry pins `b-at-neu/port`'s `plugins/port` to `v<version>`; otherwise what is wrong. */
+/** `null` when the marketplace's single plugin entry pins `port-ai-app/port`'s `plugins/port` to `v<version>`; otherwise what is wrong. */
 export function tagPinProblem(marketplace: any, version: unknown): string | null {
   const plugins = marketplace?.plugins;
   if (!Array.isArray(plugins) || plugins.length !== 1) return 'must have exactly one plugin entry';
   const source = plugins[0]?.source;
   if (source === null || typeof source !== 'object') return "the plugin entry's source must be a git-subdir object";
-  if (source.source !== 'git-subdir' || source.url !== 'b-at-neu/port' || source.path !== 'plugins/port') {
-    return `the plugin entry's source must be git-subdir b-at-neu/port plugins/port, got ${JSON.stringify(source)}`;
+  if (source.source !== 'git-subdir' || source.url !== 'port-ai-app/port' || source.path !== 'plugins/port') {
+    return `the plugin entry's source must be git-subdir port-ai-app/port plugins/port, got ${JSON.stringify(source)}`;
   }
   if (typeof version !== 'string' || source.ref !== `v${version}`) {
     return `the plugin entry's ref must be 'v${String(version)}', got ${JSON.stringify(source.ref)}`;
@@ -72,7 +72,7 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
   // --- The root marketplace pins the plugin to its release tag, so a plain `marketplace add`
   // from the integration branch installs the latest release rather than the checkout. ---
   {
-    const good = { plugins: [{ source: { source: 'git-subdir', url: 'b-at-neu/port', path: 'plugins/port', ref: 'v1.2.3' } }] };
+    const good = { plugins: [{ source: { source: 'git-subdir', url: 'port-ai-app/port', path: 'plugins/port', ref: 'v1.2.3' } }] };
     const bad = { plugins: [{ source: './plugins/port' }] };
     expect(tagPinProblem(good, '1.2.3') === null, 'release-tag-pin', 'tagPinProblem self-test: a pinned entry at the matching version must pass');
     expect(tagPinProblem(good, '1.2.4') !== null, 'release-tag-pin', 'tagPinProblem self-test: a ref behind the version must fail');

@@ -18,7 +18,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#120 loop from a plain session',
     gate({
-      payload: bash('for n in 63 67 71; do gh issue edit $n --repo b-at-neu/port --remove-label "planning" --add-label "ready"; done'),
+      payload: bash('for n in 63 67 71; do gh issue edit $n --repo port-ai-app/port --remove-label "planning" --add-label "ready"; done'),
     }),
     'deny',
   );
@@ -27,7 +27,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   // rule; it still misses the ordinary allowlist, so the outcome is 'miss', never 'deny'.
   {
     const result = gate({
-      payload: bash('for n in 63 67 71; do gh issue edit $n --repo b-at-neu/port --remove-label "planning" --add-label "ready"; done', operatorWorktreePayload),
+      payload: bash('for n in 63 67 71; do gh issue edit $n --repo port-ai-app/port --remove-label "planning" --add-label "ready"; done', operatorWorktreePayload),
     });
     expect(
       result.decision !== 'deny',
@@ -39,7 +39,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   // The sanctioned batched form — no loop — from a plain session → allowed.
   check(
     'batched multi-item gh issue edit, no loop',
-    gate({ payload: bash('gh issue edit 63 67 71 --repo b-at-neu/port --add-label "ready"') }),
+    gate({ payload: bash('gh issue edit 63 67 71 --repo port-ai-app/port --add-label "ready"') }),
     'allow',
   );
 

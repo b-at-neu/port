@@ -1,5 +1,5 @@
 {
-  "repo": "b-at-neu/port",
+  "repo": "port-ai-app/port",
   "commands": {
     "screenshots": { "run": "pnpm screenshots", "dir": "apps/desktop/out/screenshots" }
   }

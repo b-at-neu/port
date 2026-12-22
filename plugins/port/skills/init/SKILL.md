@@ -32,7 +32,7 @@ Stop if this is not a git repository, or has no GitHub remote.
 **If `.claude/port.config.json` already exists, this repository is already configured — run verify-only.** Read-only, writes nothing, and stops unless the operator chooses otherwise. First run `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check` and report its line. Then report five facts:
 
 - **The committed marketplace entry** — `.claude/settings.json`'s `extraKnownMarketplaces.port`: present, `source.ref` set, `autoUpdate: true`.
-- **The committed `ref` against the newest release** — resolve the newest published tag with step 4's own `gh api repos/b-at-neu/port/releases/latest --jq .tag_name` and its fallback rules, and compare it to the committed `ref`.
+- **The committed `ref` against the newest release** — resolve the newest published tag with step 4's own `gh api repos/port-ai-app/port/releases/latest --jq .tag_name` and its fallback rules, and compare it to the committed `ref`.
 - **This machine against the committed pin** — §9.5's machine facts, read-only; nothing is written from here.
 - **Label colours** — how many pipeline labels still carry a colour listed in their `previousColors`, read once with `gh label list --json name,color --limit 200`, with each label's name resolved from config. A label on any other colour is the repository's own and is not counted.
 - **The label vocabulary** — the keys under `labels` in the config. Only `port` and `needsYou` (or none) reports "Labels: app (7)". Any other key reports "Labels: old set (17). Migrating moves this repository to the 7 app labels."
@@ -147,7 +147,7 @@ This is not tidiness. Installation is per-repository, so this same file carries 
 {
   "extraKnownMarketplaces": {
     "port": {
-      "source": { "source": "github", "repo": "b-at-neu/port", "ref": "<tag>" },
+      "source": { "source": "github", "repo": "port-ai-app/port", "ref": "<tag>" },
       "autoUpdate": true
     }
   },
@@ -159,12 +159,12 @@ This is not tidiness. Installation is per-repository, so this same file carries 
 **Resolve `ref` before writing, from the plugin's newest published release — never a branch name:**
 
 ```bash
-gh api repos/b-at-neu/port/releases/latest --jq .tag_name
+gh api repos/port-ai-app/port/releases/latest --jq .tag_name
 ```
 
 **Use `gh api`, not `gh release`**: this skill's `allowed-tools` grants `Bash(gh api repos/*)` and not `Bash(gh release *)`, so this keeps the tool scope unwidened. On success, `ref` is that tag. On a 404, an empty result, or a non-zero exit — no release has been published yet — `ref` is `main`, the release branch. **Never leave `ref` unset.** Keep `autoUpdate: true` regardless: it is harmless under an immutable tag, and it is what lets a later re-pin take effect on the next session.
 
-**Why:** an entry with no `ref` at all tracks whatever `b-at-neu/port`'s default branch is at that moment. The README's documented command carries `@main`, but a bare `claude plugin marketplace add b-at-neu/port --scope project` typed from memory still produces this unpinned form — so the pin above is what makes the installed version a decision rather than a coincidence, whichever way the entry arrived.
+**Why:** an entry with no `ref` at all tracks whatever `port-ai-app/port`'s default branch is at that moment. The README's documented command carries `@main`, but a bare `claude plugin marketplace add port-ai-app/port --scope project` typed from memory still produces this unpinned form — so the pin above is what makes the installed version a decision rather than a coincidence, whichever way the entry arrived.
 
 Write it even when reconciling an entry that already exists but is missing `ref` or `autoUpdate`, and **write it even when the resolved `ref` is unchanged from what is already there.**
 
@@ -172,11 +172,11 @@ Write it even when reconciling an entry that already exists but is missing `ref`
 
 - narrowed → `Marketplace pin: port ref main → <tag>. main tracks the release branch; the tag pins you to exactly what was published.`
 - moved → `Marketplace pin: port ref <old-tag> → <tag>. This changes which version of the pipeline this repository runs; §9.5 applies it to this machine; it loads on your next session.`
-- first pin → `Marketplace pin: port ref unset → <tag>. Unset tracked b-at-neu/port's default branch; this pins you to its last published release.`
-- no release yet → `b-at-neu/port has no published release yet — pinning ref to main, its release branch. Marketplace pin: port ref unset → main.`
+- first pin → `Marketplace pin: port ref unset → <tag>. Unset tracked port-ai-app/port's default branch; this pins you to its last published release.`
+- no release yet → `port-ai-app/port has no published release yet — pinning ref to main, its release branch. Marketplace pin: port ref unset → main.`
 - unchanged → `Marketplace pin: port ref <tag> (unchanged).`
 
-**`ref` pins the plugin's own repository (`b-at-neu/port`), not the managed repository's `branches.production`.** These are unrelated values that happen to share a name — reading the latter would be actively wrong, and it is why the value above is resolved from `b-at-neu/port`'s own releases rather than from anything in `.claude/port.config.json`. This is also why a single-branch repository (#54, where `branches.production` is null) needs no special case here: this field never reads that config in the first place.
+**`ref` pins the plugin's own repository (`port-ai-app/port`), not the managed repository's `branches.production`.** These are unrelated values that happen to share a name — reading the latter would be actively wrong, and it is why the value above is resolved from `port-ai-app/port`'s own releases rather than from anything in `.claude/port.config.json`. This is also why a single-branch repository (#54, where `branches.production` is null) needs no special case here: this field never reads that config in the first place.
 
 Drop `enabledPlugins` or `extraKnownMarketplaces` entirely and you have **uninstalled the plugin that is currently running this skill** — `/port:init` disables itself partway through, and the symptom looks like the plugin vanishing rather than like a bad merge. `hooks` is the same story. Anything you did not put there, leave alone.
 
@@ -281,7 +281,7 @@ If the file already exists, diff it rather than overwriting, and ask.
 
 The workflow audits the commit, pull request, and review formats on every pull request. It downloads the checker from port's release at the pinned ref and copies nothing into the repository — the plugin's other tools (`worktrees.mjs`, `budget.mjs`, `tracker.mjs`) run from the plugin's own install folder and are never copied either.
 
-Copy `${CLAUDE_PLUGIN_ROOT}/templates/artifacts.yml` to `.github/workflows/artifacts.yml`, substituting `{{markerLabel}}` with the configured marker label name, `{{releaseRepo}}` with `b-at-neu/port`, and `{{releaseRef}}` with the `ref` step 4 resolved. If the file already exists, diff it rather than overwriting, and ask. Nothing is added to `commands` or `extraAllow` for it.
+Copy `${CLAUDE_PLUGIN_ROOT}/templates/artifacts.yml` to `.github/workflows/artifacts.yml`, substituting `{{markerLabel}}` with the configured marker label name, `{{releaseRepo}}` with `port-ai-app/port`, and `{{releaseRef}}` with the `ref` step 4 resolved. If the file already exists, diff it rather than overwriting, and ask. Nothing is added to `commands` or `extraAllow` for it.
 
 ## 8. Bootstrap ignores
 
@@ -306,9 +306,9 @@ Placed last on purpose. `claude plugin marketplace remove` uninstalls, which can
 
 **Machine facts** (also used by step 0's verify-only pass) are read from the plugins directory four directory levels above `${CLAUDE_PLUGIN_ROOT}`, the same derivation PREFLIGHT step 3 uses:
 
-- (a) `known_marketplaces.json`'s `port` record has `source.source == "github"`, a `source.repo` equal to `b-at-neu/port` (case-insensitive), and a `source.ref` equal to `<ref>`.
+- (a) `known_marketplaces.json`'s `port` record has `source.source == "github"`, a `source.repo` equal to `port-ai-app/port` (case-insensitive), and a `source.ref` equal to `<ref>`.
 - (b) `installed_plugins.json` has a `port@port` record at `project` scope whose `projectPath` is the repository root.
-- (c) That record's `gitCommitSha` equals `gh api repos/b-at-neu/port/commits/<ref> --jq .sha`.
+- (c) That record's `gitCommitSha` equals `gh api repos/port-ai-app/port/commits/<ref> --jq .sha`.
 
 **Skip this step and state the reason** in any of these cases:
 
@@ -322,17 +322,17 @@ Otherwise ask (header `Plugin pin`): **Apply to this machine now** *(recommended
 **To apply:**
 
 - Read a snapshot of `.claude/settings.json`.
-- From the repository root, one call each: `claude plugin marketplace remove port`, then `claude plugin marketplace add b-at-neu/port@<ref> --scope project`, then `claude plugin install port@port --scope project`.
+- From the repository root, one call each: `claude plugin marketplace remove port`, then `claude plugin marketplace add port-ai-app/port@<ref> --scope project`, then `claude plugin install port@port --scope project`.
 - A non-zero exit from `remove` is noted, not fatal — `add` repoints the name regardless. A non-zero exit from `add` or `install` stops the sequence and reports the remaining commands.
 - Re-read `.claude/settings.json`. If it differs from the snapshot, Write the snapshot back and say so: `the CLI rewrote .claude/settings.json; restored what I wrote in step 4`. The CLI never decides the committed entry's shape.
 - Re-check the three machine facts. **Never report the pin applied until all three hold.** On a mismatch, name the fact, show expected against found, and print the commands. This fails closed on the success claim: a fact that cannot be checked is reported as unverified, never as applied.
 
 **Report, exact copy, substituting `<…>`:**
 
-- Applied: `Applied: this machine now runs b-at-neu/port@<ref> (<sha>), project scope. Start a new session to load it.`
+- Applied: `Applied: this machine now runs port-ai-app/port@<ref> (<sha>), project scope. Start a new session to load it.`
 - Not applied:
   > ⚠️ Pin not applied: `<registered ref | install record commit | project-scope record>` is `<found>`, expected `<expected>`. Run these from `<root>` yourself, then start a new session:
-  > `claude plugin marketplace remove port` · `claude plugin marketplace add b-at-neu/port@<ref> --scope project` · `claude plugin install port@port --scope project`
+  > `claude plugin marketplace remove port` · `claude plugin marketplace add port-ai-app/port@<ref> --scope project` · `claude plugin install port@port --scope project`
 - Skipped: `Not applying the pin here: <you're in a managed worktree, so run the commands below from the main checkout | this repository is the plugin's own source and your local dev loop is registered, and repointing it would replace that | the running copy isn't a cache install, so there's nothing to repoint>.`
 
 Frontmatter `allowed-tools` grants exactly `Bash(claude plugin marketplace remove *)`, `Bash(claude plugin marketplace add *)` and `Bash(claude plugin install *)` — these narrow forms only, nothing broader.

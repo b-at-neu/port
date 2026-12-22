@@ -346,7 +346,7 @@ A second surface can look at the same repository — a desktop application — a
 
 ```json
 {
-  "repo": "b-at-neu/port",
+  "repo": "port-ai-app/port",
   "owner": "app",
   "since": "2026-10-06T14:02:11Z"
 }

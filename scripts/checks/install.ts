@@ -47,8 +47,8 @@ export default async function ({ expect, fail, ok }: Reporter) {
     const readme = readFileSync(join(root, 'README.md'), 'utf8');
     for (const line of readme.split('\n')) {
       const m = /claude plugin marketplace add\s+(\S+)/.exec(line);
-      if (!m || !m[1].startsWith('b-at-neu/port')) continue;
-      if (!/^b-at-neu\/port[@#]/.test(m[1])) {
+      if (!m || !m[1].startsWith('port-ai-app/port')) continue;
+      if (!/^port-ai-app\/port[@#]/.test(m[1])) {
         fail('marketplace', `README.md: marketplace add source must carry an @<ref> or #<ref> pin, got ${JSON.stringify(m[1])}`);
       }
     }
@@ -169,7 +169,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
         let anyBadAddSrc = false;
         for (const m of contributingText.matchAll(/claude plugin marketplace add\s+(\S+)/g)) {
           const src = m[1];
-          if (!src.startsWith('b-at-neu/port') && !src.endsWith('/plugins')) {
+          if (!src.startsWith('port-ai-app/port') && !src.endsWith('/plugins')) {
             anyBadAddSrc = true;
             fail('install-dev-marketplace', `CONTRIBUTING.md's 'marketplace add ${src}' is neither the GitHub source nor a path ending '/plugins'`);
           }
