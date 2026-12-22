@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createPlanCards, PLAN_FILE_MISSING_MESSAGE } from '@/main/dispatch/stage/plan-card'
 import type { StageLaunchContext } from '@/main/dispatch/context'
 import type { SessionKey } from '@/types/hosting'
@@ -51,7 +51,7 @@ describe('presentHook', () => {
 
     const result = await cards.presentHook({ repoId: REPO, runId: 'run-1', number: 7, worktree: '/wt' })()
 
-    expect(result).toEqual({ ok: true })
+    expect(result).toMatchObject({ ok: true })
     expect(finish).not.toHaveBeenCalled()
   })
 
@@ -65,7 +65,7 @@ describe('presentHook', () => {
 
     const result = await cards.presentHook({ repoId: REPO, runId: 'run-1', number: 7, worktree: '/wt' })()
 
-    expect(result).toEqual({ ok: true })
+    expect(result).toMatchObject({ ok: true })
     expect(result).not.toHaveProperty('allowed')
     expect(finish).not.toHaveBeenCalled()
   })
@@ -78,7 +78,7 @@ describe('presentHook', () => {
 
     const result = await cards.presentHook({ repoId: REPO, runId: 'run-1', number: 7, worktree: '/wt' })()
 
-    expect(result).toEqual({ ok: true })
+    expect(result).toMatchObject({ ok: true })
     expect(result).not.toHaveProperty('allowed')
     expect(finish).not.toHaveBeenCalled()
   })

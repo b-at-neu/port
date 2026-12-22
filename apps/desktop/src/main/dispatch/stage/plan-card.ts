@@ -44,7 +44,7 @@ export function createPlanCards(ctx: StageLaunchContext, held: ReadonlyMap<Sessi
         const result = await ctx.live.dispatcher.presentPlan(request.repoId, request.runId, read.value)
         if (result.ok) presented.set(request.runId, read.value)
         if (result.ok && result.autoPlan === true) {
-          // Find the session key for this run so we can finish the session after the allow resolves.
+          // finish must not block the returned promise — schedule after the allow resolves.
           let sessionKey: SessionKey | undefined
           for (const [key, entry] of held) {
             if (entry.runId === request.runId) { sessionKey = key; break }
