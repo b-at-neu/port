@@ -67,6 +67,7 @@ export const SIGN_OUT_CONFIRM_TITLE = 'Sign out of GitHub?'
 export const SIGN_OUT_CONFIRM_BODY = 'Signing out removes the stored tokens. You\'ll need to sign in again.'
 export const SIGN_IN_FAILED = "Sign-in didn't finish. Try again."
 export const TRY_AGAIN = 'Try again'
+export const CANCEL = 'Cancel'
 export const GITHUB_UNAVAILABLE = "port can't securely store a GitHub sign-in on this system."
 export const GH_STACK_MISSING_PREFIX = "The gh-stack extension isn't installed. Run "
 export const GH_STACK_INSTALL_COMMAND = 'gh extension install github/gh-stack'

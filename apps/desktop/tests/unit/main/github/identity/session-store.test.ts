@@ -50,23 +50,23 @@ describe('refreshTokenExpired', () => {
 describe('createSessionStore.read', () => {
   it('returns null when no session is stored', async () => {
     const { store } = makeStore()
-    expect(await store.read(NOW)).toBeNull()
+    expect(await store.read()).toBeNull()
   })
 
   it('returns unavailable when cipher is not available', async () => {
     const { store } = makeStore({ available: false })
-    expect(await store.read(NOW)).toBe('unavailable')
+    expect(await store.read()).toBe('unavailable')
   })
 
   it('returns unavailable on a plaintext backend', async () => {
     const { store } = makeStore({ backend: 'basic_text' })
-    expect(await store.read(NOW)).toBe('unavailable')
+    expect(await store.read()).toBe('unavailable')
   })
 
   it('returns the session after a successful write', async () => {
     const { store } = makeStore()
     await store.write(VALID_SESSION)
-    expect(await store.read(NOW)).toEqual(VALID_SESSION)
+    expect(await store.read()).toEqual(VALID_SESSION)
   })
 
   it('returns null on malformed JSON', async () => {
@@ -76,13 +76,13 @@ describe('createSessionStore.read', () => {
     // Write raw garbage via secrets to simulate a corrupted entry
     await secrets.write('github-session', '{ not json !')
     const store = createSessionStore({ secrets, clock: createFakeClock(NOW) })
-    expect(await store.read(NOW)).toBeNull()
+    expect(await store.read()).toBeNull()
   })
 
   it('returns null when the stored object fails the schema', async () => {
     const { store, secrets } = makeStore()
     await secrets.write('github-session', JSON.stringify({ login: 'x' /* missing required fields */ }))
-    expect(await store.read(NOW)).toBeNull()
+    expect(await store.read()).toBeNull()
   })
 })
 
@@ -91,6 +91,6 @@ describe('createSessionStore.remove', () => {
     const { store } = makeStore()
     await store.write(VALID_SESSION)
     await store.remove()
-    expect(await store.read(NOW)).toBeNull()
+    expect(await store.read()).toBeNull()
   })
 })

@@ -6,7 +6,7 @@ import { githubSessionSchema, type GithubSession } from '@/types/identity'
 const SECRET_NAME = 'github-session'
 
 export interface SessionStore {
-  read(now: Date): Promise<GithubSession | null | 'unavailable'>
+  read(): Promise<GithubSession | null | 'unavailable'>
   write(session: GithubSession): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>
   remove(): Promise<void>
 }
@@ -27,7 +27,7 @@ export function refreshTokenExpired(session: GithubSession, now: Date): boolean 
 export function createSessionStore(options: SessionStoreOptions): SessionStore {
   const { secrets } = options
 
-  async function read(now: Date): Promise<GithubSession | null | 'unavailable'> {
+  async function read(): Promise<GithubSession | null | 'unavailable'> {
     const refusal = secrets.canStore()
     if (refusal !== null) return 'unavailable'
     const result = await secrets.read(SECRET_NAME)
@@ -39,7 +39,6 @@ export function createSessionStore(options: SessionStoreOptions): SessionStore {
     try {
       const parsed = githubSessionSchema.safeParse(JSON.parse(result.value))
       if (!parsed.success) return null
-      void now
       return parsed.data
     } catch {
       return null

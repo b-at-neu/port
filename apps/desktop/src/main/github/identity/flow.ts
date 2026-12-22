@@ -9,8 +9,7 @@ export type PollStep =
   | { readonly kind: 'expired' }
   | { readonly kind: 'error'; readonly message: string }
 
-/** Maps a raw poll response to the next action the caller should take.
- *  `deadline` is the device-code's expiry epoch ms. */
+/** Maps a raw poll response to the next action the caller should take. */
 export function nextPollStep(response: DeviceTokenPayload, now: Date, deadline: number, currentIntervalMs: number): PollStep {
   if (now.getTime() >= deadline) return { kind: 'expired' }
 

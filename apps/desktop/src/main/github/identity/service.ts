@@ -25,6 +25,7 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
   const { githubAuth, clock } = options
   const sessionStore = createSessionStore({ secrets: options.secrets, clock })
   let pendingFlow: PendingFlow | null = null
+  let flowFailed = false
   let cancelledBySignOut = false
   let cachedLogin: string | null = null
 
@@ -34,6 +35,7 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
     // Cancel any existing flow first
     pendingFlow?.cancel()
     pendingFlow = null
+    flowFailed = false
 
     const codeResult = await githubAuth.requestDeviceCode()
     if (!codeResult.ok) return { error: codeResult.message }
@@ -97,6 +99,7 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
 
       // denied, expired, error — end the flow
       pendingFlow = null
+      flowFailed = true
     }
 
     setTimeout(() => void poll(), currentIntervalMs)
@@ -112,8 +115,12 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
       return { kind: 'authorizing', userCode: pendingFlow.userCode, verificationUri: pendingFlow.verificationUri, expiresAt: pendingFlow.expiresAt }
     }
 
+    if (flowFailed) {
+      return { kind: 'failed' }
+    }
+
     const now = clock.now()
-    const stored = await sessionStore.read(now)
+    const stored = await sessionStore.read()
 
     if (stored === 'unavailable') {
       return { kind: 'unavailable', message: 'port can\'t securely store a GitHub sign-in on this system.' }
@@ -156,6 +163,7 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
     cancelledBySignOut = true
     pendingFlow?.cancel()
     pendingFlow = null
+    flowFailed = false
     cachedLogin = null
     await sessionStore.remove()
     cancelledBySignOut = false
