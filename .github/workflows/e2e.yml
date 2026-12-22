@@ -8,6 +8,7 @@ name: E2E
 
 on:
   pull_request:
+    branches: [dev]
 
 permissions:
   contents: read
