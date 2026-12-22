@@ -53,9 +53,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux only for pull requests into `dev`; all three for release pull
-        # requests into `main`. `e2e-required`, not a per-OS name, is what the
-        # ruleset requires.
         os: ${{ github.base_ref == 'main' && fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
