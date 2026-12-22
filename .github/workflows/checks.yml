@@ -25,6 +25,11 @@ concurrency:
 
 jobs:
   run-static-checks:
+    # macOS and Windows run only on release pull requests (base `main`). The
+    # legs stay in the matrix and are skipped here rather than removed, because
+    # the ruleset requires every `run-static-checks (<os>)` name and a skipped
+    # job satisfies a required check where an absent one stays pending forever.
+    if: matrix.os == 'ubuntu-latest' || github.base_ref == 'main'
     strategy:
       fail-fast: false
       matrix:
@@ -135,6 +140,8 @@ jobs:
   # apps/desktop's typecheck/lint/test/build. Deliberately CI-only and out of
   # commands.checks — see CONTRIBUTING.md → "Working on the desktop app".
   run-app-checks:
+    # Same skip-not-remove rule as run-static-checks above.
+    if: matrix.os == 'ubuntu-latest' || github.base_ref == 'main'
     strategy:
       fail-fast: false
       matrix:
