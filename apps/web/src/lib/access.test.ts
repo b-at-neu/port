@@ -67,4 +67,14 @@ describe('decideAccess', () => {
     })
     expect(result).toEqual({ ok: true })
   })
+
+  it('refuses not_accessible when name matches but owner differs (cross-owner bypass)', () => {
+    // org-a/app is in the installation list; request is for org-b/app — same name, wrong owner
+    const result = decideAccess({
+      repos: [makeRepo('app', true, false, 'org-a')],
+      owner: 'org-b',
+      name: 'app',
+    })
+    expect(result).toEqual({ ok: false, reason: 'not_accessible' })
+  })
 })
