@@ -55,6 +55,7 @@ function contextOf(options: {
       watcher: { snapshot: () => ({}) },
     },
     repos: { list: () => Promise.resolve({ ok: true, repositories: [READY_ENTRY] }) },
+    paths: { userData: '/tmp' },
   } as unknown as RecoverContext
   return { ctx, launch, cleared }
 }
