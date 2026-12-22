@@ -11,7 +11,7 @@ import { PERMISSIONS } from '@/lib/permissions.ts'
 function parseRepo(raw: string): { owner: string; name: string } | null {
   const m = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(raw)
   if (!m) return null
-  return { owner: m[1], name: m[2] }
+  return { owner: m[1]!, name: m[2]! }
 }
 
 export async function POST(request: Request): Promise<Response> {

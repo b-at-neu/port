@@ -41,7 +41,7 @@ export async function installationRepos(
     repos.push(...data.repositories)
     const link = res.headers.get('link') ?? ''
     const next = /<([^>]+)>;\s*rel="next"/.exec(link)
-    url = next ? next[1] : null
+    url = next?.[1] ?? null
   }
   return repos
 }
