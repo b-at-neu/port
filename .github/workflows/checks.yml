@@ -132,7 +132,7 @@ jobs:
       - name: Validate dev marketplace
         run: pnpm exec claude plugin validate ./plugins --strict
 
-  # apps/desktop's typecheck/lint/test/build. Deliberately CI-only and out of
+  # apps/*'s typecheck/lint/test/build. Deliberately CI-only and out of
   # commands.checks — see CONTRIBUTING.md → "Working on the desktop app".
   run-app-checks:
     strategy:

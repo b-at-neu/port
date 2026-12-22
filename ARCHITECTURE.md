@@ -28,6 +28,7 @@
 | `docs/` | Contributor-facing reference (`TESTING.md`, `USAGE.md`, `COORDINATION.md`, `TELEMETRY.md`), the user-facing privacy policy and terms (`PRIVACY.md`, `TERMS.md`), and `DESIGN.md`, the desktop app's design standards, with the canonical logo sources under `docs/design/` | Contributors, and stage agents doing interface work (via `docs.design`) | no |
 | `.github/workflows/` | CI workflow definitions | GitHub Actions | no |
 | `apps/desktop/` | The Electron + TypeScript desktop app | Contributors building the UI track | no |
+| `apps/web/` | The hosted token service: a stateless Next.js (App Router) app that mints short-lived GitHub installation tokens and exchanges refresh tokens. No pages; two Node-runtime route handlers and their pure-logic library modules | Contributors building the token service track, Vercel | no |
 | `apps/desktop/stage-prompts/` | The desktop app's own copy of the four stage agent prompts and their three docs, packaged into the app's resources; they validate artifacts through the app's `check_artifact` tool; `flows/` holds the prompts of the app's own flows (analyze, scope, release-notes) and the engineering and design templates they fill, pinned equal to `plugins/port/templates/` | The desktop app's stage and flow sessions | no |
 | `apps/desktop/src/main/features/analyze/` | The analyze flow: its definition and tools, the start and status actions, and the approved-documents write that commits to a worktree branch and opens the pull request | The desktop app's Overview "Engineering standards" card | no |
 | `.claude/` | This repository's own settings and port config, self-hosting the pipeline it ships | The cockpit and dispatched agents, in this checkout only | no |
@@ -50,11 +51,11 @@ Both are mandated by the marketplace format, not chosen. `marketplace.json`'s `s
 
 ### The five root toolchain files
 
-`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `.prettierrc.json` serve `apps/desktop` alone. They are not an optimization: the Agent SDK pulls a ~327 MB per-platform binary, so a shared, content-addressable pnpm store is what stops a fresh agent worktree re-downloading it on every checkout (`CONTRIBUTING.md` → "Working on the desktop app"). A two-commit scaffold with five toolchain files at the root looks like noise; it is the workspace those two files exist to make free.
+`package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `.prettierrc.json` serve `apps/desktop` and `apps/web`. They are not an optimization: the Agent SDK pulls a ~327 MB per-platform binary, so a shared, content-addressable pnpm store is what stops a fresh agent worktree re-downloading it on every checkout (`CONTRIBUTING.md` → "Working on the desktop app"). A two-commit scaffold with five toolchain files at the root looks like noise; it is the workspace those two files exist to make free.
 
 ## What the tree is not
 
-This repository is ~95% markdown prompts and zero-dependency Node scripts. The pnpm workspace, the `tsconfig`, and Prettier at the root are TypeScript signals that belong entirely to `apps/desktop`, the separate UI track — nothing else in the tree depends on them.
+This repository is ~95% markdown prompts and zero-dependency Node scripts. The pnpm workspace, the `tsconfig`, and Prettier at the root are TypeScript signals that belong to `apps/desktop` and `apps/web`, the separate UI and token-service tracks — nothing else in the tree depends on them.
 
 ## Adding a file
 

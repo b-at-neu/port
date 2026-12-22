@@ -198,3 +198,39 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
 - [ ] Tests were added only for added or changed decisions.
 - [ ] No new check asserts on desktop source text.
 - [ ] Every safety property still holds.
+
+## 10. Token service (`apps/web`)
+
+Applies to everything under `apps/web`. It is a Next.js (App Router) workspace member with no pages — only two Node-runtime route handlers.
+
+### Layout
+
+```
+apps/web/src/
+  app/token/route.ts    — POST /token handler
+  app/refresh/route.ts  — POST /refresh handler
+  lib/config.ts         — lazy env-var reader
+  lib/permissions.ts    — installation-token permission set constant
+  lib/github-app.ts     — App JWT, installation lookup, install URL, token mint
+  lib/github-user.ts    — user identity and paged installation-repository list
+  lib/access.ts         — pure allow/deny decision
+  lib/rate-limit.ts     — pure sliding-window function + best-effort in-memory store
+  lib/audit.ts          — one PostHog capture per identified /token request
+  lib/http.ts           — JSON response helpers; no token or secret in a response
+```
+
+### Access check
+
+`src/lib/access.ts` is pure: it takes the caller's repository list and the target repo, and returns `{ ok: true }` or `{ ok: false, reason }`. No I/O. The check runs on every `/token` call, so access removed at the installation level stops working within the hour.
+
+### Rate limiting
+
+`withinWindow` in `src/lib/rate-limit.ts` is pure: it takes a history array, a timestamp, a limit, and a window and returns a boolean. The module-level maps that hold per-user and per-token histories are best-effort: they reset on cold start and are not shared across Vercel instances. This is the deliberate trade-off for staying stateless; documented in `apps/web/README.md`.
+
+### Secrets
+
+All six secrets come only from Vercel environment variables read lazily at request time by `getConfig()`. No secret appears in a response body, a log line, or the repository. `next build` requires none of them.
+
+### Audit
+
+`src/lib/audit.ts` emits one `token_mint` PostHog event per identified `/token` request (granted or refused). It is awaited before the response returns. A PostHog failure is logged without secrets and does not fail an otherwise-granted mint.
