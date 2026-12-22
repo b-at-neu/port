@@ -1,0 +1,38 @@
+name: E2E (release)
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  run-e2e:
+    concurrency:
+      group: e2e-release-${{ github.ref }}-${{ matrix.os }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install xvfb
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          electron-cache: 'true'
+      - name: E2E
+        run: pnpm e2e
+      - name: Upload failure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-failures-${{ matrix.os }}
+          path: apps/desktop/out/playwright-e2e/
+          retention-days: 14
+          if-no-files-found: ignore

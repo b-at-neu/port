@@ -90,10 +90,11 @@ export default async function ({ expect }: Reporter) {
   expect(pkg.dependencies?.['electron-updater'] !== undefined && pkg.devDependencies?.['electron-updater'] === undefined, 'desktop-packaging', 'apps/desktop/package.json must list electron-updater under dependencies and never devDependencies');
 
   // --- Each build workflow covers all three OSes; the packaging workflow has no push trigger. ---
-  for (const [file, command] of [['desktop-package.yml', 'pnpm --filter @port/desktop dist'], ['desktop-release.yml', 'pnpm --filter @port/desktop dist'], ['e2e.yml', 'pnpm e2e']]) {
+  for (const [file, command] of [['desktop-package.yml', 'pnpm --filter @port/desktop dist'], ['desktop-release.yml', 'pnpm --filter @port/desktop dist'], ['e2e.yml', 'pnpm e2e'], ['e2e-release.yml', 'pnpm e2e']]) {
     const text = read(`.github/workflows/${file}`);
     expect(text.includes(command), 'desktop-packaging', `.github/workflows/${file} must run '${command}'`);
-    for (const os of OSES) expect(text.includes(os), 'desktop-packaging', `.github/workflows/${file} must include '${os}' in its matrix`);
+    const oses = file === 'e2e.yml' ? ['ubuntu-latest'] : OSES;
+    for (const os of oses) expect(text.includes(os), 'desktop-packaging', `.github/workflows/${file} must include '${os}' in its matrix`);
   }
   expect(!/^ {2}push:/m.test(read('.github/workflows/desktop-package.yml')), 'desktop-packaging', '.github/workflows/desktop-package.yml must not trigger on push');
 
