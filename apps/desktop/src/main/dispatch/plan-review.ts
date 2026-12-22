@@ -49,7 +49,13 @@ export function createPlanReview(ctx: PlanReviewContext): PlanReview {
 
   async function presentPlan(repoId: RepoId, runId: string, plan: string): Promise<PlanWriteResult> {
     await ctx.stores.runs.plan(repoId, runId, { kind: 'read', body: plan })
-    return transition(repoId, runId, { kind: 'plan-presented' })
+    const target = await resolve(repoId, runId)
+    if (typeof target === 'string') return fail(target)
+    const record = { number: target.number, kind: 'issue', agent: 'plan', stage: 'plan' } as const
+    const result = await applyStageTransition(ctx, { entry: target.entry, record, event: { kind: 'plan-presented' }, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp })
+    if (result.kind !== 'applied') return fail(result.detail ?? (result.reason === 'moved' ? 'the ticket is no longer at the plan stage' : `the ticket could not be updated (${result.reason})`))
+    const ticket = liveTicketOf(ctx, repoId, 'issue', target.number)
+    return ticket?.autoPlan === true ? { ok: true, autoPlan: true } : { ok: true }
   }
 
   function reopenPlan(repoId: RepoId, runId: string): Promise<PlanWriteResult> {
@@ -62,6 +68,22 @@ export function createPlanReview(ctx: PlanReviewContext): PlanReview {
     const { entry, number } = target
 
     const ticket = liveTicketOf(ctx, repoId, 'issue', number)
+    // Recovery path: ticket was swapped to implement/queued by an earlier outside auto-approval before the session could approve inside present_plan.
+    if (ticket !== null && ticket.stage === 'implement' && ticket.status.kind === 'queued' && ticket.autoPlan) {
+      const fetch = await ctx.tracker.readGatePreflight({ repo: { owner: entry.config.owner, name: entry.config.name }, number })
+      if (!fetch.ok) return fail(fetch.message)
+      if (fetch.item === null) return fail('the issue could not be read')
+      const posted = await ctx.tracker.postPlanBody({
+        request: { repoId, repo: entry.config.repo, kind: 'issue', number, body: plan, action: 'stage-handback-plan-body', scratchDir: ctx.paths.temp },
+        repoRoot: entry.path,
+        auditDir: ctx.paths.userData,
+      })
+      if (!stateMoved(posted)) {
+        const refused = refusalOf(posted)
+        return fail(refused.kind === 'refused' ? (refused.detail ?? `the plan body could not be posted (${refused.reason})`) : 'the plan body could not be posted')
+      }
+      return { ok: true }
+    }
     if (ticket === null || ticket.stage !== 'plan' || ticket.status.kind !== 'waiting-on-you' || ticket.status.gate !== 'plan-approval') return fail('the ticket is no longer waiting on plan approval')
     if (by === 'auto' && !ticket.autoPlan) return fail('auto plan is off for this ticket')
 

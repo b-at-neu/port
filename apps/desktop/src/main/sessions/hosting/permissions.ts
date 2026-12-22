@@ -153,6 +153,7 @@ export function createPermissionBroker(params: CreatePermissionBrokerParams): Pe
         (result) => {
           options.signal.removeEventListener('abort', cancelled)
           if (options.signal.aborted) cancelled()
+          else if (result.ok && result.allowed === true) resolve({ behavior: 'allow', updatedInput: input, toolUseID: options.toolUseID })
           else if (result.ok) open(result.card)
           else resolve({ behavior: 'deny', message: result.message, toolUseID: options.toolUseID })
         },
