@@ -166,8 +166,7 @@ export function removeWorktree(mainRoot, candidate, deps = {}) {
     ...deps,
   };
 
-  // Strip junctions before git's recursive remove; on Windows, git follows junctions out of
-  // the worktree and deletes the target's contents (the same failure rmSync --recursive has).
+  // Strip junctions before git's recursive remove; on Windows git follows junctions out of the worktree and deletes the target's contents.
   stripJunctions(candidate.path);
   // stdio: ['ignore', ...] so Git for Windows' own retry prompt can never wait on stdin.
   const removeRes = d.git(['-C', mainRoot, 'worktree', 'remove', '--force', candidate.path], { stdio: ['ignore', 'pipe', 'pipe'] });
