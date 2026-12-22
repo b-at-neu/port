@@ -117,6 +117,8 @@ export interface StageLauncherHandle extends StageLauncher {
   answerPlan(sessionKey: SessionKey, permissionId: string, decision: CardDecision, by: PlanApprover): Promise<CardAnswerResult | null>
   /** The open `plan-review` card of the ticket's live plan session, or `null`. */
   planCardOf(repoId: RepoId, number: number): { readonly sessionKey: SessionKey; readonly permissionId: string } | null
+  /** `true` while a live plan session holds this ticket, even before its card opens. */
+  holdsPlanSession(repoId: RepoId, number: number): boolean
 }
 
 export interface ResolvedStageRoot {

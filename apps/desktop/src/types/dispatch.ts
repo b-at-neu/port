@@ -236,8 +236,8 @@ export interface Dispatcher {
   approvePlan(repoId: RepoId, runId: string, plan: string, by: PlanApprover): Promise<PlanWriteResult>
 }
 
-/** What a plan-review write came to; a failure's message is shown to the operator or the agent. */
-export type PlanWriteResult = { readonly ok: true } | { readonly ok: false; readonly message: string }
+/** What a plan-review write came to; a failure's message is shown to the operator or the agent. `autoPlan` is set only on `presentPlan` when the ticket carries auto-plan, so the caller can approve immediately. */
+export type PlanWriteResult = { readonly ok: true; readonly autoPlan?: boolean } | { readonly ok: false; readonly message: string }
 
 /** Who approves: the operator's click, or the ticket's own `auto plan`. */
 export type PlanApprover = 'operator' | 'auto'

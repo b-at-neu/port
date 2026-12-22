@@ -26,9 +26,9 @@ interface PresentRequest {
   readonly worktree: string
 }
 
-export type PlanCards = Pick<StageLauncherHandle, 'answerPlan' | 'planCardOf'> & {
-  /** The `prepare` of a plan session's `present_plan` card: reads the plan file and moves the ticket to plan approval, or denies the call with a message the agent can act on. */
-  presentHook(request: PresentRequest): () => Promise<PlanWriteResult>
+export type PlanCards = Pick<StageLauncherHandle, 'answerPlan' | 'planCardOf' | 'holdsPlanSession'> & {
+  /** The `prepare` of a plan session's `present_plan` card: reads the plan file and moves the ticket to plan approval, or denies the call with a message the agent can act on. On an auto-plan ticket the approval happens immediately inside the hook; the returned `allowed` flag tells the broker to resolve allow without opening a card. */
+  presentHook(request: PresentRequest): () => Promise<PlanWriteResult & { readonly allowed?: true }>
 }
 
 /** `finish` ends an approved session and releases its worktree; the ticket has already moved on, so it records no outcome. */
@@ -36,13 +36,29 @@ export function createPlanCards(ctx: StageLaunchContext, held: ReadonlyMap<Sessi
   // What each run's card last showed, so an approval posts exactly that.
   const presented = new Map<string, string>()
 
-  function presentHook(request: PresentRequest): () => Promise<PlanWriteResult> {
+  function presentHook(request: PresentRequest): () => Promise<PlanWriteResult & { readonly allowed?: true }> {
     return async () => {
       try {
         const read = await ctx.fs.readText(pathOps.join(request.worktree, '.temp', `plan-${String(request.number)}.md`))
         if (!read.ok || read.value.trim() === '') return { ok: false, message: PLAN_FILE_MISSING_MESSAGE(request.number) }
         const result = await ctx.live.dispatcher.presentPlan(request.repoId, request.runId, read.value)
         if (result.ok) presented.set(request.runId, read.value)
+        if (result.ok && result.autoPlan === true) {
+          // Find the session key for this run so we can finish the session after the allow resolves.
+          let sessionKey: SessionKey | undefined
+          for (const [key, entry] of held) {
+            if (entry.runId === request.runId) { sessionKey = key; break }
+          }
+          if (sessionKey !== undefined) {
+            const approved = await ctx.live.dispatcher.approvePlan(request.repoId, request.runId, read.value, 'auto')
+            if (approved.ok) {
+              // Finish after the broker resolves the allow; don't block this return on worktree teardown.
+              void finish(sessionKey)
+              return { ok: true, allowed: true }
+            }
+            // Approval refused — fall through so the card opens for manual approval.
+          }
+        }
         return result
       } catch {
         return { ok: false, message: PLAN_NOT_PRESENTED_MESSAGE }
@@ -80,5 +96,12 @@ export function createPlanCards(ctx: StageLaunchContext, held: ReadonlyMap<Sessi
     return answered
   }
 
-  return { presentHook, planCardOf, answerPlan }
+  function holdsPlanSession(repoId: RepoId, number: number): boolean {
+    for (const [, entry] of held) {
+      if (entry.agent === 'plan' && entry.repoId === repoId && entry.number === number) return true
+    }
+    return false
+  }
+
+  return { presentHook, planCardOf, answerPlan, holdsPlanSession }
 }

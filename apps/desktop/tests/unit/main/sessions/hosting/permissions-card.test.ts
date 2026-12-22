@@ -178,6 +178,13 @@ describe('prepared cards', () => {
     expect(broker.pending()).toHaveLength(0)
   })
 
+  it('resolves allow immediately without opening a card when the prepared result carries allowed', async () => {
+    const { broker, result, onCardApproved } = prepared(() => Promise.resolve({ ok: true, card: { kind: 'mockups', input: set }, allowed: true }))
+    await expect(result).resolves.toMatchObject({ behavior: 'allow' })
+    expect(broker.pending()).toHaveLength(0)
+    expect(onCardApproved).not.toHaveBeenCalled()
+  })
+
   it('denies input that does not validate before preparing', async () => {
     const prepare = vi.fn()
     const broker = createPermissionBroker({ now: () => 0, onChange: () => undefined, onCardApproved: vi.fn(), policy: ask, cards: { [MOCKUPS]: { kind: 'mockups', prepare } } })

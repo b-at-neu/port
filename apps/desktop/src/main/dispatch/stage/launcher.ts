@@ -444,5 +444,5 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     }
   }
 
-  return { launch, observe, resume, supersede, answerPlan: planCards.answerPlan, planCardOf: planCards.planCardOf }
+  return { launch, observe, resume, supersede, answerPlan: planCards.answerPlan, planCardOf: planCards.planCardOf, holdsPlanSession: planCards.holdsPlanSession }
 }

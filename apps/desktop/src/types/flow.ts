@@ -14,7 +14,7 @@ export interface FlowToolResult {
   readonly isError?: boolean
 }
 
-export type PreparedCard = { readonly ok: true; readonly card: FlowCard } | { readonly ok: false; readonly message: string }
+export type PreparedCard = { readonly ok: true; readonly card: FlowCard; readonly allowed?: true } | { readonly ok: false; readonly message: string }
 
 export interface FlowCardSpec {
   readonly kind: CardKind
