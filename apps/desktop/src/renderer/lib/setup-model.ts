@@ -1,4 +1,4 @@
-// The Set up port checklist's own `(preflight, probe, gh, repos) → display
+// The Set up port checklist's own `(preflight, probe, gh, identity, repos) → display
 // model` — the launch redirect reuses `complete` directly, so the two can never disagree.
 import type { RuntimeDiagnosis, RuntimePreflight, RuntimeProbe } from '@/types/runtime'
 import { RUNTIME_API_KEY_NOTE, RUNTIME_COPY } from '@/renderer/lib/runtime-copy'
@@ -6,6 +6,7 @@ import { PILL_LABEL } from '@/renderer/lib/runtime-model'
 import type { GhStackExtension, GhStatus } from '@/types/gh'
 import type { ReposListResponse } from '@/types/ipc'
 import type { RepositoryEntry } from '@/utils/repos'
+import type { IdentityStatus } from '@/types/identity'
 import type { QueryState, SetupAction, SetupStep } from '@/types/setup'
 import {
   ADD_REPOSITORY,
@@ -14,11 +15,8 @@ import {
   DONE,
   FOUND,
   foundBody,
-  GH_LOGIN_COMMAND,
+  GH_INSTALLED,
   GH_MISSING,
-  GH_SIGNED_IN,
-  GH_SIGNED_OUT_PREFIX,
-  GH_SIGNED_OUT_SUFFIX,
   GH_STACK_INSTALL_COMMAND,
   GH_STACK_INSTALLED,
   GH_STACK_MISSING_PREFIX,
@@ -33,7 +31,7 @@ import {
   verifiedBody,
 } from '@/renderer/lib/setup-copy'
 
-export const CHECKLIST_STEP_IDS = ['claude-install', 'claude-sign-in', 'gh-install', 'gh-sign-in', 'gh-stack', 'repo'] as const
+export const CHECKLIST_STEP_IDS = ['claude-install', 'claude-sign-in', 'gh-install', 'github-sign-in', 'gh-stack', 'repo'] as const
 export type ChecklistStepId = (typeof CHECKLIST_STEP_IDS)[number]
 
 /** `blockedBy` holds the 1-based numbers of the earlier steps this one still waits on. */
@@ -46,6 +44,7 @@ export interface ChecklistStep {
 export interface SetupModel {
   readonly claude: SetupStep
   readonly claudeApiKeyNote: string | null
+  /** gh install only — the sign-in step is driven by the GithubSignIn component. */
   readonly gh: SetupStep
   readonly ghStack: SetupStep
   readonly repo: SetupStep
@@ -60,6 +59,7 @@ function stepsOf(
   preflight: QueryState<RuntimePreflight>,
   probe: RuntimeProbe | null,
   gh: QueryState<GhStatus>,
+  identity: IdentityStatus | null,
   stack: QueryState<GhStackExtension>,
   repos: QueryState<ReposListResponse>,
 ): readonly ChecklistStep[] {
@@ -68,13 +68,13 @@ function stepsOf(
     'claude-install': diagnosis !== undefined && !CLAUDE_NOT_INSTALLED.includes(diagnosis),
     'claude-sign-in': diagnosis === 'verified' || diagnosis === 'unverified',
     'gh-install': gh.data !== undefined && gh.data.kind !== 'missing',
-    'gh-sign-in': gh.data?.kind === 'signed-in',
+    'github-sign-in': identity?.kind === 'signed-in',
     'gh-stack': stack.data?.kind === 'installed',
     repo: repos.data?.ok === true && repos.data.repositories.length > 0,
   }
   const waitsOn = (id: ChecklistStepId): readonly ChecklistStepId[] => {
     if (id === 'claude-sign-in') return ['claude-install']
-    if (id === 'gh-sign-in' || id === 'gh-stack') return ['gh-install']
+    if (id === 'github-sign-in' || id === 'gh-stack') return ['gh-install']
     if (id === 'repo') return CHECKLIST_STEP_IDS.slice(0, CHECKLIST_STEP_IDS.indexOf('repo'))
     return []
   }
@@ -152,14 +152,14 @@ function doneStep(body: string): SetupStep {
   return { state: 'done', pillStatus: 'success', pillLabel: DONE, title: DONE, body, bodyCommand: null, bodySuffix: '', detail: null, action: null }
 }
 
+/** gh-install only: done whenever gh is present, regardless of sign-in state. */
 function ghStep(gh: QueryState<GhStatus>): SetupStep {
   if (gh.status === 'pending') return LOADING_STEP
   if (gh.status === 'error' || gh.data === undefined) return unreachableStep(SETUP_UNREACHABLE)
 
   const status = gh.data
-  if (status.kind === 'signed-in') return doneStep(GH_SIGNED_IN)
   if (status.kind === 'missing') return needsYouStep(GH_MISSING, null, '', UNREACHABLE_ACTION)
-  if (status.kind === 'signed-out') return needsYouStep(GH_SIGNED_OUT_PREFIX, GH_LOGIN_COMMAND, GH_SIGNED_OUT_SUFFIX, UNREACHABLE_ACTION)
+  if (status.kind === 'signed-in' || status.kind === 'signed-out') return doneStep(GH_INSTALLED)
   return { state: 'unreachable', pillStatus: 'danger', pillLabel: COULDNT_CHECK, title: COULDNT_CHECK, body: GH_UNKNOWN, bodyCommand: null, bodySuffix: '', detail: status.message, action: UNREACHABLE_ACTION }
 }
 
@@ -196,6 +196,7 @@ export function setupModel(
   preflight: QueryState<RuntimePreflight>,
   probe: RuntimeProbe | null,
   gh: QueryState<GhStatus>,
+  identity: IdentityStatus | null,
   stack: QueryState<GhStackExtension>,
   repos: QueryState<ReposListResponse>,
 ): SetupModel {
@@ -203,13 +204,14 @@ export function setupModel(
   const ghResult = ghStep(gh)
   const ghStack = ghStackStep(stack)
   const repo = repoStep(repos)
+  const steps = stepsOf(preflight, probe, gh, identity, stack, repos)
   return {
     claude,
     claudeApiKeyNote: probe?.apiKeyInEnvironment ?? false ? RUNTIME_API_KEY_NOTE : null,
     gh: ghResult,
     ghStack,
     repo,
-    steps: stepsOf(preflight, probe, gh, stack, repos),
-    complete: claude.state === 'done' && ghResult.state === 'done' && ghStack.state === 'done' && repo.state === 'done',
+    steps,
+    complete: steps.every((s) => s.done),
   }
 }

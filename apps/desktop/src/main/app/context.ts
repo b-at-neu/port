@@ -68,8 +68,12 @@ import { deviceProperties } from '@/utils/telemetry/device'
 import { createFunnel, type Funnel } from '@/main/features/telemetry/funnel'
 import { recordLaunch } from '@/main/features/telemetry/launch'
 import { probeTools } from '@/main/features/telemetry/tools'
+import { createIdentityService } from '@/main/github/identity/service'
+import type { IdentityService } from '@/types/identity'
 
 export type AppContext = Platform & {
+  /** The GitHub identity: device-flow sign-in, silent refresh, sign-out. */
+  readonly identity: IdentityService
   /** The app's bundled stage-prompts directory; flow prompts live under `flows/`. */
   readonly stagePrompts: string
   /** The app's bundled `artifacts.mjs`, run by stage sessions and by scope's mockup publish. */
@@ -143,6 +147,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
       native: createNativeUpdater,
     },
   })
+  const identity = createIdentityService({ githubAuth: platform.githubAuth, secrets: platform.secrets, clock: platform.clock })
   const repos = createRepos(platform)
   const linearSetup = createLinearSetupGate(platform)
   // Built first: both stores report from the one place each transition commits.
@@ -183,6 +188,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
   const ctx: AppContext = {
     ...platform,
+    identity,
     stagePrompts: stageBundleRoot(bundleInput),
     artifactsScript: bundledArtifactsScript(bundleInput),
     emit,

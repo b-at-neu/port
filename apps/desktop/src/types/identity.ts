@@ -1,0 +1,32 @@
+import { z } from 'zod'
+
+export const githubSessionSchema = z.object({
+  userToken: z.string(),
+  refreshToken: z.string(),
+  userTokenExpiresAt: z.string(),
+  refreshTokenExpiresAt: z.string(),
+  login: z.string(),
+  userId: z.number(),
+})
+
+export type GithubSession = z.infer<typeof githubSessionSchema>
+
+export type IdentityStatus =
+  | { readonly kind: 'signed-in'; readonly login: string }
+  | { readonly kind: 'signed-out' }
+  | { readonly kind: 'authorizing'; readonly userCode: string; readonly verificationUri: string; readonly expiresAt: string }
+  | { readonly kind: 'unavailable'; readonly message: string }
+  | { readonly kind: 'failed' }
+
+export interface DeviceFlowStart {
+  readonly userCode: string
+  readonly verificationUri: string
+  readonly expiresAt: string
+}
+
+export interface IdentityService {
+  start(): Promise<DeviceFlowStart | { readonly error: string }>
+  status(): Promise<IdentityStatus>
+  signOut(): Promise<void>
+  identity(): string | null
+}

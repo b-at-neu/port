@@ -236,6 +236,45 @@ export interface PlatformCapture {
   readonly mockup: (request: MockupCaptureRequest, signal: AbortSignal) => Promise<MockupCaptureResult>
 }
 
+export type GithubAuthResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string }
+
+export interface DeviceCodeDetails {
+  readonly userCode: string
+  readonly deviceCode: string
+  readonly verificationUri: string
+  readonly expiresInMs: number
+  readonly intervalMs: number
+}
+
+export interface DeviceTokenPayload {
+  readonly access_token?: string
+  readonly refresh_token?: string
+  readonly expires_in?: number
+  readonly refresh_token_expires_in?: number
+  readonly error?: string
+  readonly interval?: number
+}
+
+export interface GithubUserInfo {
+  readonly id: number
+  readonly login: string
+}
+
+export interface TokenPair {
+  readonly userToken: string
+  readonly refreshToken: string
+  readonly userTokenExpiresIn: number
+  readonly refreshTokenExpiresIn: number
+}
+
+/** All GitHub auth HTTP calls, isolated so the rest of main never imports fetch. */
+export interface GithubAuthClient {
+  requestDeviceCode(): Promise<GithubAuthResult<DeviceCodeDetails>>
+  pollDeviceToken(deviceCode: string): Promise<GithubAuthResult<DeviceTokenPayload>>
+  fetchUser(userToken: string): Promise<GithubAuthResult<GithubUserInfo>>
+  refresh(refreshToken: string): Promise<GithubAuthResult<TokenPair>>
+}
+
 /** The three GitHub transports one client carries; the host's reads GitHub, the E2E build's reads the fake. */
 export interface GitHubClient {
   readonly request: GitHubTransport

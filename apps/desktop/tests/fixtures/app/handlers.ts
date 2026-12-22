@@ -220,5 +220,9 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'update.downloadState': () => fixtureUpdateDownload(now, scenario),
     'update.open': () => fixtureUpdateDownload(now, scenario),
     'release.run': () => ({ kind: 'refused', reason: 'unsupported', message: 'Fixture mode: releases are not cut.' }),
+
+    'auth.status': () => (scenario === 'nothing-set-up' ? { kind: 'signed-out' } : { kind: 'signed-in', login: 'octo-operator' }),
+    'auth.start': () => ({ error: 'Not available in fixture mode.' }),
+    'auth.signOut': () => undefined,
   }
 }

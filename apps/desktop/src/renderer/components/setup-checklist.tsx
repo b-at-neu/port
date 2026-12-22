@@ -1,10 +1,11 @@
 // The Set up port checklist, shared by the setup screen and Settings → Connections.
 import { Circle, CircleCheck, Loader2 } from 'lucide-react'
 import { ErrorBanner } from '@/renderer/components/error-banner'
+import { GithubSignIn } from '@/renderer/components/github-sign-in'
 import { SettingsRow } from '@/renderer/components/settings-section'
 import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
-import { PENDING_LABEL, ADD_REPOSITORY, CHECK_AGAIN, GH_LOGIN_COMMAND, GH_STACK_INSTALL_COMMAND, INSTALL_GUIDE_LABEL, INSTALL_GUIDE_URL, PROBE_UNREACHABLE, STEP_DONE_LABEL, STEP_LABEL, TEST_SIGN_IN, blockedLabel } from '@/renderer/lib/setup-copy'
+import { PENDING_LABEL, ADD_REPOSITORY, CHECK_AGAIN, GH_STACK_INSTALL_COMMAND, INSTALL_GUIDE_LABEL, INSTALL_GUIDE_URL, PROBE_UNREACHABLE, STEP_DONE_LABEL, STEP_LABEL, TEST_SIGN_IN, blockedLabel } from '@/renderer/lib/setup-copy'
 import type { ChecklistStep } from '@/renderer/lib/setup-model'
 import type { useSetup } from '@/renderer/actions/use-setup'
 
@@ -12,6 +13,8 @@ type Setup = ReturnType<typeof useSetup>
 
 function StepAction({ step, setup }: { readonly step: ChecklistStep; readonly setup: Setup }) {
   const { loading, pending } = setup
+  // github-sign-in handles all its own states (including done) via GithubSignIn.
+  if (step.id === 'github-sign-in') return <GithubSignIn />
   if (step.done) return <span className="text-small text-muted-foreground">{STEP_DONE_LABEL}</span>
   if (step.blockedBy.length > 0) return <span className="text-small text-muted-foreground">{blockedLabel(step.blockedBy)}</span>
   switch (step.id) {
@@ -32,16 +35,6 @@ function StepAction({ step, setup }: { readonly step: ChecklistStep; readonly se
           {pending.probe ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
           {pending.probe ? PENDING_LABEL.test : TEST_SIGN_IN}
         </Button>
-      )
-    case 'gh-sign-in':
-      return (
-        <>
-          <code className="font-mono text-small text-foreground-secondary">{GH_LOGIN_COMMAND}</code>
-          <Button variant="secondary" size="small" disabled={pending.gh} onClick={setup.recheckGh}>
-            {pending.gh ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-            {pending.gh ? PENDING_LABEL['check-again'] : CHECK_AGAIN}
-          </Button>
-        </>
       )
     case 'gh-stack':
       return (

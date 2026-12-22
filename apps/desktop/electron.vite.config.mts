@@ -74,7 +74,9 @@ export default defineConfig(({ mode }) => {
         __PORT_BUILD_COMMIT__: JSON.stringify(buildCommit()),
         __PORT_RELEASE_BUILD__: JSON.stringify(releaseBuild()),
         __PORT_RELEASE_REPO__: JSON.stringify(releaseRepo()),
-        __PORT_TELEMETRY_KEY__: JSON.stringify(telemetryKey(mode))
+        __PORT_TELEMETRY_KEY__: JSON.stringify(telemetryKey(mode)),
+        __PORT_GITHUB_CLIENT_ID__: JSON.stringify(process.env['PORT_GITHUB_CLIENT_ID'] ?? null),
+        __PORT_TOKEN_SERVICE_URL__: JSON.stringify(process.env['PORT_TOKEN_SERVICE_URL'] ?? null)
       },
       plugins: [externalizeDepsPlugin()],
       build: {

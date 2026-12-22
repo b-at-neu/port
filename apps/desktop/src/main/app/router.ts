@@ -108,6 +108,9 @@ import { telemetryState } from '@/main/features/telemetry/actions/state'
 import { telemetryConsentSet } from '@/main/features/telemetry/actions/consent-set'
 import { telemetryErrorReport } from '@/main/features/telemetry/actions/error-report'
 import { telemetryScreenViewed } from '@/main/features/telemetry/actions/screen-viewed'
+import { authStatus } from '@/main/features/auth/actions/status'
+import { authStart } from '@/main/features/auth/actions/start'
+import { authSignOut } from '@/main/features/auth/actions/sign-out'
 
 export { events } from '@/main/app/events'
 export type { EventMap, EventName } from '@/main/app/events'
@@ -222,6 +225,9 @@ export const actions = [
   telemetryConsentSet,
   telemetryErrorReport,
   telemetryScreenViewed,
+  authStatus,
+  authStart,
+  authSignOut,
 ] as const
 
 export type AnyAction = (typeof actions)[number]
