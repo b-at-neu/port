@@ -38,6 +38,37 @@ jobs:
       - name: Static checks
         run: node scripts/checks.ts
 
+  run-schema-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/schema-fixtures
+
+  run-scripts-typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          install-args: --ignore-scripts
+      - name: Typecheck scripts
+        run: pnpm typecheck:scripts
+
+  run-plugin-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          install-args: --filter port-workspace
+      - name: Validate plugin
+        run: pnpm exec claude plugin validate ./plugins/port --strict
+      - name: Validate dev marketplace
+        run: pnpm exec claude plugin validate ./plugins --strict
+
   run-app-checks:
     strategy:
       fail-fast: false
@@ -47,20 +78,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-pnpm
         with:
-          node-version: '22'
-          cache: 'pnpm'
-      - name: Cache Electron download
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/electron-cache
-          key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-        env:
-          ELECTRON_CACHE: ${{ runner.temp }}/electron-cache
+          electron-cache: 'true'
       - name: Typecheck
         run: pnpm typecheck
       - name: Lint

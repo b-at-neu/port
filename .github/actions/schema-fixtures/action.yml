@@ -1,0 +1,28 @@
+name: Schema fixtures
+description: Validate the port.config.json schema against its valid and invalid fixtures
+
+runs:
+  using: composite
+  steps:
+    # Full JSON Schema validation needs a real validator, which the checks
+    # script deliberately does not depend on so it can run in an agent's
+    # worktree with no install. CI has no such constraint, so it does the
+    # part the script reports as skipped.
+    - name: Install a JSON Schema validator
+      shell: bash
+      run: pipx install check-jsonschema || pip install --user check-jsonschema
+    - name: Fixtures that must validate
+      shell: bash
+      run: |
+        check-jsonschema --schemafile schema/port.config.schema.json \
+          plugins/port/templates/port.config.json schema/fixtures/valid.*.json
+    - name: Fixtures that must be rejected
+      shell: bash
+      run: |
+        for f in schema/fixtures/invalid.*.json; do
+          if check-jsonschema --schemafile schema/port.config.schema.json "$f" >/dev/null 2>&1; then
+            echo "::error::$f validated but should have been rejected"
+            exit 1
+          fi
+          echo "correctly rejected: $f"
+        done

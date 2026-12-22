@@ -20,23 +20,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: 'pnpm'
-      - name: Cache Electron download
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/electron-cache
-          key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install xvfb
         if: matrix.os == 'ubuntu-latest'
         run: sudo apt-get update && sudo apt-get install -y xvfb
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-        env:
-          ELECTRON_CACHE: ${{ runner.temp }}/electron-cache
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          electron-cache: 'true'
       - name: E2E
         run: pnpm e2e
       - name: Upload failure diagnostics
