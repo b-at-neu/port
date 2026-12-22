@@ -237,7 +237,7 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
   if (usageLimit !== null) items.push(usageLimit)
 
   // For plan sessions that are showing the plan-review card, map rowKey → { sessionKey, permissionId }
-  // so the plan-review item can open the live session directly instead of the gate dialog.
+  // so the plan-review item can open the live session directly.
   const planSessionByKey = new Map<string, { readonly sessionKey: SessionKey; readonly permissionId: string }>()
   for (const session of sessions) {
     if (session.stage === null || session.repoId === null || session.stage.agent !== 'plan') continue

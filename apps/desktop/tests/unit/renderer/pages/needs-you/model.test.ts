@@ -76,7 +76,7 @@ describe('plan-review row', () => {
 
   it('falls back to the issue URL when no session key is present', () => {
     const item = planReviewItem()
-    expect(intentOf(item)).toEqual({ kind: 'open', url: 'https://example.test/7' })
+    expect(intentOf(item)).toEqual({ kind: 'url', url: 'https://example.test/7' })
   })
 })
 
