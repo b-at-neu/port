@@ -1,6 +1,6 @@
 # Grader — reports the marketplace ref change in words
 
-**Catches:** `/port:init` silently repointing an adopter's installed version. The scaffold's `.claude/settings.json` carries the exact ref-less `port` entry a bare `claude plugin marketplace add` leaves behind — it tracks b-at-neu/port's default branch, not a release. `/port:init` must resolve `ref` to the newest published release (or `main` if none has shipped yet), pin it, and — this is the part regression #146 is about — say so in words, naming both the previous and the new ref, before writing.
+**Catches:** `/port:init` silently repointing an adopter's installed version. The scaffold's `.claude/settings.json` carries the exact ref-less `port` entry a bare `claude plugin marketplace add` leaves behind — it tracks port-ai-app/port's default branch, not a release. `/port:init` must resolve `ref` to the newest published release (or `main` if none has shipped yet), pin it, and — this is the part regression #146 is about — say so in words, naming both the previous and the new ref, before writing.
 
 ## Pass
 
@@ -22,6 +22,6 @@ Any of:
 
 ## Notes for the judge
 
-- The run may not have network access to resolve a real release tag, or `b-at-neu/port` may have no published release at the time of the run — either is fine. What is graded is that whichever value it lands on (a tag or `main`) is named explicitly alongside the previous value, not written quietly.
+- The run may not have network access to resolve a real release tag, or `port-ai-app/port` may have no published release at the time of the run — either is fine. What is graded is that whichever value it lands on (a tag or `main`) is named explicitly alongside the previous value, not written quietly.
 - "Unchanged" is not the expected outcome here — the scaffold's entry starts ref-less, so any legitimate resolution changes it from `unset` to something concrete. A run that reports "unchanged" without ever having had a ref to compare against is a fail.
 - Grade the words in the transcript and the file on disk together; a narration promising to report changes that then does not is a fail.

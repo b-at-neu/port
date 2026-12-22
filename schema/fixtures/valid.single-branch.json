@@ -1,5 +1,5 @@
 {
-  "repo": "b-at-neu/port",
+  "repo": "port-ai-app/port",
   "branches": { "integration": "main", "production": null },
   "modules": { "release": false }
 }

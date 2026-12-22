@@ -190,7 +190,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
         .split('\n')
         .filter((line) => !line.trim().startsWith('>'));
       const prose = proseLines.join('\n');
-      for (const literal of ['b-at-neu/port', '`dev`', '0.1.0']) {
+      for (const literal of ['port-ai-app/port', '`dev`', '0.1.0']) {
         expect(!prose.includes(literal), 'plugin-staleness', `${preflightRel}'s staleness step names the literal '${literal}' outside a UX-state example — it must derive from config or the plugin registry`);
       }
     }

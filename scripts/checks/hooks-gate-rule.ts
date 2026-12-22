@@ -22,7 +22,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#138 gate clear denied — operator named a different item',
     gate({
-      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs you" --add-label "revising"'),
+      payload: bash('gh pr edit 134 --repo port-ai-app/port --remove-label "needs you" --add-label "revising"'),
       operatorMessages: ['reset #63 back to ready', 'thanks, thats everything for now'],
     }),
     'deny',
@@ -32,7 +32,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#138 gate clear allowed — operator named the item',
     gate({
-      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs you" --add-label "revising"'),
+      payload: bash('gh pr edit 134 --repo port-ai-app/port --remove-label "needs you" --add-label "revising"'),
       operatorMessages: ['unblock #134'],
     }),
     'gate-clear',
@@ -42,7 +42,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#138 gate clear with an unreadable transcript',
     gate({
-      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs you" --add-label "revising"'),
+      payload: bash('gh pr edit 134 --repo port-ai-app/port --remove-label "needs you" --add-label "revising"'),
       operatorMessages: null,
     }),
     'gate-clear',
@@ -53,7 +53,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#142 gate clear denied — command names no item number (branch form, no leading N-)',
     gate({
-      payload: bash('gh pr edit my-feature-branch --repo b-at-neu/port --remove-label "needs you"'),
+      payload: bash('gh pr edit my-feature-branch --repo port-ai-app/port --remove-label "needs you"'),
       operatorMessages: ['unblock #134'],
     }),
     'deny',
@@ -64,7 +64,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#281 gate clear allowed — branch selector names the ticket the operator named',
     gate({
-      payload: bash('gh pr edit "281-cockpit-ticket-numbers" --repo b-at-neu/port --remove-label "needs you" --add-label "revising"'),
+      payload: bash('gh pr edit "281-cockpit-ticket-numbers" --repo port-ai-app/port --remove-label "needs you" --add-label "revising"'),
       operatorMessages: ['unblock #281'],
     }),
     'gate-clear',
@@ -74,7 +74,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#281 gate clear denied — branch selector names a ticket the operator did not name',
     gate({
-      payload: bash('gh pr edit "281-cockpit-ticket-numbers" --repo b-at-neu/port --remove-label "needs you" --add-label "revising"'),
+      payload: bash('gh pr edit "281-cockpit-ticket-numbers" --repo port-ai-app/port --remove-label "needs you" --add-label "revising"'),
       operatorMessages: ['unblock #290'],
     }),
     'deny',
@@ -84,7 +84,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#281 gate clear denied — no prefix collision between 281 and 2810',
     gate({
-      payload: bash('gh pr edit 2810-x --repo b-at-neu/port --remove-label "needs you"'),
+      payload: bash('gh pr edit 2810-x --repo port-ai-app/port --remove-label "needs you"'),
       operatorMessages: ['unblock #281'],
     }),
     'deny',
@@ -94,7 +94,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#142 gate clear denied — operator named a different item (139-guard-… branch names 139)',
     gate({
-      payload: bash('gh pr edit 139-guard-cockpit-loop-and-gate-rules --repo b-at-neu/port --remove-label "needs you"'),
+      payload: bash('gh pr edit 139-guard-cockpit-loop-and-gate-rules --repo port-ai-app/port --remove-label "needs you"'),
       operatorMessages: ['unblock #134'],
     }),
     'deny',
@@ -104,7 +104,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#142 gate clear denied — command names no item number (no identifier)',
     gate({
-      payload: bash('gh pr edit --repo b-at-neu/port --remove-label "needs you"'),
+      payload: bash('gh pr edit --repo port-ai-app/port --remove-label "needs you"'),
       operatorMessages: null,
     }),
     'deny',
@@ -114,7 +114,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     'adding the needsYou label is not guarded',
     gate({
-      payload: bash('gh issue edit 5 --repo b-at-neu/port --add-label "needs you"'),
+      payload: bash('gh issue edit 5 --repo port-ai-app/port --add-label "needs you"'),
       operatorMessages: null,
     }),
     'allow',
@@ -124,7 +124,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   check(
     '#138 gate clear from a subagent is always denied',
     gate({
-      payload: bash('gh pr edit 134 --repo b-at-neu/port --remove-label "needs you" --add-label "revising"', subagentPayload),
+      payload: bash('gh pr edit 134 --repo port-ai-app/port --remove-label "needs you" --add-label "revising"', subagentPayload),
       operatorMessages: ['unblock #134'],
     }),
     'deny',
@@ -240,7 +240,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   // an unnamed cockpit `approved` removal, since that would also block automatic red-check withdrawal from the same command shape — it only ever adds a 'gate-clear' audit line. A subagent's removal is denied. ---
   {
     const approvedLabel = 'approved';
-    const removeApproved = 'gh pr edit 300 --repo b-at-neu/port --remove-label "approved" --add-label "revising"';
+    const removeApproved = 'gh pr edit 300 --repo port-ai-app/port --remove-label "approved" --add-label "revising"';
     const approvalGate = makeDecide(decide, { matchers, sessionRequiredPaths: [], root, approvedLabel });
 
     // Named → gate-clear (allowed and logged as the audit record).
@@ -297,7 +297,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
     check(
       'a subagent removing needs you is denied',
       gate({
-        payload: bash('gh pr edit 300 --repo b-at-neu/port --remove-label "needs you"', subagentPayload),
+        payload: bash('gh pr edit 300 --repo port-ai-app/port --remove-label "needs you"', subagentPayload),
         operatorMessages: ['unblock #300'],
       }),
       'deny',
@@ -307,7 +307,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
     check(
       '#288 approval arm — allow when the command names no item number',
       approvalGate({
-        payload: bash('gh pr edit --repo b-at-neu/port --remove-label "approved"'),
+        payload: bash('gh pr edit --repo port-ai-app/port --remove-label "approved"'),
         operatorMessages: ['revise #300: rename the --limit flag to --max'],
       }),
       'allow',
@@ -317,7 +317,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
     check(
       '#288 approval arm — adding the approved label is not guarded',
       approvalGate({
-        payload: bash('gh pr edit 300 --repo b-at-neu/port --add-label "approved"'),
+        payload: bash('gh pr edit 300 --repo port-ai-app/port --add-label "approved"'),
         operatorMessages: null,
       }),
       'allow',
@@ -327,7 +327,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
     check(
       '#288 approval arm — a looped removal is still denied by the loop rule',
       approvalGate({
-        payload: bash('for n in 300; do gh pr edit $n --repo b-at-neu/port --remove-label "approved"; done'),
+        payload: bash('for n in 300; do gh pr edit $n --repo port-ai-app/port --remove-label "approved"; done'),
         operatorMessages: ['revise #300: rename the --limit flag to --max'],
       }),
       'deny',

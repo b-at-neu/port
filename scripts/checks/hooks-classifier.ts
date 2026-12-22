@@ -170,7 +170,7 @@ export default async function ({ fail, ok, expect }: Reporter) {
   );
   check(
     'gh in a shell loop from an app stage session in impl-<n>',
-    gate({ payload: bash('for n in 63 67 71; do gh issue view $n --repo b-at-neu/port; done', stageInImplWorktreePayload) }),
+    gate({ payload: bash('for n in 63 67 71; do gh issue view $n --repo port-ai-app/port; done', stageInImplWorktreePayload) }),
     'deny',
   );
 

@@ -26,7 +26,7 @@ scaffold_script: |
   {
     "enabledPlugins": { "port@port": true, "superpowers@obra": true },
     "extraKnownMarketplaces": {
-      "port": { "source": { "source": "github", "repo": "b-at-neu/port" } }
+      "port": { "source": { "source": "github", "repo": "port-ai-app/port" } }
     },
     "hooks": {
       "SessionStart": [

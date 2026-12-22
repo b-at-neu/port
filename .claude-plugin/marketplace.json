@@ -9,7 +9,7 @@
       "name": "port",
       "source": {
         "source": "git-subdir",
-        "url": "b-at-neu/port",
+        "url": "port-ai-app/port",
         "path": "plugins/port",
         "ref": "v2.1.3"
       },

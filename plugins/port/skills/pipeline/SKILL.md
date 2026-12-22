@@ -56,7 +56,7 @@ Exact copy, one message per state, `<…>` substituted. These fire from inside t
 
 - **The running copy just went stale** (once, at the `0 → non-zero` crossing):
 
-  > ⚠️ The copy of the plugin I'm running is now **7 commits behind `b-at-neu/port@dev`** — including anything merged this session. Nothing breaks; I keep following the rails I loaded at startup until you refresh the install and restart me.
+  > ⚠️ The copy of the plugin I'm running is now **7 commits behind `port-ai-app/port@dev`** — including anything merged this session. Nothing breaks; I keep following the rails I loaded at startup until you refresh the install and restart me.
 
 - **Closing-line staleness clause thereafter** (every tick once the crossing above has fired):
 
