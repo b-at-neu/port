@@ -68,7 +68,7 @@ export function createPlanReview(ctx: PlanReviewContext): PlanReview {
     const { entry, number } = target
 
     const ticket = liveTicketOf(ctx, repoId, 'issue', number)
-    // Recovery path: ticket already swapped to implement/queued by an earlier outside auto-approval (the #1333 shape).
+    // Recovery path: ticket was swapped to implement/queued by an earlier outside auto-approval before the session could approve inside present_plan.
     if (ticket !== null && ticket.stage === 'implement' && ticket.status.kind === 'queued' && ticket.autoPlan) {
       const fetch = await ctx.tracker.readGatePreflight({ repo: { owner: entry.config.owner, name: entry.config.name }, number })
       if (!fetch.ok) return fail(fetch.message)
