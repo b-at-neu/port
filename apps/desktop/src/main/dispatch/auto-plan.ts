@@ -75,9 +75,17 @@ export function createAutoPlanner(ctx: AutoPlanContext): AutoPlanner {
         const at = ctx.clock.now().toISOString()
         let landed = false
         try {
-          const outcome = await autoApprovePlan(ctx, { entry, item: { number, assignees: item.assignees }, auditDir: ctx.paths.userData })
-          if (outcome.kind === 'applied' || outcome.kind === 'mirror-failed') applied += 1
-          landed = stateMoved(outcome)
+          const card = ctx.live.stageLauncher.planCardOf(entry.id, number)
+          if (card !== null) {
+            // A plan session with its card open approves through the card, which posts the plan and ends the session.
+            const answered = await ctx.live.stageLauncher.answerPlan(card.sessionKey, card.permissionId, { kind: 'approve' }, 'auto')
+            landed = answered?.ok === true
+            if (landed) applied += 1
+          } else {
+            const outcome = await autoApprovePlan(ctx, { entry, item: { number, assignees: item.assignees }, auditDir: ctx.paths.userData })
+            if (outcome.kind === 'applied' || outcome.kind === 'mirror-failed') applied += 1
+            landed = stateMoved(outcome)
+          }
         } catch {
           // Swallowed; reattempted on the next fresher GitHub read, never surfaced as an error.
         }

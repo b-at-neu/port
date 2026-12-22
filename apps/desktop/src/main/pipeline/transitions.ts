@@ -58,6 +58,9 @@ export function ticketEventOf(event: StageEvent, mode: StageMode): StateEvent | 
       return { kind: 'rollback', stage }
     case 'resumed-turn':
       return mode === 'impl' ? { kind: 'resumed-turn', stage: 'implement' } : null
+    case 'plan-presented':
+    case 'plan-reopened':
+      return { kind: event.kind }
     case 'adopt':
       return handbackEvent(stage, event.handback, 'adopt')
     case 'outcome':
@@ -112,6 +115,10 @@ export function actionOf(event: StateEvent): string {
       return 'stage-blocked'
     case 'resumed-turn':
       return 'stage-unblocked'
+    case 'plan-presented':
+      return 'stage-plan-presented'
+    case 'plan-reopened':
+      return 'stage-plan-reopened'
     case 'merged':
       return 'mirror-merged'
     case 'stack-base':
@@ -190,6 +197,16 @@ function stageEventNext(ticket: Ticket, event: Exclude<StateEvent, { kind: 'trac
       return status.kind === 'running' && ticket.stage === 'implement' ? { stage: 'implement', status: { kind: 'blocked', on: [], reason: '' } } : MOVED
     case 'resumed-turn':
       return status.kind === 'blocked' && ticket.stage === 'implement' ? { stage: 'implement', status: { kind: 'running', runId: null } } : MOVED
+    case 'plan-presented': {
+      if (ticket.stage !== 'plan') return MOVED
+      if (status.kind === 'running') return { stage: 'plan', status: waiting('plan-approval') }
+      return status.kind === 'waiting-on-you' && status.gate === 'plan-approval' ? { ticket, changed: false, ok: true } : MOVED
+    }
+    case 'plan-reopened': {
+      if (ticket.stage !== 'plan') return MOVED
+      if (status.kind === 'waiting-on-you' && status.gate === 'plan-approval') return { stage: 'plan', status: { kind: 'running', runId: null } }
+      return status.kind === 'running' ? { ticket, changed: false, ok: true } : MOVED
+    }
     case 'handback': {
       if (!settles(ticket, event)) return MOVED
       const next = handbackNext(ticket, event, at)

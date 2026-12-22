@@ -2,12 +2,27 @@
 import type { SdkModule } from '@/main/platform/sdk'
 import type { ToolResult } from '@/main/sessions/hosting/artifact-tool'
 import type { FlowCardSpec } from '@/types/flow'
-import { planReviewShape } from '@/utils/stage/plan-review'
+import { planReviewShape, type PlanReviewInput } from '@/utils/stage/plan-review'
 
 export const PRESENT_PLAN_TOOL = 'mcp__port__present_plan'
 
 /** The stage session's card tools by full tool name, the same registry shape a flow declares. */
 export const STAGE_CARDS: Readonly<Record<string, FlowCardSpec>> = { [PRESENT_PLAN_TOOL]: { kind: 'plan-review' } }
+
+/** The card tools of a stage session. With `presentPlan` the plan card is prepared first: a refusal denies the call and no card opens. */
+export function stageCardsOf(stage: { readonly presentPlan?: () => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> }): Readonly<Record<string, FlowCardSpec>> {
+  const { presentPlan } = stage
+  if (presentPlan === undefined) return STAGE_CARDS
+  return {
+    [PRESENT_PLAN_TOOL]: {
+      kind: 'plan-review',
+      prepare: async (input) => {
+        const result = await presentPlan()
+        return result.ok ? { ok: true, card: { kind: 'plan-review', input: input as PlanReviewInput } } : result
+      },
+    },
+  }
+}
 
 export function presentPlanHandler(): () => Promise<ToolResult> {
   return () => Promise.resolve({ content: [{ type: 'text', text: 'The operator approved the plan.' }] })

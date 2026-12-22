@@ -20,6 +20,7 @@ import { budgetLiveSets, sumCostUsd } from '@/main/dispatch/budget'
 import { budgetReset, budgetSweep } from '@/main/dispatch/budget-gate'
 import type { DispatchContext } from '@/main/dispatch/context'
 import { createStageHandoff } from '@/main/dispatch/handoff'
+import { createPlanReview } from '@/main/dispatch/plan-review'
 import { budgetGated, launchGated, survived } from '@/main/dispatch/launch'
 import { runObservationPass } from '@/main/dispatch/observe'
 import { reconcileStranded } from '@/main/dispatch/reconcile'
@@ -40,6 +41,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
   let stopped = false
   // Serializes every repository's own launch section so two repositories never race for the same free slot.
   let launchQueue: Promise<void> = Promise.resolve()
+  const planReview = createPlanReview(ctx)
   const handoff = createStageHandoff(ctx, (repoId, number) => stageSnapshotOf(snapshotRepoState(repoId), number))
 
   function serialize<T>(fn: () => Promise<T>): Promise<T> {
@@ -301,5 +303,5 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     stopped = true
   }
 
-  return { consider, status, stopFor, standDown, liveStages, stageLiveness, endedStages, liveStageSessions, shutdown, recordOutcome, recordResumedTurn, holdsSessionRequired }
+  return { consider, status, stopFor, standDown, liveStages, stageLiveness, endedStages, liveStageSessions, shutdown, recordOutcome, recordResumedTurn, holdsSessionRequired, ...planReview }
 }

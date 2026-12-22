@@ -65,6 +65,31 @@ describe('claim, rollback and error-reset', () => {
   })
 })
 
+describe('plan presented and reopened', () => {
+  const presented: StateEvent = { kind: 'plan-presented' }
+  const reopened: StateEvent = { kind: 'plan-reopened' }
+
+  it('moves a running plan to plan approval, and back on keep editing', () => {
+    const waitingTicket = ok(at('plan', running), presented).ticket
+    expect(waitingTicket.status).toMatchObject({ kind: 'waiting-on-you', gate: 'plan-approval' })
+    expect(ok(waitingTicket, reopened).ticket.status).toEqual(running)
+  })
+
+  it('treats a repeat as no change', () => {
+    expect(ok(at('plan', waiting('plan-approval')), presented).ticket.status).toMatchObject({ kind: 'waiting-on-you' })
+    expect(ok(at('plan', running), reopened).ticket.status).toEqual(running)
+  })
+
+  it.each([
+    ['presented at implement', at('implement', running), presented],
+    ['reopened at implement', at('implement', running), reopened],
+    ['presented on a missing ticket', null, presented],
+    ['presented while queued', at('plan', queued()), presented],
+  ] as const)('refuses %s as moved', (_name, ticket, event) => {
+    expect(refusal(ticket, event)).toBe('moved')
+  })
+})
+
 describe('blocked and the next turn', () => {
   it('moves an implementation to blocked, and back on the next turn', () => {
     const blocked = ok(at('implement', running), { kind: 'blocked', stage: 'implement' }).ticket
