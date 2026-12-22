@@ -26,7 +26,7 @@ export function SidebarUsage() {
 
   const refreshButton = (
     <IconButton label={USAGE_REFRESH} onClick={refresh} disabled={spinning}>
-      <RefreshCw size={12} className={spinning ? 'animate-spin' : undefined} />
+      <RefreshCw size={16} className={spinning ? 'animate-spin' : undefined} />
     </IconButton>
   )
 
