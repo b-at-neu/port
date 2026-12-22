@@ -72,17 +72,14 @@ function matchStrong(src: string, at: number, options: InlineOptions): Match | n
 
 function matchUnderscoreStrong(src: string, at: number, options: InlineOptions): Match | null {
   if (!src.startsWith('__', at)) return null
-  // Opening `__` must not have an alphanumeric on the inward side.
-  const afterOpen = src[at + 2]
-  if (afterOpen !== undefined && /\w/.test(afterOpen)) return null
-  // Outward-facing char (before `__`) must not be alphanumeric.
+  // Opening `__` must have a non-alphanumeric (or nothing) to its left — the outward-facing side.
   const before = at > 0 ? src[at - 1] : undefined
   if (before !== undefined && /\w/.test(before)) return null
   const closeIdx = src.indexOf('__', at + 2)
   if (closeIdx === -1 || closeIdx === at + 2) return null
-  // Closing `__` must not have an alphanumeric on the inward side.
-  const beforeClose = src[closeIdx - 1]
-  if (beforeClose !== undefined && /\w/.test(beforeClose)) return null
+  // Closing `__` must have a non-alphanumeric (or nothing) to its right — the outward-facing side.
+  const afterClose = src[closeIdx + 2]
+  if (afterClose !== undefined && /\w/.test(afterClose)) return null
   const inner = src.slice(at + 2, closeIdx)
   return { node: { kind: 'strong', children: parseInline(inner, options) }, length: closeIdx + 2 - at }
 }
@@ -99,14 +96,14 @@ function matchEmphasis(src: string, at: number, options: InlineOptions): Match |
 /** `_` / `__` open or close only at a word boundary (the outward-facing char is not alphanumeric). */
 function matchUnderscoreEmphasis(src: string, at: number, options: InlineOptions): Match | null {
   if (src[at] !== '_' || src[at + 1] === '_') return null
+  // Opening `_` must have a non-alphanumeric (or nothing) to its left — the outward-facing side.
   const before = at > 0 ? src[at - 1] : undefined
   if (before !== undefined && /\w/.test(before)) return null
-  const afterOpen = src[at + 1]
-  if (afterOpen !== undefined && /\w/.test(afterOpen)) return null
   const closeIdx = src.indexOf('_', at + 1)
   if (closeIdx === -1 || closeIdx === at + 1) return null
-  const beforeClose = src[closeIdx - 1]
-  if (beforeClose !== undefined && /\w/.test(beforeClose)) return null
+  // Closing `_` must have a non-alphanumeric (or nothing) to its right — the outward-facing side.
+  const afterClose = src[closeIdx + 1]
+  if (afterClose !== undefined && /\w/.test(afterClose)) return null
   const inner = src.slice(at + 1, closeIdx)
   return { node: { kind: 'emphasis', children: parseInline(inner, options) }, length: closeIdx + 1 - at }
 }

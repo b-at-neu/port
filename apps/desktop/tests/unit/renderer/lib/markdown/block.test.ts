@@ -46,9 +46,6 @@ describe('parseMarkdown — indented fences', () => {
 
   it('fence with 4 leading spaces is NOT a code block (stays paragraph)', () => {
     const result = parseMarkdown('    ```\n    code line\n    ```')
-    // 4+ leading spaces is an indented code block in standard markdown, but our parser
-    // does not recognise that — it falls into a paragraph. What matters is 4 spaces does
-    // not trigger the indented-fence path.
     const node = result[0]
     expect(node?.kind).not.toBe('code')
   })

@@ -31,39 +31,66 @@ function code(value: string): InlineNode {
 }
 
 describe('parseInline — strikethrough', () => {
-  it.each([
-    ['~~strike~~', [strike([text('strike')])]],
-    ['before ~~del~~ after', [text('before '), strike([text('del')]), text(' after')]],
-    ['unclosed ~~ stays literal', '~~no close', [text('~~no close')]],
-    ['empty ~~ stays literal', '~~~~', [text('~~~~')]],
-  ] as const)('%s', (input, expected) => {
-    expect(parseInline(input)).toEqual(expected)
+  it('~~strike~~ becomes strikethrough', () => {
+    expect(parseInline('~~strike~~')).toEqual([strike([text('strike')])])
+  })
+
+  it('~~del~~ in a sentence', () => {
+    expect(parseInline('before ~~del~~ after')).toEqual([text('before '), strike([text('del')]), text(' after')])
+  })
+
+  it('unclosed ~~ stays literal', () => {
+    expect(parseInline('~~no close')).toEqual([text('~~no close')])
+  })
+
+  it('empty ~~ stays literal', () => {
+    expect(parseInline('~~~~')).toEqual([text('~~~~')])
   })
 })
 
 describe('parseInline — underscore emphasis', () => {
-  it.each([
-    ['_em_', [em([text('em')])]],
-    ['__strong__', [strong([text('strong')])]],
-    ['intraword snake_case stays literal', 'snake_case', [text('snake_case')]],
-    ['intraword a_b_c stays literal', 'a_b_c', [text('a_b_c')]],
-    ['word-boundary _em_ in sentence', 'this _is_ em', [text('this '), em([text('is')]), text(' em')]],
-    ['word-boundary __strong__ in sentence', 'this __is__ strong', [text('this '), strong([text('is')]), text(' strong')]],
-  ] as const)('%s', (input, expected) => {
-    expect(parseInline(input)).toEqual(expected)
+  it('_em_ becomes emphasis', () => {
+    expect(parseInline('_em_')).toEqual([em([text('em')])])
+  })
+
+  it('__strong__ becomes strong', () => {
+    expect(parseInline('__strong__')).toEqual([strong([text('strong')])])
+  })
+
+  it('intraword snake_case stays literal', () => {
+    expect(parseInline('snake_case')).toEqual([text('snake_case')])
+  })
+
+  it('intraword a_b_c stays literal', () => {
+    expect(parseInline('a_b_c')).toEqual([text('a_b_c')])
+  })
+
+  it('word-boundary _em_ in a sentence', () => {
+    expect(parseInline('this _is_ em')).toEqual([text('this '), em([text('is')]), text(' em')])
+  })
+
+  it('word-boundary __strong__ in a sentence', () => {
+    expect(parseInline('this __is__ strong')).toEqual([text('this '), strong([text('is')]), text(' strong')])
   })
 })
 
 describe('parseInline — backslash escape', () => {
   it.each([
-    ['\\* escapes asterisk', '\\*', [text('*')]],
-    ['\\_ escapes underscore', '\\_', [text('_')]],
-    ['\\~ escapes tilde', '\\~', [text('~')]],
-    ['\\[ escapes bracket', '\\[', [text('[')]],
-    ['\\a is not an escape', '\\a', [text('\\a')]],
-    ['escape prevents strong', '\\**not bold**', [text('*'), strong([text('not bold')])]],
-  ] as const)('%s', (input, expected) => {
+    ['\\*', [text('*')]],
+    ['\\_', [text('_')]],
+    ['\\~', [text('~')]],
+    ['\\[', [text('[')]],
+  ] as const)('%s escapes to literal', (input, expected) => {
     expect(parseInline(input)).toEqual(expected)
+  })
+
+  it('\\a is not an escape — stays literal', () => {
+    expect(parseInline('\\a')).toEqual([text('\\a')])
+  })
+
+  it('escape before ** breaks the strong delimiter', () => {
+    // \* eats the first *, leaving *not bold** which parses as em(not bold) + literal *.
+    expect(parseInline('\\**not bold**')).toEqual([text('*'), em([text('not bold')]), text('*')])
   })
 })
 
@@ -74,23 +101,42 @@ describe('parseInline — <br> tag', () => {
     ['<br />', [br()]],
     ['<BR>', [br()]],
     ['<BR/>', [br()]],
-    ['before<br>after', [text('before'), br(), text('after')]],
-    ['<a href="x"> is not a br', '<a href="x">', [text('<a href="x">')]],
-  ] as const)('%s', (input, expected) => {
+  ] as const)('%s emits a break node', (input, expected) => {
     expect(parseInline(input)).toEqual(expected)
+  })
+
+  it('<br> surrounded by text', () => {
+    expect(parseInline('before<br>after')).toEqual([text('before'), br(), text('after')])
+  })
+
+  it('<a href="x"> is not a br — stays literal', () => {
+    expect(parseInline('<a href="x">')).toEqual([text('<a href="x">')])
   })
 })
 
 describe('parseInline — bare autolinks', () => {
-  it.each([
-    ['http bare URL', 'see https://example.com done', [text('see '), link('https://example.com', 'https://example.com'), text(' done')]],
-    ['http bare URL trims trailing period', 'https://example.com.', [link('https://example.com', 'https://example.com'), text('.')]],
-    ['http bare URL trims trailing comma', 'https://example.com,', [link('https://example.com', 'https://example.com'), text(',')]],
-    ['http bare URL at start', 'https://a.b/c rest', [link('https://a.b/c', 'https://a.b/c'), text(' rest')]],
-    ['intraword https stays literal', 'nothttps://example.com', [text('nothttps://example.com')]],
-    ['ftp:// stays literal', 'ftp://example.com', [text('ftp://example.com')]],
-  ] as const)('%s', (input, expected) => {
-    expect(parseInline(input)).toEqual(expected)
+  it('https:// bare URL becomes a link', () => {
+    expect(parseInline('see https://example.com done')).toEqual([text('see '), link('https://example.com', 'https://example.com'), text(' done')])
+  })
+
+  it('trailing period is trimmed from autolink', () => {
+    expect(parseInline('https://example.com.')).toEqual([link('https://example.com', 'https://example.com'), text('.')])
+  })
+
+  it('trailing comma is trimmed from autolink', () => {
+    expect(parseInline('https://example.com,')).toEqual([link('https://example.com', 'https://example.com'), text(',')])
+  })
+
+  it('bare URL at the start of string', () => {
+    expect(parseInline('https://a.b/c rest')).toEqual([link('https://a.b/c', 'https://a.b/c'), text(' rest')])
+  })
+
+  it('intraword https stays literal', () => {
+    expect(parseInline('nothttps://example.com')).toEqual([text('nothttps://example.com')])
+  })
+
+  it('ftp:// stays literal', () => {
+    expect(parseInline('ftp://example.com')).toEqual([text('ftp://example.com')])
   })
 })
 
@@ -98,11 +144,20 @@ describe('parseInline — angle autolinks', () => {
   it.each([
     ['<https://example.com>', [link('https://example.com', 'https://example.com')]],
     ['<http://x.y/z>', [link('http://x.y/z', 'http://x.y/z')]],
-    ['<mailto:a@b.com> stays literal', '<mailto:a@b.com>', [text('<mailto:a@b.com>')]],
-    ['<ftp://x.y> stays literal', '<ftp://x.y>', [text('<ftp://x.y>')]],
-    ['angle with text around', 'go <https://x.com> now', [text('go '), link('https://x.com', 'https://x.com'), text(' now')]],
-  ] as const)('%s', (input, expected) => {
+  ] as const)('%s becomes a link', (input, expected) => {
     expect(parseInline(input)).toEqual(expected)
+  })
+
+  it('<mailto:a@b.com> stays literal', () => {
+    expect(parseInline('<mailto:a@b.com>')).toEqual([text('<mailto:a@b.com>')])
+  })
+
+  it('<ftp://x.y> stays literal', () => {
+    expect(parseInline('<ftp://x.y>')).toEqual([text('<ftp://x.y>')])
+  })
+
+  it('angle autolink with text around it', () => {
+    expect(parseInline('go <https://x.com> now')).toEqual([text('go '), link('https://x.com', 'https://x.com'), text(' now')])
   })
 })
 
@@ -124,12 +179,18 @@ describe('parseInline — code spans', () => {
 
 describe('parseInline — unterminated spans stay literal', () => {
   it.each([
-    ['unclosed *', '* text', [text('* text')]],
-    ['unclosed **', '** text', [text('** text')]],
-    ['unclosed ~~', '~~ text', [text('~~ text')]],
-    ['unclosed _', '_ text', [text('_ text')]],
-    ['unclosed __', '__ text', [text('__ text')]],
-  ] as const)('%s', (input, expected) => {
+    ['* text', [text('* text')]],
+    ['** text', [text('** text')]],
+    ['~~ text', [text('~~ text')]],
+  ] as const)('unclosed %s stays literal', (input, expected) => {
     expect(parseInline(input)).toEqual(expected)
+  })
+
+  it('unclosed _ stays literal', () => {
+    expect(parseInline('_ text')).toEqual([text('_ text')])
+  })
+
+  it('unclosed __ stays literal', () => {
+    expect(parseInline('__ text')).toEqual([text('__ text')])
   })
 })

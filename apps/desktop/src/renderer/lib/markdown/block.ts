@@ -58,7 +58,7 @@ function parseFence(lines: readonly string[], start: number): { readonly node: B
   const openLine = lines[start] ?? ''
   const openMatch = FENCE_OPEN.exec(openLine)
   const indent = openMatch?.[1]?.length ?? 0
-  const marker = (openMatch?.[2] ?? openLine).charAt(indent)
+  const marker = (openMatch?.[2] ?? '`').charAt(0)
   const language = openMatch?.[3]?.trim()
   const code: string[] = []
   let i = start + 1
