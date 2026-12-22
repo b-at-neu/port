@@ -53,15 +53,15 @@ describe('releaseRefOf', () => {
 })
 
 describe('buildArtifactsWorkflow', () => {
-  const build = (appVersion: string, existing: string | null = null) => buildArtifactsWorkflow({ existing, vocabulary, releaseRepo: 'b-at-neu/port', appVersion })
+  const build = (appVersion: string, existing: string | null = null) => buildArtifactsWorkflow({ existing, vocabulary, releaseRepo: 'port-ai-app/port', appVersion })
 
   it('pins a release tag', () => {
-    expect(content(build('1.6.4'))).toContain('https://raw.githubusercontent.com/b-at-neu/port/v1.6.4/apps/desktop/bin/artifacts.mjs')
+    expect(content(build('1.6.4'))).toContain('https://raw.githubusercontent.com/port-ai-app/port/v1.6.4/apps/desktop/bin/artifacts.mjs')
     expect(build('1.6.4')).toMatchObject({ summary: "Add the artifacts workflow, running port `v1.6.4`'s checker in CI" })
   })
 
   it('pins main for a build that is not a release', () => {
-    expect(content(build('1.6.4-dev'))).toContain('/b-at-neu/port/main/apps/desktop/bin/artifacts.mjs')
+    expect(content(build('1.6.4-dev'))).toContain('/port-ai-app/port/main/apps/desktop/bin/artifacts.mjs')
     expect(build('1.6.4-dev')).toMatchObject({ summary: "Add the artifacts workflow, running port `main`'s checker in CI (this build isn't a release)" })
   })
 
@@ -71,7 +71,7 @@ describe('buildArtifactsWorkflow', () => {
 
   it('refuses an unsafe label', () => {
     const unsafe = resolveDisplayVocabulary({ labels: { port: 'a$b' } })
-    expect(buildArtifactsWorkflow({ existing: null, vocabulary: unsafe, releaseRepo: 'b-at-neu/port', appVersion: '1.6.4' })).toMatchObject({ ok: false })
+    expect(buildArtifactsWorkflow({ existing: null, vocabulary: unsafe, releaseRepo: 'port-ai-app/port', appVersion: '1.6.4' })).toMatchObject({ ok: false })
   })
 })
 

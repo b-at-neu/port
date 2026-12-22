@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checksDirtyTree, classifyHandback, DIRTY_HANDBACK_PROMPT_CAP, dirtyHandbackPrompt, isTransientNetworkFailure, missingHandbackStep } from '@/main/pipeline/handback'
+import { checksDirtyTree, classifyHandback, DIRTY_HANDBACK_PROMPT_CAP, dirtyHandbackPrompt, handbackNudgePromptOf, isTransientNetworkFailure, missingHandbackStep } from '@/main/pipeline/handback'
 import type { ClassifyHandbackParams } from '@/main/pipeline/handback'
 import type { SessionPhase } from '@/types/hosting'
 import type { StageOutcome } from '@/types/stage-session'
@@ -90,6 +90,13 @@ describe('classifyHandback', () => {
       usage: { costUsd: 1.84, inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, contextTokens: null, contextWindow: null, observedAt: 'now' },
     })
     expect(result?.costUsd).toBe(1.84)
+  })
+})
+
+describe('handbackNudgePromptOf', () => {
+  it('sends a plan session back to present_plan, and every other agent to its hand-back', () => {
+    expect(handbackNudgePromptOf('plan')).toContain('present_plan')
+    expect(handbackNudgePromptOf('impl')).not.toContain('present_plan')
   })
 })
 

@@ -81,7 +81,7 @@ export default async function ({ expect, fail, ok }: Reporter) {
       fail('preflight-generality', `${preflightRel} is missing the Startup preflight section`);
     } else {
       const startupProse = proseOnly(preflightText.slice(start, end));
-      for (const literal of ['b-at-neu/port', '`dev`']) {
+      for (const literal of ['port-ai-app/port', '`dev`']) {
         expect(!startupProse.includes(literal), 'preflight-generality', `${preflightRel}'s Startup preflight section names the literal '${literal}' outside a UX-state example`);
       }
     }

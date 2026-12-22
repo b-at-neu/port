@@ -15,7 +15,7 @@ function withReading(rateLimit: SessionRateLimit | null): Pick<HostedSessionSnap
 }
 
 function plan(percent: number, resetsInMinutes = 120): PlanUsage {
-  return { fiveHour: { percent, resetsAt: iso(resetsInMinutes) }, meter: { showFrom: 70, warning: 75, critical: 90 } }
+  return { fiveHour: { percent, resetsAt: iso(resetsInMinutes) }, meter: { warning: 75, critical: 90 } }
 }
 
 describe('usageMeterOf', () => {
@@ -61,8 +61,11 @@ describe('usageMeterOf with a plan reading', () => {
     expect(meter?.window).toBe('five-hour')
   })
 
-  it('hides below the server threshold', () => {
-    expect(usageMeterOf(none, plan(40), NOW)).toBeNull()
+  it('shows a normal bar below the warning threshold', () => {
+    const meter = usageMeterOf(none, plan(40), NOW)
+    expect(meter?.status).toBe('allowed')
+    expect(meter?.bar?.level).toBe('normal')
+    expect(meter?.bar?.percent).toBe(40)
   })
 
   it('lets a weekly rejection outrank the bar', () => {

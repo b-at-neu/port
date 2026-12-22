@@ -16,7 +16,7 @@ This replaces the two gate-claim scopes (`plan-gate`, `dispatch`) #92/#265/#292 
 
 ```json
 {
-  "repo": "b-at-neu/port",
+  "repo": "port-ai-app/port",
   "owner": "app",
   "since": "2026-10-06T14:02:11Z"
 }

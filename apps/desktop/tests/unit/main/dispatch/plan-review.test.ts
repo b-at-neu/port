@@ -1,0 +1,73 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPlanReview, type PlanReviewContext } from '@/main/dispatch/plan-review'
+
+const apply = vi.hoisted(() => ({ liveTicketOf: vi.fn(), writeMove: vi.fn() }))
+vi.mock('@/main/pipeline/operator/apply', () => apply)
+vi.mock('@/main/dispatch/context', () => ({ requestRead: vi.fn() }))
+vi.mock('@/main/repos', () => ({ readyOf: () => ({ ok: true, entry: { path: '/repo', config: { owner: 'o', name: 'n', repo: 'o/n' } } }) }))
+const applied = vi.hoisted(() => ({ applyStageTransition: vi.fn() }))
+vi.mock('@/main/pipeline/operator/stage', () => ({ ...applied, refusalOf: () => ({ kind: 'refused', reason: 'moved', detail: null }) }))
+
+const MOVED = { kind: 'applied', labels: { kind: 'applied' } }
+const waitingTicket = { stage: 'plan', status: { kind: 'waiting-on-you', gate: 'plan-approval' }, autoPlan: true }
+
+function context(overrides: { postPlanBody?: () => unknown } = {}) {
+  const postPlanBody = vi.fn<(input: unknown) => unknown>(overrides.postPlanBody ?? (() => Promise.resolve(MOVED)))
+  const ctx = {
+    paths: { userData: '/u', temp: '/t' },
+    repos: { list: () => Promise.resolve([]) },
+    stores: { runs: { records: () => [{ runId: 'r1', number: 7 }], plan: vi.fn() } },
+    live: { watcher: { refresh: vi.fn() } },
+    tracker: { readGatePreflight: () => Promise.resolve({ ok: true, viewer: 'me', item: { assignees: ['me'] } }), postPlanBody },
+  } as unknown as PlanReviewContext
+  return { review: createPlanReview(ctx), postPlanBody }
+}
+
+beforeEach(() => {
+  apply.liveTicketOf.mockReset().mockReturnValue(waitingTicket)
+  apply.writeMove.mockReset().mockResolvedValue(MOVED)
+})
+
+describe('approvePlan', () => {
+  it('posts the plan body before moving the ticket on', async () => {
+    const { review, postPlanBody } = context()
+
+    expect(await review.approvePlan('repo' as never, 'r1', 'the plan', 'operator')).toEqual({ ok: true })
+
+    const posted = postPlanBody.mock.calls[0]?.[0] as { request: { body: string; number: number } }
+    expect(posted.request).toMatchObject({ body: 'the plan', number: 7 })
+    expect(postPlanBody.mock.invocationCallOrder[0]).toBeLessThan(apply.writeMove.mock.invocationCallOrder[0] ?? 0)
+    expect(apply.writeMove).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'approve-plan', actor: 'me' }))
+  })
+
+  it('records an automatic approval with no actor', async () => {
+    const { review } = context()
+
+    await review.approvePlan('repo' as never, 'r1', 'the plan', 'auto')
+
+    expect(apply.writeMove).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'auto-approve-plan', actor: null }))
+  })
+
+  it('moves nothing when the body cannot be posted', async () => {
+    const { review } = context({ postPlanBody: () => Promise.resolve({ kind: 'refused', reason: 'stale' }) })
+
+    expect((await review.approvePlan('repo' as never, 'r1', 'the plan', 'operator')).ok).toBe(false)
+    expect(apply.writeMove).not.toHaveBeenCalled()
+  })
+
+  it('posts nothing when the ticket has moved', async () => {
+    apply.liveTicketOf.mockReturnValue({ ...waitingTicket, stage: 'implement' })
+    const { review, postPlanBody } = context()
+
+    expect((await review.approvePlan('repo' as never, 'r1', 'the plan', 'operator')).ok).toBe(false)
+    expect(postPlanBody).not.toHaveBeenCalled()
+  })
+
+  it('refuses an automatic approval when auto plan is off', async () => {
+    apply.liveTicketOf.mockReturnValue({ ...waitingTicket, autoPlan: false })
+    const { review, postPlanBody } = context()
+
+    expect((await review.approvePlan('repo' as never, 'r1', 'the plan', 'auto')).ok).toBe(false)
+    expect(postPlanBody).not.toHaveBeenCalled()
+  })
+})

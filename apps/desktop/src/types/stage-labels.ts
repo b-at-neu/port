@@ -23,6 +23,10 @@ export type StageEvent =
   | { readonly kind: 'claim'; readonly stackedOn?: number | null }
   | { readonly kind: 'rollback' }
   | { readonly kind: 'resumed-turn' }
+  /** A plan session opened its review card: the ticket waits on the operator while the session stays live. */
+  | { readonly kind: 'plan-presented' }
+  /** The operator kept editing on the card: the plan session carries on. */
+  | { readonly kind: 'plan-reopened' }
   /** A hand-back the finished work already implies, read from GitHub rather than from a session. */
   | { readonly kind: 'adopt'; readonly handback: StageHandback }
   /** `plan` is `null` for every outcome except a completed `plan-written`. */
@@ -52,6 +56,8 @@ export type StateEvent =
   | { readonly kind: 'error-reset'; readonly stage: Stage }
   | { readonly kind: 'blocked'; readonly stage: 'implement' }
   | { readonly kind: 'resumed-turn'; readonly stage: 'implement' }
+  | { readonly kind: 'plan-presented' }
+  | { readonly kind: 'plan-reopened' }
   | { readonly kind: 'handback'; readonly stage: Stage; readonly token: string; readonly arg: string | null; readonly pr: number | null; readonly via: 'session' | 'adopt' }
   | { readonly kind: 'merged' }
   /** The newest base head the board saw inside the pull request's history; bookkeeping, so no history row. */

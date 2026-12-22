@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createStageLauncher } from '@/main/dispatch/stage/launcher'
-import { HANDBACK_NUDGE_PROMPT } from '@/main/pipeline/handback'
+import { handbackNudgePromptOf } from '@/main/pipeline/handback'
 import type { StageLaunchContext } from '@/main/dispatch/context'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { InterruptedStage } from '@/types/stage'
@@ -105,7 +105,7 @@ describe('stage launcher — a missing hand-back', () => {
     await Promise.resolve()
 
     expect(send).toHaveBeenCalledTimes(2)
-    expect(send).toHaveBeenLastCalledWith(KEY, HANDBACK_NUDGE_PROMPT)
+    expect(send).toHaveBeenLastCalledWith(KEY, handbackNudgePromptOf('impl'))
     expect(interrupt).not.toHaveBeenCalled()
     expect(recordOutcome).not.toHaveBeenCalled()
   })

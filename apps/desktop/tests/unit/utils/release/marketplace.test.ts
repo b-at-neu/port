@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { marketplaceRefs, withMarketplaceRef } from '@/utils/release/marketplace'
 
-const pinned = (ref: string): string => JSON.stringify({ name: 'port', plugins: [{ name: 'port', source: { source: 'git-subdir', url: 'b-at-neu/port', path: 'plugins/port', ref } }] })
+const pinned = (ref: string): string => JSON.stringify({ name: 'port', plugins: [{ name: 'port', source: { source: 'git-subdir', url: 'port-ai-app/port', path: 'plugins/port', ref } }] })
 
 const CASES: readonly { name: string; text: string; expected: string | null | undefined }[] = [
   { name: 'moves a tag pin to the new version', text: pinned('v1.6.2'), expected: `${JSON.stringify(JSON.parse(pinned('v1.6.3')), null, 2)}\n` },

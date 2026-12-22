@@ -1,6 +1,6 @@
 import type { ImageMediaType, ComposerAttachment } from '@/utils/hosting/attachments'
 import type { HandlePicks, StorePicks, QuestionAnswerResult, PlanDecision, PlanAnswerResult, CardAnswerResult, SetControlsResult } from '@/utils/hosting/controls'
-import type { CardDecision } from '@/utils/flow/cards'
+import type { CardDecision, CardKind } from '@/utils/flow/cards'
 
 // Renderer-safe contract for a hosted session. No import here may reach a Node builtin — only `main/sessions/hosting/` spawns a `claude` child or holds a `Query`. `message: unknown` on the event envelope is deliberate: narrowing it is the renderer's own job, never a second guess at the SDK's union here.
 import type { RepoId } from '@/utils/repos'
@@ -388,10 +388,10 @@ export interface HostedHandle extends HandleQueue, HandlePicks {
   planUsage(): Promise<PlanUsage | null>
 }
 
-/** The subscription's 5-hour window and the server's own thresholds for showing and colouring it, all percentages 0-100. */
+/** The subscription's 5-hour window and the server's own thresholds for colouring it, all percentages 0-100. */
 export interface PlanUsage {
   readonly fiveHour: { readonly percent: number; readonly resetsAt: string }
-  readonly meter: { readonly showFrom: number; readonly warning: number; readonly critical: number }
+  readonly meter: { readonly warning: number; readonly critical: number }
 }
 
 export interface SessionMarksTracker {
@@ -439,6 +439,8 @@ export interface HostedStore extends StoreQueue, StorePicks {
   answerQuestion(sessionKey: SessionKey, permissionId: string, answers: Readonly<Record<string, string>>): QuestionAnswerResult
   answerPlan(sessionKey: SessionKey, permissionId: string, decision: PlanDecision): PlanAnswerResult
   answerCard(sessionKey: SessionKey, permissionId: string, decision: CardDecision): CardAnswerResult
+  /** The permission id of the session's oldest open card of this kind, or `null`. */
+  pendingCardOf(sessionKey: SessionKey, kind: CardKind): string | null
   /** Removes an ended handle — `still-open` for any other phase. A worktree session's `'remove'`/`'force'` choice removes the worktree first; `'dirty'`/`'failed'` outcomes leave the handle in place. */
   dismiss(sessionKey: SessionKey, worktree: WorktreeChoice): Promise<SessionDismissResult>
   snapshotOf(sessionKey: SessionKey): HostedSessionSnapshot | null
@@ -475,7 +477,7 @@ export interface StartSessionParams {
   /** The restore path's own resolved title, or a stage launch's ticket title — omitted for every other start path. */
   readonly initialTitle?: string | null
   /** Non-null only for a stage launch — passed straight through to the handle; `main/dispatch/stage/` is the only caller that sets it. `onDeny` fires once per denied tool call, never for a protected-path or interaction `ask`. */
-  readonly stage?: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly artifactsScript: string; readonly runId: string; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void; readonly onAsk?: (questions: readonly AskQuestion[] | null) => void } | null
+  readonly stage?: { readonly tag: StageTag; readonly agent: StageAgentLaunch; readonly instructionsRoot: string; readonly artifactsScript: string; readonly runId: string; readonly model: string; readonly sessionRequiredPaths: readonly string[]; readonly onDeny?: (toolName: string, input: Readonly<Record<string, unknown>>) => void; readonly onAsk?: (questions: readonly AskQuestion[] | null) => void; /** A plan session's `present_plan` card: reads and stores the plan file and moves the ticket, or refuses the call with a message the agent reads. */ readonly presentPlan?: () => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }> } | null
   /** Non-null only for a flow session, which never also carries `stage`. */
   readonly flow?: FlowLaunch | null
 }

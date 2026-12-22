@@ -289,7 +289,7 @@ export const configSchema = z
     }
   })
 
-export const SCHEMA_ID = 'https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json'
+export const SCHEMA_ID = 'https://raw.githubusercontent.com/port-ai-app/port/main/schema/port.config.schema.json'
 
 const SCHEMA_DRAFT = 'https://json-schema.org/draft/2020-12/schema'
 

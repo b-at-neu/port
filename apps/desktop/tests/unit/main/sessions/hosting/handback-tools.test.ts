@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { handbackHandler, handbackShape, reportBlockedHandler, type PendingRecord } from '@/main/sessions/hosting/handback-tools'
+import { handbackHandler, handbackShape, handbackToolDefinitions, reportBlockedHandler, type PendingRecord } from '@/main/sessions/hosting/handback-tools'
 import type { StageMode } from '@/types/stage-labels'
 import { HANDBACK_TOKENS } from '@/utils/stage/handback-tokens'
 
@@ -44,6 +44,15 @@ describe('handback handler', () => {
   it('trims the arg and records null when it is blank', () => {
     expect(run('impl', 'pr-opened', ' #12 ').records).toEqual([{ kind: 'handback', token: 'pr-opened', arg: '#12' }])
     expect(run('plan', 'plan-written', '  ').records).toEqual([{ kind: 'handback', token: 'plan-written', arg: null }])
+  })
+})
+
+describe('handbackToolDefinitions', () => {
+  const sdk = { tool: (name: string) => ({ name }) } as never
+
+  it('gives a plan session report_blocked only, and the other stages a hand-back too', () => {
+    expect(handbackToolDefinitions(sdk, 'plan', () => undefined)).toEqual([{ name: 'report_blocked' }])
+    expect(handbackToolDefinitions(sdk, 'impl', () => undefined)).toEqual([{ name: 'handback' }, { name: 'report_blocked' }])
   })
 })
 

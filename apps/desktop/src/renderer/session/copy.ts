@@ -205,7 +205,14 @@ export function proposalExistingLine(action: 'update' | 'adopt' | 'block', key: 
   return `${verb} ${key}`
 }
 
-export function cardAnswerFailed(kind: string): string {
+/** The error a failed card answer keeps in the renderer: the kind, with a `plan-not-approved` refusal's message after a colon. */
+export function cardAnswerError(result: { readonly kind: string; readonly message?: string }): string {
+  return result.message === undefined ? result.kind : `${result.kind}:${result.message}`
+}
+
+export function cardAnswerFailed(error: string): string {
+  const [kind = '', ...rest] = error.split(':')
+  if (kind === 'plan-not-approved') return `Couldn't approve the plan: ${rest.join(':')}. The card is still open.`
   return kind === 'unknown-permission' || kind === 'not-a-card' ? 'This card is no longer waiting.' : `Couldn't send your decision: ${kind}.`
 }
 

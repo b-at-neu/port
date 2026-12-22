@@ -43,7 +43,7 @@ describe('buildConfig', () => {
     const built = buildConfig(form, '1.6')
     expect(built).toMatchObject({ ok: true, change: 'create', path: '.claude/port.config.json', summary: 'Create `.claude/port.config.json` for port 1.6: GitHub issues, `dev` → `main`' })
     expect(built.ok && JSON.parse(built.content)).toEqual({
-      $schema: 'https://raw.githubusercontent.com/b-at-neu/port/main/schema/port.config.schema.json',
+      $schema: 'https://raw.githubusercontent.com/port-ai-app/port/main/schema/port.config.schema.json',
       portVersion: '1.6',
       tracker: 'github',
       repo: 'acme/widgets',
