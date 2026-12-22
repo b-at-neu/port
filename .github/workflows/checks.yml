@@ -25,15 +25,15 @@ concurrency:
 
 jobs:
   run-static-checks:
-    # macOS and Windows run only on release pull requests (base `main`). The
-    # legs stay in the matrix and are skipped here rather than removed, because
-    # the ruleset requires every `run-static-checks (<os>)` name and a skipped
-    # job satisfies a required check where an absent one stays pending forever.
-    if: matrix.os == 'ubuntu-latest' || github.base_ref == 'main'
+    # The Linux leg is the OS-independent check: named plain `run-static-checks`
+    # and run on every pull request — that is the one the ruleset requires. The
+    # macOS and Windows legs exist only on release pull requests (base `main`)
+    # and carry their OS in the name, `run-static-checks (<os>)`.
+    name: run-static-checks${{ matrix.os != 'ubuntu-latest' && format(' ({0})', matrix.os) || '' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ github.base_ref == 'main' && fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     steps:
@@ -140,12 +140,12 @@ jobs:
   # apps/desktop's typecheck/lint/test/build. Deliberately CI-only and out of
   # commands.checks — see CONTRIBUTING.md → "Working on the desktop app".
   run-app-checks:
-    # Same skip-not-remove rule as run-static-checks above.
-    if: matrix.os == 'ubuntu-latest' || github.base_ref == 'main'
+    # Same naming and matrix rule as run-static-checks above.
+    name: run-app-checks${{ matrix.os != 'ubuntu-latest' && format(' ({0})', matrix.os) || '' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ github.base_ref == 'main' && fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
