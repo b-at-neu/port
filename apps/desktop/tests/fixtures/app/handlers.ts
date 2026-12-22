@@ -224,5 +224,6 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'auth.status': () => (scenario === 'nothing-set-up' ? { kind: 'signed-out' } : { kind: 'signed-in', login: 'octo-operator' }),
     'auth.start': () => ({ error: 'Not available in fixture mode.' }),
     'auth.signOut': () => undefined,
+    'image.fetch': () => ({ ok: false, kind: 'blocked' }),
   }
 }
