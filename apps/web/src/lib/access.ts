@@ -13,7 +13,7 @@ export interface AccessParams {
 export function decideAccess({ repos, owner, name }: AccessParams): AccessResult {
   const fullName = `${owner}/${name}`.toLowerCase()
   const target = repos.find(
-    (r) => r.full_name?.toLowerCase() === fullName || r.name.toLowerCase() === name.toLowerCase(),
+    (r) => r.full_name.toLowerCase() === fullName || r.name.toLowerCase() === name.toLowerCase(),
   )
   if (!target) return { ok: false, reason: 'not_accessible' }
   if (!target.permissions.push) return { ok: false, reason: 'insufficient' }

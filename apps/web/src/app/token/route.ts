@@ -1,7 +1,6 @@
 export const runtime = 'nodejs'
 
-import { getUser } from '@/lib/github-user.ts'
-import { installationRepos } from '@/lib/github-user.ts'
+import { getUser, installationRepos } from '@/lib/github-user.ts'
 import { resolveInstallation, installUrl, mintToken } from '@/lib/github-app.ts'
 import { decideAccess } from '@/lib/access.ts'
 import { checkTokenLimit } from '@/lib/rate-limit.ts'
