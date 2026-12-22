@@ -1,6 +1,4 @@
-// Encrypted single-entry session store for the GitHub user session.
-// Tokens are never stored in plaintext — a plaintext or unknown keyring
-// refuses the write, exactly as the Linear key does.
+// Encrypted single-entry session store for the GitHub user session. Refuses plaintext or unknown keyring, exactly as the Linear key does.
 import type { SecretStore } from '@/types/linear'
 import type { Clock } from '@/types/platform'
 import { githubSessionSchema, type GithubSession } from '@/types/identity'

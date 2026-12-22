@@ -1,6 +1,4 @@
-// Build-time constants for the port GitHub App — public values only.
-// A missing or empty GITHUB_CLIENT_ID degrades to the `unavailable` sign-in
-// state, never a crash. TOKEN_SERVICE_URL falls back to production when unset.
+// Build-time constants for the port GitHub App — public values only. A missing GITHUB_CLIENT_ID degrades to `unavailable`, never a crash.
 
 const DEFAULT_TOKEN_SERVICE_URL = 'https://port-token-service.vercel.app'
 

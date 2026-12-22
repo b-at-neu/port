@@ -1,6 +1,4 @@
-// The GitHub identity service: device-flow sign-in, silent refresh, sign-out.
-// Token storage is encrypted at rest through the secret store. No token appears
-// in a log line or an IPC reply.
+// The GitHub identity service: device-flow sign-in, silent refresh, sign-out. No token appears in a log line or an IPC reply.
 import { GITHUB_CLIENT_ID } from '@/utils/github-app'
 import { nextPollStep } from '@/main/github/identity/flow'
 import { createSessionStore, refreshTokenExpired, userTokenExpired } from '@/main/github/identity/session-store'
