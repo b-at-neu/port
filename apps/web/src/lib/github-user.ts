@@ -5,6 +5,7 @@ export interface GitHubUser {
 
 export interface RepoEntry {
   name: string
+  full_name: string
   permissions: {
     admin?: boolean
     maintain?: boolean

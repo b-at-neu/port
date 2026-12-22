@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { decideAccess } from './access.ts'
 import type { RepoEntry } from './github-user.ts'
 
-const makeRepo = (name: string, push: boolean, admin = false): RepoEntry => ({
+const makeRepo = (name: string, push: boolean, admin = false, owner = 'acme'): RepoEntry => ({
   name,
+  full_name: `${owner}/${name}`,
   permissions: { push, admin, maintain: admin, pull: true, triage: false },
 })
 
@@ -33,7 +34,7 @@ describe('decideAccess', () => {
 
   it('refuses insufficient when push is false (pull-only)', () => {
     const result = decideAccess({
-      repos: [{ name: 'my-repo', permissions: { pull: true, push: false } }],
+      repos: [{ name: 'my-repo', full_name: 'acme/my-repo', permissions: { pull: true, push: false } }],
       owner: 'acme',
       name: 'my-repo',
     })
@@ -42,7 +43,7 @@ describe('decideAccess', () => {
 
   it('refuses insufficient when push is undefined (triage role)', () => {
     const result = decideAccess({
-      repos: [{ name: 'my-repo', permissions: { triage: true } }],
+      repos: [{ name: 'my-repo', full_name: 'acme/my-repo', permissions: { triage: true } }],
       owner: 'acme',
       name: 'my-repo',
     })
