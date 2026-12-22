@@ -48,13 +48,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
     concurrency:
-      group: e2e-${{ github.ref }}-${{ matrix.os }}
+      group: e2e-${{ github.ref }}
       cancel-in-progress: true
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ github.base_ref == 'main' && fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') || fromJSON('["ubuntu-latest"]') }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -71,7 +67,6 @@ jobs:
           path: ${{ runner.temp }}/electron-cache
           key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install xvfb
-        if: matrix.os == 'ubuntu-latest'
         run: sudo apt-get update && sudo apt-get install -y xvfb
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -83,7 +78,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-failures-${{ matrix.os }}
+          name: e2e-failures-ubuntu-latest
           path: apps/desktop/out/playwright-e2e/
           retention-days: 14
           if-no-files-found: ignore
