@@ -4,7 +4,7 @@ import { git } from '@/main/platform/git'
 import { directorySize } from '@/main/platform/disk'
 import { runCommand } from '@/main/platform/run'
 import { defaultSdk, type Sdk } from '@/main/platform/sdk'
-import { githubConditional, githubHttp, githubPublic } from '@/main/platform/github-http'
+import { githubConditional, githubHttp, githubPublic, imageFetch } from '@/main/platform/github-http'
 import { linearHttp } from '@/main/platform/linear-http'
 import { createSecretStore } from '@/main/platform/secrets'
 import { runShell } from '@/main/platform/shell'
@@ -27,7 +27,7 @@ import { pathOps } from '@/main/platform/paths'
 import { which } from '@/main/platform/which'
 import type { LinearTransport, SecretCipher, SecretStore } from '@/types/linear'
 import type { AppInfo } from '@/types/settings'
-import type { Clock, CommandRunner, ConditionalTransport, DirectorySizeResult, GhRunner, GithubAuthClient, GitHubTransport, GitRunner, NativeNotify, PlatformCapture, PlatformDialogs, PlatformFs, PlatformPaths, PlatformUpdates, ShellRunner, WhichEnv, WhichResult } from '@/types/platform'
+import type { Clock, CommandRunner, ConditionalTransport, DirectorySizeResult, GhRunner, GithubAuthClient, GitHubTransport, GitRunner, ImageTransport, NativeNotify, PlatformCapture, PlatformDialogs, PlatformFs, PlatformPaths, PlatformUpdates, ShellRunner, WhichEnv, WhichResult } from '@/types/platform'
 import type { InstallTargetInput } from '@/types/update'
 
 /** Every host adapter, bound once; an action reaches I/O only through these. */
@@ -44,6 +44,7 @@ export interface Platform {
   readonly githubConditional: ConditionalTransport
   readonly githubPublic: GitHubTransport
   readonly linearHttp: LinearTransport
+  readonly images: ImageTransport
   readonly secrets: SecretStore
   readonly clock: Clock
   readonly paths: PlatformPaths
@@ -153,6 +154,7 @@ export function createPlatform(host: PlatformHost): Platform {
     githubConditional,
     githubPublic,
     linearHttp,
+    images: imageFetch,
     secrets: createSecretStore({ fs: hostFs, file: pathOps.join(host.paths.userData, 'secrets.json'), cipher }),
     clock: { now: () => new Date() },
     which: (command) => which({ command, env: process.env, platform: process.platform }),

@@ -111,6 +111,7 @@ import { telemetryScreenViewed } from '@/main/features/telemetry/actions/screen-
 import { authStatus } from '@/main/features/auth/actions/status'
 import { authStart } from '@/main/features/auth/actions/start'
 import { authSignOut } from '@/main/features/auth/actions/sign-out'
+import { imageFetchAction } from '@/main/features/image/actions/fetch'
 
 export { events } from '@/main/app/events'
 export type { EventMap, EventName } from '@/main/app/events'
@@ -228,6 +229,7 @@ export const actions = [
   authStatus,
   authStart,
   authSignOut,
+  imageFetchAction,
 ] as const
 
 export type AnyAction = (typeof actions)[number]
