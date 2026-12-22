@@ -70,6 +70,7 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
         if (cancelled || cancelledBySignOut) return
         if (!userResult.ok) {
           pendingFlow = null
+          flowFailed = true
           return
         }
         const session: GithubSession = {

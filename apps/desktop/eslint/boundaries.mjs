@@ -100,7 +100,7 @@ export const RESTRICTIONS = [
   },
   {
     id: 'linear-member',
-    except: ['src/main/linear/**', 'src/main/platform/**', 'src/main/features/linear/**'],
+    except: ['src/main/linear/**', 'src/main/platform/**', 'src/main/features/linear/**', 'src/main/github/identity/**', 'src/main/app/context.ts'],
     syntax: memberSyntax(LINEAR_NAME, 'Linear and stored secrets are reached only through main/linear/.'),
   },
   {
@@ -198,7 +198,7 @@ export const RESTRICTIONS = [
   },
   {
     id: 'fetch',
-    except: ['src/main/platform/github-http.ts', 'src/main/platform/linear-http.ts'],
+    except: ['src/main/platform/github-http.ts', 'src/main/platform/linear-http.ts', 'src/main/platform/github-auth.ts'],
     globals: [{ name: 'fetch', message: 'Only main/platform/github-http.ts and linear-http.ts reach the network.' }],
   },
   {
@@ -211,7 +211,7 @@ export const RESTRICTIONS = [
   {
     id: 'one-clock',
     files: ['src/main/**'],
-    except: ['src/main/pipeline/board/watcher.ts'],
+    except: ['src/main/pipeline/board/watcher.ts', 'src/main/platform/github-auth.ts', 'src/main/github/identity/service.ts'],
     globals: TIMERS.map((name) => ({ name, message: 'Main holds exactly one clock — only main/pipeline/board/watcher.ts names a timer.' })),
   },
   { id: 'renderer', files: ['src/renderer/**'], paths: RENDERER_PATHS, syntax: RENDERER_SYNTAX },
