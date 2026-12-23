@@ -5,7 +5,7 @@ import type { ImageFetchResult } from '@/types/platform'
 
 const TOKEN = 'ghp_SECRET'
 const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-const PNG_BUFFER = PNG_BYTES.buffer.slice(PNG_BYTES.byteOffset, PNG_BYTES.byteOffset + PNG_BYTES.byteLength) as ArrayBuffer
+const PNG_BUFFER = PNG_BYTES.buffer.slice(PNG_BYTES.byteOffset, PNG_BYTES.byteOffset + PNG_BYTES.byteLength)
 
 interface FakeReply {
   readonly status: number

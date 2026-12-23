@@ -180,8 +180,8 @@ export function createImageFetcher(options: ImageFetcherOptions): ImageTransport
       let response
       try {
         response = await options.fetch(currentUrl, { method: 'GET', headers, redirect: 'manual', signal: AbortSignal.timeout(options.timeoutMs) })
-      } catch (error) {
-        return isAbort(error) ? { ok: false, kind: 'network' } : { ok: false, kind: 'network' }
+      } catch {
+        return { ok: false, kind: 'network' }
       }
 
       if (response.status >= 301 && response.status <= 308) {
@@ -217,8 +217,8 @@ export function createImageFetcher(options: ImageFetcherOptions): ImageTransport
       let buffer: ArrayBuffer
       try {
         buffer = await response.arrayBuffer()
-      } catch (error) {
-        return isAbort(error) ? { ok: false, kind: 'network' } : { ok: false, kind: 'network' }
+      } catch {
+        return { ok: false, kind: 'network' }
       }
 
       if (buffer.byteLength > options.maxBytes) return { ok: false, kind: 'too-large' }
@@ -242,4 +242,4 @@ export const githubConditional: ConditionalTransport = client.conditional
 /** No token, no 401 retry: only for reads of public data such as the app's own releases. */
 export const githubPublic: GitHubTransport = client.public
 
-export const imageFetch: ImageTransport = imageTransport(createImageFetcher({ fetch: fetch as BinaryFetchLike, token: ghToken, lru: imageLru, maxBytes: IMAGE_MAX_BYTES, timeoutMs: IMAGE_TIMEOUT_MS }))
+export const imageFetch: ImageTransport = imageTransport(createImageFetcher({ fetch, token: ghToken, lru: imageLru, maxBytes: IMAGE_MAX_BYTES, timeoutMs: IMAGE_TIMEOUT_MS }))
