@@ -1,8 +1,9 @@
-// The GitHub section: the gh login, the shared rate limit, and each repository's last read, with at most one banner for the worst problem.
+// The GitHub section: the port sign-in, the gh login, the shared rate limit, and each repository's last read.
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { ErrorBanner } from '@/renderer/components/error-banner'
+import { GithubSignIn } from '@/renderer/components/github-sign-in'
 import { ReadinessStates } from '@/renderer/components/readiness-states'
 import { SettingsRow } from '@/renderer/components/settings-section'
 import { StatusPill } from '@/renderer/components/status-pill'
@@ -25,6 +26,7 @@ import {
   repoReadBanner,
   repoReadsLabel,
 } from '@/renderer/pages/settings/copy'
+import { STEP_LABEL } from '@/renderer/lib/setup-copy'
 import { QuerySection } from '@/renderer/pages/settings/query-section'
 import type { useConnectionOverview } from '@/renderer/app/use-connection-overview'
 import type { PillStatus } from '@/types/components'
@@ -57,7 +59,11 @@ export function GhSection({ overview }: GhSectionProps) {
   )
 
   return (
-    <QuerySection title={GITHUB_TITLE} query={gh} errorMessage={cardCheckError('gh')}>
+    <>
+      <SettingsRow label={STEP_LABEL['github-sign-in']}>
+        <GithubSignIn />
+      </SettingsRow>
+      <QuerySection title={GITHUB_TITLE} query={gh} errorMessage={cardCheckError('gh')}>
       {(status) => {
         const model = ghStatusModel(status)
         const failingRepo = repositoryLines.find((line) => line.tone === 'danger' || line.tone === 'attention')
@@ -110,5 +116,6 @@ export function GhSection({ overview }: GhSectionProps) {
         )
       }}
     </QuerySection>
+    </>
   )
 }

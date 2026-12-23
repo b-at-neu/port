@@ -3,7 +3,7 @@ import type { Platform } from '@/main/platform'
 import { createSecretStore } from '@/main/platform/secrets'
 import type { SdkModule } from '@/main/platform/sdk'
 import type { SecretBackend, SecretCipher } from '@/types/linear'
-import type { Clock, CommandResult, DirEntry, FileResult, GhResult, PlatformFs, PlatformUpdates, WhichResult } from '@/types/platform'
+import type { Clock, CommandResult, DirEntry, FileResult, GhResult, GithubAuthClient, PlatformFs, PlatformUpdates, WhichResult } from '@/types/platform'
 import type { FileDownloadRequest } from '@/types/update'
 
 export interface FakeClock extends Clock {
@@ -130,6 +130,13 @@ function unscripted(tool: string, args: readonly unknown[]): never {
   throw new Error(`unscripted ${tool} call: ${args.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' ')}`)
 }
 
+export const fakeGithubAuth = (handler?: Partial<GithubAuthClient>): GithubAuthClient => ({
+  requestDeviceCode: handler?.requestDeviceCode ?? (() => unscripted('githubAuth.requestDeviceCode', [])),
+  pollDeviceToken: handler?.pollDeviceToken ?? ((code) => unscripted('githubAuth.pollDeviceToken', [code])),
+  fetchUser: handler?.fetchUser ?? ((token) => unscripted('githubAuth.fetchUser', [token])),
+  refresh: handler?.refresh ?? ((token) => unscripted('githubAuth.refresh', [token])),
+})
+
 export const fakeGh = (handler?: Platform['gh']): Platform['gh'] => handler ?? ((args) => unscripted('gh', args) as Promise<GhResult>)
 
 export const fakeGit = (handler?: Platform['git']): Platform['git'] => handler ?? ((args, cwd) => unscripted('git', [...args, `(cwd ${cwd})`]) as Promise<CommandResult>)
@@ -212,6 +219,7 @@ export function createFakePlatform(): FakePlatform {
   return {
     gh: fakeGh(),
     ghWrite: fakeGh(),
+    githubAuth: fakeGithubAuth(),
     git: fakeGit(),
     run: fakeRun(),
     shell: fakeShell(),

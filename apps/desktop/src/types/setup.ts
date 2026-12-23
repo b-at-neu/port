@@ -10,7 +10,7 @@ type SetupStepState = 'loading' | 'done' | 'needs-you' | 'failed' | 'unreachable
 
 export interface SetupAction {
   readonly label: string
-  readonly kind: 'test' | 'check-again' | 'add-repository'
+  readonly kind: 'test' | 'check-again' | 'add-repository' | 'sign-in' | 'sign-out'
 }
 
 export interface SetupStep {

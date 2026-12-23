@@ -93,6 +93,8 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
       if (rest.startsWith('${CLAUDE_PLUGIN_ROOT}/')) rest = rest.slice('${CLAUDE_PLUGIN_ROOT}/'.length);
       if (rest.startsWith('./') || rest.startsWith('../')) return 'skip';
       if (rest.split('/')[0].startsWith('.')) return 'skip';
+      // CLAUDE.md is adopter-owned (not shipped by the plugin) — skip the link check.
+      if (rest === 'CLAUDE.md') return 'skip';
       if (containingDir && existsSync(join(containingDir, rest))) return 'skip';
       if (existsSync(join(pluginRoot, rest))) return 'pass';
       if (existsSync(join(repoRoot, rest))) return 'fail';
@@ -111,6 +113,7 @@ export default async function ({ expect, fail, note, ok }: Reporter) {
       ['skills/pipeline/SKILL.md', 'pass'],
       ['.claude/port.config.json', 'skip'],
       ['.claude-plugin/marketplace.json', 'skip'],
+      ['CLAUDE.md', 'skip'],
       ['.temp/plan-N.md', 'skip'],
       ['scripts/port-artifacts.mjs', 'skip'],
       ['./lib/guard-rules.mjs', 'skip'],

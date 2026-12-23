@@ -1,4 +1,5 @@
 import { gh } from '@/main/platform/gh'
+import { githubAuth } from '@/main/platform/github-auth'
 import { git } from '@/main/platform/git'
 import { directorySize } from '@/main/platform/disk'
 import { runCommand } from '@/main/platform/run'
@@ -26,13 +27,14 @@ import { pathOps } from '@/main/platform/paths'
 import { which } from '@/main/platform/which'
 import type { LinearTransport, SecretCipher, SecretStore } from '@/types/linear'
 import type { AppInfo } from '@/types/settings'
-import type { Clock, CommandRunner, ConditionalTransport, DirectorySizeResult, GhRunner, GitHubTransport, GitRunner, NativeNotify, PlatformCapture, PlatformDialogs, PlatformFs, PlatformPaths, PlatformUpdates, ShellRunner, WhichEnv, WhichResult } from '@/types/platform'
+import type { Clock, CommandRunner, ConditionalTransport, DirectorySizeResult, GhRunner, GithubAuthClient, GitHubTransport, GitRunner, NativeNotify, PlatformCapture, PlatformDialogs, PlatformFs, PlatformPaths, PlatformUpdates, ShellRunner, WhichEnv, WhichResult } from '@/types/platform'
 import type { InstallTargetInput } from '@/types/update'
 
 /** Every host adapter, bound once; an action reaches I/O only through these. */
 export interface Platform {
   readonly gh: GhRunner
   readonly ghWrite: GhRunner
+  readonly githubAuth: GithubAuthClient
   readonly git: GitRunner
   readonly run: CommandRunner
   readonly shell: ShellRunner
@@ -141,6 +143,7 @@ export function createPlatform(host: PlatformHost): Platform {
   return {
     gh,
     ghWrite: gh,
+    githubAuth,
     git: (args, cwd) => git(args, { cwd }),
     run: runCommand,
     shell: runShell,
