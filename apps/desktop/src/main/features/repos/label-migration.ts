@@ -10,7 +10,7 @@ import type { LabelMigrationPlan, LabelMigrationPlanReply, LabelMigrationResult,
 import { resolveDisplayVocabulary } from '@/utils/labels/display'
 import { parseOverrides } from '@/utils/pipeline/overrides'
 
-type MigrationContext = Pick<AppContext, 'git' | 'fs' | 'clock' | 'githubHttp' | 'ghWrite' | 'paths'>
+type MigrationContext = Pick<AppContext, 'git' | 'fs' | 'clock' | 'githubHttp' | 'ghWrite' | 'paths' | 'operatorLogin'>
 
 const LISTED_ITEMS = 10
 

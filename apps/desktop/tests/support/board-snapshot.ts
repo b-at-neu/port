@@ -88,6 +88,7 @@ export function repositoryState(
     },
     worktreeTotals: { registered: 0, attached: 0, uncorrelated: 0 },
     viewer: 'op',
+    writer: null,
     integrationChecks: {},
     deleteBranchOnMerge: null,
     approvalGate: true,

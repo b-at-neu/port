@@ -42,6 +42,7 @@ import { recordingTelemetry } from './telemetry'
 import type { ErrorReporter, Telemetry } from '@/types/telemetry'
 import { createErrorReporter } from '@/main/features/telemetry/errors'
 import { createIdentityService } from '@/main/github/identity/service'
+import { createViewerReader } from '@/main/github/viewer'
 import type { IdentityService } from '@/types/identity'
 
 const SEEDED_AT = '2026-11-23T12:00:00.000Z'
@@ -120,6 +121,8 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     void platform.fs.writeJsonAtomic(path(PIPELINE_STATE_FILE), { version: FILE_VERSION, dispatch: {}, repositories: { [repoId]: { seededAt: SEEDED_AT, tickets: Object.fromEntries(tickets.map((ticket) => [String(ticket.ticket), ticket])) } } })
   }
   const telemetry = options.telemetry ?? recordingTelemetry()
+  const identity = options.identity ?? createIdentityService({ githubAuth: platform.githubAuth, secrets: platform.secrets, clock: platform.clock })
+  const operatorLogin = createViewerReader(identity)
   const state = createPipelineStateStore({ ...platform, telemetry })
   const stores = {
     runs: createRunStore({ store: state, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now }),
@@ -136,7 +139,8 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
 
   return {
     ...platform,
-    identity: options.identity ?? createIdentityService({ githubAuth: platform.githubAuth, secrets: platform.secrets, clock: platform.clock }),
+    identity,
+    operatorLogin,
     stagePrompts: '/test/stage-prompts',
     artifactsScript: '/test/bin/artifacts.mjs',
     emit: <E extends EventName>(event: E, payload: EventMap[E]) => {
@@ -145,7 +149,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     emitted,
     ready: state.ready,
     repos,
-    tracker: options.tracker ?? createGithubTracker(platform),
+    tracker: options.tracker ?? createGithubTracker({ ...platform, operatorLogin }),
     linearSetup: options.linearSetup ?? createLinearSetupGate(platform),
     telemetry,
     errorReports: options.errorReports ?? createErrorReporter({ telemetry, clock: platform.clock }),

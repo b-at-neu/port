@@ -22,6 +22,7 @@ import { chromeSandboxPath, needsNoSandbox } from '@/main/app/shell/sandbox'
 import type { RunStore } from '@/types/stage'
 import type { Telemetry } from '@/types/telemetry'
 import { installMainErrorReporting } from '@/main/features/telemetry/errors'
+import type { IdentityService } from '@/types/identity'
 import { DURATION_BUCKETS, bucketOf } from '@/utils/telemetry/properties'
 
 // A hung registry write must never block quitting.
@@ -184,8 +185,20 @@ if (fixture.kind === 'invalid') {
       } else {
         // Bounded by its own timeout; a failure or skip leaves `claude` resolution unaffected.
         await applyLoginShellPath({ platform: process.platform, env: process.env, isE2E: e2e.kind === 'on' })
+        // In E2E mode the identity service is a stub that returns the viewer from PORT_E2E_VIEWER,
+        // since the harness has no real keychain and no device flow to authenticate through.
+        let e2eIdentity: IdentityService | undefined
+        if (e2e.kind === 'on') {
+          const viewer = process.env['PORT_E2E_VIEWER'] ?? 'e2e-user'
+          e2eIdentity = {
+            start: () => Promise.resolve({ error: 'Sign-in not available in E2E mode' }),
+            status: () => Promise.resolve({ kind: 'signed-in', login: viewer }),
+            signOut: () => Promise.resolve(),
+            identity: () => viewer,
+          }
+        }
         // The context builds the real initial menu itself, from the hosted store it just created.
-        const ctx = createAppContext({ confirm: () => quitGuard.prepare(), cancel: () => quitGuard.cancelPrepared() })
+        const ctx = createAppContext({ confirm: () => quitGuard.prepare(), cancel: () => quitGuard.cancelPrepared() }, { identity: e2eIdentity })
         registerActions(ctx)
         watcher = ctx.live.watcher
         hostedStore = ctx.live.hostedStore

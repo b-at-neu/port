@@ -20,7 +20,7 @@ import { isUpgradeAuditEntry, type UpgradeAuditEntry } from '@/types/writes'
 import { isSafeRef } from '@/utils/adoption'
 import type { PortVersion, RepoId } from '@/utils/repos'
 
-type UpgradeContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'shell' | 'tracker'>
+type UpgradeContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'shell' | 'tracker' | 'operatorLogin'>
 
 const UPGRADE_PATHS = [CONFIG_PATH, SETTINGS_PATH, ARTIFACTS_WORKFLOW_PATH, APPROVAL_CHECK_PATH, ...RETIRED_SCRIPTS, CLAUDE_MD_PATH]
 

@@ -24,6 +24,7 @@ const issuesHalf = (overrides: Partial<Extract<BoardIssuesFetch, { ok: true }>> 
   rateLimit: rate(2, 4990),
   repoLabels: { ok: true, names: VOCABULARY.labels.map((label) => label.name) },
   viewer: 'op',
+  writer: null,
   ...overrides,
 })
 
@@ -103,6 +104,16 @@ describe('mergeBoard', () => {
   it('takes the viewer and the label list from the issue half, and the integration checks from the PR half', () => {
     const result = merge(issuesHalf({ viewer: 'someone', repoLabels: { ok: false, reason: 'truncated' } }), pullsHalf({ integrationChecks: null }))
     expect(result.ok && [result.viewer, result.vocabulary.verdict, result.integrationChecks]).toEqual(['someone', 'unverified', null])
+  })
+
+  it('carries writer from the issue half into the merged board', () => {
+    const result = merge(issuesHalf({ writer: 'port-agent[bot]' }), pullsHalf())
+    expect(result.ok && result.writer).toBe('port-agent[bot]')
+  })
+
+  it('writer is null when the sweep did not resolve a writer login', () => {
+    const result = merge(issuesHalf({ writer: null }), pullsHalf())
+    expect(result.ok && result.writer).toBeNull()
   })
 
   it('lists the issue entries before the PR entries in unavailable and truncated', () => {

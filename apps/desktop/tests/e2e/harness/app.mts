@@ -99,6 +99,7 @@ export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
   env[E2E_ENV.userData] = userDataDir
   env[E2E_ENV.fake] = FAKE_CLI
   env['PORT_E2E_STATE'] = statePath
+  env['PORT_E2E_VIEWER'] = params.state.viewer
   env['PORT_E2E_CALLS'] = callsPath
   delete env['PORT_FIXTURES']
   delete env['PORT_FIXTURES_USER_DATA']

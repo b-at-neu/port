@@ -5,7 +5,7 @@ import type { GitHubRepoRef } from '@/types/github'
 import type { PrePublishReport, ReleaseConfig } from '@/types/release'
 import { evaluatePrePublish, MARKETPLACE_PATH, type FileRead } from '@/utils/release/prepublish'
 
-type PrePublishContext = Pick<AppContext, 'githubHttp' | 'clock'>
+type PrePublishContext = Pick<AppContext, 'githubHttp' | 'clock' | 'operatorLogin'>
 
 export interface PrePublishParams {
   readonly repo: GitHubRepoRef

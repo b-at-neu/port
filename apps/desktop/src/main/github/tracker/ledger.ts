@@ -28,6 +28,7 @@ interface LedgerData {
 export async function readLedger(ctx: GitHubReadContext, params: LedgerParams): Promise<LedgerRead> {
   const { issue } = params
   // One round trip for both facts: the ledger comment is scoped to this account's own author.
+  // `viewer { login }` here is the writing identity — the account port authors this comment as.
   const document = `query($owner: String!, $name: String!) { viewer { login } repository(owner: $owner, name: $name) { issue(number: ${String(issue)}) { comments(first: 100) { nodes { databaseId body author { login } } } } } }`
   const result = await ctx.githubHttp(graphqlRequest(document, { owner: params.owner, name: params.name }))
   // The envelope is read whatever the status: a response can carry `errors` beside usable data.

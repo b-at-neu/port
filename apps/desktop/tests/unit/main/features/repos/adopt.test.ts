@@ -120,7 +120,7 @@ function adopt(s: Scenario, options: { form?: AdoptForm; entry?: RepositoryEntry
   const base = createTestContext({ repositories: [options.entry ?? unmanaged], platform, ...(options.linearSetup === undefined ? {} : { linearSetup: options.linearSetup }) })
   const tracker = createRoutedTracker(base, {
     github: createGithubTracker(base),
-    linear: createLinearTracker({ ...base, githubViewer: createViewerReader(base) }),
+    linear: createLinearTracker({ ...base, githubViewer: createViewerReader(base.identity) }),
     repos: base.repos,
     records: () => 'untracked',
   })

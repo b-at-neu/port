@@ -285,6 +285,7 @@ export function reconcileRepository(input: ReconcileRepositoryInput): Repository
     },
     worktreeTotals,
     viewer: pipelineFetch.viewer,
+    writer: pipelineFetch.writer,
     integrationChecks: pipelineFetch.integrationChecks,
     deleteBranchOnMerge: pipelineFetch.deleteBranchOnMerge,
     approvalGate: entry.config.modules.approvalGate,

@@ -12,7 +12,7 @@ import type { AdoptionInspectionReply, AdoptionStatus } from '@/types/adoption'
 import { resolveDisplayVocabulary, withTrackerDefaults } from '@/utils/labels/display'
 import type { PortVersion, RepoId, RepositoryEntry } from '@/utils/repos'
 
-type InspectContext = Pick<AppContext, 'repos' | 'git' | 'githubHttp' | 'clock' | 'info' | 'linearSetup'>
+type InspectContext = Pick<AppContext, 'repos' | 'git' | 'githubHttp' | 'clock' | 'info' | 'linearSetup' | 'operatorLogin'>
 
 type Failure = Extract<AdoptionInspectionReply, { ok: false }>
 

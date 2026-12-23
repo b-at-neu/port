@@ -22,11 +22,11 @@ function build(overrides: { orphans?: number[]; linear?: { ok: boolean; at: stri
 }
 
 describe('refreshBoard', () => {
-  it('leaves a GitHub repository to the worker alone', async () => {
+  it('reads board issues in main and passes them to the worker, even for a GitHub repository', async () => {
     const { ctx, engine, tracker } = build()
     await refreshBoard(ctx, entryOf('github'), null)
-    expect(tracker.readBoardIssues).not.toHaveBeenCalled()
-    expect(engine.refreshGithub).toHaveBeenCalledOnce()
+    expect(tracker.readBoardIssues).toHaveBeenCalledOnce()
+    expect(engine.refreshGithub).toHaveBeenCalledWith(expect.objectContaining({ issues: { ok: true, items: [] } }))
   })
 
   it('reads the issues in main on a Linear repository and hands them to the worker', async () => {

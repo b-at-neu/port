@@ -169,8 +169,7 @@ export async function fetchReleaseStatus(ctx: GitHubReadContext, params: FetchRe
   const repository = obj(body?.data?.repository)
   if (body === null || repository === null) return failure('GitHub returned no repository data.', readAt)
 
-  // A failed `viewer` read only leaves a pull request unassigned, so it never counts as unavailable state.
-  const stateErrors = (body.errors ?? []).filter((error) => error.path?.[0] !== 'viewer')
+  const stateErrors = body.errors ?? []
   const unavailable = STATE_ALIASES.filter((alias) => stateErrors.some((error) => error.path?.[1] === alias))
   const anonymous = stateErrors.some((error) => error.path?.[1] === undefined)
   if (unavailable.length > 0 || anonymous) {
@@ -233,8 +232,9 @@ export async function fetchReleaseStatus(ctx: GitHubReadContext, params: FetchRe
     prePublish: null,
     readAt,
   }
-  const viewer = (body.errors ?? []).some((error) => error.path?.[0] === 'viewer') ? null : str(obj(body.data?.viewer)?.login)
-  return { ok: true, status, integrationHead, viewer: viewer === '' ? null : viewer }
+  const viewerResult = await ctx.operatorLogin()
+  const viewer = viewerResult.ok ? viewerResult.login : null
+  return { ok: true, status, integrationHead, viewer }
 }
 
 /** One version file's text at a commit, read raw — never from the operator's checkout. `missing` is a 404, so an absent optional file is told apart from an unreadable one. */

@@ -1,4 +1,4 @@
-// Where a repository's issues are not on GitHub, main reads the issue half of the board and the change signal itself — the worker has no secret store and cannot call the tracker. GitHub repositories take the worker path unchanged.
+// Main always reads the issue half of the board so the signed-in viewer is available from the identity service. For Linear repositories, main also owns the change signal — the worker has no secret store and cannot call the tracker.
 import type { StateEngine, StateWriteContext } from '@/main/pipeline/context'
 import type { ReadyEntry } from '@/types/actions'
 import type { TrackedRef } from '@/types/pipeline-state'
@@ -14,12 +14,11 @@ export function repoRefOf(entry: ReadyEntry): { readonly owner: string; readonly
 
 const hasOwnIssues = (entry: ReadyEntry): boolean => entry.config.tracker === 'linear'
 
-/** The pull-request half always runs in the worker; the issue half runs there too unless the tracker is not GitHub. */
+/** The pull-request half always runs in the worker; the issue half always runs in main so the signed-in viewer is available from the identity service. */
 export async function refreshBoard(ctx: IssueHalfContext, entry: ReadyEntry, tracked: readonly TrackedRef[] | null): Promise<RefreshOutcome> {
   const { engine } = ctx.live
   const repo = repoRefOf(entry)
   const params = { repoId: entry.id, repo, vocabulary: entry.config.displayVocabulary, integration: entry.config.branches.integration, tracked, openHeads: hasOwnIssues(entry) }
-  if (!hasOwnIssues(entry)) return engine.refreshGithub(params)
 
   const issues = await ctx.tracker.readBoardIssues({ repo, vocabulary: params.vocabulary, tracked: tracked?.filter((ref) => ref.kind === 'issue') ?? null })
   const outcome = await engine.refreshGithub({ ...params, issues })

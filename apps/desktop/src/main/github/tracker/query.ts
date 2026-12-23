@@ -87,8 +87,7 @@ interface GatePreflightQuery {
   readonly document: string
 }
 
-/** The plan gate's one round trip: the number's identity, assignees, and body, plus the
- *  signed-in account's login. `body` is requested only inside the `Issue` fragment. */
+/** The plan gate's one round trip: the number's identity, assignees, and body. `body` is requested only inside the `Issue` fragment. The operator login is resolved from `ctx.operatorLogin()`, not from a `viewer` node. */
 export function buildGatePreflightQuery(number: number): GatePreflightQuery {
   const assigneesField = `assignees(first: ${ASSIGNEE_PAGE_SIZE}) { nodes { login } }`
   const issueFields = `number title url body state ${assigneesField}`
@@ -98,7 +97,6 @@ export function buildGatePreflightQuery(number: number): GatePreflightQuery {
     '  repository(owner: $owner, name: $name) {',
     `    c0: issueOrPullRequest(number: ${number}) { __typename ... on Issue { ${issueFields} } ... on PullRequest { number title url state } }`,
     '  }',
-    '  viewer { login }',
     '}',
   ].join('\n')
 
@@ -119,7 +117,7 @@ export function subIssuesField(): string {
 }
 
 /** The claim dialog's one round trip: the number's identity, labels, assignees, and open
- *  `blockedBy` edges, plus the signed-in account's login. A single-number, single-alias query (`c0`). */
+ *  `blockedBy` edges. A single-number, single-alias query (`c0`). The operator login is resolved from `ctx.operatorLogin()`. */
 export function buildClaimPreflightQuery(number: number): ClaimPreflightQuery {
   const labelsField = `labels(first: ${ITEM_LABEL_PAGE_SIZE}) { nodes { name } }`
   const assigneesField = `assignees(first: ${ASSIGNEE_PAGE_SIZE}) { nodes { login } }`
@@ -130,7 +128,6 @@ export function buildClaimPreflightQuery(number: number): ClaimPreflightQuery {
     '  repository(owner: $owner, name: $name) {',
     `    c0: issueOrPullRequest(number: ${number}) { __typename ... on Issue { ${issueFields} } ... on PullRequest { number title url state } }`,
     '  }',
-    '  viewer { login }',
     '}',
   ].join('\n')
 
