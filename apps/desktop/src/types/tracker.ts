@@ -48,8 +48,8 @@ export interface BoardIssuesParams {
   readonly tracked: readonly TrackedRef[] | null
 }
 
-/** The issue half of the board read, plus the repository's real label list and the signed-in login — labels and assignment belong to the tracker. */
-export type BoardIssuesFetch = (BoardHalf & { readonly repoLabels: RepoLabels; readonly viewer: string | null }) | BoardHalfFailure
+/** The issue half of the board read, plus the repository's real label list, the operator login, and the writing identity. */
+export type BoardIssuesFetch = (BoardHalf & { readonly repoLabels: RepoLabels; readonly viewer: string | null; readonly writer: string | null }) | BoardHalfFailure
 
 export interface ItemNumberParams {
   readonly repo: GitHubRepoRef

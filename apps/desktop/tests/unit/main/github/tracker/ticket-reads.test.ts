@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { GitHubHttpResult, GitHubRequest } from '@/types/platform'
+import type { ViewerLoginRead } from '@/types/tracker'
 import { trackerOver } from '../../../../support/fake-tracker'
 
 const repo = { owner: 'o', name: 'a' }
 
-function scripted(payload: unknown) {
+function scripted(payload: unknown, operatorLogin?: () => Promise<ViewerLoginRead>) {
   const requests: GitHubRequest[] = []
   const http = (request: GitHubRequest): Promise<GitHubHttpResult> => {
     requests.push(request)
     return Promise.resolve({ ok: true, status: 200, headers: {}, body: JSON.stringify(payload) })
   }
-  return { tracker: trackerOver(http), requests }
+  return { tracker: trackerOver(http, operatorLogin), requests }
 }
+
+const signedOut: () => Promise<ViewerLoginRead> = () => Promise.resolve({ ok: false, kind: 'no-data' as const, message: 'not signed in' })
 
 const link = (number: number, state = 'CLOSED') => ({ number, title: `T${String(number)}`, url: `https://x/${String(number)}`, state })
 const connection = (...nodes: unknown[]) => ({ totalCount: nodes.length, nodes })
@@ -55,6 +58,48 @@ describe('searchTickets on GitHub', () => {
   it('reports a GraphQL error on search as no-data, never as no hits', async () => {
     const { tracker } = scripted({ data: { search: null }, errors: [{ path: ['search'], message: 'bad query' }] })
     expect(await tracker.searchTickets({ repo, query: 'x', state: 'all', first: 5 })).toMatchObject({ ok: false, kind: 'no-data' })
+  })
+})
+
+describe('readGatePreflight — operatorLogin', () => {
+  const gatePayload = { data: { repository: { c0: { __typename: 'Issue', number: 7, title: 'T', url: 'u', state: 'OPEN', body: '', assignees: { nodes: [] }, labels: { nodes: [] } } } } }
+
+  it('returns no-data when the operator is not signed in', async () => {
+    const { tracker } = scripted(gatePayload, signedOut)
+    const result = await tracker.readGatePreflight({ repo, number: 7 })
+    expect(result).toMatchObject({ ok: false, kind: 'no-data' })
+  })
+
+  it('includes the operator login in the viewer field when signed in', async () => {
+    const { tracker } = scripted(gatePayload, () => Promise.resolve({ ok: true as const, login: 'custom-op' }))
+    const result = await tracker.readGatePreflight({ repo, number: 7 })
+    expect(result).toMatchObject({ ok: true, viewer: 'custom-op' })
+  })
+})
+
+describe('readClaimPreflight — operatorLogin', () => {
+  const claimPayload = { data: { repository: { c0: { __typename: 'Issue', number: 7, title: 'T', url: 'u', state: 'OPEN', assignees: { nodes: [] } } } } }
+
+  it('returns no-data when the operator is not signed in', async () => {
+    const { tracker } = scripted(claimPayload, signedOut)
+    const result = await tracker.readClaimPreflight({ repo, number: 7 })
+    expect(result).toMatchObject({ ok: false, kind: 'no-data' })
+  })
+})
+
+describe('listBacklog — operatorLogin', () => {
+  const backlogPayload = { data: { repository: { issues: { totalCount: 0, nodes: [] } } } }
+
+  it('sets viewer to null when the operator is not signed in', async () => {
+    const { tracker } = scripted(backlogPayload, signedOut)
+    const result = await tracker.listBacklog({ repo, tracked: new Set() })
+    expect(result).toMatchObject({ ok: true, viewer: null })
+  })
+
+  it('sets viewer to the operator login when signed in', async () => {
+    const { tracker } = scripted(backlogPayload, () => Promise.resolve({ ok: true as const, login: 'custom-op' }))
+    const result = await tracker.listBacklog({ repo, tracked: new Set() })
+    expect(result).toMatchObject({ ok: true, viewer: 'custom-op' })
   })
 })
 

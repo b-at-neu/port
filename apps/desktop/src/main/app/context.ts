@@ -70,10 +70,13 @@ import { recordLaunch } from '@/main/features/telemetry/launch'
 import { probeTools } from '@/main/features/telemetry/tools'
 import { createIdentityService } from '@/main/github/identity/service'
 import type { IdentityService } from '@/types/identity'
+import type { ViewerLoginRead } from '@/types/tracker'
 
 export type AppContext = Platform & {
   /** The GitHub identity: device-flow sign-in, silent refresh, sign-out. */
   readonly identity: IdentityService
+  /** The operator's signed-in login, resolved from the identity service. */
+  readonly operatorLogin: () => Promise<ViewerLoginRead>
   /** The app's bundled stage-prompts directory; flow prompts live under `flows/`. */
   readonly stagePrompts: string
   /** The app's bundled `artifacts.mjs`, run by stage sessions and by scope's mockup publish. */
@@ -148,6 +151,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
     },
   })
   const identity = createIdentityService({ githubAuth: platform.githubAuth, secrets: platform.secrets, clock: platform.clock })
+  const operatorLogin = createViewerReader(identity)
   const repos = createRepos(platform)
   const linearSetup = createLinearSetupGate(platform)
   // Built first: both stores report from the one place each transition commits.
@@ -160,8 +164,8 @@ export function createAppContext(restart: RestartSeams): AppContext {
   // Loading it once at boot marks every run a lost process left open `crash`.
   const pipelineState = createPipelineStateStore({ ...platform, telemetry })
   const tracker = createRoutedTracker(platform, {
-    github: createGithubTracker(platform),
-    linear: createLinearTracker({ ...platform, linearSetup, githubViewer: createViewerReader(platform) }),
+    github: createGithubTracker({ ...platform, operatorLogin }),
+    linear: createLinearTracker({ ...platform, linearSetup, githubViewer: operatorLogin }),
     repos,
     records: (repoId, number) => (pipelineState.ticket(repoId, { kind: 'issue', number }) !== null ? 'tracked' : pipelineState.tickets(repoId) === null ? 'unknown' : 'untracked'),
   })
@@ -189,6 +193,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
   const ctx: AppContext = {
     ...platform,
     identity,
+    operatorLogin,
     stagePrompts: stageBundleRoot(bundleInput),
     artifactsScript: bundledArtifactsScript(bundleInput),
     emit,

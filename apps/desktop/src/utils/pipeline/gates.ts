@@ -266,9 +266,9 @@ export interface ReviewDispatchFacts {
   readonly selfAuthored: boolean
 }
 
-/** An unknown author reads as self-authored, because `COMMENT` is the one review event GitHub accepts either way. */
-export function reviewDispatchFacts({ priorReviews, author, viewer }: { readonly priorReviews: number; readonly author: string | null; readonly viewer: string }): ReviewDispatchFacts {
-  return { cycle: priorReviews + 1, selfAuthored: author === null || author.toLowerCase() === viewer.toLowerCase() }
+/** An unknown author reads as self-authored, because `COMMENT` is the one review event GitHub accepts either way. `writer` is the account port writes reviews as — `port-agent[bot]` once the transport switches. */
+export function reviewDispatchFacts({ priorReviews, author, writer }: { readonly priorReviews: number; readonly author: string | null; readonly writer: string }): ReviewDispatchFacts {
+  return { cycle: priorReviews + 1, selfAuthored: author === null || author.toLowerCase() === writer.toLowerCase() }
 }
 
 export type MergeabilityAction = 'dispatch' | 'refresh' | 'hold'

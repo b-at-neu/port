@@ -120,10 +120,8 @@ export async function fetchClaimPreflight(ctx: GitHubReadContext, params: ItemNu
   const repository = body.data.repository as Readonly<Record<string, unknown>>
   const errors = body.errors ?? []
 
-  const viewerErrored = errors.some((error) => error.path?.[0] === 'viewer')
-  const viewerNode = body.data.viewer
-  const viewerLogin = typeof viewerNode === 'object' && viewerNode !== null ? (viewerNode as Record<string, unknown>).login : undefined
-  if (viewerErrored || typeof viewerLogin !== 'string' || viewerLogin === '') {
+  const viewer = await ctx.operatorLogin()
+  if (!viewer.ok) {
     return { ok: false, kind: 'no-data', message: "could not resolve the signed-in account's login", fetchedAt }
   }
 
@@ -131,7 +129,7 @@ export async function fetchClaimPreflight(ctx: GitHubReadContext, params: ItemNu
   const node = repository.c0
   const kind = itemErrored || typeof node !== 'object' || node === null ? undefined : kindOfTypename((node as Record<string, unknown>).__typename)
   if (kind === undefined) {
-    return { ok: true, item: null, viewer: viewerLogin, fetchedAt }
+    return { ok: true, item: null, viewer: viewer.login, fetchedAt }
   }
   const raw = node as Record<string, unknown>
 
@@ -147,5 +145,5 @@ export async function fetchClaimPreflight(ctx: GitHubReadContext, params: ItemNu
     blockers: kind === 'issue' ? toBlockerRead(raw.blockedBy, blockersErrored) : { ok: true, open: [], shown: 0, total: 0 },
   }
 
-  return { ok: true, item, viewer: viewerLogin, fetchedAt }
+  return { ok: true, item, viewer: viewer.login, fetchedAt }
 }

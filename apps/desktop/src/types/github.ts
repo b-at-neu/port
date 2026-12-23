@@ -228,8 +228,10 @@ export type PipelineFetch =
       readonly unavailable: readonly UnavailableAlias[]
       readonly truncated: readonly TruncatedSet[]
       readonly rateLimit: RateLimitInfo
-      /** The signed-in account's own login — `null`, never a guess, when absent or dropped. Unlike `fetchClaimPreflight`, an unresolvable viewer never fails this whole fetch. */
+      /** The operator's signed-in login — `null`, never a guess, when unresolvable. */
       readonly viewer: string | null
+      /** The account the transport writes as — the operator now, `port-agent[bot]` once the transport switches. `null` when the sweep's own `viewer { login }` was absent or dropped. */
+      readonly writer: string | null
       /** The integration branch's latest concluded status per check name — `null`, never an empty record, when its history could not be read. */
       readonly integrationChecks: IntegrationChecks | null
       /** Whether GitHub deletes a head branch once its pull request merges — `null` when it could not be read. */

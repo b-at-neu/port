@@ -1,24 +1,13 @@
-import type { GitHubReadContext } from '@/main/github/context'
-import { bodyOf, classifyFailure, parseEnvelope } from '@/main/github/envelope'
-import { graphqlRequest } from '@/main/github/request'
+import type { IdentityService } from '@/types/identity'
 import type { ViewerLoginRead } from '@/types/tracker'
 
-const VIEWER = 'query Viewer { viewer { login } }'
-
-/** The signed-in login, read once per app run; a failed read is never cached. */
-export function createViewerReader(ctx: GitHubReadContext): () => Promise<ViewerLoginRead> {
-  let cached: string | null = null
+/** The operator's signed-in login, resolved from the identity service; synchronously cached when available. */
+export function createViewerReader(identity: Pick<IdentityService, 'status' | 'identity'>): () => Promise<ViewerLoginRead> {
   return async () => {
+    const cached = identity.identity()
     if (cached !== null) return { ok: true, login: cached }
-    const result = await ctx.githubHttp(graphqlRequest(VIEWER, {}))
-    const text = bodyOf(result)
-    const parsed = text === undefined ? undefined : parseEnvelope(text)
-    const verdict = classifyFailure(result, parsed)
-    if (verdict.kind !== 'ok') return { ok: false, kind: verdict.kind, message: verdict.message }
-    const viewer = parsed?.ok === true ? parsed.value.data?.viewer : undefined
-    const login = typeof viewer === 'object' && viewer !== null ? (viewer as Record<string, unknown>).login : undefined
-    if (typeof login !== 'string' || login === '') return { ok: false, kind: 'no-data', message: "could not resolve the signed-in account's login" }
-    cached = login
-    return { ok: true, login }
+    const status = await identity.status()
+    if (status.kind === 'signed-in') return { ok: true, login: status.login }
+    return { ok: false, kind: 'no-data', message: 'not signed in to GitHub' }
   }
 }

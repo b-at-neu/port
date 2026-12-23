@@ -178,8 +178,10 @@ export type RepositoryState =
       readonly rateLimit: RateLimitInfo
       readonly freshness: RepositoryFreshness
       readonly worktreeTotals: WorktreeTotals | null
-      /** The signed-in account's own login, carried straight off `PipelineFetch.viewer` — `null`, never a guess, when unresolvable. */
+      /** The operator's signed-in login, carried straight off `PipelineFetch.viewer` — `null`, never a guess, when unresolvable. */
       readonly viewer: string | null
+      /** The account the transport writes as, carried from `PipelineFetch.writer` — equals `viewer` until the transport switches. `null` when the sweep's `viewer { login }` was unresolvable. */
+      readonly writer: string | null
       /** The integration branch's check statuses off `PipelineFetch.integrationChecks` — `null` when its history was unreadable, which the integration-red gate holds on rather than refreshing. */
       readonly integrationChecks: IntegrationChecks | null
       /** Whether GitHub deletes a merged pull request's head branch, off `PipelineFetch.deleteBranchOnMerge` — `null` when unread, which raises no warning. */

@@ -60,6 +60,7 @@ export function mergeBoard(params: MergeBoardParams): PipelineFetch {
     truncated: [...issues.truncated, ...pulls.truncated],
     rateLimit: mergeRateLimit(issues.rateLimit, pulls.rateLimit),
     viewer: issues.viewer,
+    writer: issues.writer,
     integrationChecks: pulls.integrationChecks,
     deleteBranchOnMerge: pulls.deleteBranchOnMerge,
     openHeads: pulls.openHeads,

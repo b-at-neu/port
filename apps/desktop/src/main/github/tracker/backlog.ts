@@ -36,7 +36,8 @@ function parentOf(issue: Record<string, unknown>, errored: boolean): ParentRead 
   return { ok: true, parent: { number: raw.number, title: typeof raw.title === 'string' ? raw.title : '', state: raw.state } }
 }
 
-function buildBacklogQuery(): string {
+/** The backlog query document. Exported so the operator-identity guard can assert it carries no `viewer { login }`. */
+export function buildBacklogQuery(): string {
   return [
     'query($owner: String!, $name: String!) {',
     '  repository(owner: $owner, name: $name) {',
@@ -56,12 +57,11 @@ function buildBacklogQuery(): string {
     '      }',
     '    }',
     '  }',
-    '  viewer { login }',
     '}',
   ].join('\n')
 }
 
-// `scanned`/`total` diverging means the page was truncated; a viewer-query error is never itself a failure.
+// `scanned`/`total` diverging means the page was truncated.
 export async function fetchBacklog(ctx: GitHubReadContext, params: BacklogListParams): Promise<BacklogResponse> {
   const fetchedAt = ctx.clock.now().toISOString()
 
@@ -85,10 +85,8 @@ export async function fetchBacklog(ctx: GitHubReadContext, params: BacklogListPa
   const repository = body.data.repository as Readonly<Record<string, unknown>>
   const errors = body.errors ?? []
 
-  const viewerErrored = errors.some((error) => error.path?.[0] === 'viewer')
-  const viewerNode = body.data.viewer
-  const viewerLogin = typeof viewerNode === 'object' && viewerNode !== null ? (viewerNode as Record<string, unknown>).login : undefined
-  const viewer = !viewerErrored && typeof viewerLogin === 'string' && viewerLogin !== '' ? viewerLogin : null
+  const operatorResult = await ctx.operatorLogin()
+  const viewer = operatorResult.ok ? operatorResult.login : null
 
   const connection = repository.issues
   if (typeof connection !== 'object' || connection === null) {

@@ -32,7 +32,6 @@ export function buildStateQuery(withFiles: boolean): string {
     '    integrationHead: ref(qualifiedName: $integrationRef) { target { oid ... on Commit { tree { oid } } } }',
     '    productionHead: ref(qualifiedName: $productionRef) { target { oid ... on Commit { committedDate } } }',
     '  }',
-    '  viewer { login }',
     '}',
   ].join('\n')
 }

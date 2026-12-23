@@ -77,7 +77,7 @@ interface ApprovedReverifyCase {
 interface ReviewDispatchFactsCase {
   readonly function: 'reviewDispatchFacts'
   readonly name: string
-  readonly input: { readonly priorReviews: number; readonly author: string | null; readonly viewer: string }
+  readonly input: { readonly priorReviews: number; readonly author: string | null; readonly writer: string }
   readonly expected: { readonly cycle: number; readonly selfAuthored: boolean }
 }
 

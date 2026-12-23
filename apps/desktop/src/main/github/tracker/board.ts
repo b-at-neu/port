@@ -52,7 +52,10 @@ export async function readBoardIssues(ctx: GitHubReadContext, params: BoardIssue
   const sweep = await sweepSurface(github, repo, { alias: 'issues', connection: vocabulary.labels.length > 0, build: (page) => buildIssueSweepQuery(vocabulary, page) })
   if (!sweep.ok) return sweep
 
-  const viewer = toViewer(sweep.first.data.viewer, sweep.first.errors)
+  // The sweep's `viewer { login }` is the writing identity: the account port authors comments as.
+  const writer = toViewer(sweep.first.data.viewer, sweep.first.errors)
+  const operatorResult = await ctx.operatorLogin()
+  const viewer = operatorResult.ok ? operatorResult.login : null
   const repoLabels = toRepoLabels(sweep.first.repository.repoLabels)
 
   let swept: readonly PipelineItem[] = mapPipelineItems(sweep.nodes, 'issue', vocabulary, `${repo.owner}/${repo.name}`)
@@ -88,5 +91,6 @@ export async function readBoardIssues(ctx: GitHubReadContext, params: BoardIssue
     rateLimit: detailed.rateLimit,
     repoLabels,
     viewer,
+    writer,
   }
 }

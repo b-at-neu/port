@@ -79,6 +79,7 @@ export function fetchOf(items: readonly PipelineItem[], overrides: Partial<Extra
     truncated: [],
     rateLimit: { cost: 1, remaining: 4999, resetAt: '2026-01-01T00:00:00Z', limit: 5000 },
     viewer: 'op',
+    writer: null,
     integrationChecks: {},
     deleteBranchOnMerge: null,
     openHeads: null,

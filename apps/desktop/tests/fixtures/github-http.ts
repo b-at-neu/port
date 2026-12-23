@@ -1,15 +1,18 @@
 import type { ConditionalHttpResult, ConditionalRequest, ConditionalTransport, GhClassification, GitHubHttpResult, GitHubRequest, GitHubTransport } from '@/types/platform'
+import type { ViewerLoginRead } from '@/types/tracker'
 import { createFakePlatform } from '../support/fake-platform'
 import { trackerOver } from '../support/fake-tracker'
 
 /** A fake platform whose GitHub read transport is `transport`; every other adapter throws when called. */
-export function githubCtx(transport: GitHubTransport) {
-  return { ...createFakePlatform(), githubHttp: transport }
+export function githubCtx(transport: GitHubTransport, operatorLogin?: () => Promise<ViewerLoginRead>) {
+  const login: () => Promise<ViewerLoginRead> = operatorLogin ?? (() => Promise.resolve({ ok: true as const, login: 'op' }))
+  return { ...createFakePlatform(), githubHttp: transport, operatorLogin: login }
 }
 
 /** `githubCtx` plus a real GitHub tracker bound to the same transport, for the board read. */
-export function boardCtx(transport: GitHubTransport) {
-  return { ...githubCtx(transport), tracker: trackerOver(transport) }
+export function boardCtx(transport: GitHubTransport, operatorLogin?: () => Promise<ViewerLoginRead>) {
+  const login: () => Promise<ViewerLoginRead> = operatorLogin ?? (() => Promise.resolve({ ok: true as const, login: 'op' }))
+  return { ...githubCtx(transport, login), tracker: trackerOver(transport, login) }
 }
 
 export function httpOk(body: string, headers: Readonly<Record<string, string>> = {}): GitHubHttpResult {
@@ -51,7 +54,7 @@ export interface RecordingConditionalTransport {
 
 /** Answers each request from `reply`, recording it first so a test can read the `ifNoneMatch` it sent. */
 export function recordingConditionalTransport(reply: (request: ConditionalRequest, index: number) => ConditionalHttpResult): RecordingConditionalTransport {
-  const requests: ConditionalRequest[] = []
+  const requests: ConditionalRequest[]= []
   const transport: ConditionalTransport = (request) => {
     const answer = reply(request, requests.length)
     requests.push(request)

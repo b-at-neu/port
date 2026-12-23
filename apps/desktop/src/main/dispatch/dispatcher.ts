@@ -122,6 +122,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
     repoPrefixes.set(entry.id, entry.config.ticketPrefix)
     const tick = lastSnapshot?.tick.find((t) => t.repoId === entry.id)
     const viewer = snapshotRepoState(entry.id)?.viewer ?? null
+    const writer = snapshotRepoState(entry.id)?.writer ?? null
     try {
       const runState = ctx.stores.runStates.current(entry.id).state
       const ownershipParams = { repoRoot: entry.path, repo: entry.config.repo }
@@ -228,7 +229,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
         return
       }
 
-      const pass = { entry, survivors, resolvedByRef, unavailable, state, owner, runState, viewer, items: snapshotRepoState(entry.id)?.items ?? [] }
+      const pass = { entry, survivors, resolvedByRef, unavailable, state, owner, runState, viewer, writer, items: snapshotRepoState(entry.id)?.items ?? [] }
       const gated = entry.config.budgetGate ? await budgetGated(ctx, pass) : survivors
       if (gated.length === 0) {
         report(entry.id, owner, activeOrIdle(recordsOf(entry.id)), runState)

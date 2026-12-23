@@ -63,6 +63,8 @@ export interface LaunchPass {
   readonly owner: DispatchOwner
   readonly runState: RunState
   readonly viewer: string
+  /** The account the transport writes reviews as. Falls back to `viewer` pre-#1336 when the sweep's login was unresolvable. */
+  readonly writer: string | null
   readonly items: readonly ReconciledItem[]
 }
 
@@ -127,7 +129,7 @@ export async function budgetGated(ctx: DispatchContext, pass: LaunchPass): Promi
 
 /** Launches each gated candidate in turn and returns how many had to wait for a slot. The caller serializes it, so two repositories never race for the same free slot. */
 export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated: readonly TickActionable[], isStopped: () => boolean): Promise<number> {
-  const { entry, resolvedByRef, viewer } = pass
+  const { entry, resolvedByRef } = pass
   const { hostedStore, stageLauncher } = ctx.live
   const { ticketPrefix } = entry.config
   const index = ticketIndex(pass.items, ticketPrefix)
@@ -151,7 +153,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
         await recordFailure(ctx, entry, candidate, message, null)
         continue
       }
-      review = reviewDispatchFacts({ priorReviews: candidate.cycle.count, author: resolvedByRef.get(refKey(candidate))?.author ?? null, viewer })
+      review = reviewDispatchFacts({ priorReviews: candidate.cycle.count, author: resolvedByRef.get(refKey(candidate))?.author ?? null, writer: pass.writer ?? pass.viewer })
     }
     let stackBase: string | null = null
     if (candidate.agent === 'impl') {

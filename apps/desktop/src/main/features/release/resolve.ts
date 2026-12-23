@@ -17,7 +17,7 @@ import { normalizeVersion } from '@/utils/release/version'
 import type { ReadyEntry } from '@/types/actions'
 import type { RepoId } from '@/utils/repos'
 
-type ReleaseContext = Pick<AppContext, 'repos' | 'git' | 'githubHttp' | 'ghWrite' | 'run' | 'fs' | 'clock' | 'paths'>
+type ReleaseContext = Pick<AppContext, 'repos' | 'git' | 'githubHttp' | 'ghWrite' | 'run' | 'fs' | 'clock' | 'paths' | 'operatorLogin'>
 
 const unlistable = (subject: string) => (message: string) => `${subject} could not list repositories: ${message}`
 
