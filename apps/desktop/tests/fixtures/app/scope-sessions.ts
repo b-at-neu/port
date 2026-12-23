@@ -47,6 +47,8 @@ const PLAN = `## Overview
 - Add an invoice CSV export to the billing screen.
 - Stream rows through a writer so a busy month never sits in memory.
 
+![Billing screen](https://github.com/acme/widgets/blob/screenshots/billing.png?raw=true)
+
 ## Changes
 
 - \`src/billing/invoice-csv.ts\` — new: the streaming writer
