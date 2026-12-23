@@ -1,4 +1,4 @@
-// The GitHub section: the port sign-in, the gh login, the shared rate limit, and each repository's last read.
+// The GitHub section: the port sign-in, the shared rate limit, and each repository's last read.
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
@@ -8,15 +8,10 @@ import { ReadinessStates } from '@/renderer/components/readiness-states'
 import { SettingsRow } from '@/renderer/components/settings-section'
 import { StatusPill } from '@/renderer/components/status-pill'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
-import { formatAgoSince } from '@/renderer/lib/time'
-import { ghStatusModel } from '@/renderer/pages/settings/gh-model'
 import { connectionsDependencies } from '@/renderer/pages/settings/connections-model'
 import {
   cardCheckError,
-  checkedAgoLine,
   CHECKING_LABEL,
-  GH_ROW_LABEL,
-  GH_SIGNED_OUT_BANNER,
   GITHUB_API_NOTE,
   GITHUB_TITLE,
   NO_REPOSITORY_READ,
@@ -64,13 +59,10 @@ export function GhSection({ overview }: GhSectionProps) {
         <GithubSignIn />
       </SettingsRow>
       <QuerySection title={GITHUB_TITLE} query={gh} errorMessage={cardCheckError('gh')}>
-      {(status) => {
-        const model = ghStatusModel(status)
+      {() => {
         const failingRepo = repositoryLines.find((line) => line.tone === 'danger' || line.tone === 'attention')
         const banner =
-          status.kind === 'signed-out' ? (
-            <ErrorBanner message={GH_SIGNED_OUT_BANNER} action={{ label: RECHECK_LABEL, onClick: () => void gh.refetch() }} className="mb-2" />
-          ) : github?.tone === 'attention' ? (
+          github?.tone === 'attention' ? (
             <ErrorBanner message={RATE_LIMITED_BANNER} action={{ label: RECHECK_LABEL, onClick: () => void refresh.perform({ source: 'github' }) }} className="mb-2" />
           ) : failingRepo !== undefined ? (
             <ErrorBanner message={repoReadBanner(failingRepo.label)} action={{ label: RECHECK_LABEL, onClick: () => void refresh.perform({ source: 'github' }) }} className="mb-2" />
@@ -78,10 +70,6 @@ export function GhSection({ overview }: GhSectionProps) {
         return (
           <>
             {banner}
-            <SettingsRow label={GH_ROW_LABEL} helper={model.scopesLine ?? checkedAgoLine(formatAgoSince(status.checkedAt, new Date()))}>
-              <StatusPill status={model.pillStatus} label={model.pillLabel} />
-              {refreshButton}
-            </SettingsRow>
             <ReadinessStates deps={dependencies} retries={retries} isEmpty={false} empty={null}>
               <SettingsRow label={RATE_LIMIT_ROW_LABEL} helper={GITHUB_API_NOTE}>
                 {github !== undefined ? <StatusPill status={TONE_PILL[github.tone]} label={github.state} /> : null}

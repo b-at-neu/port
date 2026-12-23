@@ -45,6 +45,8 @@ interface GithubParams {
   readonly openHeads: boolean
   /** The issue half, already read by the caller because the worker cannot reach the tracker that holds it; absent means the worker reads it from GitHub. */
   readonly issues?: BoardIssuesFetch
+  /** An installation token pre-resolved by main; the worker's `TokenProvider` is seeded from this so the worker never calls the token service itself. */
+  readonly token?: string
 }
 
 interface ItemStatesParams {
@@ -62,7 +64,7 @@ export interface StateEngine {
   refreshDenials(params: RepoRoot): Promise<RefreshOutcome>
   refreshGithub(params: GithubParams): Promise<RefreshOutcome>
   recordItemStates(params: ItemStatesParams): Promise<void>
-  precheckGithub(params: Pick<GithubParams, 'repoId' | 'repo'>): Promise<GithubPrecheckOutcome>
+  precheckGithub(params: Pick<GithubParams, 'repoId' | 'repo' | 'token'>): Promise<GithubPrecheckOutcome>
   project(params: { readonly repositories: readonly RepositoryEntry[]; readonly views?: Readonly<Record<string, PipelineView>> }): Promise<PipelineState>
   scanSessions(params: ReposParams): Promise<SessionScan>
   listSessions(): Promise<ListSessionsResult>

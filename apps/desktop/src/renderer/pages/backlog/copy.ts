@@ -52,7 +52,11 @@ export const PLAN_GATE_OPTIONS: ReadonlyArray<{ readonly value: PlanGateChoice; 
 export function backlogFailureCopy(repo: string, kind: PipelineFailureKind, message: string): string {
   switch (kind) {
     case 'unauthenticated':
-      return 'gh is signed out. Run `gh auth login`.'
+      return 'port is signed out of GitHub — sign in from Settings.'
+    case 'app-not-installed':
+      return 'The port GitHub App is not installed on this repository.'
+    case 'service-unreachable':
+      return "port's token service is unreachable. Check your connection, then retry."
     case 'not-found':
       return "gh isn't installed. Install it, then retry."
     case 'rate-limited':

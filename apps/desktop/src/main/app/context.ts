@@ -26,9 +26,14 @@ import { createRoutedTracker } from '@/main/app/tracker'
 import { createLinearTracker } from '@/main/linear/tracker'
 import type { Tracker } from '@/types/tracker'
 import { createLinearSetupGate } from '@/main/linear/setup-gate'
-import { createPlatform, type Platform } from '@/main/platform'
+import { createPlatform, hostFs, type Platform } from '@/main/platform'
 import { nativeNotify } from '@/main/platform/notify'
 import { createMockupCapture } from '@/main/platform/capture'
+import { createGithubBinding } from '@/main/platform/github-binding'
+import { githubAuth } from '@/main/platform/github-auth'
+import { createSecretStore } from '@/main/platform/secrets'
+import { createInstallationTokenCache } from '@/main/github/identity/token-cache'
+import { withRepoTokens } from '@/main/github/token-engine'
 import themeCss from '@/renderer/styles/theme.css?raw'
 import { electronCipher } from '@/main/platform/safe-storage'
 import { createRepos, type Repos } from '@/main/repos'
@@ -132,7 +137,12 @@ export function broadcastAppCommand(command: AppCommand): void {
 
 export function createAppContext(restart: RestartSeams, options?: { readonly identity?: IdentityService }): AppContext {
   const userData = app.getPath('userData')
-  const platform = createPlatform({
+  const clock = { now: () => new Date() }
+  const secrets = createSecretStore({ fs: hostFs, file: pathOps.join(userData, 'secrets.json'), cipher: electronCipher })
+  const identity = options?.identity ?? createIdentityService({ githubAuth, secrets, clock })
+  const tokenCache = createInstallationTokenCache({ identity, githubAuth, clock })
+  const binding = createGithubBinding(tokenCache, identity)
+  const host = {
     paths: { userData, temp: app.getPath('temp'), logs: app.getPath('logs') },
     info: () => ({ app: app.getVersion(), electron: process.versions.electron, node: process.versions.node, chromium: process.versions.chrome, commit: __PORT_BUILD_COMMIT__, releaseBuild: __PORT_RELEASE_BUILD__ }),
     dialogs: { chooseDirectory, chooseFolder, chooseSavePath },
@@ -149,8 +159,8 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
       reveal: (path) => shell.showItemInFolder(path),
       native: createNativeUpdater,
     },
-  })
-  const identity = options?.identity ?? createIdentityService({ githubAuth: platform.githubAuth, secrets: platform.secrets, clock: platform.clock })
+  }
+  const platform = createPlatform(host, binding)
   const operatorLogin = createViewerReader(identity)
   const repos = createRepos(platform)
   const linearSetup = createLinearSetupGate(platform)
@@ -210,7 +220,8 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
     },
   }
 
-  const { close: closeOffload, ...engine } = createWorkerEngine(platform, { onRespawn: () => void ctx.live.watcher.refresh() })
+  const { close: closeOffload, ...workerEngine } = createWorkerEngine(platform, { onRespawn: () => void ctx.live.watcher.refresh() })
+  const engine = withRepoTokens(workerEngine, tokenCache)
 
   const notifier = createNotifier({ notify: platform.notify, repos, emit }, () => hostedStore.notificationPrefs())
 

@@ -239,7 +239,7 @@ export async function fetchReleaseStatus(ctx: GitHubReadContext, params: FetchRe
 
 /** One version file's text at a commit, read raw — never from the operator's checkout. `missing` is a 404, so an absent optional file is told apart from an unreadable one. */
 export async function readFileAtRef(ctx: GitHubReadContext, params: { readonly repo: GitHubRepoRef; readonly path: string; readonly ref: string }): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly message: string; readonly missing: boolean }> {
-  const result = await ctx.githubHttp(restRequest(`repos/${params.repo.owner}/${params.repo.name}/contents/${params.path}?ref=${params.ref}`, RAW_ACCEPT))
+  const result = await ctx.githubHttp(restRequest(`repos/${params.repo.owner}/${params.repo.name}/contents/${params.path}?ref=${params.ref}`, RAW_ACCEPT, params.repo))
   if (result.ok) return { ok: true, text: result.body }
   return { ok: false, message: describeHttp(result), missing: 'status' in result && result.status === 404 }
 }

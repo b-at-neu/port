@@ -1,6 +1,7 @@
 // The ticket a pull request belongs to, for the budget gate. Stays in main/github/, the app's only GitHub reader.
 import { describeHttp } from '@/main/github/envelope'
 import { restRequest } from '@/main/github/request'
+import { splitRepo } from '@/main/github/writes/apply'
 import type { GitHubReadContext } from '@/main/github/context'
 import type { IssueForPr } from '@/utils/tickets/budget-ledger'
 import { ticketKey } from '@/utils/tickets/key'
@@ -16,7 +17,8 @@ const textOrNull = (value: unknown): string | null => (typeof value === 'string'
 
 export async function issueForPr(ctx: GitHubReadContext, params: { readonly repo: string; readonly ticketPrefix: string; readonly pr: number }): Promise<IssueForPr> {
   const pr = String(params.pr)
-  const result = await ctx.githubHttp(restRequest(`repos/${params.repo}/pulls/${pr}`))
+  const repoRef = splitRepo(params.repo)
+  const result = await ctx.githubHttp(restRequest(`repos/${params.repo}/pulls/${pr}`, undefined, repoRef))
   if (!result.ok) return { ok: false, why: `could not read PR #${pr}: ${describeHttp(result)}` }
   let reply: PullReply
   try {

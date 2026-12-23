@@ -35,14 +35,14 @@ function shasOf(list: unknown): readonly string[] | null {
 async function readShas(github: GitHubTransport, repo: GitHubRepoRef, tag: string, previousTag: string | null): Promise<CommitRead> {
   const base = `repos/${repo.owner}/${repo.name}`
   if (previousTag === null) {
-    const result = await github(restRequest(`${base}/commits?sha=${encodeURIComponent(tag)}&per_page=${String(COMMIT_PAGE)}`))
+    const result = await github(restRequest(`${base}/commits?sha=${encodeURIComponent(tag)}&per_page=${String(COMMIT_PAGE)}`, undefined, repo))
     if (!result.ok) return { ok: false, message: describeHttp(result) }
     const list = parseBody(result.body)
     const shas = shasOf(list)
     if (shas === null || !Array.isArray(list)) return { ok: false, message: "GitHub's commit list wasn't JSON" }
     return { ok: true, shas, note: list.length >= COMMIT_PAGE ? `This is the first release, so only its newest ${String(COMMIT_PAGE)} commits were read.` : null }
   }
-  const result = await github(restRequest(`${base}/compare/${encodeURIComponent(previousTag)}...${encodeURIComponent(tag)}?per_page=${String(COMMIT_PAGE)}`))
+  const result = await github(restRequest(`${base}/compare/${encodeURIComponent(previousTag)}...${encodeURIComponent(tag)}?per_page=${String(COMMIT_PAGE)}`, undefined, repo))
   if (!result.ok) return { ok: false, message: describeHttp(result) }
   const body = obj(parseBody(result.body))
   const shas = shasOf(body?.commits)

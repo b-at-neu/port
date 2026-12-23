@@ -13,7 +13,10 @@ export type GitHubConditionalContext = Pick<Platform, 'githubConditional' | 'clo
 
 export type GitHubPublicContext = Pick<Platform, 'githubPublic'>
 
-export type GitHubWriteContext = Pick<Platform, 'ghWrite' | 'git' | 'clock'>
+export type GitHubWriteContext = Pick<Platform, 'ghWrite' | 'git' | 'clock'> & {
+  /** The human operator's GitHub login, sourced from the identity service so writes are attributed to them, not to the App bot. */
+  readonly operatorLogin: () => Promise<ViewerLoginRead>
+}
 
 export type LedgerWriteContext = Pick<Platform, 'ghWrite' | 'fs'>
 

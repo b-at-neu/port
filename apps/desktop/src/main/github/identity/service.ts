@@ -115,6 +115,48 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
     return { userCode, verificationUri, expiresAt }
   }
 
+  /** Reads the stored session, silently refreshing the user token if expired. Returns the live token or a typed failure. */
+  async function resolveToken(): Promise<{ readonly ok: true; readonly token: string; readonly session: GithubSession } | { readonly ok: false; readonly kind: 'signed-out' | 'service-unreachable'; readonly message: string }> {
+    const now = clock.now()
+    const stored = await sessionStore.read()
+
+    if (stored === 'unavailable') {
+      return { ok: false, kind: 'service-unreachable', message: 'port can\'t securely read the stored GitHub sign-in.' }
+    }
+
+    if (stored === null) {
+      cachedLogin = null
+      return { ok: false, kind: 'signed-out', message: 'Not signed in.' }
+    }
+
+    if (userTokenExpired(stored, now)) {
+      if (refreshTokenExpired(stored, now)) {
+        cachedLogin = null
+        return { ok: false, kind: 'signed-out', message: 'GitHub session expired — sign in again.' }
+      }
+      // Silent refresh
+      const refreshResult = await githubAuth.refresh(stored.refreshToken)
+      if (!refreshResult.ok) {
+        cachedLogin = null
+        return { ok: false, kind: 'service-unreachable', message: `Token refresh failed: ${refreshResult.message}` }
+      }
+      const { userToken, refreshToken, userTokenExpiresIn, refreshTokenExpiresIn } = refreshResult.value
+      const refreshed: GithubSession = {
+        ...stored,
+        userToken,
+        refreshToken,
+        userTokenExpiresAt: new Date(now.getTime() + userTokenExpiresIn * 1000).toISOString(),
+        refreshTokenExpiresAt: new Date(now.getTime() + refreshTokenExpiresIn * 1000).toISOString(),
+      }
+      await sessionStore.write(refreshed)
+      cachedLogin = refreshed.login
+      return { ok: true, token: refreshed.userToken, session: refreshed }
+    }
+
+    cachedLogin = stored.login
+    return { ok: true, token: stored.userToken, session: stored }
+  }
+
   async function status(): Promise<IdentityStatus> {
     if (GITHUB_CLIENT_ID === null) {
       return { kind: 'unavailable', message: 'port can\'t securely store a GitHub sign-in on this system.' }
@@ -128,44 +170,17 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
       return { kind: 'failed' }
     }
 
-    const now = clock.now()
-    const stored = await sessionStore.read()
-
-    if (stored === 'unavailable') {
-      return { kind: 'unavailable', message: 'port can\'t securely store a GitHub sign-in on this system.' }
+    const resolved = await resolveToken()
+    if (!resolved.ok) {
+      return resolved.kind === 'signed-out' ? { kind: 'signed-out' } : { kind: 'unavailable', message: resolved.message }
     }
+    return { kind: 'signed-in', login: resolved.session.login }
+  }
 
-    if (stored === null) {
-      cachedLogin = null
-      return { kind: 'signed-out' }
-    }
-
-    if (userTokenExpired(stored, now)) {
-      if (refreshTokenExpired(stored, now)) {
-        cachedLogin = null
-        return { kind: 'signed-out' }
-      }
-      // Silent refresh
-      const refreshResult = await githubAuth.refresh(stored.refreshToken)
-      if (!refreshResult.ok) {
-        cachedLogin = null
-        return { kind: 'signed-out' }
-      }
-      const { userToken, refreshToken, userTokenExpiresIn, refreshTokenExpiresIn } = refreshResult.value
-      const refreshed: GithubSession = {
-        ...stored,
-        userToken,
-        refreshToken,
-        userTokenExpiresAt: new Date(now.getTime() + userTokenExpiresIn * 1000).toISOString(),
-        refreshTokenExpiresAt: new Date(now.getTime() + refreshTokenExpiresIn * 1000).toISOString(),
-      }
-      await sessionStore.write(refreshed)
-      cachedLogin = refreshed.login
-      return { kind: 'signed-in', login: refreshed.login }
-    }
-
-    cachedLogin = stored.login
-    return { kind: 'signed-in', login: stored.login }
+  async function userToken(): Promise<{ readonly ok: true; readonly token: string } | { readonly ok: false; readonly kind: 'signed-out' | 'service-unreachable' }> {
+    const resolved = await resolveToken()
+    if (!resolved.ok) return { ok: false, kind: resolved.kind }
+    return { ok: true, token: resolved.token }
   }
 
   async function signOut(): Promise<void> {
@@ -181,5 +196,5 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
     return cachedLogin
   }
 
-  return { start, status, signOut, identity }
+  return { start, status, signOut, identity, userToken }
 }

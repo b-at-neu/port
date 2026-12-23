@@ -1,10 +1,11 @@
 // A config change as a pull request: the commit through the Git Data API (the operator's checkout is never touched), then a pull request into integration. Never merges, force-updates a ref or deletes a branch.
 import { randomUUID } from 'node:crypto'
 import { describe } from '@/main/github/release'
-import { actingLogin } from '@/main/github/writes/acting-login'
 import type { GitHubWriteContext } from '@/main/github/context'
+import { splitRepo } from '@/main/github/writes/apply'
 import { pathOps } from '@/main/platform/paths'
 import { removeFile, writeTextFile } from '@/main/platform/files'
+import type { GitHubRepoRef } from '@/types/github'
 import type { ConfigChecksReport } from '@/types/config-checks'
 import type { AllowWriteContext, ConfigPrResult } from '@/types/writes'
 
@@ -48,16 +49,17 @@ export async function withScratch(request: AllowWriteContext, name: string, text
   }
 }
 
-export async function run(ctx: GitHubWriteContext, argv: readonly string[]): Promise<Step> {
-  const result = await ctx.ghWrite(argv)
+export async function run(ctx: GitHubWriteContext, repo: GitHubRepoRef, argv: readonly string[]): Promise<Step> {
+  const result = await ctx.ghWrite(repo, argv)
   return result.ok ? { ok: true, stdout: result.stdout } : { ok: false, stderr: describe(result) }
 }
 
 async function postJson(ctx: GitHubWriteContext, request: AllowWriteContext, endpoint: string, body: unknown, calls: string[][]): Promise<Step> {
+  const repo = splitRepo(request.repo)
   return withScratch(request, endpoint.replace('/', '-'), JSON.stringify(body), (path) => {
     const argv = ['api', '--method', 'POST', `repos/${request.repo}/${endpoint}`, '--input', path, '--jq', '.sha']
     calls.push(argv)
-    return run(ctx, argv)
+    return run(ctx, repo, argv)
   })
 }
 
@@ -80,12 +82,13 @@ export async function commitAndOpenPr(ctx: GitHubWriteContext, request: AllowWri
     return { ok: false, step: 'commit', message: exists ? `The branch ${branch} already exists without an open pull request. Delete it, then try again.` : ref.stderr }
   }
 
-  const login = await actingLogin(ctx)
+  const login = await ctx.operatorLogin()
   if (!login.ok) return { ok: false, step: 'pr', message: login.message }
+  const repo = splitRepo(request.repo)
   const created = await withScratch(request, 'pr', params.body, (path) => {
     const argv = ['pr', 'create', '--repo', request.repo, '--base', params.integration, '--head', branch, '--title', params.title, '--body-file', path, '--assignee', login.login]
     calls.push(argv)
-    return run(ctx, argv)
+    return run(ctx, repo, argv)
   })
   if (!created.ok) return { ok: false, step: 'pr', message: created.stderr }
   const url = created.stdout.trim().split('\n').pop() ?? ''

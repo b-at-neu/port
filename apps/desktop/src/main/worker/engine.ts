@@ -9,12 +9,15 @@ import { createTailStore } from '@/main/sessions/tail'
 import { runSearch } from '@/main/sessions/search/query'
 import { projectFromCache } from '@/main/pipeline/board/read'
 import { createSourceCache, recordItemStates, refreshDenials, refreshGithub, refreshSessions, refreshWorktrees } from '@/main/pipeline/board/sources'
+import type { GitHubRepoRef } from '@/types/github'
 
 type EngineContext = Pick<Platform, 'git' | 'ghWrite' | 'githubHttp' | 'githubConditional' | 'sdk' | 'fs' | 'clock' | 'claudeHome'> & {
   /** Absent in the in-process fallback, which has no app data directory; transcripts then show a stage session's first message as it is. */
   readonly stagePromptsDir?: string
   /** Absent in the headless worker thread, which has no identity service; tracker reads that require a signed-in login resolve as `no-data`. */
   readonly operatorLogin?: () => Promise<ViewerLoginRead>
+  /** Seeds the worker's token cache before a GitHub read; called with the token main resolved for this repo. Absent in the in-process engine where tokens are resolved directly. */
+  readonly seedToken?: (repo: GitHubRepoRef, token: string) => void
 }
 
 /** Owns the source cache and every CPU-bound read; the worker runs exactly this. */
@@ -30,7 +33,8 @@ export function createInProcessEngine(ctx: EngineContext, reader: SessionReader 
     refreshSessions: ({ repos }) => refreshSessions(ctx, cache, { repos, reader }),
     refreshWorktrees: ({ repoId, repoRoot, ticketPrefix }) => refreshWorktrees(ctx, cache, { repoId, repoRoot, ticketPrefix }),
     refreshDenials: ({ repoId, repoRoot }) => refreshDenials(ctx, cache, { repoId, repoRoot }),
-    refreshGithub: ({ repoId, repo, vocabulary, integration, tracked, openHeads, issues }) => {
+    refreshGithub: ({ repoId, repo, vocabulary, integration, tracked, openHeads, issues, token }) => {
+      if (token !== undefined) ctx.seedToken?.(repo, token)
       const worktrees = cache.worktrees.get(repoId)
       const worktreeEntries = worktrees?.ok ? worktrees.entries : []
       const agents = cache.sessions?.ok ? cache.sessions.agents.filter((agent) => agent.repoId === repoId) : []
@@ -40,7 +44,10 @@ export function createInProcessEngine(ctx: EngineContext, reader: SessionReader 
       recordItemStates(cache, params)
       return Promise.resolve()
     },
-    precheckGithub: (params) => tracker.precheck(params),
+    precheckGithub: ({ repoId, repo, token }) => {
+      if (token !== undefined) ctx.seedToken?.(repo, token)
+      return tracker.precheck({ repoId, repo })
+    },
     project: ({ repositories, views }) => Promise.resolve(projectFromCache(cache, repositories, now, views)),
     scanSessions: ({ repos }) => readSessionState(ctx, { repos, reader }),
     listSessions: () => reader(),

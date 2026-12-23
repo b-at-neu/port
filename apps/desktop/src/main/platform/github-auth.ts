@@ -1,6 +1,7 @@
 // The only fetch caller in the app for GitHub auth endpoints; all other GitHub I/O goes through the existing transport members on Platform.
 import { GITHUB_CLIENT_ID, TOKEN_SERVICE_URL } from '@/utils/github-app'
 import type { DeviceCodeDetails, DeviceTokenPayload, GithubAuthClient, GithubAuthResult, GithubUserInfo, TokenPair } from '@/types/platform'
+import type { InstallationTokenRead } from '@/types/token'
 
 const GITHUB_DEVICE_CODE_URL = 'https://github.com/login/device/code'
 const GITHUB_ACCESS_TOKEN_URL = 'https://github.com/login/oauth/access_token'
@@ -113,4 +114,41 @@ async function refresh(refreshToken: string): Promise<GithubAuthResult<TokenPair
   }
 }
 
-export const githubAuth: GithubAuthClient = { requestDeviceCode, pollDeviceToken, fetchUser, refresh }
+async function mintInstallationToken(userToken: string, owner: string, name: string): Promise<InstallationTokenRead> {
+  try {
+    const response = await fetchWithTimeout(`${TOKEN_SERVICE_URL}/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+      body: JSON.stringify({ owner, repo: name }),
+    })
+    const status = response.status
+    if (response.ok) {
+      const data = (await response.json()) as Record<string, unknown>
+      if (typeof data['token'] !== 'string' || typeof data['expires_at'] !== 'string') {
+        return { ok: false, kind: 'service-unreachable', message: 'Unexpected /token response shape.' }
+      }
+      return { ok: true, token: data['token'], expiresAt: data['expires_at'] }
+    }
+    if (status === 401) {
+      return { ok: false, kind: 'signed-out', message: `Not signed in (${status}).` }
+    }
+    if (status === 403) {
+      return { ok: false, kind: 'forbidden', message: `Access denied to ${owner}/${name} (${status}).` }
+    }
+    if (status === 404) {
+      let installUrl: string | undefined
+      try {
+        const body = (await response.json()) as Record<string, unknown>
+        if (typeof body['install_url'] === 'string') installUrl = body['install_url']
+      } catch {
+        // body is not JSON — that's fine
+      }
+      return { ok: false, kind: 'app-not-installed', message: `port GitHub App is not installed on ${owner}/${name}.`, installUrl }
+    }
+    return { ok: false, kind: 'service-unreachable', message: `Token service error: ${status}.` }
+  } catch (error) {
+    return { ok: false, kind: 'service-unreachable', message: error instanceof Error ? error.message : 'Network error minting installation token.' }
+  }
+}
+
+export const githubAuth: GithubAuthClient = { requestDeviceCode, pollDeviceToken, fetchUser, refresh, mintInstallationToken }

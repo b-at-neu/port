@@ -44,10 +44,8 @@ function ghLine(query: QueryLike<GhStatus>, now: Date): ConnectionLine {
   const status = query.data
   const age = checkedAgo(status.checkedAt, now)
   switch (status.kind) {
-    case 'signed-in':
-      return { key, label, state: status.account !== null ? `signed in as ${status.account}` : 'signed in', age, tone: 'success' }
-    case 'signed-out':
-      return { key, label, state: 'signed out', age, tone: 'danger' }
+    case 'present':
+      return { key, label, state: 'installed', age, tone: 'success' }
     case 'missing':
       return { key, label, state: 'not installed', age, tone: 'danger' }
     case 'unknown':

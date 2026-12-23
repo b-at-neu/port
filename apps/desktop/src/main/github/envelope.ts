@@ -67,6 +67,8 @@ export function classifyFailure(result: GitHubHttpResult, envelope: ParsedEnvelo
       case 'forbidden':
       case 'http-not-found':
       case 'network':
+      case 'app-not-installed':
+      case 'service-unreachable':
         return { kind: result.kind, message: result.message }
       case 'unknown':
         break // fall through to the envelope check below

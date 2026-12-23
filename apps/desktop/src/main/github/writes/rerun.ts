@@ -2,13 +2,14 @@
 import { describe } from '@/main/github/release'
 import type { GitHubWriteContext } from '@/main/github/context'
 import { appendAudit } from '@/main/github/writes/audit'
+import { splitRepo } from '@/main/github/writes/apply'
 import type { RerunAuditEntry, RerunContext } from '@/types/writes'
 
 type RerunResult = { readonly kind: 'applied' } | { readonly kind: 'write-failed'; readonly message: string }
 
 export async function rerunFailedJobs(ctx: GitHubWriteContext, request: RerunContext, params: { readonly number: number; readonly runId: string; readonly check: string }): Promise<RerunResult> {
   const argv = ['run', 'rerun', params.runId, '--failed', '--repo', request.repo]
-  const result = await ctx.ghWrite(argv)
+  const result = await ctx.ghWrite(splitRepo(request.repo), argv)
   const failure = result.ok ? null : describe(result)
   const entry: RerunAuditEntry = {
     at: ctx.clock.now().toISOString(),

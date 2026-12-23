@@ -1,17 +1,15 @@
-// The only `fetch` caller under apps/desktop/src/main/. The token comes only from `gh auth token` and lives in process memory for a short TTL, so a `gh auth logout` is noticed; one transport reads public data with no token at all.
-import { runCommand } from '@/main/platform/run'
-import { githubClient, imageTransport } from '#app-route'
+// The only `fetch` caller under apps/desktop/src/main/. Tokens come from a per-repo installation-token cache; one transport reads public data with no token at all.
 import { toConditionalResult, toResult, type Exchange, type HttpFailure } from '@/main/platform/github-wire'
 import { isAllowedImageHost, imageContentType, createImageLru, sendsToken, toImageDataUrl, type ImageLru } from '@/main/platform/image-wire'
-
 import type { ConditionalTransport, GitHubClient, GitHubTransport, ImageFetchResult, ImageTransport } from '@/types/platform'
+import type { GitHubRepoRef } from '@/types/github'
+
+export { createImageLru }
 
 export const DEFAULT_ACCEPT = 'application/vnd.github+json'
 const API_BASE = 'https://api.github.com'
 const TIMEOUT_MS = 30_000
 const MAX_BYTES = 32 * 1024 * 1024
-const TOKEN_TIMEOUT_MS = 8_000
-const TOKEN_TTL_MS = 30_000
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024
 const IMAGE_MAX_ENTRIES = 50
 const IMAGE_TIMEOUT_MS = 30_000
@@ -31,9 +29,19 @@ type BinaryFetchLike = (url: string, init: { method: string; headers: Record<str
   arrayBuffer(): Promise<ArrayBuffer>
 }>
 
+interface WireRequest {
+  readonly method: 'GET' | 'POST'
+  readonly path: string
+  readonly accept?: string
+  readonly body?: string
+  readonly ifNoneMatch?: string
+  readonly repo?: GitHubRepoRef
+}
+
 interface TransportOptions {
   readonly fetch: FetchLike
-  readonly token: (refresh: boolean) => Promise<TokenRead>
+  /** Supplies the installation token for the given repo; `refresh` forces a re-mint bypassing the cache. */
+  readonly token: (repo: GitHubRepoRef, refresh: boolean) => Promise<TokenRead>
   readonly apiBase: string
   readonly timeoutMs: number
   readonly maxBytes: number
@@ -41,7 +49,8 @@ interface TransportOptions {
 
 interface ImageFetcherOptions {
   readonly fetch: BinaryFetchLike
-  readonly token: (refresh: boolean) => Promise<TokenRead>
+  /** Supplies a user token for github.com image URLs that require auth. */
+  readonly token: () => Promise<TokenRead>
   readonly lru: ImageLru
   readonly maxBytes: number
   readonly timeoutMs: number
@@ -55,42 +64,7 @@ function isAbort(error: unknown): boolean {
   return typeof error === 'object' && error !== null && ((error as { name?: unknown }).name === 'TimeoutError' || (error as { name?: unknown }).name === 'AbortError')
 }
 
-async function readGhToken(): Promise<TokenRead> {
-  const result = await runCommand('gh', ['auth', 'token', '--hostname', 'github.com'], { timeoutMs: TOKEN_TIMEOUT_MS })
-  if (result.ok) {
-    const token = result.stdout.trim()
-    return token === '' ? unauthenticated("gh isn't signed in to github.com") : { ok: true, token }
-  }
-  if (result.kind === 'nonzero') return unauthenticated("gh isn't signed in to github.com")
-  return result
-}
-
-function createGhTokenMemo(now: () => number, ttlMs: number): (refresh: boolean) => Promise<TokenRead> {
-  let pending: Promise<TokenRead> | null = null
-  let readAt = 0
-
-  return function readToken(refresh: boolean): Promise<TokenRead> {
-    if (refresh || pending === null || now() - readAt >= ttlMs) {
-      const p = readGhToken()
-      pending = p
-      readAt = now()
-      void p.then((r) => { if (!r.ok && pending === p) pending = null })
-    }
-    return pending
-  }
-}
-
-const ghToken = createGhTokenMemo(Date.now, TOKEN_TTL_MS)
-
-interface WireRequest {
-  readonly method: 'GET' | 'POST'
-  readonly path: string
-  readonly accept?: string
-  readonly body?: string
-  readonly ifNoneMatch?: string
-}
-
-/** `request` and `conditional` share the token memo and one 401 re-read-and-retry-once; `public` sends no token at all. */
+/** `request` and `conditional` share the token cache and one 401 re-mint-and-retry-once; `public` sends no token at all. */
 export function createGitHubClient(options: TransportOptions): GitHubClient {
   async function send(request: WireRequest, bearer: string | null): Promise<Exchange> {
     const headers: Record<string, string> = {
@@ -123,12 +97,16 @@ export function createGitHubClient(options: TransportOptions): GitHubClient {
   }
 
   async function exchange(request: WireRequest): Promise<Exchange> {
-    const first = await options.token(false)
+    if (request.repo === undefined) {
+      return unauthenticated('No repository context — cannot resolve an installation token.')
+    }
+    const first = await options.token(request.repo, false)
     if (!first.ok) return first
     const result = await send(request, first.token)
     if (!result.ok || result.status !== 401) return result
 
-    const second = await options.token(true)
+    // 401 — re-mint and retry once
+    const second = await options.token(request.repo, true)
     if (!second.ok) return second
     return send(request, second.token)
   }
@@ -172,7 +150,7 @@ export function createImageFetcher(options: ImageFetcherOptions): ImageTransport
 
       const headers: Record<string, string> = { 'User-Agent': 'port-desktop' }
       if (sendsToken(parsed.hostname)) {
-        const tokenResult = await options.token(false)
+        const tokenResult = await options.token()
         if (!tokenResult.ok) return { ok: false, kind: 'network' }
         headers.Authorization = `Bearer ${tokenResult.token}`
       }
@@ -231,15 +209,4 @@ export function createImageFetcher(options: ImageFetcherOptions): ImageTransport
   }
 }
 
-const imageLru = createImageLru({ maxEntries: IMAGE_MAX_ENTRIES, maxBytes: IMAGE_MAX_BYTES })
-
-const client = githubClient(createGitHubClient({ fetch, token: ghToken, apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES }), runCommand)
-
-export const githubHttp: GitHubTransport = client.request
-
-export const githubConditional: ConditionalTransport = client.conditional
-
-/** No token, no 401 retry: only for reads of public data such as the app's own releases. */
-export const githubPublic: GitHubTransport = client.public
-
-export const imageFetch: ImageTransport = imageTransport(createImageFetcher({ fetch, token: ghToken, lru: imageLru, maxBytes: IMAGE_MAX_BYTES, timeoutMs: IMAGE_TIMEOUT_MS }))
+export { API_BASE, TIMEOUT_MS, MAX_BYTES, IMAGE_MAX_BYTES, IMAGE_MAX_ENTRIES, IMAGE_TIMEOUT_MS }
