@@ -97,7 +97,7 @@ export async function readBoardIssues(ctx: LinearReadContext, subject: LinearSet
   const items = (list: readonly LinearBoardNode[]): readonly PipelineItem[] => list.map((node) => toPipelineItem(node, mapContext, vocabulary, repo))
 
   if (tracked === null) {
-    return { ok: true, swept: items(nodes.nodes).filter((item) => item.matchedKeys.length > 0), read: [], closed: [], unavailable: [], truncated: nodes.truncated, rateLimit: NO_RATE_LIMIT, repoLabels, viewer }
+    return { ok: true, swept: items(nodes.nodes).filter((item) => item.matchedKeys.length > 0), read: [], closed: [], unavailable: [], truncated: nodes.truncated, rateLimit: NO_RATE_LIMIT, repoLabels, viewer, writer: viewer }
   }
   const byNumber = new Map(nodes.nodes.map((node) => [node.number, node]))
   const open: LinearBoardNode[] = []
@@ -107,5 +107,5 @@ export async function readBoardIssues(ctx: LinearReadContext, subject: LinearSet
     if (node === undefined || isFinished(node.state.type)) closed.push(ref.number)
     else open.push(node)
   }
-  return { ok: true, swept: [], read: items(open), closed, unavailable: [], truncated: [], rateLimit: NO_RATE_LIMIT, repoLabels, viewer }
+  return { ok: true, swept: [], read: items(open), closed, unavailable: [], truncated: [], rateLimit: NO_RATE_LIMIT, repoLabels, viewer, writer: viewer }
 }

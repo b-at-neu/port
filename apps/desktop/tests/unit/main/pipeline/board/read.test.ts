@@ -189,7 +189,7 @@ describe.skipIf(!hasRealProjects)('readPipelineState — live', () => {
       const entry = readyEntry(pathOps.pathKey(process.cwd()), process.cwd(), repoInfo.data.nameWithOwner)
       const { githubHttp } = await import('@/main/platform/github-http')
       const { defaultGitRunner } = await import('@/main/platform/git')
-      const live = { githubHttp, tracker: trackerOver(githubHttp), clock: { now: () => new Date() }, git: defaultGitRunner(), fs: hostFs, sdk: defaultSdk, claudeHome: claudeHomeDir() }
+      const live = { githubHttp, tracker: trackerOver(githubHttp), clock: { now: () => new Date() }, git: defaultGitRunner(), fs: hostFs, sdk: defaultSdk, claudeHome: claudeHomeDir(), operatorLogin: () => Promise.resolve({ ok: false, kind: 'no-data', message: 'not signed in to GitHub' } as const) }
       const result = await readPipelineState(live, { repositories: [entry] })
 
       const state = result.repositories[0]

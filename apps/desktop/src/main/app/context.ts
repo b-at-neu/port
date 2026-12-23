@@ -130,7 +130,7 @@ export function broadcastAppCommand(command: AppCommand): void {
   emit('app.command', command)
 }
 
-export function createAppContext(restart: RestartSeams): AppContext {
+export function createAppContext(restart: RestartSeams, options?: { readonly identity?: IdentityService }): AppContext {
   const userData = app.getPath('userData')
   const platform = createPlatform({
     paths: { userData, temp: app.getPath('temp'), logs: app.getPath('logs') },
@@ -150,7 +150,7 @@ export function createAppContext(restart: RestartSeams): AppContext {
       native: createNativeUpdater,
     },
   })
-  const identity = createIdentityService({ githubAuth: platform.githubAuth, secrets: platform.secrets, clock: platform.clock })
+  const identity = options?.identity ?? createIdentityService({ githubAuth: platform.githubAuth, secrets: platform.secrets, clock: platform.clock })
   const operatorLogin = createViewerReader(identity)
   const repos = createRepos(platform)
   const linearSetup = createLinearSetupGate(platform)

@@ -7,7 +7,7 @@ import { readyEntryOf } from '@/main/pipeline/context'
 import type { ProposeChecksResult } from '@/types/checks-proposal'
 import type { CheckEntry, RepoId } from '@/utils/repos'
 
-type ProposeContext = Pick<AppContext, 'repos' | 'paths' | 'githubHttp' | 'ghWrite' | 'git' | 'clock'>
+type ProposeContext = Pick<AppContext, 'repos' | 'paths' | 'githubHttp' | 'ghWrite' | 'git' | 'clock' | 'operatorLogin'>
 
 export async function proposeChecks(ctx: ProposeContext, input: { readonly repoId: RepoId; readonly from: readonly CheckEntry[]; readonly to: readonly CheckEntry[] }): Promise<ProposeChecksResult> {
   const { repoId, from, to } = input

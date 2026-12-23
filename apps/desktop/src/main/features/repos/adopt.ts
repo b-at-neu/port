@@ -18,7 +18,7 @@ import { isAdoptAuditEntry, type AdoptAuditEntry } from '@/types/writes'
 import { ADOPT_BRANCH, isSafeRef, type AdoptForm } from '@/utils/adoption'
 import type { RepoId } from '@/utils/repos'
 
-type AdoptContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'shell' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'linearSetup' | 'secrets' | 'env' | 'linearHttp' | 'telemetry' | 'tracker'>
+type AdoptContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'shell' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'linearSetup' | 'secrets' | 'env' | 'linearHttp' | 'telemetry' | 'tracker' | 'operatorLogin'>
 
 type Built = Extract<AdoptionFiles, { ok: true }>
 

@@ -12,7 +12,7 @@ import type { LinearConnectResult } from '@/types/linear'
 import { isLinearConnectAuditEntry, type LinearConnectAuditEntry } from '@/types/writes'
 import type { RepoId } from '@/utils/repos'
 
-type ConnectContext = Pick<AppContext, 'repos' | 'paths' | 'githubHttp' | 'ghWrite' | 'git' | 'clock' | 'fs' | 'shell' | 'tracker'>
+type ConnectContext = Pick<AppContext, 'repos' | 'paths' | 'githubHttp' | 'ghWrite' | 'git' | 'clock' | 'fs' | 'shell' | 'tracker' | 'operatorLogin'>
 
 export async function connectLinear(ctx: ConnectContext, input: { readonly repoId: RepoId; readonly teamKey: string }): Promise<LinearConnectResult> {
   const { repoId, teamKey } = input

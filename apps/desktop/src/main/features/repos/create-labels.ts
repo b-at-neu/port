@@ -8,7 +8,7 @@ import type { CreateLabelsResult } from '@/types/adoption'
 import type { LabelsCreateAuditEntry } from '@/types/writes'
 import type { RepoId } from '@/utils/repos'
 
-type CreateLabelsContext = Pick<AppContext, 'repos' | 'git' | 'githubHttp' | 'ghWrite' | 'clock' | 'paths'>
+type CreateLabelsContext = Pick<AppContext, 'repos' | 'git' | 'githubHttp' | 'ghWrite' | 'clock' | 'paths' | 'operatorLogin'>
 
 const refused = (message: string): CreateLabelsResult => ({ ok: false, kind: 'refused', message, created: [] })
 

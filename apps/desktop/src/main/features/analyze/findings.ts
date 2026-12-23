@@ -7,7 +7,7 @@ import type { WrapUpInput } from '@/types/analyze'
 import { findingBody } from '@/utils/analyze/pr'
 import { whyNot } from '@/utils/tickets/why-not'
 
-export type FindingsContext = Pick<AppContext, 'tracker' | 'git' | 'githubHttp' | 'clock' | 'paths'>
+export type FindingsContext = Pick<AppContext, 'tracker' | 'git' | 'githubHttp' | 'clock' | 'paths' | 'operatorLogin'>
 
 export async function fileFindings(ctx: FindingsContext, run: FlowRun, input: WrapUpInput, picked: readonly string[]): Promise<string> {
   const { entry, cwd } = run

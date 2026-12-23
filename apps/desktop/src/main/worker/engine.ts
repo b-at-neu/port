@@ -1,4 +1,5 @@
 import type { Platform } from '@/main/platform'
+import type { ViewerLoginRead } from '@/types/tracker'
 import { createGithubTracker } from '@/main/github/tracker'
 import type { StateEngine } from '@/main/pipeline/context'
 import type { SessionReader } from '@/types/sessions'
@@ -12,6 +13,8 @@ import { createSourceCache, recordItemStates, refreshDenials, refreshGithub, ref
 type EngineContext = Pick<Platform, 'git' | 'ghWrite' | 'githubHttp' | 'githubConditional' | 'sdk' | 'fs' | 'clock' | 'claudeHome'> & {
   /** Absent in the in-process fallback, which has no app data directory; transcripts then show a stage session's first message as it is. */
   readonly stagePromptsDir?: string
+  /** Absent in the headless worker thread, which has no identity service; tracker reads that require a signed-in login resolve as `no-data`. */
+  readonly operatorLogin?: () => Promise<ViewerLoginRead>
 }
 
 /** Owns the source cache and every CPU-bound read; the worker runs exactly this. */
@@ -19,8 +22,9 @@ export function createInProcessEngine(ctx: EngineContext, reader: SessionReader 
   const cache = createSourceCache()
   const tails = createTailStore(ctx, ctx.stagePromptsDir)
   const now = (): Date => ctx.clock.now()
-  const tracker = createGithubTracker({ githubHttp: ctx.githubHttp, githubConditional: ctx.githubConditional, ghWrite: ctx.ghWrite, git: ctx.git, fs: ctx.fs, clock: ctx.clock })
-  const boardCtx = { githubHttp: ctx.githubHttp, clock: ctx.clock, tracker }
+  const operatorLogin: () => Promise<ViewerLoginRead> = ctx.operatorLogin ?? (() => Promise.resolve({ ok: false, kind: 'no-data', message: 'not signed in to GitHub' }))
+  const tracker = createGithubTracker({ githubHttp: ctx.githubHttp, githubConditional: ctx.githubConditional, ghWrite: ctx.ghWrite, git: ctx.git, fs: ctx.fs, clock: ctx.clock, operatorLogin })
+  const boardCtx = { githubHttp: ctx.githubHttp, clock: ctx.clock, tracker, operatorLogin }
 
   return {
     refreshSessions: ({ repos }) => refreshSessions(ctx, cache, { repos, reader }),

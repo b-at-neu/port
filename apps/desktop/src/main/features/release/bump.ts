@@ -9,7 +9,7 @@ import { MARKETPLACE_PATH } from '@/utils/release/prepublish'
 import { readVersionIn, writeVersionIn } from '@/utils/release/version-file'
 import type { GitHubRepoRef } from '@/types/github'
 
-type BumpContext = Pick<AppContext, 'githubHttp' | 'clock' | 'run' | 'fs' | 'paths'>
+type BumpContext = Pick<AppContext, 'githubHttp' | 'clock' | 'run' | 'fs' | 'paths' | 'operatorLogin'>
 
 type Problem = Extract<ReleaseRunResult, { kind: 'refused' | 'failed' }>
 

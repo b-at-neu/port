@@ -11,7 +11,7 @@ import type { AnalyzeAuditEntry } from '@/types/writes'
 import { docTargets, isSafeDocPath, stripTiers } from '@/utils/analyze/documents'
 import { commitMessage, prBody, prTitle, withDocs } from '@/utils/analyze/pr'
 
-export type AnalyzeWriteContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths'>
+export type AnalyzeWriteContext = Pick<AppContext, 'repos' | 'git' | 'fs' | 'githubHttp' | 'ghWrite' | 'clock' | 'info' | 'paths' | 'operatorLogin'>
 
 export interface ProposeInput {
   readonly documents: readonly ProposedDocument[]

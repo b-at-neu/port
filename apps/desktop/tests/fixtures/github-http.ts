@@ -54,7 +54,7 @@ export interface RecordingConditionalTransport {
 
 /** Answers each request from `reply`, recording it first so a test can read the `ifNoneMatch` it sent. */
 export function recordingConditionalTransport(reply: (request: ConditionalRequest, index: number) => ConditionalHttpResult): RecordingConditionalTransport {
-  const requests: ConditionalRequest[]= []
+  const requests: ConditionalRequest[] = []
   const transport: ConditionalTransport = (request) => {
     const answer = reply(request, requests.length)
     requests.push(request)
