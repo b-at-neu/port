@@ -66,10 +66,10 @@ export async function applyItemDecision(ctx: StateWriteContext, params: ApplyIte
   let comment: WriteOutcome | null = null
   if (!request.skipComment) {
     const capped = 'cyclesUsed' in availability.context && availability.context.cyclesUsed >= availability.context.cap
-    const noteBody = unblockNote === null ? null : changesRequestedBody(headRefOid ?? '', unblockNote, 'escalation')
+    const noteBody = unblockNote === null ? null : changesRequestedBody(headRefOid ?? '', viewer, unblockNote, 'escalation')
     // The grant goes last: the cap lifts only for a grant newer than the last review cycle.
-    const reviseGrant = request.decision === 'revise' && 'grantsCycle' in availability.context && availability.context.grantsCycle ? gateClearedBody('revision', { cycleGrant: true }) : null
-    const bodies = [noteBody, commentBody(request, item, decisions, picks, headRefOid, capped), reviseGrant].filter((body) => body !== null)
+    const reviseGrant = request.decision === 'revise' && 'grantsCycle' in availability.context && availability.context.grantsCycle ? gateClearedBody('revision', viewer, { cycleGrant: true }) : null
+    const bodies = [noteBody, commentBody(request, item, decisions, picks, headRefOid, capped, viewer), reviseGrant].filter((body) => body !== null)
     for (const body of bodies) {
       comment = await ctx.tracker.postComment({
         request: { repoId: entry.id, repo: entry.config.repo, kind: item.kind, number: request.number, body, action: request.decision, scratchDir },
@@ -94,15 +94,15 @@ export async function applyItemDecision(ctx: StateWriteContext, params: ApplyIte
   return { ok: true, comment, labels }
 }
 
-function commentBody(request: ApplyItemDecisionParams['request'], item: ReconciledItem, decisions: readonly RebaseDecision[], picks: readonly RebasePick[], headRefOid: string | null, capped: boolean): string | null {
-  if (request.decision === 'grant') return gateClearedBody('revision', { cycleGrant: true })
+function commentBody(request: ApplyItemDecisionParams['request'], item: ReconciledItem, decisions: readonly RebaseDecision[], picks: readonly RebasePick[], headRefOid: string | null, capped: boolean, by: string): string | null {
+  if (request.decision === 'grant') return gateClearedBody('revision', by, { cycleGrant: true })
   if (request.decision === 'unblock') {
     if (request.route === 'refresh') return null
     const cycleGrant = request.route === 'revision' && (capped || isCycleCapEscalation(item.comments))
     const reviewGrant = request.route === 'review' && escalationOf(item.comments).cause === 'sha-cap'
-    return gateClearedBody(request.route ?? 'review', { cycleGrant, reviewGrant, rebaseDecisions: chosenOptions(decisions, picks) })
+    return gateClearedBody(request.route ?? 'review', by, { cycleGrant, reviewGrant, rebaseDecisions: chosenOptions(decisions, picks) })
   }
-  return changesRequestedBody(headRefOid ?? '', request.note ?? '', 'approval')
+  return changesRequestedBody(headRefOid ?? '', by, request.note ?? '', 'approval')
 }
 
 function picksRefusal(decisions: readonly RebaseDecision[], picks: readonly RebasePick[]): string | null {

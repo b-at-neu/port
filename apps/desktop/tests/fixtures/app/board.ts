@@ -161,7 +161,6 @@ function pipelineItemsFor(now: Date, vocabulary: DisplayVocabulary, seeds: reado
       assignees: seed.assignees ?? [VIEWER],
       labels,
       matchedKeys,
-      labelEvents: [],
       headRefOid: isPr ? `fixture-sha-${String(seed.number)}` : null,
       baseRefName: null,
       headRefName: null,

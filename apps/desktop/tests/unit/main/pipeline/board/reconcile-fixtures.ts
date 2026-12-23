@@ -49,7 +49,6 @@ export function item(overrides: Partial<PipelineItem> = {}): PipelineItem {
     assignees: ['op'],
     labels: ['port'],
     matchedKeys: ['port'],
-    labelEvents: [],
     headRefOid: null,
     baseRefName: null,
     headRefName: null,

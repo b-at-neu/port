@@ -13,6 +13,7 @@ import type { RunStore } from '@/types/stage'
 import { stateMoved } from '@/types/writes'
 import type { RepoId } from '@/utils/repos'
 import { requestRead } from '@/main/dispatch/context'
+import { planApprovedBody } from '@/utils/actions/bodies'
 
 export type PlanReviewContext = StateWriteContext &
   Pick<Platform, 'paths'> & {
@@ -116,6 +117,14 @@ export function createPlanReview(ctx: PlanReviewContext): PlanReview {
     if (!stateMoved(moved)) {
       const refused = refusalOf(moved)
       return fail(refused.kind === 'refused' ? (refused.detail ?? `the ticket could not be moved on (${refused.reason})`) : 'the ticket could not be moved on')
+    }
+    if (by !== 'auto') {
+      // Best-effort: the audit log already records the operator; a failed comment loses only the mention.
+      await ctx.tracker.postComment({
+        request: { repoId, repo: entry.config.repo, kind: 'issue', number, body: planApprovedBody(fetch.viewer), action: 'approve-plan', scratchDir: ctx.paths.temp },
+        repoRoot: entry.path,
+        auditDir: ctx.paths.userData,
+      }).catch(() => undefined)
     }
     requestRead(ctx, repoId)
     return { ok: true }
