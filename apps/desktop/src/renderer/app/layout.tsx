@@ -5,7 +5,6 @@ import { HeldGate } from '@/renderer/app/held-gate'
 import { TelemetryNotice } from '@/renderer/app/telemetry-notice'
 import { CommandPalette } from '@/renderer/app/palette'
 import { Toaster } from '@/renderer/components/ui/sonner'
-import { GateDialog } from '@/renderer/actions/gate/dialog'
 import { DecisionDialog } from '@/renderer/actions/decision/dialog'
 import { NewSessionDialog } from '@/renderer/session/new-session-dialog'
 
@@ -19,7 +18,6 @@ export function ShellLayout() {
         </HeldGate>
       </main>
       <CommandPalette />
-      <GateDialog />
       <DecisionDialog />
       <NewSessionDialog />
       <TelemetryNotice />

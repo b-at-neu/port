@@ -51,6 +51,35 @@ describe('dispatch-failed row', () => {
   })
 })
 
+describe('plan-review row', () => {
+  function planReviewItem(overrides: { sessionKey?: string; permissionId?: string } = {}): NeedsYouItem {
+    return {
+      kind: 'plan-review',
+      repoId: 'repo-a',
+      repo: 'o/r',
+      number: 7,
+      title: null,
+      url: 'https://example.test/7',
+      ticket: null,
+      at: null,
+      matchedRow: null,
+      row: null,
+      ...overrides,
+    } as unknown as NeedsYouItem
+  }
+
+  it('opens the live session when a session key is present', () => {
+    const item = planReviewItem({ sessionKey: 'session-key-1', permissionId: 'perm-1' })
+    expect(actionFor(item).kind).toBe('open')
+    expect(intentOf(item)).toEqual({ kind: 'session', sessionKey: 'session-key-1' })
+  })
+
+  it('falls back to the issue URL when no session key is present', () => {
+    const item = planReviewItem()
+    expect(intentOf(item)).toEqual({ kind: 'url', url: 'https://example.test/7' })
+  })
+})
+
 describe('emptyStateOf', () => {
   it.each([
     ['dismissed items stay hidden', { dismissedCount: 2, dismissedShown: false }, 'show-dismissed'],

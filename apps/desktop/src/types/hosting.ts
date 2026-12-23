@@ -390,7 +390,7 @@ export interface HostedHandle extends HandleQueue, HandlePicks {
 
 /** The subscription's 5-hour window and the server's own thresholds for colouring it, all percentages 0-100. */
 export interface PlanUsage {
-  readonly fiveHour: { readonly percent: number; readonly resetsAt: string }
+  readonly fiveHour: { readonly percent: number; readonly resetsAt: string | null }
   readonly meter: { readonly warning: number; readonly critical: number }
 }
 

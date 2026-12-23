@@ -81,6 +81,9 @@ export function createAutoPlanner(ctx: AutoPlanContext): AutoPlanner {
             const answered = await ctx.live.stageLauncher.answerPlan(card.sessionKey, card.permissionId, { kind: 'approve' }, 'auto')
             landed = answered?.ok === true
             if (landed) applied += 1
+          } else if (ctx.live.stageLauncher.holdsPlanSession(entry.id, number)) {
+            // A live plan session will approve inside present_plan — skip the label swap to avoid the race.
+            continue
           } else {
             const outcome = await autoApprovePlan(ctx, { entry, item: { number, assignees: item.assignees }, auditDir: ctx.paths.userData })
             if (outcome.kind === 'applied' || outcome.kind === 'mirror-failed') applied += 1

@@ -103,8 +103,8 @@ export type TickBlind =
   | { readonly reason: 'viewer-unknown' }
   | { readonly reason: 'stale-read'; readonly ageMs: number }
 
-/** The machine-observation write families this app ports from the cockpit's cadence, plus one report-only kind (`refresh-deferred`) that authorises no write of its own. `observe.ts`'s `observationsOf` is the only producer, except for `plan-missing`, which `main/pipeline/tick/repair.ts`'s `repairsOf` produces. */
-export type TickObservationKind = 'liveness-reset' | 'cycle-cap' | 'zero-diff' | 'integration-red' | 'refresh' | 'refresh-stuck' | 'refresh-deferred' | 'withdraw-approval' | 'plan-missing' | 'adopt' | 'rerun-checks' | 'stack-base' | 'stack-link'
+/** The machine-observation write families this app ports from the cockpit's cadence, plus one report-only kind (`refresh-deferred`) that authorises no write of its own. `observe.ts`'s `observationsOf` is the only producer. */
+export type TickObservationKind = 'liveness-reset' | 'cycle-cap' | 'zero-diff' | 'integration-red' | 'refresh' | 'refresh-stuck' | 'refresh-deferred' | 'withdraw-approval' | 'adopt' | 'rerun-checks' | 'stack-base' | 'stack-link'
 
 /** Which GitHub fact an adoption was read from. */
 export type AdoptionEvidence = 'plan' | 'pr' | 'review' | 'head-moved' | 'held-verdict'
@@ -140,7 +140,6 @@ export type TickObservation =
       readonly red: readonly { readonly name: string | null; readonly conclusion: string | null; readonly url: string | null }[]
       readonly headRefOid: string
     })
-  | (TickObservationBase & { readonly kind: 'plan-missing' })
   | (TickObservationBase & { readonly kind: 'adopt'; readonly agent: StageAgent; readonly stage: Stage; readonly handback: StageHandback; readonly evidence: AdoptionEvidence })
   | (TickObservationBase & { readonly kind: 'rerun-checks'; readonly runs: readonly { readonly check: string; readonly runId: string }[]; readonly headRefOid: string })
   | (TickObservationBase & { readonly kind: 'stack-base'; readonly oid: string })

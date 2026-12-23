@@ -144,6 +144,8 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'telemetry-notice', scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: '[data-slot="telemetry-notice"]' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
   { name: 'session-usage-reached', scenario: 'attention', target: { hash: '#/session?key=fixture-session-streaming', container: '#app', ready: '[data-slot="usage-meter"][data-status="rejected"]' } },
+  { name: 'sidebar-usage-critical', scenario: 'failing', target: { hash: '#/board', container: '#app', ready: 'aside [data-slot="usage-meter"][role="meter"]' } },
+  { name: 'sidebar-usage-zero', scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: 'aside [data-slot="usage-meter"][role="meter"]' } },
 ]
 
 const FIXTURE_SESSION_ID = 'fixture-session-streaming'
@@ -161,13 +163,6 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
     variants: [
       { name: 'detail', hash: '#/board?item=fixture-acme-widgets:38', ready: '[role="complementary"]' },
       { name: 'detail-sessions', hash: '#/board?item=fixture-acme-widgets:46', ready: '[role="complementary"]' },
-      { name: 'gate-review', click: 'text=Review plan', ready: '[data-slot="dialog-content"]' },
-      {
-        name: 'gate-review-feedback',
-        click: 'text=Review plan',
-        type: { selector: '[data-slot="dialog-content"] [data-slot="textarea"]', text: 'Split the migration into its own step.' },
-        ready: '[data-slot="dialog-content"] button:has-text("Request changes"):not([disabled])',
-      },
       { name: 'repo-empty', hash: '#/board?repo=fixture-acme-gadgets', ready: "text=Nothing assigned to you in this repository's pipeline." },
       { name: 'repo-scoped', hash: '#/board?repo=fixture-acme-widgets', ready: 'aside [data-slot="repo-screen"][data-active="true"]' },
       { name: 'sidebar-repo-collapsed', click: 'aside [data-slot="repo-group"] button[aria-label^="Collapse "]', ready: 'aside [data-slot="repo-group"] button[aria-label^="Expand "]', restore: 'aside [data-slot="repo-group"] button[aria-label^="Expand "]' },

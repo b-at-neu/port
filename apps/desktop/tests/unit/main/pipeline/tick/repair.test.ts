@@ -44,7 +44,7 @@ describe('repairsOf — guards', () => {
     ['a session shape when readAt is null', () => repair([item()], [ended()], { readAt: null })],
     ['an item the record does not track', () => repair([item({ ticket: null })], [ended()])],
   ])('skips %s', (_name, run) => {
-    expect(run()).toEqual({ observations: [], reports: [] })
+    expect(run()).toEqual({ reports: [] })
   })
 })
 
@@ -53,7 +53,6 @@ describe('repairsOf — mirror-failed', () => {
 
   it('reports a failed label mirror with the failure it recorded', () => {
     const result = repair([item({ mirrorFailure: failure })])
-    expect(result.observations).toEqual([])
     expect(result.reports).toEqual([{ number: 52, kind: 'issue', shape: 'mirror-failed', view: RUNNING_VIEW, agent: null, reason: null, mirror: failure }])
   })
 
@@ -74,13 +73,12 @@ describe('repairsOf — mirror-failed', () => {
 describe('repairsOf — session shapes', () => {
   const unlabelled = (reason: string, view = RUNNING_VIEW) => ({ number: 52, kind: 'issue', shape: 'handback-unlabelled', view, agent: 'impl', reason, mirror: null })
 
-  it('an error outcome produces no observation', () => {
-    expect(repair([item()], [ended({ outcome: 'error', labels: { kind: 'applied' } })])).toEqual({ observations: [], reports: [] })
+  it('an error outcome produces nothing', () => {
+    expect(repair([item()], [ended({ outcome: 'error', labels: { kind: 'applied' } })])).toEqual({ reports: [] })
   })
 
   it('a refused completed hand-back reports handback-unlabelled with its reason', () => {
     const result = repair([item()], [ended({ labels: { kind: 'refused', reason: 'no-handback', detail: null } })])
-    expect(result.observations).toEqual([])
     expect(result.reports).toEqual([unlabelled('no-handback')])
   })
 
@@ -90,7 +88,7 @@ describe('repairsOf — session shapes', () => {
 
   it('an applied or pending hand-back reports nothing', () => {
     for (const labels of [{ kind: 'applied' as const }, null]) {
-      expect(repair([item()], [ended({ labels })])).toEqual({ observations: [], reports: [] })
+      expect(repair([item()], [ended({ labels })])).toEqual({ reports: [] })
     }
   })
 
@@ -109,13 +107,13 @@ describe('repairsOf — session shapes', () => {
   })
 
   it.each(['questions', 'blocked', 'interrupted', 'usage-limit'] as const)('%s produces nothing', (outcome) => {
-    expect(repair([item()], [ended({ outcome })])).toEqual({ observations: [], reports: [] })
+    expect(repair([item()], [ended({ outcome })])).toEqual({ reports: [] })
   })
 
   it('the newest ended stage for a number wins when more than one is present', () => {
     const older = ended({ at: '2025-12-31T00:00:00.000Z' })
     const newer = ended({ outcome: 'error', labels: { kind: 'applied' }, at: '2025-12-31T23:00:00.000Z' })
-    expect(repair([item()], [older, newer])).toEqual({ observations: [], reports: [] })
+    expect(repair([item()], [older, newer])).toEqual({ reports: [] })
   })
 })
 
@@ -123,39 +121,31 @@ describe('repairsOf — artifact shapes (issues only)', () => {
   const missing = (shape: string, ticket: Ticket) => ({ number: 52, kind: 'issue', shape, view: ticketViewOf(ticket), agent: null, reason: null, mirror: null })
   const closedTicket = ticketAt('implement', { kind: 'done', at: NOW }, { ticket: 52 })
 
-  it('a plan awaiting approval with planPresent false repairs via plan-missing', () => {
-    const result = repair([item({ ticket: PLAN_REVIEW(), planPresent: false })])
-    expect(result.reports).toEqual([])
-    expect(result.observations).toEqual([{ kind: 'plan-missing', number: 52, itemKind: 'issue' }])
-  })
-
-  it.each([true, null])('a plan awaiting approval with planPresent %s produces nothing', (planPresent) => {
-    expect(repair([item({ ticket: PLAN_REVIEW(), planPresent })])).toEqual({ observations: [], reports: [] })
+  it.each([false, true, null])('a plan awaiting approval with planPresent %s produces nothing', (planPresent) => {
+    expect(repair([item({ ticket: PLAN_REVIEW(), planPresent })])).toEqual({ reports: [] })
   })
 
   it('an approved plan with planPresent false reports plan-missing-approved', () => {
     const result = repair([item({ ticket: APPROVED(), planPresent: false })])
-    expect(result.observations).toEqual([])
     expect(result.reports).toEqual([missing('plan-missing-approved', APPROVED())])
   })
 
   it('a ticket with no pull request whose counterpart closed unmerged reports pr-missing', () => {
     const result = repair([item({ ticket: closedTicket, linkReason: 'counterpart-not-open' })])
-    expect(result.observations).toEqual([])
     expect(result.reports).toEqual([missing('pr-missing', closedTicket)])
   })
 
-  it('a merged counterpart produces no report and no observation', () => {
-    expect(repair([item({ ticket: closedTicket, linkReason: 'counterpart-merged' })])).toEqual({ observations: [], reports: [] })
+  it('a merged counterpart produces nothing', () => {
+    expect(repair([item({ ticket: closedTicket, linkReason: 'counterpart-merged' })])).toEqual({ reports: [] })
   })
 
   it('a pull request never triggers an artifact shape', () => {
     const pr = item({ kind: 'pull-request', ticket: closedTicket, linkReason: 'counterpart-not-open' })
-    expect(repair([pr])).toEqual({ observations: [], reports: [] })
+    expect(repair([pr])).toEqual({ reports: [] })
   })
 })
 
-describe('repairsOf — plan-missing freshness', () => {
+describe('repairsOf — plan-missing-approved freshness', () => {
   const BEFORE_READ = '2026-01-01T00:59:00.000Z'
   const AFTER_READ = '2026-01-01T01:00:01.000Z'
   const entered = (stage: 'plan' | 'implement', status: 'waiting-on-you' | 'queued', at: string): Event => ({ at, action: 'move', actor: null, to: { stage, status }, legacy: null })
@@ -166,17 +156,16 @@ describe('repairsOf — plan-missing freshness', () => {
   }
 
   it.each([
-    { key: 'planReview', enteredAt: AFTER_READ, planPresent: false, readAt: READ_AT, observations: 0, reports: 0 },
-    { key: 'planReview', enteredAt: BEFORE_READ, planPresent: false, readAt: READ_AT, observations: 1, reports: 0 },
-    { key: 'planApproved', enteredAt: AFTER_READ, planPresent: false, readAt: READ_AT, observations: 0, reports: 0 },
-    { key: 'planApproved', enteredAt: BEFORE_READ, planPresent: false, readAt: READ_AT, observations: 0, reports: 1 },
-    { key: 'planReview', enteredAt: BEFORE_READ, planPresent: false, readAt: null, observations: 0, reports: 0 },
-    { key: 'planApproved', enteredAt: BEFORE_READ, planPresent: false, readAt: null, observations: 0, reports: 0 },
-    { key: 'planReview', enteredAt: BEFORE_READ, planPresent: true, readAt: READ_AT, observations: 0, reports: 0 },
-    { key: 'planApproved', enteredAt: AFTER_READ, planPresent: true, readAt: READ_AT, observations: 0, reports: 0 },
-  ] as const)('$key entered $enteredAt, planPresent $planPresent, readAt $readAt → $observations observations, $reports reports', ({ key, enteredAt, planPresent, readAt, observations, reports }) => {
+    { key: 'planReview', enteredAt: AFTER_READ, planPresent: false, readAt: READ_AT, reports: 0 },
+    { key: 'planReview', enteredAt: BEFORE_READ, planPresent: false, readAt: READ_AT, reports: 0 },
+    { key: 'planApproved', enteredAt: AFTER_READ, planPresent: false, readAt: READ_AT, reports: 0 },
+    { key: 'planApproved', enteredAt: BEFORE_READ, planPresent: false, readAt: READ_AT, reports: 1 },
+    { key: 'planReview', enteredAt: BEFORE_READ, planPresent: false, readAt: null, reports: 0 },
+    { key: 'planApproved', enteredAt: BEFORE_READ, planPresent: false, readAt: null, reports: 0 },
+    { key: 'planReview', enteredAt: BEFORE_READ, planPresent: true, readAt: READ_AT, reports: 0 },
+    { key: 'planApproved', enteredAt: AFTER_READ, planPresent: true, readAt: READ_AT, reports: 0 },
+  ] as const)('$key entered $enteredAt, planPresent $planPresent, readAt $readAt → $reports reports', ({ key, enteredAt, planPresent, readAt, reports }) => {
     const result = repair([planItem(key, enteredAt, planPresent)], [], { readAt })
-    expect(result.observations).toHaveLength(observations)
     expect(result.reports).toHaveLength(reports)
     if (reports === 1) expect(result.reports).toMatchObject([{ shape: 'plan-missing-approved' }])
   })

@@ -26,6 +26,26 @@ function context(overrides: { postPlanBody?: () => unknown } = {}) {
 beforeEach(() => {
   apply.liveTicketOf.mockReset().mockReturnValue(waitingTicket)
   apply.writeMove.mockReset().mockResolvedValue(MOVED)
+  applied.applyStageTransition.mockReset().mockResolvedValue(MOVED)
+})
+
+describe('presentPlan', () => {
+  it('reports autoPlan when the ticket carries auto plan', async () => {
+    const { review } = context()
+    expect(await review.presentPlan('repo' as never, 'r1', 'the plan')).toEqual({ ok: true, autoPlan: true })
+  })
+
+  it('omits autoPlan when auto plan is off for the ticket', async () => {
+    apply.liveTicketOf.mockReturnValue({ ...waitingTicket, autoPlan: false })
+    const { review } = context()
+    expect(await review.presentPlan('repo' as never, 'r1', 'the plan')).toEqual({ ok: true })
+  })
+
+  it('fails without reporting autoPlan when the transition fails', async () => {
+    applied.applyStageTransition.mockResolvedValue({ kind: 'precondition-failed', reason: 'moved', detail: null })
+    const { review } = context()
+    expect((await review.presentPlan('repo' as never, 'r1', 'the plan')).ok).toBe(false)
+  })
 })
 
 describe('approvePlan', () => {
@@ -69,5 +89,22 @@ describe('approvePlan', () => {
 
     expect((await review.approvePlan('repo' as never, 'r1', 'the plan', 'auto')).ok).toBe(false)
     expect(postPlanBody).not.toHaveBeenCalled()
+  })
+
+  it('posts the plan body for a stranded queued-implement ticket and returns ok without moving', async () => {
+    apply.liveTicketOf.mockReturnValue({ stage: 'implement', status: { kind: 'queued', reason: 'new', since: '2026-01-01T00:00:00Z' }, autoPlan: true })
+    const { review, postPlanBody } = context()
+
+    expect(await review.approvePlan('repo' as never, 'r1', 'the plan', 'auto')).toEqual({ ok: true })
+    expect(postPlanBody).toHaveBeenCalledOnce()
+    expect(apply.writeMove).not.toHaveBeenCalled()
+  })
+
+  it('fails the recovery path when the body cannot be posted for a stranded ticket', async () => {
+    apply.liveTicketOf.mockReturnValue({ stage: 'implement', status: { kind: 'queued', reason: 'new', since: '2026-01-01T00:00:00Z' }, autoPlan: true })
+    const { review } = context({ postPlanBody: () => Promise.resolve({ kind: 'refused', reason: 'stale' }) })
+
+    expect((await review.approvePlan('repo' as never, 'r1', 'the plan', 'auto')).ok).toBe(false)
+    expect(apply.writeMove).not.toHaveBeenCalled()
   })
 })

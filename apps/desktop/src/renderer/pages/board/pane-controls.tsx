@@ -7,12 +7,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/u
 import type { OperatorAction } from '@/types/actions'
 import type { BoardItemRow } from '@/types/board'
 import { openDecision } from '@/renderer/actions/decision/controller'
-import { openReviewDialog } from '@/renderer/actions/gate/controller'
 import { useItemAction } from '@/renderer/actions/item-action'
 import { useItemOverride } from '@/renderer/actions/item-override'
 import { OVERRIDE_MENU_LABEL } from '@/renderer/pages/board/copy'
 import { paneControlsOf } from '@/renderer/pages/board/model'
-import { ACTION_BUTTON_LABELS, ACTION_PENDING_LABELS, DECISION_BUTTON_LABELS, REVIEW_PLAN_LABEL, actionInProgressTooltip } from '@/renderer/pipeline/copy'
+import { ACTION_BUTTON_LABELS, ACTION_PENDING_LABELS, DECISION_BUTTON_LABELS, actionInProgressTooltip } from '@/renderer/pipeline/copy'
 import { OVERRIDE_TARGET_LABELS } from '@/renderer/pipeline/move-copy'
 import { actionNoteFor, decisionNoteFor } from '@/renderer/pipeline/row-model'
 import { mergeFirstNote } from '@/renderer/pipeline/stack-copy'
@@ -78,15 +77,11 @@ export function PaneControls({ row }: PaneControlsProps) {
               size="small"
               disabled={busy}
               onClick={() => {
-                if (decision.kind === 'review-plan') {
-                  openReviewDialog(item.repoId, item.number)
-                  return
-                }
                 const availability = row.decisions[decision.decision]
                 if (availability.available) openDecision({ repoId: item.repoId, number: item.number, decision: decision.decision, expected: row.view, context: availability.context })
               }}
             >
-              {decision.kind === 'review-plan' ? REVIEW_PLAN_LABEL : DECISION_BUTTON_LABELS[decision.decision]}
+              {DECISION_BUTTON_LABELS[decision.decision]}
             </Button>
           ) : null}
         </div>

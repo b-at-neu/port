@@ -32,8 +32,6 @@ import { denialsList } from '@/main/features/denials/actions/list'
 import { dispatchControl } from '@/main/features/dispatch/actions/control'
 import { runtimePreflightAction } from '@/main/features/runtime/actions/preflight'
 import { runtimeProbe } from '@/main/features/runtime/actions/probe'
-import { gatePreflight } from '@/main/features/gate/actions/preflight'
-import { gateAnswer } from '@/main/features/gate/actions/answer'
 import { sessionStart } from '@/main/features/session/actions/start'
 import { analyzeStartAction } from '@/main/features/analyze/actions/start'
 import { analyzeStatusAction } from '@/main/features/analyze/actions/status'
@@ -147,8 +145,6 @@ export const actions = [
   dispatchControl,
   runtimePreflightAction,
   runtimeProbe,
-  gatePreflight,
-  gateAnswer,
   sessionStart,
   flowStart,
   analyzeStartAction,

@@ -14,8 +14,8 @@ function withReading(rateLimit: SessionRateLimit | null): Pick<HostedSessionSnap
   return { rateLimit }
 }
 
-function plan(percent: number, resetsInMinutes = 120): PlanUsage {
-  return { fiveHour: { percent, resetsAt: iso(resetsInMinutes) }, meter: { warning: 75, critical: 90 } }
+function plan(percent: number, resetsInMinutes: number | null = 120): PlanUsage {
+  return { fiveHour: { percent, resetsAt: resetsInMinutes !== null ? iso(resetsInMinutes) : null }, meter: { warning: 75, critical: 90 } }
 }
 
 describe('usageMeterOf', () => {
@@ -48,16 +48,16 @@ describe('usageMeterOf with a plan reading', () => {
   const none = [withReading(null)]
 
   it.each([
-    { percent: 72, level: 'normal', status: 'allowed' },
-    { percent: 82, level: 'warning', status: 'allowed' },
-    { percent: 93, level: 'critical', status: 'warning' },
-    { percent: 100, level: 'critical', status: 'rejected' },
-    { percent: 140, level: 'critical', status: 'rejected' },
-  ])('shows $percent% as $level with status $status', ({ percent, level, status }) => {
+    { percent: 72, level: 'normal', status: 'allowed', barPercent: 72 },
+    { percent: 82, level: 'warning', status: 'allowed', barPercent: 82 },
+    { percent: 93, level: 'critical', status: 'warning', barPercent: 93 },
+    { percent: 100, level: 'critical', status: 'rejected', barPercent: 100 },
+    { percent: 140, level: 'critical', status: 'rejected', barPercent: 100 },
+  ])('shows $percent% as $level with status $status', ({ percent, level, status, barPercent }) => {
     const meter = usageMeterOf(none, plan(percent), NOW)
     expect(meter?.status).toBe(status)
     expect(meter?.bar?.level).toBe(level)
-    expect(meter?.bar?.percent).toBe(Math.min(percent, 100))
+    expect(meter?.bar?.percent).toBe(barPercent)
     expect(meter?.window).toBe('five-hour')
   })
 
@@ -78,10 +78,16 @@ describe('usageMeterOf with a plan reading', () => {
     expect(usageMeterOf(none, plan(82, -1), NOW)).toBeNull()
   })
 
-  it('treats a 5-hour rejection as reached even below the threshold', () => {
+  it('treats a null reset time as not expired', () => {
+    const meter = usageMeterOf(none, plan(82, null), NOW)
+    expect(meter?.bar?.percent).toBe(82)
+    expect(meter?.resetsAt).toBeNull()
+  })
+
+  it('treats a 5-hour rejection as reached and shows 100%', () => {
     const meter = usageMeterOf([withReading(reading({ status: 'rejected' }))], plan(40), NOW)
     expect(meter?.status).toBe('rejected')
-    expect(meter?.bar?.percent).toBe(40)
+    expect(meter?.bar?.percent).toBe(100)
   })
 })
 

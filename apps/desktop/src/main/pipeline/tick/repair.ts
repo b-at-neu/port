@@ -1,6 +1,6 @@
-// Pure: sorts a half-recorded ticket into a repair or a report, never a guess. Only `plan-missing` is repaired; a refused hand-back write and a failed label mirror are reported with their reason.
+// Pure: sorts a half-recorded ticket into a repair or a report, never a guess. A refused hand-back write and a failed label mirror are reported with their reason.
 import type { ReconciledItem } from '@/types/state'
-import type { EndedStage, TickLabelRepair, TickObservation } from '@/types/tick'
+import type { EndedStage, TickLabelRepair } from '@/types/tick'
 import { liveStageOf, ticketViewOf } from '@/utils/pipeline/stages'
 import type { Ticket } from '@/utils/pipeline/ticket'
 
@@ -15,7 +15,6 @@ interface RepairsOfParams {
 }
 
 interface RepairsOfResult {
-  readonly observations: readonly TickObservation[]
   readonly reports: readonly TickLabelRepair[]
 }
 
@@ -59,12 +58,11 @@ function bodyFresh(ticket: Ticket, readAt: string | null): boolean {
   return Date.parse(readAt) > Math.max(...entered)
 }
 
-function artifactShapeOf(item: ReconciledItem, ticket: Ticket, readAt: string | null): TickLabelRepair | { readonly observationOnly: true } | null {
+function artifactShapeOf(item: ReconciledItem, ticket: Ticket, readAt: string | null): TickLabelRepair | null {
   if (item.kind !== 'issue') return null
   const { stage, status } = ticket
   const view = ticketViewOf(ticket)
 
-  if (stage === 'plan' && status.kind === 'waiting-on-you' && status.gate === 'plan-approval' && item.planPresent === false && bodyFresh(ticket, readAt)) return { observationOnly: true }
   if (stage === 'implement' && status.kind === 'queued' && status.reason === 'new' && item.planPresent === false && bodyFresh(ticket, readAt)) {
     return { number: item.number, kind: item.kind, shape: 'plan-missing-approved', view, agent: null, reason: null, mirror: null }
   }
@@ -76,7 +74,6 @@ function artifactShapeOf(item: ReconciledItem, ticket: Ticket, readAt: string | 
 
 export function repairsOf(params: RepairsOfParams): RepairsOfResult {
   const { items, endedStages, liveNumbers, viewer, readAt } = params
-  const observations: TickObservation[] = []
   const reports: TickLabelRepair[] = []
 
   for (const item of items) {
@@ -95,14 +92,8 @@ export function repairsOf(params: RepairsOfParams): RepairsOfResult {
     }
 
     const artifact = artifactShapeOf(item, ticket, readAt)
-    if (artifact !== null) {
-      if ('observationOnly' in artifact) {
-        observations.push({ kind: 'plan-missing', number: item.number, itemKind: item.kind })
-      } else {
-        reports.push(artifact)
-      }
-    }
+    if (artifact !== null) reports.push(artifact)
   }
 
-  return { observations, reports }
+  return { reports }
 }

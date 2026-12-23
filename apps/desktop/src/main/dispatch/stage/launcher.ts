@@ -175,6 +175,12 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     const wt = await createStageWorktree(ctx, { root, agent: request.agent, number: request.number, integration: request.entry.config.branches.integration, stackBase: request.stackBase, ticketPrefix: request.entry.config.ticketPrefix, target: request.target })
     if (!wt.ok) return { ok: false, kind: 'failed', message: `Couldn't create the stage worktree: ${wt.message}`, cause: 'worktree' }
 
+    if (request.seedPlan !== undefined && request.agent === 'plan') {
+      const tempDir = pathOps.join(wt.path, '.temp')
+      await ctx.fs.ensureDir(tempDir)
+      await ctx.fs.writeText(pathOps.join(tempDir, `plan-${String(request.number)}.md`), request.seedPlan)
+    }
+
     const instructions = await loadStageLaunch(ctx, bundleRoot, request, wt.path, wt.branch)
     if (!instructions.ok) {
       await removeSessionWorktreeAt(ctx, { path: wt.path, force: false })
@@ -438,5 +444,5 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     }
   }
 
-  return { launch, observe, resume, supersede, answerPlan: planCards.answerPlan, planCardOf: planCards.planCardOf }
+  return { launch, observe, resume, supersede, answerPlan: planCards.answerPlan, planCardOf: planCards.planCardOf, holdsPlanSession: planCards.holdsPlanSession }
 }

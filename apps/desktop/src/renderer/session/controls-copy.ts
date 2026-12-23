@@ -38,10 +38,5 @@ export function usageResets(clock: string): string {
   return `resets ${clock}`
 }
 
-export function usagePercentResets(percent: number, clock: string): string {
-  return `${String(percent)}% · ${usageResets(clock)}`
-}
-
-export const USAGE_NEARING = 'Nearing limit'
 export const USAGE_REACHED = 'Limit reached'
-export const USAGE_REACHED_LINE = 'New turns fail until it resets.'
+export const USAGE_REFRESH = 'Refresh usage'

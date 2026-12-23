@@ -13,7 +13,6 @@ import { showActionToast } from '@/renderer/lib/background-action'
 import { needsYouItems } from '@/renderer/pipeline/needs-you'
 import { stageNameOf } from '@/utils/pipeline/stages'
 import { openDecision } from '@/renderer/actions/decision/controller'
-import { openReviewDialog } from '@/renderer/actions/gate/controller'
 import { openSession } from '@/renderer/app/navigation'
 import {
   FORCE_CONFIRM_LABEL,
@@ -201,9 +200,6 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
         return
       case 'session':
         openSession(intent.sessionKey)
-        return
-      case 'review-plan':
-        openReviewDialog(intent.repoId, intent.number)
         return
       case 'decision':
         openDecision(intent.request)

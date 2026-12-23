@@ -14,7 +14,7 @@ import { fixtureIncidentExport, fixtureIncidentGroups, fixtureIncidentList } fro
 import { fixtureBacklog } from './backlog'
 import { fixtureBacklogDetail } from './backlog-detail'
 import { fixtureReleaseIssues, fixtureReleaseStatus } from './releases'
-import { fixtureClaimPreflight, fixtureGatePreflight } from './dialogs'
+import { fixtureClaimPreflight } from './dialogs'
 import { fixtureFolders, fixtureSessionChanges } from './folders'
 import { fixtureInspectionFor } from './adoption'
 import { fixtureRepositoriesFor } from './repos'
@@ -85,10 +85,12 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
       return scenario === 'attention' ? [...sessions, ...fixturePermissionSnapshots(now)] : sessions
     },
     'session.index': () => (scenario === 'empty' || scenario === 'unregistered' ? [] : fixtureSessionIndex(now)),
-    'session.planUsage': () =>
-      scenario === 'empty' || scenario === 'unregistered'
-        ? null
-        : { fiveHour: { percent: 82, resetsAt: new Date(now.getTime() + 2 * 3_600_000).toISOString() }, meter: { warning: 75, critical: 90 } },
+    'session.planUsage': () => {
+      if (scenario === 'empty' || scenario === 'unregistered') return null
+      if (scenario === 'failing') return { fiveHour: { percent: 93, resetsAt: new Date(now.getTime() + 2 * 3_600_000).toISOString() }, meter: { warning: 75, critical: 90 } }
+      if (scenario === 'first-run') return { fiveHour: { percent: 0, resetsAt: null }, meter: { warning: 75, critical: 90 } }
+      return { fiveHour: { percent: 82, resetsAt: new Date(now.getTime() + 2 * 3_600_000).toISOString() }, meter: { warning: 75, critical: 90 } }
+    },
     'session.capacity': () => ({ limit: 4, ceiling: 8 }),
     'session.capacitySet': () => ({ limit: 4, ceiling: 8 }),
     'session.restoreList': () => ({ entries: [] }),
@@ -107,7 +109,6 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'search.query': () => fixtureSearchResult(now),
 
     'claim.preflight': () => fixtureClaimPreflight(now),
-    'gate.preflight': () => fixtureGatePreflight(now),
 
     'runtime.probe': (request) => ({ checkedAt: now.toISOString(), repo: request.repoId === null ? null : 'acme/widgets', elapsedMs: 420, apiKeyInEnvironment: false, diagnosis: 'verified', detail: null }),
 
@@ -136,8 +137,6 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     },
 
     'claim.apply': () => ({ kind: 'refused', verdict: { kind: 'not-found' } }),
-
-    'gate.answer': () => ({ kind: 'refused', verdict: { kind: 'not-found' } }),
 
     'session.start': () => ({ ok: false, kind: 'runtime', diagnosis: 'unverified', detail: 'Fixture mode: sessions are not started.' }),
     'flow.start': () => ({ ok: false, kind: 'start-failed', reason: 'Fixture mode: sessions are not started.' }),

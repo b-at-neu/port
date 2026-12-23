@@ -236,8 +236,8 @@ export interface Dispatcher {
   approvePlan(repoId: RepoId, runId: string, plan: string, by: PlanApprover): Promise<PlanWriteResult>
 }
 
-/** What a plan-review write came to; a failure's message is shown to the operator or the agent. */
-export type PlanWriteResult = { readonly ok: true } | { readonly ok: false; readonly message: string }
+/** What a plan-review write came to; a failure's message is shown to the operator or the agent. `autoPlan` is set only on `presentPlan` when the ticket carries auto-plan, so the caller can approve immediately. */
+export type PlanWriteResult = { readonly ok: true; readonly autoPlan?: boolean } | { readonly ok: false; readonly message: string }
 
 /** Who approves: the operator's click, or the ticket's own `auto plan`. */
 export type PlanApprover = 'operator' | 'auto'
@@ -298,6 +298,8 @@ export interface StageLaunchRequest {
   readonly stackBase: string | null
   /** The old base tip a stack refresh rebases past with `--onto`; `null` for every other stage and when none is recorded. */
   readonly stackUpstream: string | null
+  /** Body of a plan file written by a previous session, seeded into `.temp/plan-<number>.md` before the new session starts so research is preserved on Restart. `undefined` for every agent and stage that is not a plan Restart. */
+  readonly seedPlan?: string
 }
 
 /** Every `TickObservation` kind this module writes — excludes the one report-only kind, `refresh-deferred`. */

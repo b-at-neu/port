@@ -34,7 +34,7 @@ export type AutoPlanContext = StateWriteContext &
   Pick<Platform, 'git' | 'clock' | 'paths'> & {
     readonly repos: Pick<Repos, 'list'>
     readonly stores: { readonly runStates: RunStateStore }
-    readonly live: { readonly watcher: Pick<PipelineWatcher, 'republish' | 'refresh'>; readonly stageLauncher: Pick<StageLauncherHandle, 'planCardOf' | 'answerPlan'> }
+    readonly live: { readonly watcher: Pick<PipelineWatcher, 'republish' | 'refresh'>; readonly stageLauncher: Pick<StageLauncherHandle, 'planCardOf' | 'answerPlan' | 'holdsPlanSession'> }
   }
 
 export type HaltContext = StateWriteContext &
@@ -58,7 +58,7 @@ export type RecoverContext = StateWriteContext &
     readonly stores: { readonly runs: RunStore }
     readonly live: {
       readonly hostedStore: Pick<HostedStore, 'list' | 'capacity'>
-      readonly stageLauncher: Pick<StageLauncherHandle, 'resume'>
+      readonly stageLauncher: Pick<StageLauncherHandle, 'resume' | 'launch'>
       readonly watcher: Pick<PipelineWatcher, 'snapshot'>
     }
   }

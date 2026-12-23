@@ -12,7 +12,7 @@ import { phaseTone } from '@/renderer/pipeline/phase-model'
 import { dispatchedStageName, needsYouKindOf, stageNameOf } from '@/utils/pipeline/stages'
 import { mergeFirstLabel } from '@/renderer/pipeline/stack-copy'
 import type { ItemActionState, StageLinkTarget } from '@/types/board'
-import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISION_BUTTON_LABELS, decisionRefusalNote, moveResultOf, OPEN_PR_LABEL, REVIEW_PLAN_LABEL, STATUS_WORDS } from '@/renderer/pipeline/copy'
+import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISION_BUTTON_LABELS, decisionRefusalNote, moveResultOf, OPEN_PR_LABEL, STATUS_WORDS } from '@/renderer/pipeline/copy'
 
 // `waitingOnYou` mirrors board/sections.ts's own waiting-on-you predicate, so a row's
 // section and its pulse can never disagree.
@@ -122,17 +122,12 @@ export function actionNoteFor(row: BoardItemRow, state: ItemActionState | undefi
 }
 
 type NextAction =
-  | { readonly kind: 'review-plan'; readonly label: string }
   | { readonly kind: 'open-pr'; readonly label: string; readonly url: string }
   | { readonly kind: 'decision'; readonly label: string; readonly decision: OperatorDecision }
 
-// First hit wins: review the plan, open a ready-to-merge pull request, then
-// the first available decision.
+// First hit wins: open a ready-to-merge pull request, then the first available decision.
 export function nextActionFor(row: BoardItemRow): NextAction | null {
   const kind = needsYouKindOf(row.view, false)
-  if (row.item.kind === 'issue' && kind === 'plan-review' && !row.autoApproving) {
-    return { kind: 'review-plan', label: REVIEW_PLAN_LABEL }
-  }
   if (kind === 'ready-to-merge' && (row.stack === null || row.stack.mergeOrder === null)) {
     return { kind: 'open-pr', label: OPEN_PR_LABEL, url: row.item.url }
   }
