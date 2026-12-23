@@ -1,9 +1,10 @@
 // The only `fetch` caller under apps/desktop/src/main/. The token comes only from `gh auth token` and lives in process memory for a short TTL, so a `gh auth logout` is noticed; one transport reads public data with no token at all.
 import { runCommand } from '@/main/platform/run'
-import { githubClient } from '#app-route'
+import { githubClient, imageTransport } from '#app-route'
 import { toConditionalResult, toResult, type Exchange, type HttpFailure } from '@/main/platform/github-wire'
+import { isAllowedImageHost, imageContentType, createImageLru, sendsToken, toImageDataUrl, type ImageLru } from '@/main/platform/image-wire'
 
-import type { ConditionalTransport, GitHubClient, GitHubTransport } from '@/types/platform'
+import type { ConditionalTransport, GitHubClient, GitHubTransport, ImageFetchResult, ImageTransport } from '@/types/platform'
 
 export const DEFAULT_ACCEPT = 'application/vnd.github+json'
 const API_BASE = 'https://api.github.com'
@@ -11,6 +12,10 @@ const TIMEOUT_MS = 30_000
 const MAX_BYTES = 32 * 1024 * 1024
 const TOKEN_TIMEOUT_MS = 8_000
 const TOKEN_TTL_MS = 30_000
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024
+const IMAGE_MAX_ENTRIES = 50
+const IMAGE_TIMEOUT_MS = 30_000
+const MAX_REDIRECTS = 5
 
 type TokenRead = { readonly ok: true; readonly token: string } | HttpFailure
 
@@ -20,14 +25,26 @@ type FetchLike = (url: string, init: { method: string; headers: Record<string, s
   text(): Promise<string>
 }>
 
+type BinaryFetchLike = (url: string, init: { method: string; headers: Record<string, string>; signal: AbortSignal; redirect: 'manual' }) => Promise<{
+  readonly status: number
+  readonly headers: { get(name: string): string | null }
+  arrayBuffer(): Promise<ArrayBuffer>
+}>
+
 interface TransportOptions {
   readonly fetch: FetchLike
-  readonly readToken: () => Promise<TokenRead>
-  readonly now: () => number
-  readonly tokenTtlMs: number
+  readonly token: (refresh: boolean) => Promise<TokenRead>
   readonly apiBase: string
   readonly timeoutMs: number
   readonly maxBytes: number
+}
+
+interface ImageFetcherOptions {
+  readonly fetch: BinaryFetchLike
+  readonly token: (refresh: boolean) => Promise<TokenRead>
+  readonly lru: ImageLru
+  readonly maxBytes: number
+  readonly timeoutMs: number
 }
 
 function unauthenticated(message: string): HttpFailure {
@@ -48,6 +65,23 @@ async function readGhToken(): Promise<TokenRead> {
   return result
 }
 
+function createGhTokenMemo(now: () => number, ttlMs: number): (refresh: boolean) => Promise<TokenRead> {
+  let pending: Promise<TokenRead> | null = null
+  let readAt = 0
+
+  return function readToken(refresh: boolean): Promise<TokenRead> {
+    if (refresh || pending === null || now() - readAt >= ttlMs) {
+      const p = readGhToken()
+      pending = p
+      readAt = now()
+      void p.then((r) => { if (!r.ok && pending === p) pending = null })
+    }
+    return pending
+  }
+}
+
+const ghToken = createGhTokenMemo(Date.now, TOKEN_TTL_MS)
+
 interface WireRequest {
   readonly method: 'GET' | 'POST'
   readonly path: string
@@ -56,23 +90,8 @@ interface WireRequest {
   readonly ifNoneMatch?: string
 }
 
-/** `request` and `conditional` share one token memo and one 401 re-read-and-retry-once; `public` sends no token at all. */
+/** `request` and `conditional` share the token memo and one 401 re-read-and-retry-once; `public` sends no token at all. */
 export function createGitHubClient(options: TransportOptions): GitHubClient {
-  let cached: Promise<TokenRead> | null = null
-  let readAt = 0
-
-  function token(refresh: boolean): Promise<TokenRead> {
-    if (refresh || cached === null || options.now() - readAt >= options.tokenTtlMs) {
-      const pending = options.readToken()
-      cached = pending
-      readAt = options.now()
-      void pending.then((read) => {
-        if (!read.ok && cached === pending) cached = null
-      })
-    }
-    return cached
-  }
-
   async function send(request: WireRequest, bearer: string | null): Promise<Exchange> {
     const headers: Record<string, string> = {
       'User-Agent': 'port-desktop',
@@ -104,12 +123,12 @@ export function createGitHubClient(options: TransportOptions): GitHubClient {
   }
 
   async function exchange(request: WireRequest): Promise<Exchange> {
-    const first = await token(false)
+    const first = await options.token(false)
     if (!first.ok) return first
     const result = await send(request, first.token)
     if (!result.ok || result.status !== 401) return result
 
-    const second = await token(true)
+    const second = await options.token(true)
     if (!second.ok) return second
     return send(request, second.token)
   }
@@ -131,7 +150,90 @@ export function createGitHubTransport(options: TransportOptions): GitHubTranspor
   return createGitHubClient(options).request
 }
 
-const client = githubClient(createGitHubClient({ fetch, readToken: readGhToken, now: Date.now, tokenTtlMs: TOKEN_TTL_MS, apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES }), runCommand)
+/** Binary-fetches a GitHub image URL, following redirects manually without leaking the token to other hosts. */
+export function createImageFetcher(options: ImageFetcherOptions): ImageTransport {
+  return async function fetchImage(url: string): Promise<ImageFetchResult> {
+    const hit = options.lru.get(url)
+    if (hit !== undefined) return hit
+
+    let currentUrl = url
+    let hops = 0
+
+    while (true) {
+      let parsed: URL
+      try {
+        parsed = new URL(currentUrl)
+      } catch {
+        return { ok: false, kind: 'blocked' }
+      }
+
+      if (parsed.protocol !== 'https:') return { ok: false, kind: 'blocked' }
+      if (!isAllowedImageHost(parsed.hostname)) return { ok: false, kind: 'blocked' }
+
+      const headers: Record<string, string> = { 'User-Agent': 'port-desktop' }
+      if (sendsToken(parsed.hostname)) {
+        const tokenResult = await options.token(false)
+        if (!tokenResult.ok) return { ok: false, kind: 'network' }
+        headers.Authorization = `Bearer ${tokenResult.token}`
+      }
+
+      let response
+      try {
+        response = await options.fetch(currentUrl, { method: 'GET', headers, redirect: 'manual', signal: AbortSignal.timeout(options.timeoutMs) })
+      } catch {
+        return { ok: false, kind: 'network' }
+      }
+
+      if (response.status >= 301 && response.status <= 308) {
+        if (hops >= MAX_REDIRECTS) return { ok: false, kind: 'network' }
+        const location = response.headers.get('location')
+        if (location === null || location === '') return { ok: false, kind: 'network' }
+        let next: URL
+        try {
+          next = new URL(location, currentUrl)
+        } catch {
+          return { ok: false, kind: 'blocked' }
+        }
+        if (next.protocol !== 'https:') return { ok: false, kind: 'blocked' }
+        if (!isAllowedImageHost(next.hostname)) return { ok: false, kind: 'blocked' }
+        currentUrl = next.href
+        hops++
+        continue
+      }
+
+      if (response.status === 404) return { ok: false, kind: 'not-found' }
+      if (response.status < 200 || response.status >= 300) return { ok: false, kind: 'network' }
+
+      const ctHeader = response.headers.get('content-type') ?? ''
+      const contentType = imageContentType(ctHeader)
+      if (contentType === null) return { ok: false, kind: 'not-image' }
+
+      const lengthHeader = response.headers.get('content-length')
+      if (lengthHeader !== null) {
+        const declared = parseInt(lengthHeader, 10)
+        if (!isNaN(declared) && declared > options.maxBytes) return { ok: false, kind: 'too-large' }
+      }
+
+      let buffer: ArrayBuffer
+      try {
+        buffer = await response.arrayBuffer()
+      } catch {
+        return { ok: false, kind: 'network' }
+      }
+
+      if (buffer.byteLength > options.maxBytes) return { ok: false, kind: 'too-large' }
+
+      const dataUrl = toImageDataUrl(contentType, Buffer.from(buffer))
+      const result: ImageFetchResult = { ok: true, dataUrl, contentType, bytes: buffer.byteLength }
+      options.lru.set(url, result)
+      return result
+    }
+  }
+}
+
+const imageLru = createImageLru({ maxEntries: IMAGE_MAX_ENTRIES, maxBytes: IMAGE_MAX_BYTES })
+
+const client = githubClient(createGitHubClient({ fetch, token: ghToken, apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES }), runCommand)
 
 export const githubHttp: GitHubTransport = client.request
 
@@ -139,3 +241,5 @@ export const githubConditional: ConditionalTransport = client.conditional
 
 /** No token, no 401 retry: only for reads of public data such as the app's own releases. */
 export const githubPublic: GitHubTransport = client.public
+
+export const imageFetch: ImageTransport = imageTransport(createImageFetcher({ fetch, token: ghToken, lru: imageLru, maxBytes: IMAGE_MAX_BYTES, timeoutMs: IMAGE_TIMEOUT_MS }))

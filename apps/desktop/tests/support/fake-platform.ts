@@ -229,6 +229,7 @@ export function createFakePlatform(): FakePlatform {
     githubConditional: (request) => unscripted('githubConditional', [request.method, request.path]),
     githubPublic: (request) => unscripted('githubPublic', [request.method, request.path]),
     linearHttp: (request) => unscripted('linearHttp', [request.query]),
+    images: (url) => unscripted('images', [url]),
     secrets: createSecretStore({ fs, file: '/test/userData/secrets.json', cipher: fakeCipher() }),
     clock,
     paths: { userData: '/test/userData', temp: '/test/temp', logs: '/test/logs' },

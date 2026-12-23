@@ -285,11 +285,18 @@ export interface GitHubClient {
 /** What `runCommand` executes, or the failure that stops it before a spawn. */
 export type ResolvedCommand = { readonly ok: true; readonly path: string; readonly args: readonly string[]; readonly env: NodeJS.ProcessEnv | undefined } | Extract<CommandResult, { readonly ok: false }>
 
+export type ImageFetchResult =
+  | { readonly ok: true; readonly dataUrl: string; readonly contentType: string; readonly bytes: number }
+  | { readonly ok: false; readonly kind: 'blocked' | 'not-found' | 'too-large' | 'not-image' | 'network' }
+
+export type ImageTransport = (url: string) => Promise<ImageFetchResult>
+
 /** The one seam between the app and the host: the E2E build swaps it for a route that never reaches a host binary or the network. */
 export interface PlatformRoute {
   resolveCommand(command: KnownCommand, args: readonly string[], options: RunCommandOptions): Promise<ResolvedCommand>
   githubClient(real: GitHubClient, run: (command: KnownCommand, args: readonly string[]) => Promise<CommandResult>): GitHubClient
   linearTransport(real: LinearTransport): LinearTransport
+  imageTransport(real: ImageTransport): ImageTransport
 }
 
 export type WhichResult =
