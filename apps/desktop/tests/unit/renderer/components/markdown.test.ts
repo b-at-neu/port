@@ -1,10 +1,12 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Markdown } from '@/renderer/components/markdown'
 
 function render(source: string): string {
-  return renderToStaticMarkup(createElement(Markdown, { source }))
+  const client = new QueryClient({ defaultOptions: { queries: { networkMode: 'always', retry: false } } })
+  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(Markdown, { source })))
 }
 
 describe('Markdown list items', () => {
@@ -37,5 +39,18 @@ describe('Markdown list items', () => {
     const html = render('- plain\n  - nested')
     expect(html).not.toContain('type="checkbox"')
     expect(html).toContain('</span><ul')
+  })
+})
+
+describe('Markdown block image', () => {
+  it('a paragraph containing only an image is not wrapped in a <p>', () => {
+    const html = render('![alt](https://example.com/img.png)')
+    // The sole-image paragraph skips the <p> wrapper and renders MarkdownImage directly.
+    expect(html).not.toContain('<p')
+  })
+
+  it('a paragraph with an image alongside text is wrapped in a <p>', () => {
+    const html = render('Some text ![alt](https://example.com/img.png) more text')
+    expect(html).toContain('<p')
   })
 })

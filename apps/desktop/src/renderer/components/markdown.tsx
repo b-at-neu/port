@@ -6,6 +6,7 @@ import { parseInline } from '@/renderer/lib/markdown/inline'
 import type { BlockNode, InlineNode, ListItem, TableAlign } from '@/types/markdown'
 import { cn } from '@/renderer/lib/utils'
 import { CodeBlock } from '@/renderer/components/code-block'
+import { MarkdownImage } from '@/renderer/components/markdown-image'
 
 // `links: false` renders a link as plain text, for use inside an element that is itself clickable.
 function renderInline(nodes: readonly InlineNode[], links = true): ReactNode {
@@ -35,8 +36,17 @@ function renderInline(nodes: readonly InlineNode[], links = true): ReactNode {
             {node.text}
           </a>
         )
+      case 'image':
+        if (!links) return <span key={index}>{node.alt}</span>
+        return <MarkdownImage key={index} alt={node.alt} src={node.src} href={node.href} block={false} />
     }
   })
+}
+
+/** Returns true when the inline run contains exactly one image (ignoring surrounding whitespace-only text nodes). */
+function isSoleImage(inline: readonly InlineNode[]): boolean {
+  const meaningful = inline.filter((n) => !(n.kind === 'text' && n.value.trim() === ''))
+  return meaningful.length === 1 && meaningful[0]?.kind === 'image'
 }
 
 function alignStyle(align: TableAlign | undefined): { readonly textAlign: 'left' | 'center' | 'right' } | undefined {
@@ -81,12 +91,17 @@ function MarkdownBlocks({ nodes }: { readonly nodes: readonly BlockNode[] }) {
               </Tag>
             )
           }
-          case 'paragraph':
+          case 'paragraph': {
+            const imgNode = isSoleImage(node.inline) ? node.inline.find((n) => n.kind === 'image') : undefined
+            if (imgNode?.kind === 'image') {
+              return <MarkdownImage key={index} alt={imgNode.alt} src={imgNode.src} href={imgNode.href} block />
+            }
             return (
               <p key={index} className="text-body leading-[1.6]">
                 {renderInline(node.inline)}
               </p>
             )
+          }
           case 'code':
             return <CodeBlock key={index} code={node.code} language={node.language} />
           case 'blockquote':

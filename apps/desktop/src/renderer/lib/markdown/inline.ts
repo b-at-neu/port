@@ -8,6 +8,10 @@ function isAllowedHref(href: string): boolean {
   return LINK_SCHEMES.some((scheme) => href.startsWith(scheme))
 }
 
+function isHttps(href: string): boolean {
+  return href.startsWith('https://')
+}
+
 interface Match {
   readonly node: InlineNode
   readonly length: number
@@ -121,7 +125,61 @@ function findLinkClose(src: string, start: number): number {
   return -1
 }
 
-/** An unrecognized href scheme still consumes the whole span but emits it back as literal text. Declines when preceded by `!` — image syntax is out of scope. */
+/** `![alt](https://…)` — emits an image node when src is `https`, else literal text. */
+function matchImage(src: string, at: number): Match | null {
+  if (src[at] !== '!' || src[at + 1] !== '[') return null
+  const altEnd = src.indexOf(']', at + 2)
+  if (altEnd === -1 || src[altEnd + 1] !== '(') return null
+  const srcEnd = findLinkClose(src, altEnd + 2)
+  if (srcEnd === -1) return null
+  const alt = src.slice(at + 2, altEnd)
+  const url = src.slice(altEnd + 2, srcEnd)
+  const length = srcEnd + 1 - at
+  if (!isHttps(url)) return { node: { kind: 'text', value: src.slice(at, srcEnd + 1) }, length }
+  return { node: { kind: 'image', alt, src: url, href: null }, length }
+}
+
+/** `[![alt](img)](href)` — a linked image. Emits an image node with `href` when both `img` and `href` are https; image node with `href: null` when only `img` is https; else literal. */
+function matchLinkedImage(src: string, at: number): Match | null {
+  if (src[at] !== '[' || src[at + 1] !== '!') return null
+  // Parse the inner `![alt](img)`.
+  const imgMatch = matchImage(src, at + 1)
+  if (imgMatch === null) return null
+  // After the inner image, expect `](href)`.
+  const afterImg = at + 1 + imgMatch.length
+  if (src[afterImg] !== ']' || src[afterImg + 1] !== '(') return null
+  const hrefEnd = findLinkClose(src, afterImg + 2)
+  if (hrefEnd === -1) return null
+  const href = src.slice(afterImg + 2, hrefEnd)
+  const length = hrefEnd + 1 - at
+  const literal = src.slice(at, hrefEnd + 1)
+  if (imgMatch.node.kind !== 'image') return { node: { kind: 'text', value: literal }, length }
+  if (!isHttps(href)) return { node: { kind: 'image', alt: imgMatch.node.alt, src: imgMatch.node.src, href: null }, length }
+  return { node: { kind: 'image', alt: imgMatch.node.alt, src: imgMatch.node.src, href }, length }
+}
+
+/** Bounded regex for `<img …>` — parses `src` and `alt` attributes in any order. */
+const IMG_TAG = /^<img\s[^>]{0,1024}>/i
+const SRC_ATTR = /\bsrc=(?:"([^"]{0,2048})"|'([^']{0,2048})')/i
+const ALT_ATTR = /\balt=(?:"([^"]{0,512})"|'([^']{0,512})')/i
+
+/** `<img src="https://…" alt="…">` — emits an image node when src is `https`, else renders the alt text (or nothing) as a literal. */
+function matchImgTag(src: string, at: number): Match | null {
+  if (src[at] !== '<') return null
+  const slice = src.slice(at, at + 1030)
+  const tagMatch = IMG_TAG.exec(slice)
+  if (!tagMatch) return null
+  const tag = tagMatch[0]
+  const srcMatch = SRC_ATTR.exec(tag)
+  if (!srcMatch) return null
+  const imgSrc = srcMatch[1] ?? srcMatch[2] ?? ''
+  const altMatch = ALT_ATTR.exec(tag)
+  const alt = altMatch ? (altMatch[1] ?? altMatch[2] ?? '') : ''
+  if (!isHttps(imgSrc)) return { node: { kind: 'text', value: alt }, length: tag.length }
+  return { node: { kind: 'image', alt, src: imgSrc, href: null }, length: tag.length }
+}
+
+/** An unrecognized href scheme still consumes the whole span but emits it back as literal text. Declines when preceded by `!` — image syntax is claimed by matchImage. */
 function matchLink(src: string, at: number): Match | null {
   if (src[at] !== '[') return null
   if (src[at - 1] === '!') return null
@@ -203,12 +261,15 @@ export function parseInline(src: string, options: InlineOptions = { breaks: fals
     const match =
       matchBackslashEscape(src, i) ??
       matchBr(src, i) ??
+      matchImgTag(src, i) ??
       matchCodeSpan(src, i) ??
       matchStrikethrough(src, i, options) ??
       matchStrong(src, i, options) ??
       matchUnderscoreStrong(src, i, options) ??
       matchEmphasis(src, i, options) ??
       matchUnderscoreEmphasis(src, i, options) ??
+      matchLinkedImage(src, i) ??
+      matchImage(src, i) ??
       matchLink(src, i) ??
       matchAngleAutolink(src, i) ??
       matchBareAutolink(src, i)
