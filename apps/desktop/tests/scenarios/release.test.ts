@@ -53,7 +53,11 @@ async function releaseRig(state: RepositoryState) {
   const github = createFakeGitHub({ items: [], routes: route })
   const fs = createFakeFs()
   const git = createFakeGit({ fs, root: '/repo', files: { '.claude/port.config.json': state.config ?? CONFIG } })
-  const ctx = createTestContext({ platform: { ...github.platform, git: git.git, fs, paths: { userData: dir, temp: dir, logs: dir } }, repositories: [readyEntry()] })
+  const ctx = createTestContext({
+    platform: { ...github.platform, git: git.git, fs, paths: { userData: dir, temp: dir, logs: dir } },
+    repositories: [readyEntry()],
+    identity: { start: () => Promise.resolve({ error: 'not supported' }), status: () => Promise.resolve({ kind: 'signed-in' as const, login: 'octo' }), signOut: () => Promise.resolve(), identity: () => 'octo' },
+  })
   await ctx.ready
   const audit = async (): Promise<{ action: string; result: string }[]> => {
     const text = await readFile(join(dir, 'writes.jsonl'), 'utf8')
