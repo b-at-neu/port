@@ -26,6 +26,7 @@ import { ticketSessionsFor } from '@/renderer/pipeline/ticket-sessions'
 import { useIpcQuery } from '@/renderer/data/query'
 import { useNow } from '@/renderer/lib/clock'
 import { prSuffixOf } from '@/utils/tickets/ticket'
+import { InlineMarkdown } from '@/renderer/components/markdown'
 
 interface ItemPaneProps {
   readonly row: BoardItemRow
@@ -82,7 +83,7 @@ export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPane
     <DetailPane onClose={onClose} pageMinWidth={pageMinWidth}>
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-2">
-          <h2 className="text-title font-semibold text-foreground">{ticket.ref.title}</h2>
+          <h2 title={ticket.ref.title} className="text-title font-semibold text-foreground"><InlineMarkdown source={ticket.ref.title} /></h2>
           <PaneCloseButton label={CLOSE_DETAILS_LABEL} onClick={onClose} />
         </div>
         <div className="flex flex-wrap items-center gap-2 text-small text-muted-foreground">

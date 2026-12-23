@@ -9,6 +9,7 @@ import type { useListSelection } from '@/renderer/app/list-selection'
 import { exactTime, formatAgoSince } from '@/renderer/lib/time'
 import { BlockedTag } from '@/renderer/pages/backlog/blocked-tag'
 import { isEpic } from '@/renderer/pages/backlog/epics'
+import { InlineMarkdown } from '@/renderer/components/markdown'
 import type { BacklogRowExtras, BacklogRowView } from '@/types/backlog'
 import type { PlanGateChoice } from '@/types/claim'
 
@@ -82,7 +83,7 @@ export function BacklogRow({ row, rowProps, menuOpen, pending, onMenuOpenChange,
     >
       {leading}
       <span className="w-12 shrink-0 font-mono tabular-nums text-muted-foreground">#{row.number}</span>
-      <span className="min-w-24 flex-1 truncate text-foreground">{row.title}</span>
+      <span title={row.title} className="min-w-24 flex-1 truncate text-foreground"><InlineMarkdown source={row.title} /></span>
       {afterTitle}
       <BlockedTag row={row} />
       {row.labels.length > 0 ? (

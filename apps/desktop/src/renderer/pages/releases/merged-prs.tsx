@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { LabelChip } from '@/renderer/components/label-chip'
+import { InlineMarkdown } from '@/renderer/components/markdown'
 import { exactTime, formatAgoSince } from '@/renderer/lib/time'
 import type { ReleaseEntry, ReleaseStatus } from '@/types/release'
 import { CUT_RELEASE, mergedSinceCopy, showMoreIssues } from '@/renderer/pages/releases/copy'
@@ -16,7 +17,7 @@ function PrRow({ entry, now }: { readonly entry: ReleaseEntry; readonly now: Dat
       <a href={entry.url} target="_blank" rel="noreferrer" aria-label={`#${String(entry.number)} ${entry.title}`} className="shrink-0 rounded-sm font-mono tabular-nums text-primary-text hover:underline focus-visible:ring-2 focus-visible:ring-ring">
         #{entry.number}
       </a>
-      <span className="min-w-24 flex-1 truncate text-foreground">{entry.title}</span>
+      <span title={entry.title} className="min-w-24 flex-1 truncate text-foreground"><InlineMarkdown source={entry.title} /></span>
       <div className="flex min-w-0 max-w-48 shrink gap-1">
         {entry.labels.slice(0, MAX_CHIPS).map((label) => (
           <LabelChip key={label.name} label={label} />

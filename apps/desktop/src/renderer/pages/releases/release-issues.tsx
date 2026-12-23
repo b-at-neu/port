@@ -6,6 +6,7 @@ import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { EmptyState } from '@/renderer/components/empty-state'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { LabelChip } from '@/renderer/components/label-chip'
+import { InlineMarkdown } from '@/renderer/components/markdown'
 import { useIpcQuery } from '@/renderer/data/query'
 import type { ReleaseInfo, ReleaseIssue } from '@/types/release'
 import type { RepoId } from '@/utils/repos'
@@ -19,7 +20,7 @@ function IssueRow({ issue }: { readonly issue: ReleaseIssue }) {
   return (
     <a data-slot="release-issue-row" href={issue.url} target="_blank" rel="noreferrer" aria-label={`#${String(issue.number)} ${issue.title}`} className={ROW_CLASS}>
       <span className="shrink-0 font-mono tabular-nums text-muted-foreground">#{issue.number}</span>
-      <span className="min-w-0 flex-1 truncate text-foreground">{issue.title}</span>
+      <span title={issue.title} className="min-w-0 flex-1 truncate text-foreground"><InlineMarkdown source={issue.title} /></span>
       <div className="flex min-w-0 shrink gap-1">
         {issue.labels.slice(0, MAX_CHIPS).map((label) => (
           <LabelChip key={label.name} label={label} />

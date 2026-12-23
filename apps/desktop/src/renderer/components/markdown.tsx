@@ -23,6 +23,11 @@ function renderInline(nodes: readonly InlineNode[], links = true): ReactNode {
         return <strong key={index}>{renderInline(node.children, links)}</strong>
       case 'emphasis':
         return <em key={index}>{renderInline(node.children, links)}</em>
+      case 'strikethrough':
+        return <del key={index}>{renderInline(node.children, links)}</del>
+      case 'break':
+        // In inline mode (links === false) render as a space to avoid wrapping inside truncated titles.
+        return links ? <br key={index} /> : <span key={index}> </span>
       case 'link':
         if (!links) return <span key={index}>{node.text}</span>
         return (
@@ -136,6 +141,7 @@ function MarkdownBlocks({ nodes }: { readonly nodes: readonly BlockNode[] }) {
 interface MarkdownProps {
   readonly source: string
   readonly className?: string
+  readonly breaks?: boolean
 }
 
 // Inline-only markdown from a raw string, with links as plain text — for text inside a clickable element.
@@ -144,10 +150,10 @@ export function InlineMarkdown({ source }: { readonly source: string }) {
 }
 
 // Parses and renders in one call, from a raw markdown string.
-export function Markdown({ source, className }: MarkdownProps) {
+export function Markdown({ source, className, breaks = false }: MarkdownProps) {
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <MarkdownBlocks nodes={parseMarkdown(source)} />
+      <MarkdownBlocks nodes={parseMarkdown(source, { breaks })} />
     </div>
   )
 }

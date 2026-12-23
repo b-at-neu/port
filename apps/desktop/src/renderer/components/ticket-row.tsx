@@ -22,6 +22,7 @@ import { PhasePill } from '@/renderer/components/phase-pill'
 import { BlockedOnTag } from '@/renderer/components/blocked-on-tag'
 import { StackedOnTag } from '@/renderer/components/stacked-on-tag'
 import { HeldTag } from '@/renderer/components/held-tag'
+import { InlineMarkdown } from '@/renderer/components/markdown'
 import type { useListSelection } from '@/renderer/app/list-selection'
 
 interface TicketRowProps {
@@ -45,7 +46,7 @@ export function TicketRow({ row, rowProps, operatorJoined = false }: TicketRowPr
       <span className="min-w-10 shrink-0 font-mono tabular-nums text-muted-foreground">
         {ref.key}
       </span>
-      <span className="min-w-0 truncate text-foreground">{ref.title}</span>
+      <span title={ref.title} className="min-w-0 truncate text-foreground"><InlineMarkdown source={ref.title} /></span>
       {prSuffix !== null ? <span className="shrink-0 tabular-nums text-muted-foreground">{prSuffix}</span> : null}
       <span className="flex-1" />
       {ref.kind === 'unlinked-pr' ? (
