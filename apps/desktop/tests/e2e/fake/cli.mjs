@@ -202,7 +202,6 @@ function nodeOf(kind, item, state) {
     blockedBy: { totalCount: (item.blockedBy ?? []).length, nodes: item.blockedBy ?? [] },
     reviews: { totalCount: 0, nodes: [] },
     comments: { totalCount: (item.comments ?? []).length, nodes: (item.comments ?? []).map((body) => ({ body, createdAt: new Date().toISOString() })) },
-    timelineItems: { nodes: item.labelEvents ?? [] },
   }
 }
 

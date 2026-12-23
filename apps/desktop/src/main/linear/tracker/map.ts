@@ -150,7 +150,6 @@ export function toPipelineItem(node: LinearBoardNode, ctx: MapContext, vocabular
     assignees: assigneesOf(node, ctx.viewerLogin),
     labels,
     matchedKeys,
-    labelEvents: [],
     headRefOid: null,
     baseRefName: null,
     headRefName: null,

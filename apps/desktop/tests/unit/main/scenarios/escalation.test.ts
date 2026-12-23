@@ -46,7 +46,7 @@ describe('a pull request at the review cycle cap', () => {
   })
 
   it('makes the revision actionable once the operator grants one more cycle', () => {
-    const grant = { body: gateClearedBody('revision', { cycleGrant: true }) ?? '', createdAt: '2026-01-01T00:30:00Z' }
+    const grant = { body: gateClearedBody('revision', 'op', { cycleGrant: true }) ?? '', createdAt: '2026-01-01T00:30:00Z' }
     const item = pullRequest(ticketAt('revise', queuedAt('changes-requested'), { reviewCycles: CAP }), { comments: [grant] })
     const report = planOver(item)
     expect(report.held).toEqual([])
@@ -126,8 +126,8 @@ describe('the ways out of an escalated pull request', () => {
   })
 
   it('writes a note and a review grant bodies that name what they followed', () => {
-    expect(changesRequestedBody('sha1', ' fix it ', 'escalation')).toBe('## Changes requested\nRequested by the operator on `sha1`, after escalation:\n\nfix it')
-    expect(gateClearedBody('review', { reviewGrant: true })).toContain('### Review grant')
+    expect(changesRequestedBody('sha1', 'op', ' fix it ', 'escalation')).toBe('## Changes requested\nRequested by @op on `sha1`, after escalation:\n\nfix it')
+    expect(gateClearedBody('review', 'op', { reviewGrant: true })).toContain('### Review grant')
   })
 })
 
@@ -141,7 +141,7 @@ describe('a pull request over the cap after a verdictless review', () => {
     review(5, 'approved', '2026-01-01T00:05:00Z'),
     review(6, 'blocked — checks pending', '2026-01-01T00:06:00Z'),
   ]
-  const grant = { body: gateClearedBody('revision', { cycleGrant: true }) ?? '', createdAt: '2026-01-01T00:13:00Z' }
+  const grant = { body: gateClearedBody('revision', 'op', { cycleGrant: true }) ?? '', createdAt: '2026-01-01T00:13:00Z' }
   const queued = (overrides: Partial<ReconciledItem>) => pullRequest(ticketAt('revise', queuedAt('changes-requested'), { reviewCycles: 6 }), { reviews, reviewCycleCount: 6, ...overrides })
 
   it('holds without a grant and offers one', () => {

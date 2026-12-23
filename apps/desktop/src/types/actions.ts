@@ -123,6 +123,7 @@ export interface ApplyItemOverrideParams {
   readonly snapshot: BoardSnapshot
   readonly entry: ReadyEntry
   readonly auditDir: string
+  readonly scratchDir: string
 }
 
 /** `rebase-decisions`: an escalation whose decision blocks port can't parse. `agent-live`: a stage session is still waiting on this blocked issue, so the answer belongs in that session. */

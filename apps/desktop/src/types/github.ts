@@ -58,13 +58,6 @@ export interface IssueCommentNode {
   readonly url: string
 }
 
-/** One `timelineItems` `LabeledEvent` node — the raw label name, unresolved. */
-export interface LabelEventNode {
-  readonly label: string
-  readonly actor: string | null
-  readonly at: string
-}
-
 /** GitHub's own mergeability enum, mapped verbatim — `null` for an issue. `UNKNOWN` never blocks the caller: reading it is what triggers GitHub to compute it. */
 export type Mergeable = 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN' | null
 
@@ -103,8 +96,6 @@ export interface PipelineItem {
   readonly assignees: readonly string[]
   readonly labels: readonly string[]
   readonly matchedKeys: readonly DisplayKey[]
-  /** Raw `LABELED_EVENT` timeline nodes, newest-truncated at 20. */
-  readonly labelEvents: readonly LabelEventNode[]
   readonly headRefOid: string | null
   /** The branch the pull request targets; `null` for an issue. */
   readonly baseRefName: string | null

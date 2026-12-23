@@ -16,10 +16,11 @@ export const REVIEW_GRANT_LINE = '### Review grant'
 // A `### Cycle grant`, `### Review grant` or `### Rebase decisions` block, never together; a plain pull-request clear has no body.
 export function gateClearedBody(
   route: 'revision' | 'review' | 'implementation',
+  by: string,
   opts?: { readonly cycleGrant?: boolean; readonly reviewGrant?: boolean; readonly rebaseDecisions?: readonly { readonly id: string; readonly path: string; readonly letter: string; readonly label: string }[] },
 ): string | null {
   const target = `back to ${route}.`
-  const base = `${GATE_CLEARED_HEADING}\nCleared by the operator in port: ${target}`
+  const base = `${GATE_CLEARED_HEADING}\nCleared by @${by} in port: ${target}`
   const decisions = opts?.rebaseDecisions ?? []
   if ((opts?.cycleGrant || opts?.reviewGrant) && decisions.length > 0) throw new Error('a gate-cleared body carries a grant or rebase decisions, never both')
   if (opts?.cycleGrant && opts.reviewGrant) throw new Error('a gate-cleared body carries a cycle grant or a review grant, never both')
@@ -33,6 +34,16 @@ export function gateClearedBody(
 }
 
 /** The revise comment — FORMATS.md's "Changes requested" shape, verbatim. */
-export function changesRequestedBody(headRefOid: string, note: string, after: 'approval' | 'escalation'): string {
-  return `${CHANGES_REQUESTED_HEADING}\nRequested by the operator on \`${headRefOid}\`, after ${after}:\n\n${note.trim()}`
+export function changesRequestedBody(headRefOid: string, by: string, note: string, after: 'approval' | 'escalation'): string {
+  return `${CHANGES_REQUESTED_HEADING}\nRequested by @${by} on \`${headRefOid}\`, after ${after}:\n\n${note.trim()}`
+}
+
+/** Issue comment posted after a manual plan approval. */
+export function planApprovedBody(by: string): string {
+  return `## Plan approved\nApproved by @${by} in port.`
+}
+
+/** Pull request comment posted after an override-to-merge approval. */
+export function mergeApprovedBody(by: string): string {
+  return `## Approved for merge\nApproved by @${by} in port.`
 }

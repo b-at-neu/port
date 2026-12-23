@@ -14,7 +14,7 @@ export const itemOverride = defineAction({
   input: z.object({ repoId, kind: z.enum(['issue', 'pull-request']), number: positiveInt, to: z.enum(OVERRIDE_STAGES), expected: expectedView }),
   run: async (ctx, input) => {
     const entry = await readyEntryOf(ctx, SUBJECT, input.repoId, (message) => `${SUBJECT} could not list repositories: ${message}`)
-    const result = await applyOverride(ctx, { request: input, snapshot: ctx.live.watcher.snapshot(), entry, auditDir: ctx.paths.userData })
+    const result = await applyOverride(ctx, { request: input, snapshot: ctx.live.watcher.snapshot(), entry, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp })
     if (result.ok && result.outcome.kind === 'applied') await refreshAfterWrite(ctx, SUBJECT, input.repoId)
     return result
   },

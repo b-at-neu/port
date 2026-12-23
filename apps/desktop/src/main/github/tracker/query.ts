@@ -1,7 +1,7 @@
 // Pure GraphQL document builders for the tracker's reads — no network, no config read, no gh.
 import type { SweepPage } from '@/types/github'
 import type { DisplayVocabulary } from '@/utils/labels/display'
-import { ASSIGNEE_PAGE_SIZE, ITEM_SWEEP_FIELDS, LABEL_EVENTS_FIELD, repositoryDocument, sweepConnection } from '@/main/github/query'
+import { ASSIGNEE_PAGE_SIZE, ITEM_SWEEP_FIELDS, repositoryDocument, sweepConnection } from '@/main/github/query'
 import type { NumberedQuery } from '@/main/github/query'
 
 const ITEM_LABEL_PAGE_SIZE = 20
@@ -43,7 +43,7 @@ export function buildIssueDetailsQuery(refs: readonly IssueDetailRef[]): Numbere
   const fields = refs.map((ref, idx) => {
     const comments = ref.blockerComments ? ` ${BLOCKER_COMMENTS_FIELD}` : ''
     const closing = ref.closingPullRequests ? ` ${CLOSING_PULL_REQUESTS_FIELD}` : ''
-    return `  d${idx}: issue(number: ${ref.number}) { ${LABEL_EVENTS_FIELD} ${blockedByField()} parent { number }${comments}${closing} }`
+    return `  d${idx}: issue(number: ${ref.number}) { ${blockedByField()} parent { number }${comments}${closing} }`
   })
   return { document: repositoryDocument(fields), aliases }
 }

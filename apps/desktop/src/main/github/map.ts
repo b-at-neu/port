@@ -1,7 +1,7 @@
 // Nodes → PipelineItem. matchedKeys is bucketed here, client-side, against the resolved vocabulary.
 import type { DisplayVocabulary } from '@/utils/labels/display'
 import { integrationChecksOf } from '@/utils/pipeline/checks'
-import type { CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, ItemDetail, LabelEventNode, Mergeable, ParentLink, PipelineItem, PipelineItemKind, PullRequestCommentNode, ReviewNode, StackBase } from '@/types/github'
+import type { CheckContext, ClosingPullRequest, IntegrationChecks, IssueCommentNode, ItemDetail, Mergeable, ParentLink, PipelineItem, PipelineItemKind, PullRequestCommentNode, ReviewNode, StackBase } from '@/types/github'
 import type { BacklogLabel } from '@/types/backlog'
 import { isHexColor } from '@/utils/hex-color'
 import { matchedKeysOf } from '@/utils/labels/vocabulary'
@@ -218,27 +218,6 @@ function closingPullRequestsOf(value: unknown, errored: boolean): readonly Closi
   return out
 }
 
-/** `LabeledEvent` nodes, raw label name unresolved — a node missing `createdAt`/`label.name` is
- *  dropped; a ghost/deleted `actor` reads as `null`, never dropped. Absent `timelineItems` → `[]`. */
-function labelEventsOf(value: unknown): readonly LabelEventNode[] {
-  const connection = asConnection(value)
-  const nodes = connection?.nodes
-  if (!Array.isArray(nodes)) return []
-  const out: LabelEventNode[] = []
-  for (const node of nodes) {
-    if (typeof node !== 'object' || node === null) continue
-    const raw = node as Record<string, unknown>
-    if (typeof raw.createdAt !== 'string') continue
-    const label = typeof raw.label === 'object' && raw.label !== null ? (raw.label as Record<string, unknown>) : undefined
-    const labelName = typeof label?.name === 'string' ? label.name : undefined
-    if (labelName === undefined) continue
-    const actor = typeof raw.actor === 'object' && raw.actor !== null ? (raw.actor as Record<string, unknown>) : undefined
-    const login = typeof actor?.login === 'string' ? actor.login : null
-    out.push({ label: labelName, actor: login, at: raw.createdAt })
-  }
-  return out
-}
-
 /** `tracked` keeps the item whatever labels it still has; the sweep drops one that matches no vocabulary label. */
 function nodeToItem(node: RawNode, kind: PipelineItemKind, repo: string, vocabulary: DisplayVocabulary, tracked: boolean): PipelineItem | undefined {
   const number = numberField(node.number)
@@ -260,7 +239,6 @@ function nodeToItem(node: RawNode, kind: PipelineItemKind, repo: string, vocabul
     assignees: fieldListOf(node.assignees, 'login'),
     labels,
     matchedKeys,
-    labelEvents: [],
     headRefOid: isPullRequest && typeof node.headRefOid === 'string' ? node.headRefOid : null,
     baseRefName: isPullRequest && typeof node.baseRefName === 'string' ? node.baseRefName : null,
     headRefName: isPullRequest && typeof node.headRefName === 'string' ? node.headRefName : null,
@@ -306,7 +284,6 @@ export function applyItemDetails(items: readonly PipelineItem[], details: readon
     return {
       ...item,
       stackBase: isPullRequest ? stackBaseOf(node, detail.erroredFields.includes('baseRef')) : null,
-      labelEvents: labelEventsOf(node.timelineItems),
       reviews: isPullRequest ? reviewNodesOf(node.reviews) : null,
       comments: isPullRequest ? commentNodesOf(node.comments) : null,
       checkRollup: isPullRequest ? checkRollupOf(node) : null,

@@ -13,14 +13,15 @@ const waitingTicket = { stage: 'plan', status: { kind: 'waiting-on-you', gate: '
 
 function context(overrides: { postPlanBody?: () => unknown } = {}) {
   const postPlanBody = vi.fn<(input: unknown) => unknown>(overrides.postPlanBody ?? (() => Promise.resolve(MOVED)))
+  const postComment = vi.fn<(input: unknown) => unknown>(() => Promise.resolve(MOVED))
   const ctx = {
     paths: { userData: '/u', temp: '/t' },
     repos: { list: () => Promise.resolve([]) },
     stores: { runs: { records: () => [{ runId: 'r1', number: 7 }], plan: vi.fn() } },
     live: { watcher: { refresh: vi.fn() } },
-    tracker: { readGatePreflight: () => Promise.resolve({ ok: true, viewer: 'me', item: { assignees: ['me'] } }), postPlanBody },
+    tracker: { readGatePreflight: () => Promise.resolve({ ok: true, viewer: 'me', item: { assignees: ['me'] } }), postPlanBody, postComment },
   } as unknown as PlanReviewContext
-  return { review: createPlanReview(ctx), postPlanBody }
+  return { review: createPlanReview(ctx), postPlanBody, postComment }
 }
 
 beforeEach(() => {
@@ -89,6 +90,26 @@ describe('approvePlan', () => {
 
     expect((await review.approvePlan('repo' as never, 'r1', 'the plan', 'auto')).ok).toBe(false)
     expect(postPlanBody).not.toHaveBeenCalled()
+  })
+
+  it('posts a plan-approved comment naming the viewer after a manual approval', async () => {
+    const { review, postComment } = context()
+
+    await review.approvePlan('repo' as never, 'r1', 'the plan', 'operator')
+
+    expect(postComment).toHaveBeenCalledOnce()
+    const req = (postComment.mock.calls[0]?.[0] as { request: { body: string; kind: string; number: number } }).request
+    expect(req.kind).toBe('issue')
+    expect(req.number).toBe(7)
+    expect(req.body).toBe('## Plan approved\nApproved by @me in port.')
+  })
+
+  it('posts no plan-approved comment for an automatic approval', async () => {
+    const { review, postComment } = context()
+
+    await review.approvePlan('repo' as never, 'r1', 'the plan', 'auto')
+
+    expect(postComment).not.toHaveBeenCalled()
   })
 
   it('posts the plan body for a stranded queued-implement ticket and returns ok without moving', async () => {

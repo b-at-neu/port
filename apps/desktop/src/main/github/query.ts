@@ -6,7 +6,6 @@ import type { SweepAlias, SweepPage } from '@/types/github'
 export const ASSIGNEE_PAGE_SIZE = 20
 const PAGE_SIZE = 100
 const SWEEP_LABEL_PAGE_SIZE = 100
-const LABEL_EVENT_PAGE_SIZE = 20
 const INTEGRATION_HISTORY_SIZE = 5
 
 /** A valid GraphQL StringValue for every escape `JSON.stringify` emits. */
@@ -14,17 +13,13 @@ export function graphqlStringLiteral(value: string): string {
   return JSON.stringify(value)
 }
 
-// Shared by both detail reads — Needs you's newest-first sort key, and the stage-move history
-// reconcile.ts resolves into stageHistory.
-export const LABEL_EVENTS_FIELD = `timelineItems(last: ${LABEL_EVENT_PAGE_SIZE}, itemTypes: [LABELED_EVENT]) { nodes { ... on LabeledEvent { createdAt actor { login } label { name } } } }`
-
 export const ITEM_SWEEP_FIELDS = `number title url body state updatedAt assignees(first: ${ASSIGNEE_PAGE_SIZE}) { nodes { login } } labels(first: ${SWEEP_LABEL_PAGE_SIZE}) { totalCount nodes { name } }`
 
 // mergeable is the mergeability precondition mergeabilityRoute reads.
 const PULL_REQUEST_SWEEP_FIELDS = `${ITEM_SWEEP_FIELDS} mergedAt headRefOid mergeable baseRefName headRefName`
 
 // reviews/comments page sizes bound the cycle cap and zero-diff gate.
-const PULL_REQUEST_DETAIL_FIELDS = `reviews(first: 30) { totalCount nodes { body submittedAt commit { oid } } } comments(last: 20) { totalCount nodes { body createdAt } } ${LABEL_EVENTS_FIELD}`
+const PULL_REQUEST_DETAIL_FIELDS = `reviews(first: 30) { totalCount nodes { body submittedAt commit { oid } } } comments(last: 20) { totalCount nodes { body createdAt } }`
 
 // The statusCheckRollup selection the approval-withdrawal observation reads. Spread only into
 // the detail alias of a pull request at the approved stage.
