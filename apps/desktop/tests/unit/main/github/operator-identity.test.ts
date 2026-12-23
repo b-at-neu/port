@@ -1,6 +1,4 @@
-// Guard: operator-sourced query builders must carry no `viewer { login }`; the sweep's writer query must carry it.
-// After transport switch (#1336), `viewer { login }` will return the bot login, not the human operator.
-// Any query that sources the operator identity must come from `ctx.operatorLogin()` instead.
+// Guard: operator queries must carry no `viewer { login }`; sweep page 1 retains it as the writer source.
 import { describe, expect, it } from 'vitest'
 import { buildGatePreflightQuery } from '@/main/github/tracker/query'
 import { buildClaimPreflightQuery } from '@/main/github/tracker/query'

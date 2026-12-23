@@ -63,7 +63,7 @@ export interface LaunchPass {
   readonly owner: DispatchOwner
   readonly runState: RunState
   readonly viewer: string
-  /** The account the transport writes reviews as. Falls back to `viewer` pre-#1336 when the sweep's login was unresolvable. */
+  /** The account the transport writes reviews as. Falls back to `viewer` when the sweep's login was unresolvable. */
   readonly writer: string | null
   readonly items: readonly ReconciledItem[]
 }
