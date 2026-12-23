@@ -45,12 +45,12 @@ describe('operator moves', () => {
 
   it('override to merge posts a merge-approved comment naming the viewer', async () => {
     const prItem = { number: 65, kind: 'pull-request' as const, title: 'my pr', labels: ['port', 'approved'], assignees: ['op'] }
-    const ticket = ticketOf({ repo: SCENARIO_REPO, ticket: 65, stage: 'merge', status: { kind: 'waiting-on-you', gate: 'merge', detail: '' }, pr: { number: 65, approvedAt: null } })
+    const ticket = ticketOf({ repo: SCENARIO_REPO, ticket: 65, stage: 'review', status: { kind: 'waiting-on-you', gate: 'review', detail: '' }, pr: { number: 65, approvedAt: null } })
     const item = reconciledItem({ number: 65, kind: 'pull-request', ticket, reviews: [], comments: [], reviewCycleCount: 1, headRefOid: 'sha65' })
     const app = await scenarioRig({ fs: await diskWith(ticket), items: [prItem] })
     app.showBoard(item)
 
-    const result = await callAction(app.ctx, 'item.override', { repoId: SCENARIO_REPO, kind: 'pull-request', number: 65, to: 'merge', expected: { stage: 'merge', status: { kind: 'waiting-on-you', gate: 'merge' } } })
+    const result = await callAction(app.ctx, 'item.override', { repoId: SCENARIO_REPO, kind: 'pull-request', number: 65, to: 'merge', expected: { stage: 'review', status: { kind: 'waiting-on-you', gate: 'review' } } })
     expect(result).toMatchObject({ ok: true })
     const comments = app.github.comments(65)
     expect(comments).toHaveLength(1)

@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { changesRequestedBody, gateClearedBody, mergeApprovedBody, planApprovedBody } from '@/utils/actions/bodies'
 
 describe('gateClearedBody', () => {
-  it.each([
-    ['alice', 'revision', 'Cleared by @alice in port: back to revision.'],
-    ['bob', 'review', 'Cleared by @bob in port: back to review.'],
-    ['carol', 'implementation', 'Cleared by @carol in port: back to implementation.'],
-  ] as const)('names %s as the clearer for route %s', (by, route, expected) => {
-    const body = gateClearedBody(route, by)
+  it.each<[string, 'revision' | 'review' | 'implementation', Parameters<typeof gateClearedBody>[2], string]>([
+    ['alice', 'revision', { cycleGrant: true }, 'Cleared by @alice in port: back to revision.'],
+    ['bob', 'review', { reviewGrant: true }, 'Cleared by @bob in port: back to review.'],
+    ['carol', 'implementation', undefined, 'Cleared by @carol in port: back to implementation.'],
+  ])('names %s as the clearer for route %s', (by, route, opts, expected) => {
+    const body = gateClearedBody(route, by, opts)
     expect(body).toContain(expected)
   })
 
