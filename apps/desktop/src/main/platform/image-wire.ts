@@ -48,6 +48,11 @@ export function createImageLru(options: { readonly maxEntries: number; readonly 
     },
     set(url: string, result: ImageFetchResult): void {
       const bytes = result.ok ? result.bytes : 0
+      const existing = map.get(url)
+      if (existing !== undefined) {
+        map.delete(url)
+        totalBytes -= existing.bytes
+      }
       while (map.size > 0 && (map.size >= options.maxEntries || totalBytes + bytes > options.maxBytes)) {
         const key = map.keys().next()
         if (key.done) break

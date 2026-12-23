@@ -103,4 +103,13 @@ describe('createImageLru', () => {
     expect(lru.get('https://a.com/a.png')).toBeDefined()
     expect(lru.get('https://b.com/b.png')).toBeDefined()
   })
+
+  it('does not double-count bytes when the same URL is set twice', () => {
+    const lru = createImageLru({ maxEntries: 100, maxBytes: 200 })
+    lru.set('https://a.com/a.png', success(100))
+    lru.set('https://a.com/a.png', success(100))
+    lru.set('https://b.com/b.png', success(100))
+    expect(lru.get('https://a.com/a.png')).toBeDefined()
+    expect(lru.get('https://b.com/b.png')).toBeDefined()
+  })
 })
