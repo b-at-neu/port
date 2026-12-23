@@ -1,5 +1,4 @@
-// The only place in the app that calls `fetch` for GitHub auth endpoints.
-// All other GitHub I/O goes through the existing transport members on Platform.
+// The only fetch caller in the app for GitHub auth endpoints; all other GitHub I/O goes through the existing transport members on Platform.
 import { GITHUB_CLIENT_ID, TOKEN_SERVICE_URL } from '@/utils/github-app'
 import type { DeviceCodeDetails, DeviceTokenPayload, GithubAuthClient, GithubAuthResult, GithubUserInfo, TokenPair } from '@/types/platform'
 

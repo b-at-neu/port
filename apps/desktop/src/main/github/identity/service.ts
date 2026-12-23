@@ -38,7 +38,10 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
     flowFailed = false
 
     const codeResult = await githubAuth.requestDeviceCode()
-    if (!codeResult.ok) return { error: codeResult.message }
+    if (!codeResult.ok) {
+      flowFailed = true
+      return { error: codeResult.message }
+    }
 
     const { userCode, deviceCode, verificationUri, expiresInMs, intervalMs } = codeResult.value
     const expiresAt = new Date(clock.now().getTime() + expiresInMs).toISOString()
