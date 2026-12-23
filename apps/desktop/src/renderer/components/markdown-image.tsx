@@ -1,4 +1,3 @@
-// Image node renderer — fetches via IPC and shows a skeleton, the decoded image, or an alt-link fallback.
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { useIpcQuery } from '@/renderer/data/query'
 import { selectImageView } from '@/renderer/lib/markdown/image-view'
@@ -19,7 +18,7 @@ export function MarkdownImage({ alt, src, href, block }: MarkdownImageProps) {
 
   if (view.kind === 'loading') {
     return block ? (
-      <Skeleton className="h-20 w-full rounded-md" />
+      <Skeleton className="h-80 w-full rounded-md" />
     ) : (
       <Skeleton className="inline-block h-4 w-16 align-middle rounded" />
     )
@@ -37,7 +36,6 @@ export function MarkdownImage({ alt, src, href, block }: MarkdownImageProps) {
     )
   }
 
-  // Fallback: render alt text (or src when empty) as a link to the original URL.
   const label = alt !== '' ? alt : src
   return (
     <a href={target} target="_blank" rel="noreferrer" className="text-primary-text underline-offset-2 hover:underline">

@@ -1,4 +1,4 @@
-// Pure, no React, no DOM — maps the image.fetch query state to a view kind, table-tested.
+// Pure, no React, no DOM.
 import type { ActionOutput } from '@/types/ipc'
 
 type ImageFetchResult = ActionOutput<'image.fetch'>

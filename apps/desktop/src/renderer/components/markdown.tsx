@@ -43,10 +43,12 @@ function renderInline(nodes: readonly InlineNode[], links = true): ReactNode {
   })
 }
 
-/** Returns true when the inline run contains exactly one image (ignoring surrounding whitespace-only text nodes). */
-function isSoleImage(inline: readonly InlineNode[]): boolean {
+/** Returns the sole image node when the inline run contains exactly one image (ignoring surrounding whitespace-only text nodes), or undefined. */
+function findSoleImage(inline: readonly InlineNode[]): Extract<InlineNode, { readonly kind: 'image' }> | undefined {
   const meaningful = inline.filter((n) => !(n.kind === 'text' && n.value.trim() === ''))
-  return meaningful.length === 1 && meaningful[0]?.kind === 'image'
+  if (meaningful.length !== 1) return undefined
+  const node = meaningful[0]
+  return node?.kind === 'image' ? node : undefined
 }
 
 function alignStyle(align: TableAlign | undefined): { readonly textAlign: 'left' | 'center' | 'right' } | undefined {
@@ -92,8 +94,8 @@ function MarkdownBlocks({ nodes }: { readonly nodes: readonly BlockNode[] }) {
             )
           }
           case 'paragraph': {
-            const imgNode = isSoleImage(node.inline) ? node.inline.find((n) => n.kind === 'image') : undefined
-            if (imgNode?.kind === 'image') {
+            const imgNode = findSoleImage(node.inline)
+            if (imgNode !== undefined) {
               return <MarkdownImage key={index} alt={imgNode.alt} src={imgNode.src} href={imgNode.href} block />
             }
             return (
