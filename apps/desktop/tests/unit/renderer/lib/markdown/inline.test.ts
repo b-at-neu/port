@@ -177,6 +177,66 @@ describe('parseInline — code spans', () => {
   })
 })
 
+describe('parseInline — image nodes', () => {
+  function image(alt: string, src: string, href: string | null = null): InlineNode {
+    return { kind: 'image', alt, src, href }
+  }
+
+  it('![alt](https://…) emits an image node', () => {
+    expect(parseInline('![Home](https://example.com/img.png)')).toEqual([image('Home', 'https://example.com/img.png')])
+  })
+
+  it('![alt](http://…) is NOT https — stays literal', () => {
+    expect(parseInline('![alt](http://example.com/img.png)')).toEqual([text('![alt](http://example.com/img.png)')])
+  })
+
+  it('![alt](file://…) stays literal', () => {
+    expect(parseInline('![alt](file:///local.png)')).toEqual([text('![alt](file:///local.png)')])
+  })
+
+  it('[![alt](https://img)](https://link) emits image node with href', () => {
+    expect(parseInline('[![alt](https://img.example.com/a.png)](https://example.com)')).toEqual([
+      image('alt', 'https://img.example.com/a.png', 'https://example.com'),
+    ])
+  })
+
+  it('[![alt](https://img)](http://link) emits image node with href: null (href not https)', () => {
+    expect(parseInline('[![alt](https://img.example.com/a.png)](http://example.com)')).toEqual([
+      image('alt', 'https://img.example.com/a.png', null),
+    ])
+  })
+
+  it('<img src="https://…" alt="…"> emits an image node', () => {
+    expect(parseInline('<img src="https://example.com/img.png" alt="Caption">')).toEqual([image('Caption', 'https://example.com/img.png')])
+  })
+
+  it('<img alt="…" src="https://…"> attributes in reverse order', () => {
+    expect(parseInline('<img alt="Caption" src="https://example.com/img.png">')).toEqual([image('Caption', 'https://example.com/img.png')])
+  })
+
+  it('<img src="http://…" alt="…"> stays literal (not https)', () => {
+    expect(parseInline('<img src="http://example.com/img.png" alt="Caption">')).toEqual([text('Caption')])
+  })
+
+  it('<img src="https://…"> with no alt emits image with empty alt', () => {
+    expect(parseInline('<img src="https://example.com/img.png">')).toEqual([image('', 'https://example.com/img.png')])
+  })
+
+  it('image in a sentence is surrounded by text nodes', () => {
+    expect(parseInline('before ![x](https://example.com/x.png) after')).toEqual([
+      text('before '),
+      image('x', 'https://example.com/x.png'),
+      text(' after'),
+    ])
+  })
+
+  it('InlineMarkdown context (links false): image renders as plain text alt', () => {
+    // parseInline does not know about links=false — that is renderInline's job. The parser always emits an image node.
+    // This test verifies the node is an image (renderInline will render alt as a span when links===false).
+    expect(parseInline('![alt](https://example.com/x.png)')).toEqual([image('alt', 'https://example.com/x.png')])
+  })
+})
+
 describe('parseInline — unterminated spans stay literal', () => {
   it.each([
     ['* text', [text('* text')]],

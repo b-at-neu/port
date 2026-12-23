@@ -9,6 +9,8 @@ export type InlineNode =
   | { readonly kind: 'break' }
   /** Emitted only for an `http://`/`https://` href; every other scheme renders as literal `[text](href)` text instead. */
   | { readonly kind: 'link'; readonly text: string; readonly href: string }
+  /** Emitted for `![alt](https://…)`, `<img src="https://…">`, and `[![alt](img)](href)` — `https` sources only. `href` is the wrapping-link target for a linked image, else `null`. */
+  | { readonly kind: 'image'; readonly alt: string; readonly src: string; readonly href: string | null }
 
 export interface ListItem {
   readonly inline: readonly InlineNode[]

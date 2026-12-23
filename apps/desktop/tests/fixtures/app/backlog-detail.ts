@@ -26,7 +26,7 @@ function detailFor(now: Date, number: number): BacklogDetail | undefined {
         number,
         title: 'Document the webhook retry policy',
         url: 'https://github.com/acme/widgets/issues/45',
-        body: '## Scope\n\nWrite down how webhook deliveries are retried.\n\n- Backoff schedule\n- When a delivery is abandoned',
+        body: '## Scope\n\nWrite down how webhook deliveries are retried.\n\n![Webhook flow](https://github.com/acme/widgets/blob/screenshots/webhooks.png?raw=true)\n\n- Backoff schedule\n- When a delivery is abandoned',
         createdAt: offsetHours(now, 24 * 6),
         updatedAt: offsetHours(now, 24),
         assignees: ['alice'],

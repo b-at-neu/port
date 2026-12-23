@@ -34,8 +34,8 @@ export function ipcQueryOptions<C extends QueryName>(channel: C, request?: Actio
   return queryOptions({
     queryKey: [channel, request ?? null, ...(extraKey ?? [])] as const,
     queryFn: () => invoke(channel, request),
-    ...(channel === 'board.snapshot' || channel === 'worktrees.report' || channel === 'release.issues' || channel === 'backlog.detail' ? { staleTime: Infinity } : {}),
-    ...(channel === 'backlog.detail' ? { gcTime: Infinity } : {}),
+    ...(channel === 'board.snapshot' || channel === 'worktrees.report' || channel === 'release.issues' || channel === 'backlog.detail' || channel === 'image.fetch' ? { staleTime: Infinity } : {}),
+    ...(channel === 'backlog.detail' || channel === 'image.fetch' ? { gcTime: Infinity } : {}),
     ...(channel === 'backlog.list' || channel === 'release.status' ? { staleTime: 60_000 } : {}),
     ...(channel === 'storage.report' ? { staleTime: 5 * 60_000 } : {}),
   })
