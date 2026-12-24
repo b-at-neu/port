@@ -43,8 +43,7 @@ export const OPERATOR_MOVES: MoveTable = {
     if (route === 'implementation') return { stage: 'implement', status: queued(at, 'new') }
     if (route === 'review') return { stage: 'review', status: queued(at, 'new') }
     if (route === 'revision') return { stage: 'revise', status: queued(at, 'changes-requested') }
-    if (route === 'refresh') return { stage: 'refresh', status: queued(at, 'new') }
-    return null
+    return { stage: 'refresh', status: queued(at, 'new') }
   },
   revise: ({ stage, status, pr }, _move, at) => {
     if (stage !== 'merge' || status.kind !== 'waiting-on-you' || status.gate !== 'merge') return null
