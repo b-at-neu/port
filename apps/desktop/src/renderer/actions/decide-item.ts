@@ -9,7 +9,8 @@ type Decide = ReturnType<typeof useActionMutation<'item.decide'>>
 function pendingLine(decision: OperatorDecision, route: UnblockRoute | null, number: number): string {
   if (decision === 'revise') return `Sending PR #${String(number)} back…`
   if (decision === 'grant') return `Granting PR #${String(number)} one more cycle…`
-  return `Unblocking ${route === 'implementation' ? '#' : 'PR #'}${String(number)}…`
+  const isIssueRoute = route === 'implementation' || route === 'plan'
+  return `Unblocking ${isIssueRoute ? '#' : 'PR #'}${String(number)}…`
 }
 
 export function useDecideItem({ cap }: { readonly cap?: number }) {

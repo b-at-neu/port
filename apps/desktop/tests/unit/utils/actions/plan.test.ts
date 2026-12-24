@@ -52,8 +52,8 @@ describe('overrideFor', () => {
     expect(targets(itemAt('revise', RUNNING, { pr: PR }))).toEqual(['plan', 'review', 'revise', 'merge'])
   })
 
-  it('leaves out the merge gate a ticket already waits at', () => {
-    expect(targets(itemAt('merge', MERGE_GATE, { pr: PR }))).toEqual(['plan', 'review', 'revise'])
+  it('includes merge for a ticket already at the merge gate so the operator can approve it', () => {
+    expect(targets(itemAt('merge', MERGE_GATE, { pr: PR }))).toEqual(['plan', 'review', 'revise', 'merge'])
   })
 
   it('leaves out the stage a ticket is already queued at', () => {

@@ -20,10 +20,10 @@ describe('reconcileRepository — status table', () => {
     expect(state.items[0]?.status).toBe('waiting')
   })
 
-  it('a needs-you item → gated', () => {
+  it('a needs-you item → waiting (seeded as held/paused so Resume clears it)', () => {
     const state = reconcile([item({ matchedKeys: ['port', 'needsYou'] })])
     if (!state.ok) throw new Error('unreachable')
-    expect(state.items[0]?.status).toBe('gated')
+    expect(state.items[0]?.status).toBe('waiting')
   })
 
   it('a done ticket → terminal', () => {

@@ -2,13 +2,22 @@ import { describe, expect, it } from 'vitest'
 import { changesRequestedBody, gateClearedBody, mergeApprovedBody, planApprovedBody } from '@/utils/actions/bodies'
 
 describe('gateClearedBody', () => {
-  it.each<[string, 'revision' | 'review' | 'implementation', Parameters<typeof gateClearedBody>[2], string]>([
+  it.each<[string, 'revision' | 'review' | 'implementation' | 'plan', Parameters<typeof gateClearedBody>[2], string]>([
     ['alice', 'revision', { cycleGrant: true }, 'Cleared by @alice in port: back to revision.'],
     ['bob', 'review', { reviewGrant: true }, 'Cleared by @bob in port: back to review.'],
     ['carol', 'implementation', undefined, 'Cleared by @carol in port: back to implementation.'],
+    ['dave', 'plan', undefined, 'Cleared by @dave in port: back to plan.'],
   ])('names %s as the clearer for route %s', (by, route, opts, expected) => {
     const body = gateClearedBody(route, by, opts)
     expect(body).toContain(expected)
+  })
+
+  it('returns null for review route without a grant', () => {
+    expect(gateClearedBody('review', 'carol', undefined)).toBeNull()
+  })
+
+  it('returns null for revision route without a grant', () => {
+    expect(gateClearedBody('revision', 'carol', undefined)).toBeNull()
   })
 
   it('includes the login in a cycle-grant body', () => {

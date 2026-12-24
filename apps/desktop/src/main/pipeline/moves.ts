@@ -4,6 +4,7 @@ import { overrideNext } from '@/utils/actions/override'
 import type { MoveNext } from '@/utils/actions/override'
 import { queueReasonSchema } from '@/utils/pipeline/ticket'
 import type { QueueReason, Status, Ticket } from '@/utils/pipeline/ticket'
+import { exitsOf } from '@/utils/pipeline/exits'
 
 export type { MoveNext }
 
@@ -37,11 +38,13 @@ export const OPERATOR_MOVES: MoveTable = {
   retry: ({ stage, status }, _move, at) => (status.kind === 'running' ? { stage, status: queued(at, 'retry') } : null),
   override: (ticket, { to }, at) => (ticket.status.kind === 'done' ? null : overrideNext(ticket, to, at)),
   refresh: (ticket, _move, at) => (refreshable(ticket) ? { stage: 'refresh', status: queued(at, 'new') } : null),
-  unblock: ({ stage, status, pr }, { route }, at) => {
-    if (route === 'implementation') return stage === 'implement' && status.kind === 'blocked' ? { stage: 'implement', status: queued(at, 'new') } : null
-    if (status.kind !== 'waiting-on-you' || status.gate !== 'escalation') return null
-    if (route === 'refresh') return pr === null ? null : { stage: 'refresh', status: queued(at, 'new') }
-    return route === 'review' ? { stage: 'review', status: queued(at, 'new') } : { stage: 'revise', status: queued(at, 'changes-requested') }
+  unblock: (_ticket, { route }, at) => {
+    if (route === 'plan') return { stage: 'plan', status: queued(at, 'new') }
+    if (route === 'implementation') return { stage: 'implement', status: queued(at, 'new') }
+    if (route === 'review') return { stage: 'review', status: queued(at, 'new') }
+    if (route === 'revision') return { stage: 'revise', status: queued(at, 'changes-requested') }
+    if (route === 'refresh') return { stage: 'refresh', status: queued(at, 'new') }
+    return null
   },
   revise: ({ stage, status, pr }, _move, at) => {
     if (stage !== 'merge' || status.kind !== 'waiting-on-you' || status.gate !== 'merge') return null
@@ -54,6 +57,16 @@ export const OPERATOR_MOVES: MoveTable = {
 }
 
 export function applyMove(ticket: Ticket, move: OperatorMove, at: string): MoveNext | null {
+  if (move.kind !== 'escalate') {
+    const exits = exitsOf(ticket)
+    const allowed =
+      move.kind === 'unblock'
+        ? exits.some((e) => e.kind === 'unblock' && e.route === move.route)
+        : move.kind === 'override'
+          ? exits.some((e) => e.kind === 'override' && e.to === move.to)
+          : exits.some((e) => e.kind === move.kind)
+    if (!allowed) return null
+  }
   const apply = OPERATOR_MOVES[move.kind] as (ticket: Ticket, move: OperatorMove, at: string) => MoveNext | null
   return apply(ticket, move, at)
 }

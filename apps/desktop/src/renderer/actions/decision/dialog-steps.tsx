@@ -60,6 +60,8 @@ export function ConfirmUnblockStep({ target }: { readonly target: Extract<Decisi
   const noteInvalid = noteProblem !== null && noteProblem !== 'empty'
   const warning = decisions.length === 0 ? unblockRevisionWarning(context) : null
 
+  const showRouteLines = decisions.length === 0 && (context.target === 'pull-request' || context.routes.includes('plan'))
+
   function submit(route: UnblockRoute): void {
     const chosen = decisions.length === 0 ? null : pickList(decisions, picks)
     if (chosen !== null && picksProblem(decisions, chosen) !== null) return
@@ -76,7 +78,7 @@ export function ConfirmUnblockStep({ target }: { readonly target: Extract<Decisi
       <p className="text-small text-muted-foreground">{unblockReasonLine(context)}</p>
       <RebaseDecisionFields decisions={decisions} picks={picks} onPick={(id, letter) => setPicks((current) => ({ ...current, [id]: letter }))} />
       <p className="text-small text-muted-foreground">{unblockConsequence(context)}</p>
-      {context.target === 'pull-request' && decisions.length === 0 ? (
+      {showRouteLines ? (
         <>
           <p className="text-small font-medium">{UNBLOCK_OPTIONS_HEADING}</p>
           <ul className="flex list-disc flex-col gap-1 pl-5 text-small text-muted-foreground">
@@ -100,8 +102,15 @@ export function ConfirmUnblockStep({ target }: { readonly target: Extract<Decisi
         <Button variant="outline" onClick={closeDecisionDialog}>
           Cancel
         </Button>
-        {context.target === 'issue' ? (
-          <PrimaryButton onClick={() => submit('implementation')}>Send back to implementation</PrimaryButton>
+        {context.target === 'issue' && context.routes.includes('plan') ? (
+          <>
+            <Button variant="outline" onClick={() => submit('implementation')}>
+              Send to implementation
+            </Button>
+            <PrimaryButton onClick={() => submit('plan')}>Send to planning</PrimaryButton>
+          </>
+        ) : context.target === 'issue' ? (
+          <PrimaryButton onClick={() => submit('implementation')}>Send to implementation</PrimaryButton>
         ) : (
           <>
             {context.routes.includes('refresh') ? (

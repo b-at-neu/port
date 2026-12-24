@@ -36,7 +36,7 @@ const ROWS: readonly Row[] = [
   ['override to revise is refused without a pull request', ticketAt('plan', queuedAt()), { kind: 'override', to: 'revise' }, null],
   ['override to merge waits at the gate and clears the approval', ticketAt('review', running, { pr: { number: 900, approvedAt: NOW } }), { kind: 'override', to: 'merge' }, { stage: 'merge', status: waiting('merge'), pr: { number: 900, approvedAt: null } }],
   ['override to merge is refused without a pull request', ticketAt('plan', queuedAt()), { kind: 'override', to: 'merge' }, null],
-  ['override to merge is refused at the merge gate already', ticketAt('merge', waiting('merge')), { kind: 'override', to: 'merge' }, null],
+  ['override to merge waits at the gate even when already there', ticketAt('merge', waiting('merge')), { kind: 'override', to: 'merge' }, { stage: 'merge', status: waiting('merge'), pr: { number: 900, approvedAt: null } }],
   ['override to the stage a ticket is queued at changes nothing', ticketAt('review', queuedAt()), { kind: 'override', to: 'review' }, null],
   ['override restarts the stage of a running ticket', ticketAt('implement', running), { kind: 'override', to: 'implement' }, { stage: 'implement', status: queuedNow('new') }],
   ['override is not applicable to a finished ticket', ticketAt('merge', { kind: 'done', at: NOW }), { kind: 'override', to: 'plan' }, null],
@@ -45,6 +45,9 @@ const ROWS: readonly Row[] = [
   ['refresh is not applicable to a running review', ticketAt('review', running), { kind: 'refresh' }, null],
   ['refresh is not applicable without a pull request', ticketAt('review', queuedAt(), { pr: null }), { kind: 'refresh' }, null],
   ['unblock to implementation re-queues a blocked implement', ticketAt('implement', { kind: 'blocked', on: [], reason: 'needs a decision' }), { kind: 'unblock', route: 'implementation' }, { stage: 'implement', status: queuedNow('new') }],
+  ['unblock to plan sends an escalated issue to the plan queue', ticketAt('plan', waiting('escalation', ''), { pr: null }), { kind: 'unblock', route: 'plan' }, { stage: 'plan', status: queuedNow('new') }],
+  ['unblock to implementation sends an escalated issue to the implement queue', ticketAt('implement', waiting('escalation', ''), { pr: null }), { kind: 'unblock', route: 'implementation' }, { stage: 'implement', status: queuedNow('new') }],
+  ['unblock to plan is refused on an escalated PR', ticketAt('revise', waiting('escalation', 'cycle-cap')), { kind: 'unblock', route: 'plan' }, null],
   ['unblock to review leaves an escalation for a fresh review', ticketAt('revise', waiting('escalation', 'cycle-cap')), { kind: 'unblock', route: 'review' }, { stage: 'review', status: queuedNow('new') }],
   ['unblock to revision leaves an escalation for a revision', ticketAt('review', waiting('escalation', 'zero-diff')), { kind: 'unblock', route: 'revision' }, { stage: 'revise', status: queuedNow('changes-requested') }],
   ['unblock to refresh leaves an escalated pull request for a refresh', ticketAt('revise', waiting('escalation', 'sha-cap')), { kind: 'unblock', route: 'refresh' }, { stage: 'refresh', status: queuedNow('new') }],
@@ -60,6 +63,10 @@ const ROWS: readonly Row[] = [
   ['request-plan-changes re-queues the plan', ticketAt('plan', waiting('plan-approval')), { kind: 'request-plan-changes' }, { stage: 'plan', status: queuedNow('changes-requested') }],
   ['escalate waits on the operator with the detail it was given', ticketAt('revise', queuedAt('changes-requested')), { kind: 'escalate', detail: 'cycle-cap' }, { stage: 'revise', status: waiting('escalation', 'cycle-cap') }],
   ['escalate is not applicable to a ticket already waiting on you', ticketAt('merge', waiting('merge')), { kind: 'escalate', detail: 'cycle-cap' }, null],
+  ['hold is refused on a state that has no hold exit (guard else-arm)', ticketAt('plan', waiting('plan-approval')), { kind: 'hold' }, null],
+  ['override is refused on a state that has no matching override exit (guard override-arm)', ticketAt('plan', waiting('plan-approval')), { kind: 'override', to: 'revise' }, null],
+  ['escalate skips the guard and is not applicable to a finished ticket (guard bypass)', ticketAt('plan', { kind: 'done', at: NOW }), { kind: 'escalate', detail: 'blocked' }, null],
+  ['revise returns null for a merge-gate ticket with no pull request', ticketAt('merge', waiting('merge'), { pr: null }), { kind: 'revise' }, null],
 ]
 
 describe('applyMove', () => {

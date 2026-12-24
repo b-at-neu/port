@@ -27,7 +27,7 @@ function withoutApproval(pr: Ticket['pr']): Pick<MoveNext, 'pr'> {
 export function overrideNext(ticket: Pick<Ticket, 'stage' | 'status' | 'pr'>, to: OverrideStage, at: string): MoveNext | null {
   const { stage, status, pr } = ticket
   if (to === 'merge') {
-    if (pr === null || (stage === 'merge' && status.kind === 'waiting-on-you' && status.gate === 'merge')) return null
+    if (pr === null) return null
     return { stage: 'merge', status: { kind: 'waiting-on-you', gate: 'merge', detail: '' }, ...withoutApproval(pr) }
   }
   if (to === 'implement' ? pr !== null : to !== 'plan' && pr === null) return null

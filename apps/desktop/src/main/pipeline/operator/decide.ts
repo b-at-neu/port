@@ -35,8 +35,11 @@ export async function applyItemDecision(ctx: StateWriteContext, params: ApplyIte
     }
     return { ok: false, reason: 'refused', refusal: availability.reason }
   }
-  if (request.decision === 'unblock' && (request.route === 'implementation') !== (item.kind === 'issue')) {
-    throw new Error(`unblock route '${String(request.route)}' does not fit ${item.kind} #${String(request.number)}`)
+  if (request.decision === 'unblock') {
+    const isIssueRoute = request.route === 'plan' || request.route === 'implementation'
+    if (isIssueRoute !== (item.kind === 'issue')) {
+      throw new Error(`unblock route '${String(request.route)}' does not fit ${item.kind} #${String(request.number)}`)
+    }
   }
 
   if (request.decision === 'unblock' && 'routes' in availability.context && (request.route === null || !availability.context.routes.includes(request.route))) {
@@ -98,6 +101,7 @@ function commentBody(request: ApplyItemDecisionParams['request'], item: Reconcil
   if (request.decision === 'grant') return gateClearedBody('revision', by, { cycleGrant: true })
   if (request.decision === 'unblock') {
     if (request.route === 'refresh') return null
+    if (request.route === 'plan' || request.route === 'implementation') return gateClearedBody(request.route, by)
     const cycleGrant = request.route === 'revision' && (capped || isCycleCapEscalation(item.comments))
     const reviewGrant = request.route === 'review' && escalationOf(item.comments).cause === 'sha-cap'
     return gateClearedBody(request.route ?? 'review', by, { cycleGrant, reviewGrant, rebaseDecisions: chosenOptions(decisions, picks) })
