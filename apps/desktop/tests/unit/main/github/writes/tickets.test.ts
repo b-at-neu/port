@@ -14,9 +14,9 @@ function setup(ghWrite: GitHubWriteContext['ghWrite']) {
   const ctx = {
     ...platform,
     git: () => Promise.resolve({ ok: true as const, stdout: '.git\n', stderr: '' }),
-    ghWrite: (argv: readonly string[]) => {
+    ghWrite: (_repo, argv) => {
       argvs.push(argv)
-      return ghWrite(argv)
+      return ghWrite(_repo, argv)
     },
   } as unknown as GitHubWriteContext
   const target = { repo: { owner: 'o', name: 'a' }, repoId: 'r' as RepoId, repoRoot: dir, auditDir: dir, scratchDir: dir }

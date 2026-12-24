@@ -80,7 +80,7 @@ function scenario(world: World = {}) {
     return Promise.reject(new Error(`unscripted github ${request.path}`))
   }
 
-  const ghWrite: Platform['ghWrite'] = (argv) => {
+  const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
     argvs.push([...argv])
     if (argv[0] === 'label') {
       labelCalls += 1

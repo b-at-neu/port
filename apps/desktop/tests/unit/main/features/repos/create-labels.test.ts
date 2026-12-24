@@ -30,7 +30,7 @@ function scenario(world: World) {
     }
     return Promise.resolve({ ok: true as const, status: 200, headers: {}, body: JSON.stringify({ data: { repository } }) })
   }
-  const ghWrite: Platform['ghWrite'] = (argv) => {
+  const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
     if (argv[2] === world.failOn) return Promise.resolve({ ok: false as const, kind: 'unknown' as const, stdout: '', stderr: 'rate limited' })
     created.push(argv[2] ?? '')
     return Promise.resolve({ ok: true as const, stdout: '', stderr: '' })

@@ -56,7 +56,7 @@ async function releaseRig(state: RepositoryState) {
   const ctx = createTestContext({
     platform: { ...github.platform, git: git.git, fs, paths: { userData: dir, temp: dir, logs: dir } },
     repositories: [readyEntry()],
-    identity: { start: () => Promise.resolve({ error: 'not supported' }), status: () => Promise.resolve({ kind: 'signed-in' as const, login: 'octo' }), signOut: () => Promise.resolve(), identity: () => 'octo' },
+    identity: { start: () => Promise.resolve({ error: 'not supported' }), status: () => Promise.resolve({ kind: 'signed-in' as const, login: 'octo' }), signOut: () => Promise.resolve(), identity: () => 'octo', userToken: () => Promise.resolve({ ok: false, kind: 'signed-out' as const }) },
   })
   await ctx.ready
   const audit = async (): Promise<{ action: string; result: string }[]> => {

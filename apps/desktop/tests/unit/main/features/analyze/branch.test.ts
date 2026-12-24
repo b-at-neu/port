@@ -30,7 +30,7 @@ function scenario(world: { readonly openPr?: boolean; readonly failRef?: boolean
     if (request.path.endsWith('/pulls/5')) return Promise.resolve(reply({ body: PR_BODY }))
     return Promise.reject(new Error(`unscripted github ${request.path}`))
   }
-  const ghWrite: Platform['ghWrite'] = (argv) => {
+  const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
     const flag = argv.findIndex((part) => part === '--input' || part === '--body-file')
     const inputPath = flag === -1 ? undefined : argv[flag + 1]
     const input = inputPath === undefined ? null : readFileSync(inputPath, 'utf8')

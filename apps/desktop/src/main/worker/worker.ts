@@ -23,7 +23,7 @@ function createSeedableProvider(): TokenProvider & { seed(repo: GitHubRepoRef, t
       const key = `${repo.owner}/${repo.name}`
       const token = tokens.get(key)
       if (token !== undefined) return Promise.resolve({ ok: true, token, expiresAt: '' })
-      return Promise.resolve({ ok: false, kind: 'unauthenticated', message: `No token seeded for ${key}.` })
+      return Promise.resolve({ ok: false, kind: 'signed-out', message: `No token seeded for ${key}.` })
     },
     seed(repo, token) {
       tokens.set(`${repo.owner}/${repo.name}`, token)

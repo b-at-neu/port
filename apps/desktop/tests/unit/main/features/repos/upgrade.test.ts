@@ -72,7 +72,7 @@ function scenario(world: World = {}) {
     return Promise.reject(new Error(`unscripted github ${request.path}`))
   }
 
-  const ghWrite: Platform['ghWrite'] = (argv) => {
+  const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
     if (argv[0] === 'api') {
       argvs.push([...argv])
       if (argv[3]?.endsWith('git/trees')) trees.push((JSON.parse(readFileSync(argv[argv.indexOf('--input') + 1] ?? '', 'utf8')) as { tree: { path: string; sha?: null; content?: string }[] }).tree)

@@ -174,21 +174,24 @@ describe.skipIf(!hasRealProjects)('readPipelineState — live', () => {
   it(
     'every item carries a non-null status, every stalled item carries a statusEvidence, and freshness.github.at is populated',
     async (ctx) => {
-      const { ghAuthStatus, ghJson } = await import('@/main/platform/gh')
-      const auth = await ghAuthStatus()
-      if (!auth.ok || !auth.authenticated) {
-        ctx.skip()
-        return
-      }
+      const { gh, ghJson } = await import('@/main/platform/gh')
       const repoInfo = await ghJson<{ nameWithOwner: string }>(['repo', 'view', '--json', 'nameWithOwner'])
       if (!repoInfo.ok) {
         ctx.skip()
         return
       }
+      const tokenResult = await gh(['auth', 'token'])
+      if (!tokenResult.ok) {
+        ctx.skip()
+        return
+      }
+      const userToken = tokenResult.stdout.trim()
 
       const entry = readyEntry(pathOps.pathKey(process.cwd()), process.cwd(), repoInfo.data.nameWithOwner)
-      const { githubHttp } = await import('@/main/platform/github-http')
+      const { createGitHubClient, API_BASE, TIMEOUT_MS, MAX_BYTES } = await import('@/main/platform/github-http')
       const { defaultGitRunner } = await import('@/main/platform/git')
+      const client = createGitHubClient({ fetch, token: (_repo, _refresh) => Promise.resolve({ ok: true, token: userToken }), apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES })
+      const githubHttp = client.request
       const live = { githubHttp, tracker: trackerOver(githubHttp), clock: { now: () => new Date() }, git: defaultGitRunner(), fs: hostFs, sdk: defaultSdk, claudeHome: claudeHomeDir(), operatorLogin: () => Promise.resolve({ ok: false, kind: 'no-data', message: 'not signed in to GitHub' } as const) }
       const result = await readPipelineState(live, { repositories: [entry] })
 

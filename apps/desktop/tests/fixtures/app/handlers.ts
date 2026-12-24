@@ -152,7 +152,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.restore': () => ({ ok: false, kind: 'unknown-restore' }),
     'session.restoreDiscard': () => ({ ok: true }),
 
-    'gh.status': () => (scenario === 'nothing-set-up' ? { kind: 'signed-out', checkedAt: now.toISOString() } : { kind: 'signed-in', checkedAt: now.toISOString(), account: 'octo-operator', scopes: ['repo', 'read:org', 'workflow'] }),
+    'gh.status': () => (scenario === 'nothing-set-up' ? { kind: 'missing', checkedAt: now.toISOString() } : { kind: 'present', checkedAt: now.toISOString() }),
     'gh.stackExtension': () => ({ kind: scenario === 'nothing-set-up' ? 'missing' : 'installed', checkedAt: now.toISOString() }),
     'linear.status': () => (scenario === 'failing' ? { source: null, refusal: { kind: 'missing', message: 'No Linear API key. Add one in port, or set LINEAR_API_KEY.' } } : { source: 'stored', refusal: null }),
     'linear.save': () => ({ ok: true, viewer: { name: 'Octo Operator', organization: 'Octo' } }),

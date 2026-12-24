@@ -60,4 +60,3 @@ export async function ghJson<T>(args: readonly string[], options?: GhOptions): P
   }
 }
 
-

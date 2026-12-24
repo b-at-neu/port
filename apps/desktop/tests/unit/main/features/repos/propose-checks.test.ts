@@ -29,7 +29,7 @@ function scenario(options: { readonly openPr?: boolean; readonly checks?: readon
     if (request.path.includes('/pulls?')) return Promise.resolve(reply(options.openPr === true ? [{ number: 5, html_url: 'https://github.com/o/a/pull/5' }] : []))
     return Promise.reject(new Error(`unscripted github ${request.path}`))
   }
-  const ghWrite: Platform['ghWrite'] = (argv) => {
+  const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
     argvs.push([...argv])
     if (argv[0] === 'api') {
       if (argv[3]?.endsWith('git/trees')) trees.push((JSON.parse(readFileSync(argv[argv.indexOf('--input') + 1] ?? '', 'utf8')) as { tree: { path: string }[] }).tree)

@@ -55,7 +55,7 @@ export function createGithubBinding(provider: TokenProvider, identity?: Identity
         case 'signed-out':
           return { ok: false, kind: 'unauthenticated', stdout: '', stderr: tokenResult.message }
         case 'app-not-installed':
-          return { ok: false, kind: 'unauthenticated', stdout: '', stderr: tokenResult.message }
+          return { ok: false, kind: 'forbidden', stdout: '', stderr: tokenResult.message }
         case 'service-unreachable':
           return { ok: false, kind: 'network', stdout: '', stderr: tokenResult.message }
         case 'forbidden':

@@ -26,6 +26,7 @@ export async function readGhStatus(ctx: Pick<AppContext, 'run' | 'clock'>): Prom
   const result = await ctx.run('gh', ['--version'], { timeoutMs: 8_000 })
   if (result.ok) return { kind: 'present', checkedAt }
   if (result.kind === 'not-found') return { kind: 'missing', checkedAt }
+  if (result.kind === 'nonzero') return { kind: 'unknown', message: result.stderr.trim() || 'gh --version failed', checkedAt }
   return { kind: 'unknown', message: messageFor(result), checkedAt }
 }
 
