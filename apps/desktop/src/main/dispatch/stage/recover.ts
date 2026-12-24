@@ -86,7 +86,7 @@ export async function restartStage(ctx: RecoverContext, id: string): Promise<Sta
     if (planRead.ok && planRead.value.trim() !== '') planBody = planRead.value
   }
 
-  const removed = await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: false })
+  const removed = await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: false, reason: 'restart' })
   if (removed.outcome === 'dirty') return { kind: 'worktree-dirty' }
   if (removed.outcome === 'failed') return { kind: 'worktree-remove-failed', message: removed.message }
 

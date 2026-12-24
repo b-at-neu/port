@@ -2,7 +2,7 @@
 // stage launcher. `consider` is the one entry point main/ipc.ts wires to `onTick`.
 import type { ReadyEntry } from '@/types/actions'
 import type { BoardSnapshot } from '@/types/board'
-import type { Dispatcher, DispatchOwner, DispatcherState, RepoDispatchStatus, RunState, StageRecord } from '@/types/dispatch'
+import type { Dispatcher, DispatchOwner, DispatcherState, RepoDispatchStatus, RunState, StageLivenessRead, StageRecord } from '@/types/dispatch'
 import { RUN_TARGET } from '@/types/dispatch'
 import type { SessionKey } from '@/types/hosting'
 import type { StageOutcome } from '@/types/stage-session'
@@ -135,6 +135,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
         if (taken.ok) ownership = await readOwnership(ctx, ownershipParams)
       }
 
+      stateFor(entry.id).ownershipRead = true
       const owner = ownerOf(ownership)
       const state = stateFor(entry.id)
       state.ownedSince = ownership.kind === 'app' || ownership.kind === 'terminal' ? ownership.since : null
@@ -271,7 +272,7 @@ export function createDispatcher(ctx: DispatchContext): Dispatcher {
   function prefixOf(repoId: RepoId): string {
     return repoPrefixes.get(repoId) ?? '#'
   }
-  function stageLiveness(repoId: RepoId): { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null {
+  function stageLiveness(repoId: RepoId): StageLivenessRead {
     return stageLivenessOf(prefixOf(repoId), stateFor(repoId), runs.records(repoId), handoff.pendingNumbers(repoId), runs.list(repoId), ctx.clock.now())
   }
   function endedStages(repoId: RepoId): readonly EndedStage[] {
