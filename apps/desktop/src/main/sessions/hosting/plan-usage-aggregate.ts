@@ -18,6 +18,9 @@ export function pickPlanUsage(readings: readonly (PlanUsage | null)[], held: Pla
       if (ms > latestMs) latestMs = ms
     }
     const inWindow = candidates.filter((c) => c.fiveHour.resetsAt !== null && new Date(c.fiveHour.resetsAt).getTime() === latestMs)
+    if (inWindow.length === 0) {
+      return candidates.reduce((best, c) => (c.fiveHour.percent > best.fiveHour.percent ? c : best), candidates[0]!)
+    }
     return inWindow.reduce((best, c) => (c.fiveHour.percent > best.fiveHour.percent ? c : best), inWindow[0]!)
   }
 
