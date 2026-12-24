@@ -46,6 +46,7 @@ import { modeOfStage } from '@/types/stage-labels'
 import { createFlowServer } from '@/main/sessions/hosting/flow-server'
 import { createHandleRegistry } from '@/main/sessions/hosting/handles'
 import { createHostingSettings } from '@/main/sessions/hosting/settings'
+import { pickPlanUsage } from '@/main/sessions/hosting/plan-usage-aggregate'
 import { readHistory } from '@/main/sessions/hosting/history'
 import { forkPoint, forkTitle, titleFork } from '@/main/sessions/hosting/fork'
 import { readStageEditAllow } from '@/main/sessions/hosting/stage-allow'
@@ -83,6 +84,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
   const onEntries = options.onEntries ?? (() => undefined)
   const bootToken = globalThis.crypto.randomUUID().slice(0, 8)
   let nextId = 1
+  let heldUsage: PlanUsage | null = null
   const ended = new Set<SessionKey>()
 
   function onHandleStatus(snapshot: HostedSessionSnapshot): void {
@@ -383,12 +385,14 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
     return result
   }
 
-  function planUsage(): Promise<PlanUsage | null> {
-    const live = handles.all().find((handle) => {
+  async function planUsage(): Promise<PlanUsage | null> {
+    const live = handles.all().filter((handle) => {
       const snapshot = handle.snapshot()
       return snapshot.phase !== 'closing' && snapshot.phase !== 'ended' && snapshot.claudeSessionId !== null
     })
-    return live === undefined ? Promise.resolve(null) : live.planUsage()
+    const readings = await Promise.all(live.map((h) => h.planUsage()))
+    heldUsage = pickPlanUsage(readings, heldUsage, ctx.clock.now())
+    return heldUsage
   }
 
   return {
