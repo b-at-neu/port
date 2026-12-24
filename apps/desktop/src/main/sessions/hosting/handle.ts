@@ -337,7 +337,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
           console.error(`[hosting] projector threw for session ${params.sessionKey}`, error)
         }
       }
-      end = { reason: closeRequested ? 'closed' : 'completed', exitCode: null, signal: null, message: null, diagnosis: null }
+      end = { reason: closeRequested && lastResult?.stoppedByOperator === true ? 'closed' : 'completed', exitCode: null, signal: null, message: null, diagnosis: null }
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error)
       const classified = classifyEnd({ text, closeRequested })
