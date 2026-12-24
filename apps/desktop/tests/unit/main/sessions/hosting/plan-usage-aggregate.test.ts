@@ -63,6 +63,12 @@ describe('pickPlanUsage', () => {
       held: usage(99, RESETS_EXPIRED),
       expected: null,
     },
+    {
+      name: 'malformed resetsAt — inWindow empty, falls back to highest percent across all candidates',
+      readings: [{ fiveHour: { percent: 55, resetsAt: 'not-a-date' }, meter: METER }],
+      held: null,
+      expected: { fiveHour: { percent: 55, resetsAt: 'not-a-date' }, meter: METER },
+    },
   ])('$name', ({ readings, held, expected }) => {
     expect(pickPlanUsage(readings, held, NOW)).toEqual(expected)
   })
