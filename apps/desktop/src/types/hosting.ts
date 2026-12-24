@@ -463,7 +463,7 @@ export interface HostedStore extends StoreQueue, StorePicks {
   /** An empty or over-200-char id returns `invalid-session-id`, never thrown. */
   setMark(kind: 'pinned' | 'archived', sessionId: string, on: boolean): Promise<SessionMarkResult>
   stopTask(sessionKey: SessionKey, taskId: string): Promise<SessionTaskStopResult>
-  /** Asks the first live, initialised session; `null` when there is none or its answer is unusable. */
+  /** Polls all live, initialised sessions in parallel, picks the newest-window / highest-percent figure, and holds it until its window resets; `null` when no unexpired figure exists. */
   planUsage(): Promise<PlanUsage | null>
   /** Forks this session from just before one of its prompts and sends the edited text into the fork. The source handle is never touched. */
   editResend(sessionKey: SessionKey, messageUuid: string, text: string): Promise<SessionEditResendResult>

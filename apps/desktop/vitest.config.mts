@@ -16,6 +16,7 @@ const GATED = [
   'src/utils/stage/handback-text.ts',
   'src/main/github/budget-ledger.ts',
   'src/main/features/worktrees/classify.ts',
+  'src/main/sessions/hosting/plan-usage-aggregate.ts',
 ]
 
 export default defineConfig({
