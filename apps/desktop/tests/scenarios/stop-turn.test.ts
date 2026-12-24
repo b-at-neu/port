@@ -6,18 +6,14 @@ describe('stop-turn', () => {
   it('a stop with a queued message keeps the session open and delivers the message as the next turn', async () => {
     const session = await resumedImplSession({ stopping: true })
 
-    // Queue a message while the first turn is running
     session.hostedStore.send(session.sessionKey, 'next message')
 
-    // Interrupt — the query emits an error result marked stoppedByOperator
     await session.hostedStore.interrupt(session.sessionKey)
     await vi.waitFor(() => expect(session.hostedStore.snapshotOf(session.sessionKey)?.lastResult?.stoppedByOperator).toBe(true))
 
-    // Session stays open — no run outcome recorded for the stop
     expect(session.run().outcome).toBeNull()
     expect(session.run().interruption).toBeNull()
 
-    // The queued message runs as the next turn
     await vi.waitFor(() => expect(session.sent).toHaveLength(2))
   })
 
