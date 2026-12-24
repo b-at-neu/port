@@ -9,6 +9,7 @@ import { NOW_CLOSING, NOW_ENDED, NOW_IDLE, NOW_RUNNING_CHECKS, NOW_STARTING, NOW
 const RECENT_CAP = 5
 const EDIT_TOOLS: ReadonlySet<string> = new Set(['Edit', 'MultiEdit', 'NotebookEdit', 'Write'])
 const SUBAGENT_TOOLS: ReadonlySet<string> = new Set(['Task', 'Agent'])
+const TODO_TOOLS: ReadonlySet<string> = new Set(['TodoWrite', 'TaskCreate', 'TaskUpdate'])
 
 export interface NowView {
   readonly label: string
@@ -79,13 +80,61 @@ export function nowOf(snapshot: HostedSessionSnapshot, entries: readonly Transcr
   return { label, detail: null, since, tone: 'working' }
 }
 
-/** The newest top-level TodoWrite wins; with none in the loaded window, an older list may exist only when the window starts after the first entry. */
+/** Derives the current todo list from the top-level calls in the loaded window.
+ *  When any `task-item` calls are present the incremental path folds them in order;
+ *  otherwise the legacy path takes the newest `TodoWrite` snapshot. */
 export function todosOf(entries: readonly TranscriptEntry[], firstIndex: number): TodosView {
-  const latest = topLevelCalls(entries)
-    .filter((call) => call.name === 'TodoWrite' && call.detail?.kind === 'todos')
-    .at(-1)
-  if (latest?.detail?.kind === 'todos') return { kind: 'list', items: latest.detail.items, droppedCount: latest.detail.droppedCount }
-  return firstIndex > 0 ? { kind: 'evicted' } : { kind: 'none' }
+  const calls = topLevelCalls(entries)
+  const taskItemCalls = calls.filter((call) => call.detail?.kind === 'task-item')
+
+  if (taskItemCalls.length === 0) {
+    // Legacy path: newest TodoWrite snapshot wins.
+    const latest = calls.filter((call) => call.name === 'TodoWrite' && call.detail?.kind === 'todos').at(-1)
+    if (latest?.detail?.kind === 'todos') return { kind: 'list', items: latest.detail.items, droppedCount: latest.detail.droppedCount }
+    return firstIndex > 0 ? { kind: 'evicted' } : { kind: 'none' }
+  }
+
+  // Incremental path: gather the ids created in this window, then check for eviction.
+  const createdIds = new Set<string>()
+  for (const call of taskItemCalls) {
+    const detail = call.detail
+    if (detail?.kind === 'task-item' && detail.op === 'create' && detail.taskId !== null) createdIds.add(detail.taskId)
+  }
+
+  if (firstIndex > 0) {
+    for (const call of taskItemCalls) {
+      const detail = call.detail
+      if (detail?.kind === 'task-item' && detail.op === 'update' && detail.taskId !== null && !createdIds.has(detail.taskId)) {
+        return { kind: 'evicted' }
+      }
+    }
+  }
+
+  // Fold in order into an insertion-ordered map.
+  const taskMap = new Map<string, { content: string; status: 'pending' | 'in_progress' | 'completed' }>()
+  for (const call of taskItemCalls) {
+    const detail = call.detail
+    if (detail?.kind !== 'task-item') continue
+    if (detail.op === 'create') {
+      if (detail.taskId === null) continue
+      taskMap.set(detail.taskId, { content: detail.subject ?? '', status: 'pending' })
+    } else {
+      if (detail.taskId === null) continue
+      if (detail.status === 'deleted') {
+        taskMap.delete(detail.taskId)
+      } else {
+        const existing = taskMap.get(detail.taskId)
+        if (existing !== undefined) {
+          taskMap.set(detail.taskId, {
+            content: detail.subject !== null ? detail.subject : existing.content,
+            status: detail.status !== null ? detail.status : existing.status,
+          })
+        }
+      }
+    }
+  }
+
+  return { kind: 'list', items: [...taskMap.values()], droppedCount: 0 }
 }
 
 export function todoCountOf(todos: TodosView): TabCount {
@@ -145,7 +194,7 @@ interface RecentGroup {
 
 /** The newest finished top-level calls, consecutive ones of one kind folded into a row, newest first. */
 export function recentOf(entries: readonly TranscriptEntry[]): readonly RecentRow[] {
-  const finished = topLevelCalls(entries).filter((call) => call.result !== null && call.name !== 'TodoWrite')
+  const finished = topLevelCalls(entries).filter((call) => call.result !== null && !TODO_TOOLS.has(call.name))
   const groups: RecentGroup[] = []
   for (const call of finished.toReversed()) {
     const kind = kindOf(call)

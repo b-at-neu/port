@@ -62,12 +62,13 @@ export interface ToolResult {
   readonly at?: string
 }
 
-/** Per-tool structured detail, derived once in `main/sessions/tool-detail.ts` so the live and on-disk views render the same card. */
+/** Per-tool structured detail, derived once in `main/sessions/tool-detail.ts` so the live and on-disk views render the same card. Covers Bash, TodoWrite, Task/Agent, Read/Grep/Glob, and the incremental TaskCreate/TaskUpdate tools. */
 export type ToolDetail =
   | { readonly kind: 'bash'; readonly command: string; readonly exitCode: number | null; readonly interrupted: boolean }
   | { readonly kind: 'todos'; readonly items: readonly { readonly content: string; readonly status: 'pending' | 'in_progress' | 'completed' }[]; readonly droppedCount: number }
   | { readonly kind: 'task'; readonly description: string; readonly subagentType: string | null }
   | { readonly kind: 'lookup'; readonly count: number | null }
+  | { readonly kind: 'task-item'; readonly op: 'create' | 'update'; readonly taskId: string | null; readonly subject: string | null; readonly status: 'pending' | 'in_progress' | 'completed' | 'deleted' | null }
 
 /** The `tool_use` block and the matching `tool_result` collapse into one entry — an unpaired call keeps `result: null` rather than being dropped. */
 export interface ToolCallEntry extends TranscriptEntryBase {

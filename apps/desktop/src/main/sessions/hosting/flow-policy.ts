@@ -9,7 +9,7 @@ import { EDIT_TOOLS, INTERACTION_TOOLS, editPathOf, globToRegExp } from '@/main/
 
 export const FLOW_MCP_SERVER = 'port_flow'
 
-export const FLOW_READ_TOOLS: ReadonlySet<string> = new Set(['Read', 'Glob', 'Grep', 'TodoWrite', 'ToolSearch'])
+export const FLOW_READ_TOOLS: ReadonlySet<string> = new Set(['Read', 'Glob', 'Grep', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'ToolSearch'])
 
 /** What every flow needs to read the repository and load its own tools; Grep and Glob are not defined in this build. */
 export const FLOW_REQUIRED_TOOLS: readonly string[] = ['Read', 'Bash', 'ToolSearch']

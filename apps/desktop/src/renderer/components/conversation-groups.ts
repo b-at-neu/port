@@ -5,7 +5,7 @@ import type { ConversationItem, GroupedNode, RowMarks, ToolGroupKind } from '@/t
 export const GROUP_GAP_MS = 30_000
 export const NO_MARKS: RowMarks = { runningUuid: null, newestEditUuid: null, focusUuid: null }
 
-const NEVER_GROUPED = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'TodoWrite', 'Task', 'Agent'])
+const NEVER_GROUPED = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'TodoWrite', 'TaskCreate', 'TaskUpdate', 'Task', 'Agent'])
 const SHOWN_LABELS = 2
 
 type ToolCallEntry = Extract<TranscriptEntry, { type: 'tool-call' }>

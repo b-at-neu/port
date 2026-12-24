@@ -79,15 +79,20 @@ describe('groupToolCalls', () => {
     expect(first?.kind === 'entry' ? shape(groupToolCalls(first.node.children)) : []).toEqual(['read[a,b]'])
   })
 
-  it('keeps the first member’s uuid as the key when a later call joins', () => {
-    const two = groupToolCalls(groupEntries([call('a', 'Read', 0), call('b', 'Read', 1)]))
-    const three = groupToolCalls(groupEntries([call('a', 'Read', 0), call('b', 'Read', 1), call('c', 'Read', 2)]))
-    expect(two[0]?.kind === 'tool-group' ? two[0].key : null).toBe('a')
-    expect(three[0]?.kind === 'tool-group' ? three[0].key : null).toBe('a')
+  it(‘keeps the first member’s uuid as the key when a later call joins’, () => {
+    const two = groupToolCalls(groupEntries([call(‘a’, ‘Read’, 0), call(‘b’, ‘Read’, 1)]))
+    const three = groupToolCalls(groupEntries([call(‘a’, ‘Read’, 0), call(‘b’, ‘Read’, 1), call(‘c’, ‘Read’, 2)]))
+    expect(two[0]?.kind === ‘tool-group’ ? two[0].key : null).toBe(‘a’)
+    expect(three[0]?.kind === ‘tool-group’ ? three[0].key : null).toBe(‘a’)
+  })
+
+  it(‘TaskCreate and TaskUpdate are never grouped’, () => {
+    expect(grouped([call(‘a’, ‘TaskCreate’, 0), call(‘b’, ‘TaskCreate’, 1)])).toEqual([‘a’, ‘b’])
+    expect(grouped([call(‘a’, ‘TaskUpdate’, 0), call(‘b’, ‘TaskUpdate’, 1)])).toEqual([‘a’, ‘b’])
   })
 })
 
-describe('rowMarks', () => {
+describe(‘rowMarks’, () => {
   const entries = [call('a', 'Edit', 0, 'f', { diff: true }), call('b', 'Edit', 1, 'g', { diff: true }), call('c', 'Bash', 2, 'c', { pending: true })]
 
   it('marks the last unanswered call only while working', () => {

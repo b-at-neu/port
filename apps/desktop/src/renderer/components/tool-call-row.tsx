@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
 import { editCountsLabel, NEW_FILE } from '@/renderer/components/conversation-copy'
 import type { FileDiff } from '@/utils/sessions/transcript'
 import type { RowMarks, RowView } from '@/types/components'
-import { BashBody, LookupBody, TaskBody, TodoBody } from '@/renderer/components/tool-call-detail'
+import { BashBody, LookupBody, TaskBody, TaskItemBody, TodoBody } from '@/renderer/components/tool-call-detail'
 
 function ToolIcon({ name, className }: { readonly name: string; readonly className: string }) {
   switch (name) {
@@ -30,6 +30,8 @@ function ToolIcon({ name, className }: { readonly name: string; readonly classNa
     case 'WebSearch':
       return <Globe aria-hidden="true" className={className} />
     case 'TodoWrite':
+    case 'TaskCreate':
+    case 'TaskUpdate':
       return <ListChecks aria-hidden="true" className={className} />
     case 'Task':
     case 'Agent':
@@ -69,7 +71,7 @@ export function ToolCallRow({ row, childCount, marks, children }: { readonly row
       >
         <ChevronRight aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
         <ToolIcon name={row.name} className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className={cn('shrink-0', running ? 'text-foreground' : 'text-foreground-secondary')}>{row.name === 'Task' || row.name === 'Agent' ? 'Subagent' : row.name}</span>
+        <span className={cn('shrink-0', running ? 'text-foreground' : 'text-foreground-secondary')}>{row.name === 'Task' || row.name === 'Agent' ? 'Subagent' : row.name === 'TaskCreate' || row.name === 'TaskUpdate' ? 'Todo' : row.name}</span>
         {row.detail?.kind === 'task' && row.detail.subagentType !== null ? <span className="shrink-0 rounded bg-muted px-1 font-mono text-meta text-muted-foreground">{row.detail.subagentType}</span> : null}
         <span className={cn('flex-1 truncate font-mono text-meta', running ? 'text-foreground' : 'text-muted-foreground')}>{row.headline}</span>
         {row.diff !== null && row.result.kind !== 'error' ? (
@@ -89,6 +91,8 @@ export function ToolCallRow({ row, childCount, marks, children }: { readonly row
           <TaskBody row={row} childCount={childCount}>
             {children}
           </TaskBody>
+        ) : row.detail?.kind === 'task-item' ? (
+          <TaskItemBody row={row} />
         ) : row.detail?.kind === 'lookup' ? (
           <LookupBody row={row} />
         ) : (

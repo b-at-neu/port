@@ -188,6 +188,36 @@ function bash(uuid: string, timestamp: string, command: string, exitCode: number
   }
 }
 
+function taskCreate(uuid: string, timestamp: string, taskId: string, subject: string): TranscriptEntry {
+  return {
+    type: 'tool-call',
+    uuid,
+    timestamp,
+    name: 'TaskCreate',
+    headline: subject,
+    input: payload(JSON.stringify({ subject })),
+    result: { isError: false, payload: payload(JSON.stringify({ task: { id: taskId, subject } })) },
+    diff: null,
+    toolUseId: `${uuid}-tool`,
+    detail: { kind: 'task-item', op: 'create', taskId, subject, status: null },
+  }
+}
+
+function taskUpdate(uuid: string, timestamp: string, taskId: string, subject: string | null, status: 'pending' | 'in_progress' | 'completed' | 'deleted'): TranscriptEntry {
+  return {
+    type: 'tool-call',
+    uuid,
+    timestamp,
+    name: 'TaskUpdate',
+    headline: subject ?? taskId,
+    input: payload(JSON.stringify({ taskId, ...(subject !== null ? { subject } : {}), status })),
+    result: { isError: false, payload: payload(JSON.stringify({ success: true, taskId, updatedFields: ['status'], statusChange: status })) },
+    diff: null,
+    toolUseId: `${uuid}-tool`,
+    detail: { kind: 'task-item', op: 'update', taskId, subject, status },
+  }
+}
+
 function todoWrite(uuid: string, timestamp: string, items: readonly { readonly content: string; readonly status: 'pending' | 'in_progress' | 'completed' }[]): TranscriptEntry {
   return {
     type: 'tool-call',
@@ -237,12 +267,13 @@ export function fixtureStageEntries(now: Date): readonly TranscriptEntry[] {
     bash('fixture-stage-check', t(75), 'node scripts/checks.ts', 0, 'ok    212 checks passed', 14),
     bash('fixture-stage-lint', t(60), 'pnpm lint', 1, 'Exit code 1\nFAIL  src/renderer/pipeline/board/sort.ts  no-unused-vars  "unused" is assigned but never used\nFAIL  src/renderer/pipeline/board/sort.ts  prefer-const  "order" is never reassigned', 9),
     lookup('fixture-stage-read-late', t(5), 'Read', 'apps/desktop/src/renderer/pipeline/board/sort.ts', 80),
-    todoWrite('fixture-stage-todos', t(110), [
-      { content: 'Read the board sort code', status: 'completed' },
-      { content: 'Sort cards by phase', status: 'completed' },
-      { content: 'Add the sort regression test', status: 'in_progress' },
-      { content: 'Run the checks and open the PR', status: 'pending' },
-    ]),
+    taskCreate('fixture-stage-task-create-1', t(115), 'fixture-task-id-1', 'Read the board sort code'),
+    taskCreate('fixture-stage-task-create-2', t(114), 'fixture-task-id-2', 'Sort cards by phase'),
+    taskCreate('fixture-stage-task-create-3', t(113), 'fixture-task-id-3', 'Add the sort regression test'),
+    taskCreate('fixture-stage-task-create-4', t(112), 'fixture-task-id-4', 'Run the checks and open the PR'),
+    taskUpdate('fixture-stage-task-update-1', t(111), 'fixture-task-id-1', null, 'completed'),
+    taskUpdate('fixture-stage-task-update-2', t(110), 'fixture-task-id-2', null, 'completed'),
+    taskUpdate('fixture-stage-task-update-3', t(109), 'fixture-task-id-3', null, 'in_progress'),
     bash('fixture-stage-running', t(2), 'pnpm --filter @port/desktop test', null),
   ]
 }

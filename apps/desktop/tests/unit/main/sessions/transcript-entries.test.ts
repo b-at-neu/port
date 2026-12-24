@@ -15,6 +15,43 @@ const thinking = (text: string) => ({ type: 'thinking', thinking: text })
 const read = (id: string) => ({ type: 'tool_use', id, name: 'Read', input: { file_path: `/${id}` } })
 const result = (id: string) => ({ type: 'tool_result', tool_use_id: id, content: 'ok' })
 
+const taskCreate = (id: string, subject: string) => ({ type: 'tool_use', id, name: 'TaskCreate', input: { subject } })
+const taskUpdate = (id: string, taskId: string, status: string) => ({ type: 'tool_use', id, name: 'TaskUpdate', input: { taskId, status } })
+const taskCreateResult = (id: string, taskId: string) => ({ type: 'tool_result', tool_use_id: id, content: JSON.stringify({ task: { id: taskId, subject: 'subject' } }) })
+
+describe('headlineFor — TaskCreate / TaskUpdate', () => {
+  it('TaskCreate headline is the subject', () => {
+    const { appended } = createDeriver().push([assistant('a', [taskCreate('tc1', 'Fix the bug')])])
+    const entry = appended[0]
+    expect(entry?.type === 'tool-call' ? entry.headline : null).toBe('Fix the bug')
+  })
+
+  it('TaskUpdate headline is the subject when present', () => {
+    const { appended } = createDeriver().push([assistant('a', [taskUpdate('tu1', 't1', 'completed')])])
+    const entry = appended[0]
+    expect(entry?.type === 'tool-call' ? entry.headline : null).toBe('TaskUpdate')
+  })
+})
+
+describe('toolDetailFor — TaskCreate / TaskUpdate', () => {
+  it('TaskCreate derives task-item with create op; taskId comes from the result', () => {
+    const deriver = createDeriver()
+    const { appended } = deriver.push([assistant('a', [taskCreate('tc1', 'Build feature')])])
+    const { patched } = deriver.push([user('u1', [taskCreateResult('tc1', 'task-42')])])
+    const entry = patched[0]?.entry
+    expect(entry?.detail).toMatchObject({ kind: 'task-item', op: 'create', taskId: 'task-42', subject: 'Build feature', status: null })
+    // Before result arrives, taskId is null
+    const pending = appended[0]
+    expect(pending?.type === 'tool-call' ? pending.detail : null).toMatchObject({ kind: 'task-item', op: 'create', taskId: null })
+  })
+
+  it('TaskUpdate derives task-item with update op', () => {
+    const { appended } = createDeriver().push([assistant('a', [taskUpdate('tu1', 'task-42', 'in_progress')])])
+    const entry = appended[0]
+    expect(entry?.type === 'tool-call' ? entry.detail : null).toMatchObject({ kind: 'task-item', op: 'update', taskId: 'task-42', status: 'in_progress' })
+  })
+})
+
 describe('createDeriver thinking blocks', () => {
   const cases: readonly { readonly name: string; readonly records: readonly unknown[]; readonly types: readonly string[]; readonly text?: string }[] = [
     { name: 'an empty thinking block emits nothing', records: [assistant('a', [thinking('')])], types: [] },

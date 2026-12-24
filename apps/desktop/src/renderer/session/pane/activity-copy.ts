@@ -47,6 +47,8 @@ const TOOL_VERBS: Readonly<Record<string, string>> = {
   WebFetch: 'Looking something up',
   WebSearch: 'Looking something up',
   TodoWrite: 'Updating the todo list',
+  TaskCreate: 'Updating the todo list',
+  TaskUpdate: 'Updating the todo list',
 }
 
 export function toolVerb(name: string): string {
