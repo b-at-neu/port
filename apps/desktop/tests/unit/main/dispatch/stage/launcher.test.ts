@@ -49,7 +49,8 @@ async function resumedLauncher(status: { stdout: string } = { stdout: '' }) {
   const track = vi.fn()
   const ctx = {
     telemetry: { track },
-    git: () => Promise.resolve({ ok: true as const, stdout: status.stdout, stderr: '' }),
+    // --is-inside-work-tree must return 'true' so resume's git-checkout guard passes; every other call returns status.stdout.
+    git: (args: readonly string[]) => Promise.resolve({ ok: true as const, stdout: args.includes('--is-inside-work-tree') ? 'true' : status.stdout, stderr: '' }),
     fs: { readText: (file: string) => Promise.resolve(file.endsWith('impl-agent.md') ? { ok: true as const, value: AGENT_FILE } : { ok: false as const, kind: 'not-found' as const, message: 'missing' }) },
     paths: { userData: '/user' },
     clock: { now: () => new Date('2026-01-01T00:02:00Z') },
@@ -257,6 +258,30 @@ describe('stage launcher — a session whose run already finished', () => {
     await Promise.resolve()
 
     expect(close).not.toHaveBeenCalled()
+  })
+})
+
+describe('stage launcher — resume into emptied worktree', () => {
+  it('returns failed with the git-checkout message when the worktree path is not a git checkout', async () => {
+    const start = vi.fn()
+    const ctx = {
+      git: () => Promise.resolve({ ok: true as const, stdout: 'false', stderr: '' }),
+      fs: { readText: () => Promise.resolve({ ok: false as const, kind: 'not-found' as const, message: 'missing' }) },
+      paths: { userData: '/user' },
+      clock: { now: () => new Date('2026-01-01T00:02:00Z') },
+      stores: { runs: { resumed: () => Promise.resolve(), session: () => Promise.resolve(), interrupt: vi.fn(() => Promise.resolve()), denied: vi.fn(() => Promise.resolve()) }, denialLedger: { record: vi.fn(() => Promise.resolve()) } },
+      telemetry: { track: vi.fn() },
+      live: {
+        hostedStore: { start, send: vi.fn(() => ({ ok: true })), close: vi.fn(() => Promise.resolve({ ok: true as const })), list: () => [], dismiss: vi.fn(() => Promise.resolve({ ok: true as const })) },
+        dispatcher: { recordOutcome: vi.fn(), recordResumedTurn: vi.fn() },
+      },
+    } as unknown as StageLaunchContext
+    const launcher = createStageLauncher(ctx, '/bundle', '/bundle/artifacts.mjs')
+
+    const result = await launcher.resume({ entry: ENTRY, root: { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#' }, prompt: 'continue' })
+
+    expect(result).toEqual({ ok: false, kind: 'failed', message: 'the worktree is no longer a git checkout', cause: 'resume' })
+    expect(start).not.toHaveBeenCalled()
   })
 })
 

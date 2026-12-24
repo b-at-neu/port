@@ -2,10 +2,33 @@ import { describe, expect, it } from 'vitest'
 import type { StageRecord } from '@/types/dispatch'
 import type { StageOutcome } from '@/types/stage-session'
 import type { TickActionable } from '@/types/tick'
-import { REDISPATCH_FLOOR_MS, SETTLE_GRACE_MS, selectDispatches } from '@/main/dispatch/records'
+import { REDISPATCH_FLOOR_MS, SETTLE_GRACE_MS, emptyRepoState, selectDispatches, stageLivenessOf } from '@/main/dispatch/records'
 
 const NOW = new Date('2026-01-01T01:00:00.000Z')
 const ago = (ms: number): string => new Date(NOW.getTime() - ms).toISOString()
+
+describe('stageLivenessOf — unknown vs null vs object', () => {
+  it('state undefined returns unknown — no entry yet for this repository', () => {
+    expect(stageLivenessOf('#', undefined, [], new Set(), [], NOW)).toBe('unknown')
+  })
+
+  it('ownershipRead: false returns unknown — first tick before readOwnership has returned', () => {
+    const state = emptyRepoState()
+    expect(state.ownershipRead).toBe(false)
+    expect(stageLivenessOf('#', state, [], new Set(), [], NOW)).toBe('unknown')
+  })
+
+  it('ownershipRead: true, owner: none returns null — read and confirmed not ours', () => {
+    const state = { ...emptyRepoState(), ownershipRead: true, owner: 'none' as const }
+    expect(stageLivenessOf('#', state, [], new Set(), [], NOW)).toBeNull()
+  })
+
+  it('ownershipRead: true, owner: app returns the live/interrupted object', () => {
+    const state = { ...emptyRepoState(), ownershipRead: true, owner: 'app' as const }
+    const result = stageLivenessOf('#', state, [], new Set(), [], NOW)
+    expect(result).toEqual({ live: [], interrupted: [] })
+  })
+})
 
 const OUTCOME: StageOutcome = { kind: 'completed', detail: null, costUsd: null, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: null }
 

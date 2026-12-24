@@ -359,6 +359,16 @@ describe('planTick — in-flight items: claims', () => {
     const repo = readyRepo([inFlightItem({ status: 'in-flight', statusEvidence: 'agent-active' })])
     expect(tickWith(repo, { live: [], interrupted: [] }).claims).toEqual([{ number: 1, kind: 'issue', stage: 'implement', class: 'no-record', retryable: false }])
   })
+
+  it("stageLiveness: 'unknown' holds every running claim as matched — ownership unread on startup", () => {
+    const repo = readyRepo([inFlightItem()])
+    expect(tickWith(repo, 'unknown').claims).toEqual([{ number: 1, kind: 'issue', stage: 'implement', class: 'matched', retryable: false }])
+  })
+
+  it("stageLiveness: 'unknown' holds even a transcript in-flight item — the hold is unconditional", () => {
+    const repo = readyRepo([inFlightItem({ status: 'in-flight', statusEvidence: 'agent-active' })])
+    expect(tickWith(repo, 'unknown').claims).toEqual([{ number: 1, kind: 'issue', stage: 'implement', class: 'matched', retryable: false }])
+  })
 })
 
 describe('planTick — autoApprovals', () => {
