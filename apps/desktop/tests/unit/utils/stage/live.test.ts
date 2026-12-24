@@ -1,11 +1,40 @@
 import { describe, expect, it } from 'vitest'
 import type { HostedSessionSnapshot } from '@/types/hosting'
-import { capHandbackText, openHandbackOf } from '@/utils/stage/live'
+import { capHandbackText, isEndedRunTranscript, openHandbackOf } from '@/utils/stage/live'
+import { runOf } from '../../../support/tickets'
 
 describe('capHandbackText', () => {
   it('keeps text up to 120 characters and truncates beyond with an ellipsis', () => {
     expect(capHandbackText('x'.repeat(120))).toBe('x'.repeat(120))
     expect(capHandbackText('x'.repeat(121))).toBe(`${'x'.repeat(120)}…`)
+  })
+})
+
+describe('isEndedRunTranscript', () => {
+  const endedOverrides = { claudeSessionId: 'sdk-1', outcome: 'completed' as const, endedAt: '2026-01-01T00:00:00Z', worktree: null }
+
+  it('ended run → true', () => {
+    expect(isEndedRunTranscript('sdk-1', [runOf(endedOverrides)])).toBe(true)
+  })
+
+  it('open run → false', () => {
+    expect(isEndedRunTranscript('sdk-1', [runOf({ claudeSessionId: 'sdk-1' })])).toBe(false)
+  })
+
+  it('blocked outcome (still open) → false', () => {
+    expect(isEndedRunTranscript('sdk-1', [runOf({ claudeSessionId: 'sdk-1', outcome: 'blocked' })])).toBe(false)
+  })
+
+  it('questions outcome (still open) → false', () => {
+    expect(isEndedRunTranscript('sdk-1', [runOf({ claudeSessionId: 'sdk-1', outcome: 'questions' })])).toBe(false)
+  })
+
+  it('no run with this session id → false', () => {
+    expect(isEndedRunTranscript('sdk-1', [runOf({ claudeSessionId: 'other' })])).toBe(false)
+  })
+
+  it('empty run list → false', () => {
+    expect(isEndedRunTranscript('sdk-1', [])).toBe(false)
   })
 })
 

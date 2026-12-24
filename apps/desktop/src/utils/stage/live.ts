@@ -1,6 +1,12 @@
 import type { HostedSessionSnapshot, SessionPhase } from '@/types/hosting'
 import { isOpen, type Run } from '@/utils/pipeline/ticket'
 
+/** A transcript belonging to a run Port already ended: recency is activity, a recorded-ended run is the liveness signal (ENGINEERING.md §4). No match (started outside Port) or an open run returns false. */
+export function isEndedRunTranscript(sessionId: string, runs: readonly Run[]): boolean {
+  const run = runs.find((r) => r.claudeSessionId === sessionId)
+  return run !== undefined && !isOpen(run)
+}
+
 /** A session still running: neither closing nor ended. */
 export function isRunningSession(phase: SessionPhase): boolean {
   return phase !== 'closing' && phase !== 'ended'

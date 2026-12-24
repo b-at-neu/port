@@ -205,4 +205,29 @@ describe('sidebar item rows', () => {
     expect(rows.map((row) => row.number)).toEqual(present ? [NUMBER] : [])
     if (present) expect(rows[0]?.tone.palette === 'needs-you').toBe(red)
   })
+
+  describe('against the ticket run records', () => {
+    // activeAgent has sessionId: 'sdk-1'; match on claudeSessionId
+    const endedRun = runOf({ claudeSessionId: 'sdk-1', outcome: 'completed', endedAt: '2026-01-01T00:00:00Z', worktree: null })
+    const queued = ticketAt('review', { kind: 'queued', reason: 'new', since: '2026-01-01T00:00:00Z' }, { ticket: NUMBER, runs: [endedRun] })
+
+    it('suppresses the row when the active transcript belongs to an ended run', () => {
+      const rows = rowsFor([itemWith(queued)], [])
+      expect(rows.map((row) => row.number)).toEqual([])
+    })
+
+    it('keeps the row when the matching run is still open', () => {
+      const openRun = runOf({ claudeSessionId: 'sdk-1' })
+      const ticket = ticketAt('implement', { kind: 'running', runId: null }, { ticket: NUMBER, runs: [openRun] })
+      const rows = rowsFor([itemWith(ticket)], [])
+      expect(rows.map((row) => row.number)).toEqual([NUMBER])
+    })
+
+    it('keeps the row when no run names the active transcript session id', () => {
+      const otherRun = runOf({ claudeSessionId: 'other' })
+      const ticket = ticketAt('implement', { kind: 'running', runId: null }, { ticket: NUMBER, runs: [otherRun] })
+      const rows = rowsFor([itemWith(ticket)], [])
+      expect(rows.map((row) => row.number)).toEqual([NUMBER])
+    })
+  })
 })

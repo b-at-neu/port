@@ -3,7 +3,7 @@
 import { holdOf } from '@/utils/repo-hold'
 import { isConfigError, isReadyRepo, repoShortName } from '@/utils/repos'
 import type { RepoId, RepoProblem, RepositoryEntry } from '@/utils/repos'
-import { isLiveStageSession, isRunningSession, openHandbackOf } from '@/utils/stage/live'
+import { isEndedRunTranscript, isLiveStageSession, isRunningSession, openHandbackOf } from '@/utils/stage/live'
 import type { Run } from '@/utils/pipeline/ticket'
 import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
 import type { DispatchOwner } from '@/types/dispatch'
@@ -38,8 +38,9 @@ function sessionsFor(repoId: RepoId, index: TicketIndex, needsYouNumbers: Readon
     const item = ticket.primary
     const view = ticketViewOfItem(item)
     if (view === null || view.status.kind === 'done') continue
-    const liveAgent = item.agents.find((a) => a.activity === 'active')
-    const liveSession = item.sessions.find((s) => s.activity === 'active')
+    const runs = item.ticket?.runs ?? []
+    const liveAgent = item.agents.find((a) => a.activity === 'active' && !isEndedRunTranscript(a.sessionId, runs))
+    const liveSession = item.sessions.find((s) => s.activity === 'active' && !isEndedRunTranscript(s.sessionId, runs))
     if (liveAgent === undefined && liveSession === undefined) continue
 
     const waits = view.status.kind === 'waiting-on-you' || needsYouNumbers.has(ticket.ref.number)
