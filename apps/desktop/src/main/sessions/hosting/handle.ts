@@ -282,7 +282,8 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       return
     }
     if (message.type === 'result') {
-      lastResult = readResult(message, observedAt)
+      const result = readResult(message, observedAt)
+      lastResult = result !== null && phase === 'interrupting' ? { ...result, stoppedByOperator: true } : result
       const queuedTurnCount = queuedTurnCountOf(message)
       // A positive queued_turn_count means the next turn already dequeued, so the session is still working.
       if ((phase === 'streaming' || phase === 'interrupting') && !(typeof queuedTurnCount === 'number' && queuedTurnCount > 0)) {

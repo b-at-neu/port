@@ -68,9 +68,59 @@ function bareTurnQuery(prompt: AsyncIterable<unknown>, received: unknown[], tick
   }
 }
 
+/** A query that emits init then blocks; when interrupted, emits an error result (operator stop); subsequent turns emit a bare success. */
+function stoppingQuery(prompt: AsyncIterable<unknown>, received: unknown[], tick: () => void) {
+  const results: unknown[] = []
+  let wake: () => void = () => undefined
+  let closed = false
+  let interrupted = false
+  let interruptWake: () => void = () => undefined
+
+  void (async () => {
+    let firstMessage = true
+    for await (const message of prompt) {
+      if (firstMessage) {
+        firstMessage = false
+        results.push({ type: 'system', subtype: 'init', session_id: 'sdk-1', permissionMode: 'default' })
+        received.push(message)
+        tick()
+        wake()
+        while (!interrupted) await new Promise<void>((resolve) => { interruptWake = resolve })
+        results.push({ type: 'result', subtype: 'error_during_execution', is_error: true, result: 'interrupted', session_id: 'sdk-1' })
+      } else {
+        received.push(message)
+        tick()
+        results.push({ type: 'result', subtype: 'success', is_error: false, result: 'done', session_id: 'sdk-1' })
+      }
+      wake()
+    }
+    closed = true
+    wake()
+  })()
+
+  return {
+    interrupt: vi.fn(() => {
+      interrupted = true
+      interruptWake()
+      return Promise.resolve({ still_queued: [] })
+    }),
+    setPermissionMode: vi.fn(() => Promise.resolve()),
+    close: () => { closed = true; wake() },
+    [Symbol.asyncIterator]: () => ({
+      next: async (): Promise<IteratorResult<unknown>> => {
+        while (results.length === 0 && !closed) await new Promise<void>((resolve) => { wake = resolve })
+        if (results.length > 0) return { done: false, value: results.shift() }
+        return { done: true, value: undefined }
+      },
+    }),
+  }
+}
+
 interface ImplSessionOptions {
   /** Every turn the session runs ends bare, and the messages it was sent are collected in `sent`. */
   readonly bareTurns?: boolean
+  /** First turn blocks until the session is interrupted, then emits an error result; subsequent turns end bare. */
+  readonly stopping?: boolean
 }
 
 /** One interrupted impl run, resumed. `askHuman` calls the `ask_human` handler the session's port server registered. */
@@ -81,7 +131,7 @@ export async function resumedImplSession(options: ImplSessionOptions = {}) {
   let tick: () => void = () => undefined
   const sdk: Partial<SdkModule> = {
     renameSession: () => Promise.resolve(),
-    query: ((params: { prompt: AsyncIterable<unknown> }) => (options.bareTurns === true ? bareTurnQuery(params.prompt, sent, () => tick()) : endingQuery(params.prompt))) as unknown as SdkModule['query'],
+    query: ((params: { prompt: AsyncIterable<unknown> }) => (options.bareTurns === true ? bareTurnQuery(params.prompt, sent, () => tick()) : options.stopping === true ? stoppingQuery(params.prompt, sent, () => tick()) : endingQuery(params.prompt))) as unknown as SdkModule['query'],
     tool: ((name: string, _description: string, _shape: unknown, handler: Handler) => {
       handlers.set(name, handler)
       return { name }

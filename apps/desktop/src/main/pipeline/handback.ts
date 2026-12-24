@@ -32,6 +32,11 @@ export function classifyHandback(params: ClassifyHandbackParams): StageOutcome |
 
   if (params.phase !== 'ended' && params.lastResult === null) return null
 
+  if (params.lastResult?.isError === true && params.lastResult.stoppedByOperator === true) {
+    if (params.phase !== 'ended') return null
+    return { kind: 'interrupted', detail: params.end?.reason ?? null, costUsd, resetsAt: null, worktree: 'kept', operatorJoined, handback: null }
+  }
+
   if (params.lastResult !== null && params.lastResult.isError) {
     if (params.rateLimit?.status === 'rejected') {
       return { kind: 'usage-limit', detail: null, costUsd, resetsAt: params.rateLimit.resetsAt, worktree: 'kept', operatorJoined, handback: null }

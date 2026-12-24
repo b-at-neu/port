@@ -5,6 +5,7 @@ import { baseParams, fakeQuery, flush } from '@/../tests/fixtures/hosting/handle
 
 const INIT = { type: 'system', subtype: 'init', session_id: 'sdk-1', permissionMode: 'default' }
 const RESULT = { type: 'result', subtype: 'success', is_error: false, result: 'done' }
+const ERROR_RESULT = { type: 'result', subtype: 'error_during_execution', is_error: true, result: 'interrupted' }
 
 /** A handle whose CLI input is recorded, so a test can read exactly what was pushed. */
 function setup() {
@@ -81,6 +82,24 @@ describe('handle send queue', () => {
     context.handle.send('second')
 
     await expect(context.handle.interrupt()).resolves.toBe(3)
+  })
+
+  it('marks a result that arrives while interrupting as stoppedByOperator and delivers the queued message', async () => {
+    const context = setup()
+    await startTurn(context)
+    context.handle.send('second')
+    await flush()
+
+    void context.handle.interrupt()
+    await flush()
+
+    context.fake.push(ERROR_RESULT)
+    await flush()
+    await flush()
+
+    expect(context.handle.snapshot().lastResult?.stoppedByOperator).toBe(true)
+    expect(context.handle.snapshot().phase).toBe('streaming')
+    expect(context.pushed).toEqual(['first', 'second'])
   })
 
   it('clears the queue when the stream ends', async () => {
