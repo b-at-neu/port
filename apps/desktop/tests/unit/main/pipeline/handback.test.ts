@@ -6,6 +6,29 @@ import type { StageOutcome } from '@/types/stage-session'
 
 const BASE: ClassifyHandbackParams = { lastResult: null, end: null, rateLimit: null, usage: null, phase: 'streaming', operatorJoinedAt: null, recorded: null }
 
+describe('classifyHandback — operator-stopped result', () => {
+  const stopped = { subtype: 'error_during_execution', isError: true, text: 'interrupted', at: 'now', stoppedByOperator: true as const }
+
+  it('returns null while the session is still alive', () => {
+    expect(classifyHandback({ ...BASE, lastResult: stopped, phase: 'ready' })).toBeNull()
+  })
+
+  it('returns interrupted once the session has ended', () => {
+    const result = classifyHandback({ ...BASE, lastResult: stopped, phase: 'ended', end: { reason: 'closed', exitCode: null, signal: null, message: null, diagnosis: null } })
+    expect(result).toMatchObject({ kind: 'interrupted', detail: 'closed', worktree: 'kept', handback: null })
+  })
+
+  it('does not fall through to the usage-limit branch even with a rejected rate limit', () => {
+    const result = classifyHandback({ ...BASE, lastResult: stopped, phase: 'ready', rateLimit: { status: 'rejected', window: 'five-hour', resetsAt: '2026-01-01T15:00:00Z', observedAt: 'now' } })
+    expect(result).toBeNull()
+  })
+
+  it('a non-stopped error still classifies as error', () => {
+    const nonStopped = { subtype: 'error_during_execution', isError: true, text: 'some error', at: 'now' }
+    expect(classifyHandback({ ...BASE, lastResult: nonStopped, phase: 'ready' })).toMatchObject({ kind: 'error' })
+  })
+})
+
 describe('classifyHandback recorded', () => {
   const ok = { subtype: 'success', isError: false, text: 'nothing to see', at: 'now' }
   const done = { kind: 'handback', token: 'pr-opened', arg: '#8', runId: 'r', at: 1 } as const

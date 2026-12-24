@@ -18,6 +18,8 @@ export interface SessionResult {
   readonly isError: boolean
   readonly text: string | null
   readonly at: string
+  /** Attached by the host (an operator Stop), not read from the SDK message — `readResult` stays a pure structural read and needs no change. */
+  readonly stoppedByOperator?: boolean
 }
 
 export const SESSION_RESULT_TEXT_CAP = 8000

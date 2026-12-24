@@ -76,9 +76,14 @@ function closedAfter(lastResult: HostedSessionSnapshot['lastResult']): HostedSes
 }
 
 const RESULT = { subtype: 'success', isError: false, text: 'done', at: '2026-01-01T00:03:00Z' }
+const STOPPED_RESULT = { subtype: 'error_during_execution', isError: true, text: 'interrupted', at: '2026-01-01T00:03:00Z', stoppedByOperator: true as const }
 
 function readyAfter(at: string): HostedSessionSnapshot {
   return sessionSnapshot({ sessionKey: KEY, phase: 'ready', lastResult: { ...RESULT, at } })
+}
+
+function stoppedAt(at: string): HostedSessionSnapshot {
+  return sessionSnapshot({ sessionKey: KEY, phase: 'ready', lastResult: { ...STOPPED_RESULT, at } })
 }
 
 describe('stage launcher — an operator close', () => {
@@ -89,6 +94,32 @@ describe('stage launcher — an operator close', () => {
     const { launcher, interrupt, recordOutcome } = await resumedLauncher()
 
     launcher.observe({ ...closedAfter(RESULT), recordedHandback })
+
+    await vi.waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1))
+    const outcome = recordOutcome.mock.calls[0]?.[2] as StageOutcome
+    expect(outcome).toMatchObject({ kind: 'interrupted', detail: 'closed', worktree: 'kept' })
+    expect(interrupt).toHaveBeenCalledWith(REPO, 'run-1', expect.objectContaining({ reason: 'stopped', detail: 'closed' }))
+  })
+})
+
+describe('stage launcher — an operator stop', () => {
+  it('a stopped result keeps the session open with no recorded outcome', async () => {
+    const { launcher, interrupt, recordOutcome } = await resumedLauncher()
+
+    launcher.observe(stoppedAt('2026-01-01T00:03:00Z'))
+    await Promise.resolve()
+
+    expect(interrupt).not.toHaveBeenCalled()
+    expect(recordOutcome).not.toHaveBeenCalled()
+  })
+
+  it('a close after a stop ends the run as interrupted/stopped', async () => {
+    const { launcher, interrupt, recordOutcome } = await resumedLauncher()
+
+    launcher.observe(stoppedAt('2026-01-01T00:03:00Z'))
+    await Promise.resolve()
+
+    launcher.observe({ ...closedAfter(STOPPED_RESULT), phase: 'ended' })
 
     await vi.waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1))
     const outcome = recordOutcome.mock.calls[0]?.[2] as StageOutcome

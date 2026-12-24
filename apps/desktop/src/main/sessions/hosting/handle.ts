@@ -282,7 +282,8 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       return
     }
     if (message.type === 'result') {
-      lastResult = readResult(message, observedAt)
+      const result = readResult(message, observedAt)
+      lastResult = result !== null && phase === 'interrupting' ? { ...result, stoppedByOperator: true } : result
       const queuedTurnCount = queuedTurnCountOf(message)
       // A positive queued_turn_count means the next turn already dequeued, so the session is still working.
       if ((phase === 'streaming' || phase === 'interrupting') && !(typeof queuedTurnCount === 'number' && queuedTurnCount > 0)) {
@@ -336,7 +337,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
           console.error(`[hosting] projector threw for session ${params.sessionKey}`, error)
         }
       }
-      end = { reason: 'completed', exitCode: null, signal: null, message: null, diagnosis: null }
+      end = { reason: closeRequested && lastResult?.stoppedByOperator === true ? 'closed' : 'completed', exitCode: null, signal: null, message: null, diagnosis: null }
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error)
       const classified = classifyEnd({ text, closeRequested })
