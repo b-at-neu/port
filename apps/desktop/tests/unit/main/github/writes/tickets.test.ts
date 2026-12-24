@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createIssue, updateIssue } from '@/main/github/writes/tickets'
 import type { GitHubWriteContext } from '@/main/github/context'
+import type { GitHubRepoRef } from '@/types/github'
 import type { RepoId } from '@/utils/repos'
 import { createFakePlatform } from '../../../../support/fake-platform'
 
@@ -14,10 +15,11 @@ function setup(ghWrite: GitHubWriteContext['ghWrite']) {
   const ctx = {
     ...platform,
     git: () => Promise.resolve({ ok: true as const, stdout: '.git\n', stderr: '' }),
-    ghWrite: (_repo, argv) => {
+    ghWrite: (_repo: GitHubRepoRef, argv: readonly string[]) => {
       argvs.push(argv)
       return ghWrite(_repo, argv)
     },
+    operatorLogin: () => Promise.resolve({ ok: true as const, login: 'octocat' }),
   } as unknown as GitHubWriteContext
   const target = { repo: { owner: 'o', name: 'a' }, repoId: 'r' as RepoId, repoRoot: dir, auditDir: dir, scratchDir: dir }
   const audit = () => readFileSync(join(dir, 'writes.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
@@ -36,13 +38,12 @@ describe('createIssue', () => {
   })
 
   it('assigns the ticket to the acting account only when asked', async () => {
-    const { ctx, target, argvs } = setup((argv) => Promise.resolve({ ok: true as const, stdout: argv[0] === 'api' ? 'octocat\n' : 'https://github.com/o/a/issues/12\n', stderr: '' }))
+    const { ctx, target, argvs } = setup((_repo, argv) => Promise.resolve({ ok: true as const, stdout: 'https://github.com/o/a/issues/12\n', stderr: '' }))
     await createIssue(ctx, { target, title: 't', body: 'b', assignSelf: true })
     await createIssue(ctx, { target, title: 't', body: 'b' })
     const creates = argvs.filter((argv) => argv[0] === 'issue')
     expect(creates[0]?.slice(-2)).toEqual(['--assignee', 'octocat'])
     expect(creates[1]).not.toContain('--assignee')
-    expect(argvs.filter((argv) => argv[0] === 'api')).toHaveLength(1)
   })
 
   it('fails without creating when the acting login cannot be resolved', async () => {
