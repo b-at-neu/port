@@ -80,9 +80,7 @@ export function nowOf(snapshot: HostedSessionSnapshot, entries: readonly Transcr
   return { label, detail: null, since, tone: 'working' }
 }
 
-/** Derives the current todo list from the top-level calls in the loaded window.
- *  When any `task-item` calls are present the incremental path folds them in order;
- *  otherwise the legacy path takes the newest `TodoWrite` snapshot. */
+/** The newest TodoWrite snapshot wins; task-item events, when present, fold in order and take precedence. */
 export function todosOf(entries: readonly TranscriptEntry[], firstIndex: number): TodosView {
   const calls = topLevelCalls(entries)
   const taskItemCalls = calls.filter((call) => call.detail?.kind === 'task-item')
