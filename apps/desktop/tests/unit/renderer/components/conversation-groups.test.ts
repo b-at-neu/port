@@ -71,7 +71,7 @@ describe('groupToolCalls', () => {
     expect(grouped(entries)).toEqual(expected)
   })
 
-  it('groups a subagent’s children inside their row, not at the top level', () => {
+  it('groups subagent children inside their row, not at the top level', () => {
     const task = call('task', 'Task', 0, 'task', { pending: true })
     const items = groupToolCalls(groupEntries([task, call('a', 'Read', 1, 'a', { parent: 'task-tool' }), call('b', 'Read', 2, 'b', { parent: 'task-tool' })]))
     expect(shape(items)).toEqual(['task'])
@@ -79,11 +79,16 @@ describe('groupToolCalls', () => {
     expect(first?.kind === 'entry' ? shape(groupToolCalls(first.node.children)) : []).toEqual(['read[a,b]'])
   })
 
-  it('keeps the first member’s uuid as the key when a later call joins', () => {
+  it('keeps the first member uuid as the group key when a later call joins', () => {
     const two = groupToolCalls(groupEntries([call('a', 'Read', 0), call('b', 'Read', 1)]))
     const three = groupToolCalls(groupEntries([call('a', 'Read', 0), call('b', 'Read', 1), call('c', 'Read', 2)]))
     expect(two[0]?.kind === 'tool-group' ? two[0].key : null).toBe('a')
     expect(three[0]?.kind === 'tool-group' ? three[0].key : null).toBe('a')
+  })
+
+  it('TaskCreate and TaskUpdate are never grouped', () => {
+    expect(grouped([call('a', 'TaskCreate', 0), call('b', 'TaskCreate', 1)])).toEqual(['a', 'b'])
+    expect(grouped([call('a', 'TaskUpdate', 0), call('b', 'TaskUpdate', 1)])).toEqual(['a', 'b'])
   })
 })
 

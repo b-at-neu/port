@@ -59,6 +59,14 @@ function todos(items: readonly { readonly content: string; readonly status: 'pen
   return call('TodoWrite', { ...options, detail: { kind: 'todos', items, droppedCount: 0 } })
 }
 
+function taskCreate(taskId: string, subject: string, options: CallOptions = {}): ToolCallEntry {
+  return call('TaskCreate', { ...options, detail: { kind: 'task-item', op: 'create', taskId, subject, status: null } })
+}
+
+function taskUpdate(taskId: string, subject: string | null, status: 'pending' | 'in_progress' | 'completed' | 'deleted' | null, options: CallOptions = {}): ToolCallEntry {
+  return call('TaskUpdate', { ...options, detail: { kind: 'task-item', op: 'update', taskId, subject, status } })
+}
+
 function subagent(options: CallOptions = {}): ToolCallEntry {
   return call('Task', { ...options, detail: { kind: 'task', description: 'Look around', subagentType: 'general' } })
 }
@@ -143,6 +151,57 @@ describe('todosOf', () => {
   })
 })
 
+describe('todosOf — task-item fold', () => {
+  it('folds creates into a pending list', () => {
+    const result = todosOf([taskCreate('t1', 'Do A'), taskCreate('t2', 'Do B')], 0)
+    expect(result).toMatchObject({ kind: 'list', items: [{ content: 'Do A', status: 'pending' }, { content: 'Do B', status: 'pending' }] })
+  })
+
+  it('an update changes the status and subject', () => {
+    const result = todosOf([taskCreate('t1', 'Do A'), taskUpdate('t1', 'Do A revised', 'completed')], 0)
+    expect(result).toMatchObject({ kind: 'list', items: [{ content: 'Do A revised', status: 'completed' }] })
+  })
+
+  it('an update with null subject keeps existing content', () => {
+    const result = todosOf([taskCreate('t1', 'Do A'), taskUpdate('t1', null, 'in_progress')], 0)
+    expect(result).toMatchObject({ kind: 'list', items: [{ content: 'Do A', status: 'in_progress' }] })
+  })
+
+  it('a deleted task is absent from the list', () => {
+    const result = todosOf([taskCreate('t1', 'Do A'), taskCreate('t2', 'Do B'), taskUpdate('t1', null, 'deleted')], 0)
+    expect(result).toMatchObject({ kind: 'list', items: [{ content: 'Do B' }] })
+    expect((result as { items: readonly unknown[] }).items).toHaveLength(1)
+  })
+
+  it('a create with null taskId (result pending) is skipped', () => {
+    const noId = call('TaskCreate', { detail: { kind: 'task-item', op: 'create', taskId: null, subject: 'invisible', status: null } })
+    const result = todosOf([noId, taskCreate('t1', 'visible')], 0)
+    expect(result).toMatchObject({ kind: 'list', items: [{ content: 'visible' }] })
+    expect((result as { items: readonly unknown[] }).items).toHaveLength(1)
+  })
+
+  it('task events take precedence over a TodoWrite in the same transcript', () => {
+    const result = todosOf([todos([{ content: 'old', status: 'pending' }]), taskCreate('t1', 'new')], 0)
+    expect(result).toMatchObject({ kind: 'list', items: [{ content: 'new' }] })
+  })
+
+  it('evicted when an update references a taskId not created in the window', () => {
+    const result = todosOf([taskUpdate('t-orphan', null, 'completed')], 3)
+    expect(result).toEqual({ kind: 'evicted' })
+  })
+
+  it('not evicted when all updates reference ids created in the window', () => {
+    const result = todosOf([taskCreate('t1', 'Do A'), taskUpdate('t1', null, 'completed')], 3)
+    expect(result.kind).toBe('list')
+  })
+
+  it('ignores a nested subagent task-item', () => {
+    const result = todosOf([taskCreate('t1', 'outer'), taskCreate('t2', 'nested', { parent: 'x' })], 0)
+    expect(result).toMatchObject({ kind: 'list', items: [{ content: 'outer' }] })
+    expect((result as { items: readonly unknown[] }).items).toHaveLength(1)
+  })
+})
+
 describe('todoCountOf', () => {
   it('counts done over total', () => {
     const list = todosOf([todos([{ content: 'a', status: 'completed' }, { content: 'b', status: 'in_progress' }, { content: 'c', status: 'completed' }])], 0)
@@ -198,8 +257,8 @@ describe('recentOf', () => {
     expect(rows[0]).toMatchObject({ kind: 'command', count: 3, failed: 2 })
   })
 
-  it('skips TodoWrite, running and nested calls', () => {
-    const rows = recentOf([call('Read'), todos([]), call('Grep', { running: true }), call('Glob', { parent: 'x' })])
+  it('skips TodoWrite, TaskCreate, TaskUpdate, running and nested calls', () => {
+    const rows = recentOf([call('Read'), todos([]), taskCreate('t1', 'x'), taskUpdate('t1', null, 'completed'), call('Grep', { running: true }), call('Glob', { parent: 'x' })])
     expect(rows.map((row) => row.kind)).toEqual(['read'])
   })
 

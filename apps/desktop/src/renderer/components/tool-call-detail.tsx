@@ -19,7 +19,7 @@ export function BashBody({ row }: { readonly row: Extract<RowView, { readonly ki
   )
 }
 
-function TodoIcon({ status }: { readonly status: 'pending' | 'in_progress' | 'completed' }) {
+export function TodoIcon({ status }: { readonly status: 'pending' | 'in_progress' | 'completed' }) {
   if (status === 'completed') return <SquareCheck aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-foreground-secondary" />
   if (status === 'in_progress') return <CircleDot aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-working-dot" />
   return <Square aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
@@ -50,6 +50,24 @@ export function TaskBody({ row, childCount, children }: { readonly row: Extract<
     <div className="flex flex-col gap-2">
       {childCount > 0 ? <div className="flex flex-col gap-2 border-l border-border pl-3">{children}</div> : null}
       {row.result.kind !== 'none' ? <Markdown source={row.result.payload.text} /> : null}
+    </div>
+  )
+}
+
+export function TaskItemBody({ row }: { readonly row: Extract<RowView, { readonly kind: 'tool-call' }> }) {
+  if (row.detail?.kind !== 'task-item') return null
+  const { detail } = row
+  if (detail.status === 'deleted') {
+    return (
+      <p className="text-small text-muted-foreground">
+        Removed{detail.subject !== null ? ` · ${detail.subject}` : ''}
+      </p>
+    )
+  }
+  return (
+    <div className="flex items-start gap-1.5 text-small">
+      <TodoIcon status={detail.status ?? 'pending'} />
+      <span>{detail.subject ?? ''}</span>
     </div>
   )
 }

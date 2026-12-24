@@ -128,6 +128,12 @@ export function headlineFor(name: string, input: unknown, cwd: string | null): s
       headline = `${Array.isArray(todos) ? todos.length : 0} todo${Array.isArray(todos) && todos.length === 1 ? '' : 's'}`
       break
     }
+    case 'TaskCreate':
+    case 'TaskUpdate': {
+      const subject = fields['subject']
+      headline = typeof subject === 'string' ? subject : name
+      break
+    }
     case 'WebFetch':
       headline = stringOr(fields['url'], name)
       break
