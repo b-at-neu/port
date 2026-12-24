@@ -1,6 +1,4 @@
 // The GitHub section: the port sign-in, the shared rate limit, and each repository's last read.
-import { Loader2 } from 'lucide-react'
-import { Button } from '@/renderer/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { GithubSignIn } from '@/renderer/components/github-sign-in'
@@ -11,7 +9,6 @@ import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { connectionsDependencies } from '@/renderer/pages/settings/connections-model'
 import {
   cardCheckError,
-  CHECKING_LABEL,
   GITHUB_API_NOTE,
   GITHUB_TITLE,
   NO_REPOSITORY_READ,
@@ -39,19 +36,6 @@ export function GhSection({ overview }: GhSectionProps) {
   const repositoryLines = lines.filter((line) => line.key.startsWith('repo:'))
   const dependencies = connectionsDependencies(board, repos)
   const retries = [() => refresh.perform({}), board.refetch, repos.refetch]
-
-  const refreshButton = (
-    <Button variant="outline" size="small" disabled={refresh.pending} onClick={() => void refresh.perform({ source: 'github' })}>
-      {refresh.pending ? (
-        <>
-          <Loader2 aria-hidden="true" className="animate-spin" />
-          {CHECKING_LABEL}
-        </>
-      ) : (
-        RECHECK_LABEL
-      )}
-    </Button>
-  )
 
   return (
     <>

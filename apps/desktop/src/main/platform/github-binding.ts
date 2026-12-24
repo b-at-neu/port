@@ -16,7 +16,7 @@ export interface GithubBinding {
   readonly images: ImageTransport
 }
 
-export function createGithubBinding(provider: TokenProvider, identity?: IdentityService): GithubBinding {
+export function createGithubBinding(provider: TokenProvider, identity?: IdentityService, fetch: typeof globalThis.fetch = globalThis.fetch): GithubBinding {
   const tokenFn = async (repo: GitHubRepoRef, refresh: boolean) => {
     const result = await provider.get(repo, { refresh })
     if (result.ok) return { ok: true as const, token: result.token }

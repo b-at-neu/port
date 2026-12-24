@@ -190,7 +190,7 @@ describe.skipIf(!hasRealProjects)('readPipelineState — live', () => {
       const entry = readyEntry(pathOps.pathKey(process.cwd()), process.cwd(), repoInfo.data.nameWithOwner)
       const { createGitHubClient, API_BASE, TIMEOUT_MS, MAX_BYTES } = await import('@/main/platform/github-http')
       const { defaultGitRunner } = await import('@/main/platform/git')
-      const client = createGitHubClient({ fetch, token: (_repo, _refresh) => Promise.resolve({ ok: true, token: userToken }), apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES })
+      const client = createGitHubClient({ fetch, token: () => Promise.resolve({ ok: true, token: userToken }), apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES })
       const githubHttp = client.request
       const live = { githubHttp, tracker: trackerOver(githubHttp), clock: { now: () => new Date() }, git: defaultGitRunner(), fs: hostFs, sdk: defaultSdk, claudeHome: claudeHomeDir(), operatorLogin: () => Promise.resolve({ ok: false, kind: 'no-data', message: 'not signed in to GitHub' } as const) }
       const result = await readPipelineState(live, { repositories: [entry] })

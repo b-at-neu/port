@@ -3,7 +3,7 @@ import type { Platform } from '@/main/platform'
 import { createSecretStore } from '@/main/platform/secrets'
 import type { SdkModule } from '@/main/platform/sdk'
 import type { SecretBackend, SecretCipher } from '@/types/linear'
-import type { Clock, CommandResult, DirEntry, FileResult, GhOptions, GhResult, GithubAuthClient, PlatformFs, PlatformUpdates, WhichResult } from '@/types/platform'
+import type { Clock, CommandResult, DirEntry, FileResult, GhResult, GithubAuthClient, PlatformFs, PlatformUpdates, WhichResult } from '@/types/platform'
 import type { GitHubRepoRef } from '@/types/github'
 import type { FileDownloadRequest } from '@/types/update'
 
@@ -141,7 +141,7 @@ export const fakeGithubAuth = (handler?: Partial<GithubAuthClient>): GithubAuthC
 
 export const fakeGh = (handler?: Platform['gh']): Platform['gh'] => handler ?? ((args) => unscripted('gh', args) as Promise<GhResult>)
 
-export const fakeGhWrite = (handler?: Platform['ghWrite']): Platform['ghWrite'] => handler ?? ((_repo: GitHubRepoRef, args: readonly string[], _options?: GhOptions) => unscripted('ghWrite', args) as Promise<GhResult>)
+export const fakeGhWrite = (handler?: Platform['ghWrite']): Platform['ghWrite'] => handler ?? ((_repo: GitHubRepoRef, args: readonly string[]) => unscripted('ghWrite', args) as Promise<GhResult>)
 
 export const fakeGit = (handler?: Platform['git']): Platform['git'] => handler ?? ((args, cwd) => unscripted('git', [...args, `(cwd ${cwd})`]) as Promise<CommandResult>)
 

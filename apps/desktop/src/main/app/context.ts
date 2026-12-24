@@ -33,7 +33,7 @@ import { createGithubBinding } from '@/main/platform/github-binding'
 import { githubAuth as defaultGithubAuth } from '@/main/platform/github-auth'
 import { createSecretStore } from '@/main/platform/secrets'
 import { createInstallationTokenCache } from '@/main/github/identity/token-cache'
-import { withRepoTokens } from '@/main/github/token-engine'
+import { withRepoTokens } from '@/main/pipeline/token-engine'
 import themeCss from '@/renderer/styles/theme.css?raw'
 import { electronCipher } from '@/main/platform/safe-storage'
 import { createRepos, type Repos } from '@/main/repos'
@@ -143,7 +143,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
   const githubAuth = options?.githubAuth ?? defaultGithubAuth
   const identity = options?.identity ?? createIdentityService({ githubAuth, secrets, clock })
   const tokenCache = createInstallationTokenCache({ identity, githubAuth, clock })
-  const binding = createGithubBinding(tokenCache, identity)
+  const binding = createGithubBinding(tokenCache, identity, globalThis.fetch)
   const host: PlatformHost = {
     paths: { userData, temp: app.getPath('temp'), logs: app.getPath('logs') },
     info: () => ({ app: app.getVersion(), electron: process.versions.electron, node: process.versions.node, chromium: process.versions.chrome, commit: __PORT_BUILD_COMMIT__, releaseBuild: __PORT_RELEASE_BUILD__ }),

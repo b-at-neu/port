@@ -220,7 +220,7 @@ describe('readBoard — live', () => {
       return
     }
     const userToken = tokenResult.stdout.trim()
-    const client = createGitHubClient({ fetch, token: (_repo, _refresh) => Promise.resolve({ ok: true, token: userToken }), apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES })
+    const client = createGitHubClient({ fetch, token: () => Promise.resolve({ ok: true, token: userToken }), apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES })
     const recorder = dryRunCostRecorder(client.request)
     const vocabulary = resolveDisplayVocabulary({})
     const result = await readBoard(boardCtx(recorder.transport), { repo: { owner, name }, vocabulary, integration: 'dev', openHeads: false })

@@ -1,7 +1,7 @@
 // The only `fetch` caller under apps/desktop/src/main/. Tokens come from a per-repo installation-token cache; one transport reads public data with no token at all.
 import { toConditionalResult, toResult, type Exchange, type HttpFailure } from '@/main/platform/github-wire'
 import { isAllowedImageHost, imageContentType, createImageLru, sendsToken, toImageDataUrl, type ImageLru } from '@/main/platform/image-wire'
-import type { ConditionalTransport, GitHubClient, GitHubTransport, ImageFetchResult, ImageTransport } from '@/types/platform'
+import type { GitHubClient, GitHubTransport, ImageFetchResult, ImageTransport } from '@/types/platform'
 import type { GitHubRepoRef } from '@/types/github'
 
 export { createImageLru }

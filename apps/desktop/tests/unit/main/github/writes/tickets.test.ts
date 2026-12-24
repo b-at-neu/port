@@ -38,7 +38,7 @@ describe('createIssue', () => {
   })
 
   it('assigns the ticket to the acting account only when asked', async () => {
-    const { ctx, target, argvs } = setup((_repo, argv) => Promise.resolve({ ok: true as const, stdout: 'https://github.com/o/a/issues/12\n', stderr: '' }))
+    const { ctx, target, argvs } = setup((_repo, _argv) => Promise.resolve({ ok: true as const, stdout: 'https://github.com/o/a/issues/12\n', stderr: '' }))
     await createIssue(ctx, { target, title: 't', body: 'b', assignSelf: true })
     await createIssue(ctx, { target, title: 't', body: 'b' })
     const creates = argvs.filter((argv) => argv[0] === 'issue')

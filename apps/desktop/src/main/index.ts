@@ -201,7 +201,7 @@ if (fixture.kind === 'invalid') {
           const { githubAuth: realGithubAuth } = await import('@/main/platform/github-auth')
           e2eGithubAuth = {
             ...realGithubAuth,
-            mintInstallationToken: (_userToken, _owner, _name) =>
+            mintInstallationToken: () =>
               Promise.resolve({ ok: true, token: 'e2e-installation-token', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }),
           }
         }

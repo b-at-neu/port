@@ -10,7 +10,7 @@ const preflight = (diagnosis: RuntimeDiagnosis): QueryState<RuntimePreflight> =>
   status: 'success',
   data: { checkedAt: '2026-01-01T00:00:00.000Z', executable: null, version: null, credentials: { present: true, expiresAt: null, hasRefreshToken: true }, apiKeyInEnvironment: false, diagnosis, detail: null },
 })
-const gh = (kind: GhStatus['kind']): QueryState<GhStatus> => ({ status: 'success', data: { kind, checkedAt: '2026-01-01T00:00:00.000Z', message: 'x' } as GhStatus })
+const gh = (kind: GhStatus['kind']): QueryState<GhStatus> => ({ status: 'success', data: { kind, checkedAt: '2026-01-01T00:00:00.000Z', message: 'x' } })
 const stack = (kind: GhStackExtension['kind']): QueryState<GhStackExtension> => ({ status: 'success', data: { kind, checkedAt: '2026-01-01T00:00:00.000Z', message: 'x' } })
 const repos = (count: number): QueryState<ReposListResponse> => ({ status: 'success', data: { ok: true, repositories: Array.from({ length: count }, (_, index) => ({ id: `r${index}` })) } as unknown as ReposListResponse })
 const PENDING = { status: 'pending' } as const
