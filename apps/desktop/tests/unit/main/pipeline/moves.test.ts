@@ -34,7 +34,7 @@ const ROWS: readonly Row[] = [
   ['override to review is refused without a pull request', ticketAt('implement', running), { kind: 'override', to: 'review' }, null],
   ['override to revise queues the changes the reviewer asked for', ticketAt('review', running), { kind: 'override', to: 'revise' }, { stage: 'revise', status: queuedNow('changes-requested'), pr: { number: 900, approvedAt: null } }],
   ['override to revise is refused without a pull request', ticketAt('plan', queuedAt()), { kind: 'override', to: 'revise' }, null],
-  ['override to merge waits at the gate and keeps the pull request as it is', ticketAt('review', running, { pr: { number: 900, approvedAt: NOW } }), { kind: 'override', to: 'merge' }, { stage: 'merge', status: waiting('merge') }],
+  ['override to merge waits at the gate and clears the approval', ticketAt('review', running, { pr: { number: 900, approvedAt: NOW } }), { kind: 'override', to: 'merge' }, { stage: 'merge', status: waiting('merge'), pr: { number: 900, approvedAt: null } }],
   ['override to merge is refused without a pull request', ticketAt('plan', queuedAt()), { kind: 'override', to: 'merge' }, null],
   ['override to merge is refused at the merge gate already', ticketAt('merge', waiting('merge')), { kind: 'override', to: 'merge' }, null],
   ['override to the stage a ticket is queued at changes nothing', ticketAt('review', queuedAt()), { kind: 'override', to: 'review' }, null],
