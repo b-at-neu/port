@@ -1,6 +1,3 @@
-// Two halves of the startup-reset + sweeper-race bug:
-// 1. Startup no-reset: 'unknown' liveness holds every interrupted claim as matched so no liveness-reset fires.
-// 2. Sweeper race guard: clearEntry skips any worktree a live session holds.
 import { describe, expect, it } from 'vitest'
 import { createInterruptedSweeper } from '@/main/dispatch/stage/sweep'
 import { boardSnapshot, reconciledItem, repositoryState } from '../support/board-snapshot'

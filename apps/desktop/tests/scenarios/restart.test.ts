@@ -64,7 +64,8 @@ describe('restart and sleep during an active run', () => {
 
     app.ctx.clock.advance(9 * 60 * 60 * 1000)
     await app.consider(tickReport())
-    expect(app.dispatcher.stageLiveness(SCENARIO_REPO)?.live).toEqual(['impl #52'])
+    const sl = app.dispatcher.stageLiveness(SCENARIO_REPO)
+    expect(sl !== 'unknown' ? sl?.live : undefined).toEqual(['impl #52'])
     expect(app.tickOver(app.claimedItem(52), app.ctx.clock.now().toISOString()).claims).toMatchObject([{ number: 52, class: 'matched' }])
 
     await app.stage.handBack('hosted-1' as SessionKey, COMPLETED)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RepoId } from '@/utils/repos'
+import type { StageLivenessRead } from '@/types/dispatch'
 import type { ReconciledItem, RepositoryState } from '@/types/state'
 import { createForceDispatch, createRefreshMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
 import { planTick } from '@/main/pipeline/tick/plan'
@@ -336,7 +337,7 @@ describe('planTick — in-flight items: claims', () => {
     expect(claimsWith([{ ...ENDED, handback: { token: 'pr-opened', arg: '#8' } }], NOW.toISOString())).toEqual([{ number: 1, kind: 'issue', stage: 'implement', class: 'capped', retryable: false }])
   })
 
-  function tickWith(repo: Extract<RepositoryState, { ok: true }>, stageLiveness: { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null) {
+  function tickWith(repo: Extract<RepositoryState, { ok: true }>, stageLiveness: StageLivenessRead) {
     return planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true, stageLiveness })
   }
 

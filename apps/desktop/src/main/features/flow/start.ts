@@ -33,7 +33,7 @@ function titleFor(label: string, subject: string): string {
 
 /** A worktree and branch made for a start that then failed: removed so the next attempt finds neither. */
 async function discardWorktree(ctx: AppContext, root: string, path: string, branch: string): Promise<void> {
-  const removed = await removeSessionWorktreeAt(ctx, { path, force: true })
+  const removed = await removeSessionWorktreeAt(ctx, { path, force: true, reason: 'start failed' })
   if (removed.outcome === 'failed') console.error(`[flow] could not remove worktree '${path}' after a failed start: ${removed.message}`)
   const deleted = await ctx.git(['branch', '-D', branch], root)
   if (!deleted.ok) console.error(`[flow] could not delete branch '${branch}' after a failed start`)

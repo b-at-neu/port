@@ -37,7 +37,7 @@ export async function startSession(
 
   if (!result.ok && resolved.createdWorktree !== null) {
     const { path } = resolved.createdWorktree
-    const outcome = await removeSessionWorktreeAt(ctx, { path, force: false })
+    const outcome = await removeSessionWorktreeAt(ctx, { path, force: false, reason: 'start failed' })
     if (outcome.outcome === 'failed') console.error(`[hosting] could not clean up worktree '${path}' after a failed start: ${outcome.message}`)
   }
   if (result.ok && resolved.recordPath !== null) {

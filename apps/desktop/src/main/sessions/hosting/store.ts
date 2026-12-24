@@ -325,7 +325,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
 
     const sessionWorktree = handle.snapshot().workspace.worktree
     if (sessionWorktree !== null && worktree !== 'keep') {
-      const outcome = await removeSessionWorktreeAt(ctx, { path: sessionWorktree.path, force: worktree === 'force' })
+      const outcome = await removeSessionWorktreeAt(ctx, { path: sessionWorktree.path, force: worktree === 'force', reason: 'dismissed' })
       if (outcome.outcome === 'dirty') return { ok: false, kind: 'worktree-dirty' }
       if (outcome.outcome === 'failed') return { ok: false, kind: 'worktree-remove-failed', message: outcome.message }
     }
