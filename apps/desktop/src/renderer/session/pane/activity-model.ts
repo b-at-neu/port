@@ -108,7 +108,7 @@ export function todosOf(entries: readonly TranscriptEntry[], firstIndex: number)
     }
   }
 
-  // Fold in order into an insertion-ordered map.
+  // Map preserves task creation order for display.
   const taskMap = new Map<string, { content: string; status: 'pending' | 'in_progress' | 'completed' }>()
   for (const call of taskItemCalls) {
     const detail = call.detail

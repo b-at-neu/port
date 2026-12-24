@@ -218,21 +218,6 @@ function taskUpdate(uuid: string, timestamp: string, taskId: string, subject: st
   }
 }
 
-function todoWrite(uuid: string, timestamp: string, items: readonly { readonly content: string; readonly status: 'pending' | 'in_progress' | 'completed' }[]): TranscriptEntry {
-  return {
-    type: 'tool-call',
-    uuid,
-    timestamp,
-    name: 'TodoWrite',
-    headline: `${String(items.length)} todos`,
-    input: payload(JSON.stringify({ todos: items })),
-    result: { isError: false, payload: payload('Todos updated') },
-    diff: null,
-    toolUseId: `${uuid}-tool`,
-    detail: { kind: 'todos', items, droppedCount: 0 },
-  }
-}
-
 function edit(uuid: string, timestamp: string, path: string, additions: number, deletions: number, isNewFile: boolean): TranscriptEntry {
   const lines = [
     ...Array.from({ length: deletions }, (_, i) => ({ sign: 'del' as const, text: `-  removed line ${String(i + 1)}` })),

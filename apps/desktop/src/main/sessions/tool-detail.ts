@@ -65,7 +65,6 @@ function taskItemDetail(name: string, input: Record<string, unknown>, toolUseRes
     const taskId = isRecord(toolUseResult) && isRecord(toolUseResult['task']) && typeof toolUseResult['task']['id'] === 'string' ? toolUseResult['task']['id'] : null
     return { kind: 'task-item', op: 'create', taskId, subject, status: null }
   }
-  // TaskUpdate
   const taskId = typeof input['taskId'] === 'string' ? input['taskId'] : null
   const subject = typeof input['subject'] === 'string' ? input['subject'] : null
   const rawStatus = input['status']

@@ -1,4 +1,5 @@
 import type { RecentRow } from '@/renderer/session/pane/activity-model'
+export { TODO_STATUS_LABEL } from '@/utils/sessions/transcript'
 
 export const ACTIVITY_NOW_LABEL = 'Now'
 export const ACTIVITY_TODOS_LABEL = 'Todos'
@@ -16,12 +17,6 @@ export const NOW_RUNNING_CHECKS = 'Running checks'
 
 export const TODOS_NONE = 'Claude made no todo list.'
 export const TODOS_EVICTED = "Claude's todo list is older than the loaded conversation."
-
-export const TODO_STATUS_LABEL = {
-  completed: 'Done',
-  in_progress: 'In progress',
-  pending: 'Pending',
-} as const
 
 export const SUBAGENT_FALLBACK_TAG = 'subagent'
 

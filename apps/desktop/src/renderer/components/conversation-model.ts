@@ -7,7 +7,7 @@ import { STAGE_PROMPT_NAMES, parseStagePrompt } from '@/utils/stage/prompt'
 import { REPORT_TICKETS_TOOL, parseScopeSummary } from '@/utils/scope/proposal'
 import { SCOPE_CARD_TOOL_NAMES, parseStepResult } from '@/utils/scope/steps'
 import { RUNNING } from '@/renderer/components/conversation-copy'
-import { TODO_STATUS_LABEL } from '@/renderer/session/pane/activity-copy'
+import { TODO_STATUS_LABEL } from '@/utils/sessions/transcript'
 import type { LiveBlock } from '@/types/hosting'
 
 export const PROMPT_CLAMP_LINES = 12
@@ -164,7 +164,7 @@ export function toolSummary(row: Extract<RowView, { readonly kind: 'tool-call' }
   if (detail?.kind === 'task-item') {
     if (detail.op === 'create') return 'added'
     if (detail.status === 'deleted') return 'removed'
-    if (detail.status !== null && detail.status in TODO_STATUS_LABEL) return TODO_STATUS_LABEL[detail.status as keyof typeof TODO_STATUS_LABEL]
+    if (detail.status !== null && detail.status in TODO_STATUS_LABEL) return TODO_STATUS_LABEL[detail.status]
     return 'updated'
   }
   if (row.result.kind === 'none') return 'no result'

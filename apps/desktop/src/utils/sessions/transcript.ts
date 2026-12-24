@@ -70,6 +70,13 @@ export type ToolDetail =
   | { readonly kind: 'lookup'; readonly count: number | null }
   | { readonly kind: 'task-item'; readonly op: 'create' | 'update'; readonly taskId: string | null; readonly subject: string | null; readonly status: 'pending' | 'in_progress' | 'completed' | 'deleted' | null }
 
+/** Human-readable labels for the statuses a `task-item` detail can carry. */
+export const TODO_STATUS_LABEL = {
+  completed: 'Done',
+  in_progress: 'In progress',
+  pending: 'Pending',
+} as const
+
 /** The `tool_use` block and the matching `tool_result` collapse into one entry — an unpaired call keeps `result: null` rather than being dropped. */
 export interface ToolCallEntry extends TranscriptEntryBase {
   readonly type: 'tool-call'
