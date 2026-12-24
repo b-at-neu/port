@@ -106,6 +106,7 @@ export async function discardLeftoverWorktree(ctx: Pick<Platform, 'git' | 'fs'>,
   const present = await ctx.fs.exists(path)
   const removed = present ? await ctx.git(['worktree', 'remove', '--force', path], root) : await ctx.git(['worktree', 'prune'], root)
   if (!removed.ok) return { kind: 'failed', message: reasonOf(removed).split('\n')[0] ?? reasonOf(removed) }
+  console.info('[worktree] removed ' + path + ' (leftover discarded)')
   return { kind: 'removed' }
 }
 

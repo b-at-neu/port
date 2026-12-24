@@ -81,6 +81,8 @@ export function staleInterrupted(input: StaleInput): StaleVerdict {
         clear.push(entry.id)
       } else if (entry.agent === 'plan' && ticket.status.kind === 'waiting-on-you' && ticket.status.gate === 'plan-approval') {
         // Plan session interrupted while the ticket awaits plan approval — keep it for Restart.
+      } else if (ticket.status.kind === 'queued') {
+        // Re-queued at the same stage means about to run again, not moved on — keep it.
       } else if (ticket.status.kind !== 'running') {
         clear.push(entry.id)
       }

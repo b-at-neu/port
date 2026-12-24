@@ -204,6 +204,12 @@ export type BudgetResetResult = { readonly ok: true } | BudgetGateFailure
 
 export type BudgetVerdict = 'allow' | 'exceeded' | 'hold'
 
+/** Live and interrupted stage-session descriptions for one owned repository. */
+export type StageLiveness = { readonly live: readonly string[]; readonly interrupted: readonly string[] }
+
+/** `StageLiveness` once ownership has been read; `'unknown'` for the one startup tick before the first read; `null` once confirmed not owned by this app. */
+export type StageLivenessRead = StageLiveness | 'unknown' | null
+
 export interface Dispatcher {
   /** Considers every ready repository, at most one pass each at a time. Never throws: a failure
    *  in one repository's pass is reported on its own status, never allowed to stop the others. */
@@ -214,8 +220,8 @@ export interface Dispatcher {
   /** Closes every remaining live stage session in a repository. */
   standDown(repoId: RepoId): Promise<boolean>
   liveStages(repoId: RepoId): readonly string[]
-  /** `null` unless this app owns `repoId` — `main/pipeline/tick/plan.ts`'s own `stageLiveness` input. */
-  stageLiveness(repoId: RepoId): { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null
+  /** `null` once confirmed not owned; `'unknown'` for the one startup tick before ownership has been read; `StageLiveness` once owned. `main/pipeline/tick/plan.ts`'s own `stageLiveness` input. */
+  stageLiveness(repoId: RepoId): StageLivenessRead
   /** This repository's own ended stage-session records — `main/pipeline/tick/plan.ts`'s own `endedStages` input. */
   endedStages(repoId: RepoId): readonly EndedStage[]
   /** Every live stage session across every repository, for the quit guard. */

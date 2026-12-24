@@ -25,6 +25,7 @@ import { classifyHandback } from '@/main/pipeline/handback'
 import { stageTitle } from '@/main/sessions/hosting/title'
 import { bareTicketLabel } from '@/utils/tickets/ticket'
 import { denialProps } from '@/utils/telemetry/denial'
+import { isWorktreeCheckout } from '@/main/repos/worktree/worktree'
 
 import type { StageLauncherHandle } from '@/types/stage'
 
@@ -107,6 +108,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
   async function resume(request: StageResumeRequest): Promise<StageLaunchResult> {
     const { entry, root, prompt } = request
     if (entry.claudeSessionId === null) return { ok: false, kind: 'failed', message: 'the session ended before Claude started it', cause: 'resume' }
+    if (!(await isWorktreeCheckout(ctx.git, entry.worktree.path))) return { ok: false, kind: 'failed', message: 'the worktree is no longer a git checkout', cause: 'resume' }
 
     // Never rebuilt from the live bundle and config: that would change a running session's stage context.
     const saved = await readStagePrompt(ctx.fs, stagePromptsDir(ctx.paths.userData), entry.claudeSessionId)
@@ -183,7 +185,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
 
     const instructions = await loadStageLaunch(ctx, bundleRoot, request, wt.path, wt.branch)
     if (!instructions.ok) {
-      await removeSessionWorktreeAt(ctx, { path: wt.path, force: false })
+      await removeSessionWorktreeAt(ctx, { path: wt.path, force: false, reason: 'launch failed' })
       return { ok: false, kind: 'failed', message: `Couldn't load the stage instructions from the app's bundled stage prompts: ${instructions.message}`, cause: 'instructions' }
     }
 
@@ -210,7 +212,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     })
 
     if (!startResult.ok) {
-      await removeSessionWorktreeAt(ctx, { path: wt.path, force: false })
+      await removeSessionWorktreeAt(ctx, { path: wt.path, force: false, reason: 'launch failed' })
       if (startResult.kind === 'at-capacity') return { ok: false, kind: 'at-capacity', limit: startResult.limit }
       return { ok: false, kind: 'failed', message: startFailureMessage(startResult), cause: 'start' }
     }
@@ -219,7 +221,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     const sendResult = ctx.live.hostedStore.send(sessionKey, instructions.text)
     if (!sendResult.ok) {
       await ctx.live.hostedStore.close(sessionKey)
-      await removeSessionWorktreeAt(ctx, { path: wt.path, force: false })
+      await removeSessionWorktreeAt(ctx, { path: wt.path, force: false, reason: 'launch failed' })
       return { ok: false, kind: 'failed', message: `could not send the stage prompt: ${sendResult.kind}`, cause: 'prompt' }
     }
 

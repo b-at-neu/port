@@ -41,6 +41,7 @@ describe('adoption while a launch is in flight', () => {
     const rig = await scenarioRig({ fs: await diskWith(QUEUED), items: ITEMS })
     vi.spyOn(rig.stage.launcher, 'launch').mockResolvedValueOnce({ ok: false, kind: 'failed', cause: 'worktree', message: 'no worktree' })
     await rig.consider(tickReport({ actionable: [actionable(52, 'impl')] }))
-    expect(rig.dispatcher.stageLiveness(SCENARIO_REPO)?.live).not.toContain('impl #52')
+    const sl = rig.dispatcher.stageLiveness(SCENARIO_REPO)
+    expect(sl !== 'unknown' ? sl?.live : undefined).not.toContain('impl #52')
   })
 })

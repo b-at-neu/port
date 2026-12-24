@@ -5,7 +5,7 @@ import type { McpSdkServerConfigWithInstance, SdkModule } from '@/main/platform/
 import { createHostedStore } from '@/main/sessions/hosting/store'
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
 import type { Run } from '@/utils/pipeline/ticket'
-import { fakeSdk, fakeWhich } from './fake-platform'
+import { fakeSdk, fakeGit, fakeWhich } from './fake-platform'
 import { createTestContext } from './context'
 import { storeOptions } from '../fixtures/hosting/store'
 import { runOf, REPO, ticketOf } from './tickets'
@@ -149,7 +149,15 @@ export async function resumedImplSession(options: ImplSessionOptions = {}) {
   })
   const live: Record<string, unknown> = { dispatcher: { recordOutcome: vi.fn(), recordResumedTurn: vi.fn() } }
   const ctx = createTestContext({
-    platform: { sdk: fakeSdk(sdk), which: fakeWhich(() => Promise.resolve({ ok: true, path: '/usr/local/bin/claude' })) },
+    platform: {
+      sdk: fakeSdk(sdk),
+      which: fakeWhich(() => Promise.resolve({ ok: true, path: '/usr/local/bin/claude' })),
+      // isWorktreeCheckout (called during resume) needs git rev-parse --is-inside-work-tree to return 'true'.
+      git: fakeGit((args, cwd) => {
+        if (args.includes('--is-inside-work-tree')) return Promise.resolve({ ok: true as const, stdout: 'true', stderr: '' })
+        throw new Error(`unscripted git call: ${[...args, `(cwd ${cwd})`].join(' ')}`)
+      }),
+    },
     tickets: { repoId: REPO, tickets: [ticketOf({ ticket: 52, stage: 'implement', status: { kind: 'running', runId: 'run-1' }, runs: [interrupted] })] },
     live,
   })

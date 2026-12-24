@@ -4,6 +4,7 @@ import type { ReconciledItem } from '@/types/state'
 import type { TickClaim } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import type { Run } from '@/utils/pipeline/ticket'
+import type { StageLivenessRead } from '@/types/dispatch'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
 import { descriptionOf } from '@/utils/tickets/key'
 import { unmatchedClaimOf } from '@/main/pipeline/runs'
@@ -17,7 +18,7 @@ interface ClaimsOfParams {
   readonly startedTasks: readonly string[]
   readonly readAt: string | null
   readonly holdSessionRequired: boolean
-  readonly stageLiveness: { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null
+  readonly stageLiveness: StageLivenessRead
 }
 
 export function claimsOf({ items, repoId, ticketPrefix, runsOf, startedTasks, readAt, holdSessionRequired, stageLiveness }: ClaimsOfParams): readonly TickClaim[] {
@@ -34,6 +35,12 @@ export function claimsOf({ items, repoId, ticketPrefix, runsOf, startedTasks, re
 
     const agent = STAGE_TABLE[stage].running.agent
     const description = agent !== null ? descriptionOf(ticketPrefix, agent, item.number) : null
+
+    // Ownership unread for the first startup tick — hold every running claim rather than resetting it.
+    if (stageLiveness === 'unknown') {
+      claims.push({ ...base, class: 'matched', retryable: false })
+      continue
+    }
 
     if (stageLiveness !== null) {
       if (description !== null && stageLiveness.live.includes(description)) {

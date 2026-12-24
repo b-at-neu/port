@@ -54,8 +54,9 @@ export function createInterruptedSweeper(ctx: SweepContext): InterruptedSweeper 
   // The entry may have been resumed while this pass awaited GitHub; a running session's worktree must never go.
   async function clearEntry(entry: InterruptedStage): Promise<boolean> {
     if (!runs.list().some((e) => e.id === entry.id)) return false
-    let removed = (await ctx.fs.exists(entry.worktree.path)) ? await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: false }) : null
-    if (removed?.outcome === 'dirty' && (await restoreLockfiles(ctx.git, entry.worktree.path))) removed = await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: false })
+    if (liveWorktreePaths().some((p) => pathOps.samePath(p, entry.worktree.path))) return false
+    let removed = (await ctx.fs.exists(entry.worktree.path)) ? await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: false, reason: 'ticket moved on' }) : null
+    if (removed?.outcome === 'dirty' && (await restoreLockfiles(ctx.git, entry.worktree.path))) removed = await removeSessionWorktreeAt(ctx, { path: entry.worktree.path, force: false, reason: 'ticket moved on' })
     if (!runs.list().some((e) => e.id === entry.id)) return false
     // A stale leftover is only a note: the ticket moved on, so the record goes and the worktree stays listed on the Worktrees page.
     if (removed === null || removed.outcome === 'removed' || isLeftover(entry)) {

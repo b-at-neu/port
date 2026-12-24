@@ -10,6 +10,12 @@ export function hex6(random: () => string): string {
   return random().slice(0, 6)
 }
 
+/** `true` when `path` is inside an active git work tree — detects an emptied or missing worktree before resuming. */
+export async function isWorktreeCheckout(git: GitRunner, path: string): Promise<boolean> {
+  const result = await git(['rev-parse', '--is-inside-work-tree'], path)
+  return result.ok && result.stdout.trim() === 'true'
+}
+
 export const defaultRandom = (): string => randomBytes(4).toString('hex')
 
 export async function headSha(git: GitRunner, root: string, ref = 'HEAD'): Promise<string | null> {
@@ -87,6 +93,7 @@ interface RemoveSessionWorktreeParams {
   readonly root: string
   readonly path: string
   readonly force: boolean
+  readonly reason: string
 }
 
 /** `git worktree remove` without `--force` unless the caller explicitly asks; the branch is left
@@ -94,23 +101,28 @@ interface RemoveSessionWorktreeParams {
 export async function removeSessionWorktree(ctx: Pick<Platform, 'git'>, params: RemoveSessionWorktreeParams): Promise<RemoveSessionWorktreeOutcome> {
   const args = params.force ? ['worktree', 'remove', '--force', params.path] : ['worktree', 'remove', params.path]
   const result = await ctx.git(args, params.root)
-  if (result.ok) return { outcome: 'removed' }
+  if (result.ok) {
+    console.info('[worktree] removed ' + params.path + ' (' + params.reason + ')')
+    return { outcome: 'removed' }
+  }
 
   const message = result.kind === 'nonzero' ? result.stderr : result.kind
   if (result.kind === 'nonzero' && /contains modified or untracked files/i.test(message)) {
     return { outcome: 'dirty' }
   }
+  console.warn('[worktree] could not remove ' + params.path + ' (' + params.reason + '): ' + message)
   return { outcome: 'failed', message }
 }
 
 interface RemoveSessionWorktreeAtParams {
   readonly path: string
   readonly force: boolean
+  readonly reason: string
 }
 
 /** Resolves the worktree's own base root before removing — `git worktree remove` must run from
  *  outside the tree it is removing, never from inside it. */
 export async function removeSessionWorktreeAt(ctx: Pick<Platform, 'git'>, params: RemoveSessionWorktreeAtParams): Promise<RemoveSessionWorktreeOutcome> {
   const root = await resolveGitBaseRoot(ctx.git, params.path, pathOps)
-  return removeSessionWorktree(ctx, { root, path: params.path, force: params.force })
+  return removeSessionWorktree(ctx, { root, path: params.path, force: params.force, reason: params.reason })
 }

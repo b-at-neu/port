@@ -1,5 +1,5 @@
 import type { HostedSessionSnapshot, SessionKey } from '@/types/hosting'
-import type { BudgetStatus, DispatchOwner, DispatcherState, ObservationRecord, OwnershipRead, RepoDispatchStatus, RunState, StageRecord, StageSessionSummary } from '@/types/dispatch'
+import type { BudgetStatus, DispatchOwner, DispatcherState, ObservationRecord, OwnershipRead, RepoDispatchStatus, RunState, StageLivenessRead, StageRecord, StageSessionSummary } from '@/types/dispatch'
 import type { InterruptedStage } from '@/types/stage'
 import type { RunChange, StageLabelResult } from '@/types/stage-labels'
 import type { EndedStage, StackLinkFailure, TickActionable } from '@/types/tick'
@@ -27,6 +27,8 @@ export interface RepoDispatcherState {
   observedWriteAt: Map<number, string>
   /** Launches between their claim and the launcher's return, as description → ticket number; the run record that proves the session is written inside that window. */
   launching: Map<string, number>
+  /** `false` until the dispatcher's first `readOwnership` for this repository returns; `'unknown'` liveness is held until this flips. */
+  ownershipRead: boolean
 }
 
 export function emptyRepoState(): RepoDispatcherState {
@@ -42,6 +44,7 @@ export function emptyRepoState(): RepoDispatcherState {
     observed: [],
     observedWriteAt: new Map(),
     launching: new Map(),
+    ownershipRead: false,
   }
 }
 
@@ -142,9 +145,10 @@ export function liveStagesOf(records: readonly StageRecord[], prefix: string, la
   return [...records.filter((r) => r.state === 'started').map((r) => descriptionOf(prefix, r.agent, r.number)), ...launching]
 }
 
-/** Live is a started run, a settling one, or a launch in flight. `null` unless this app owns the repository — a cockpit that is not dispatching has no liveness to report. */
-export function stageLivenessOf(prefix: string, state: RepoDispatcherState | undefined, records: readonly StageRecord[], pendingNumbers: ReadonlySet<number>, interrupted: readonly InterruptedStage[], now: Date): { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null {
-  if (state === undefined || state.owner !== 'app') return null
+/** Live is a started run, a settling one, or a launch in flight. `'unknown'` for the one startup tick before ownership is read; `null` once confirmed not owned; `StageLiveness` once owned. */
+export function stageLivenessOf(prefix: string, state: RepoDispatcherState | undefined, records: readonly StageRecord[], pendingNumbers: ReadonlySet<number>, interrupted: readonly InterruptedStage[], now: Date): StageLivenessRead {
+  if (state === undefined || !state.ownershipRead) return 'unknown'
+  if (state.owner !== 'app') return null
   return { live: [...liveStagesOf(records, prefix), ...settlingDescriptions(prefix, records, pendingNumbers, now), ...state.launching.keys()], interrupted: interrupted.filter((i) => !isLeftover(i)).map((i) => descriptionOf(prefix, i.agent, i.number)) }
 }
 

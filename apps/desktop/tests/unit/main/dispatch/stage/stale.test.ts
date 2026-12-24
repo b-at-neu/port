@@ -53,3 +53,20 @@ describe('staleInterrupted — plan-approval branch', () => {
     }
   })
 })
+
+describe('staleInterrupted — queued-at-same-stage keeps entry', () => {
+  it('a re-queued entry at the same stage is kept — about to run again, not moved on', () => {
+    const entry = entryOf('plan')
+    const repo = repoOf({ kind: 'queued', reason: 'new', since: '2026-01-01T12:00:00Z' })
+    const result = staleInterrupted({ entries: [entry], repo, recent: [] })
+    expect(result.clear).not.toContain('run-1')
+    expect(result.recheck).toHaveLength(0)
+  })
+
+  it('a re-queued entry whose stage changed is cleared — the ticket moved on to a different stage', () => {
+    const entry = entryOf('plan', { stage: 'implement' as never })
+    const repo = repoOf({ kind: 'queued', reason: 'new', since: '2026-01-01T12:00:00Z' })
+    const result = staleInterrupted({ entries: [entry], repo, recent: [] })
+    expect(result.clear).toContain('run-1')
+  })
+})

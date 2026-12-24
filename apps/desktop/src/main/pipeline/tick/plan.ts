@@ -2,6 +2,7 @@ import type { UnknownStreaks, RefreshMemo, RerunMemo, StackLinkMemo, ForceDispat
 
 // planTick — one RepositoryState to one TickReport. Pure: no gh, no timer, no write. This app
 // computes the decision and the report; it never writes the escalation itself.
+import type { StageLivenessRead } from '@/types/dispatch'
 import type { IntegrationChecks, PipelineItemKind } from '@/types/github'
 import type { RepoId } from '@/utils/repos'
 import { SOURCE_BASE_INTERVAL_MS, STALE_GRACE_MS } from '@/types/board'
@@ -48,8 +49,8 @@ interface PlanTickParams {
   readonly checkDispositions: Readonly<Record<string, Disposition>>
   /** `false` exactly when this app owns the repository and dispatches stage sessions itself — `SESSION REQUIRED` then holds nothing: `heldReasonOf` skips the `session-required` rung and `claimsOf` skips the `session-required` class. `true` is the default. */
   readonly holdSessionRequired: boolean
-  /** App-owned repositories only: this repository's own live and interrupted stage sessions, as `${agent} #${number}` descriptions. `null`/`undefined` (unowned) leaves `item.status`/`startedTasks` to decide. Non-null ignores `item.status` entirely: a `live` claim is `matched`, an `interrupted` one is `interrupted`, anything else goes straight to the stall ladder. */
-  readonly stageLiveness?: { readonly live: readonly string[]; readonly interrupted: readonly string[] } | null
+  /** App-owned repositories only: this repository's own live and interrupted stage sessions, as `${agent} #${number}` descriptions. `null`/`undefined` (unowned/transcript) leaves `item.status`/`startedTasks` to decide. `'unknown'` holds every running claim for one startup tick before ownership is confirmed. Non-null, non-unknown ignores `item.status` entirely: a `live` claim is `matched`, an `interrupted` one is `interrupted`, anything else goes straight to the stall ladder. */
+  readonly stageLiveness?: StageLivenessRead
   /** This app's own ended stage-session records for this repository, newest per number — `main/pipeline/tick/repair.ts`'s session-shape evidence. `undefined`/`[]` is byte-identical: no session shape ever fires. */
   readonly endedStages?: readonly EndedStage[]
   /** The Needs-you "Dispatch anyway" override. `undefined` behaves exactly as today: no candidate ever bypasses the contention gate. */
