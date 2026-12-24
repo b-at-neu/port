@@ -181,6 +181,16 @@ describe('planTick — approval withdrawal and CLAUDE.md-excused checks (#300)',
       checkRollup: [{ __typename: 'CheckRun', name: 'deploy-preview', conclusion: 'FAILURE', status: 'COMPLETED', state: null, startedAt: '2026-01-01T00:00:00Z', completedAt: null, createdAt: null, url: null }],
     })
 
+  const unapprovedMergeItem = (): ReconciledItem =>
+    item({
+      number: 81,
+      kind: 'pull-request',
+      ticket: prTicket(81, 'merge', { kind: 'waiting-on-you', gate: 'merge', detail: '' }),
+      headRefOid: 'sha1',
+      mergeable: 'MERGEABLE',
+      checkRollup: [{ __typename: 'CheckRun', name: 'deploy-preview', conclusion: 'FAILURE', status: 'COMPLETED', state: null, startedAt: '2026-01-01T00:00:00Z', completedAt: null, createdAt: null, url: null }],
+    })
+
   it('a red check excused by a CLAUDE.md override (source: CLAUDE.md) never withdraws approval', () => {
     const report = plan(readyRepo([approvedItem()]), { checkDispositions: { 'deploy-preview': { disposition: 'infrastructure', source: 'CLAUDE.md' } } })
     expect(report.observations.some((o) => o.kind === 'withdraw-approval')).toBe(false)
@@ -188,5 +198,9 @@ describe('planTick — approval withdrawal and CLAUDE.md-excused checks (#300)',
 
   it('the same check under blocking (no excusal) still withdraws approval', () => {
     expect(plan(readyRepo([approvedItem()])).observations.some((o) => o.kind === 'withdraw-approval')).toBe(true)
+  })
+
+  it('a red check on a merge-gate ticket with no approval raises no withdraw-approval observation', () => {
+    expect(plan(readyRepo([unapprovedMergeItem()])).observations.some((o) => o.kind === 'withdraw-approval')).toBe(false)
   })
 })

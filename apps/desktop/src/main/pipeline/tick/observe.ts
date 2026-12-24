@@ -173,6 +173,7 @@ function withdrawApprovalObservations(items: readonly ReconciledItem[], viewer: 
   for (const item of items) {
     if (!approvedOn(item) || !eligible(item, viewer)) continue
     if (item.headRefOid === null) continue
+    if (item.ticket.pr === null || item.ticket.pr.approvedAt === null) continue
     const verdict = rollupVerdict(item.checkRollup, dispositions)
     const reverify = approvedReverify({ verdict, mergeable: item.mergeable })
     if (reverify.action !== 'withdraw') continue

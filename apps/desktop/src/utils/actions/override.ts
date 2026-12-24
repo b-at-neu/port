@@ -18,7 +18,7 @@ const QUEUE_REASON: Readonly<Record<Exclude<OverrideStage, 'merge'>, QueueReason
   revise: 'changes-requested',
 }
 
-/** An override re-opens the stage, so an earlier approval no longer stands. */
+/** An override invalidates any existing approval, whether it re-opens the stage or moves to the merge gate. */
 function withoutApproval(pr: Ticket['pr']): Pick<MoveNext, 'pr'> {
   return pr === null ? {} : { pr: { ...pr, approvedAt: null } }
 }
@@ -28,7 +28,7 @@ export function overrideNext(ticket: Pick<Ticket, 'stage' | 'status' | 'pr'>, to
   const { stage, status, pr } = ticket
   if (to === 'merge') {
     if (pr === null || (stage === 'merge' && status.kind === 'waiting-on-you' && status.gate === 'merge')) return null
-    return { stage: 'merge', status: { kind: 'waiting-on-you', gate: 'merge', detail: '' } }
+    return { stage: 'merge', status: { kind: 'waiting-on-you', gate: 'merge', detail: '' }, ...withoutApproval(pr) }
   }
   if (to === 'implement' ? pr !== null : to !== 'plan' && pr === null) return null
   if (stage === to && status.kind === 'queued') return null
