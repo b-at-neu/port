@@ -79,8 +79,11 @@ export function repoProblemCopy(problem: RepoProblem): string {
 
 export function notReadyCopy(state: Extract<RepositoryState, { readonly ok: false }>): string {
   if (state.reason === 'not-ready') return repoProblemCopy(state.problem)
-  return `Couldn't reach GitHub: ${state.message}. Retrying automatically.`
+  return githubReadFailedCopy(state.kind, state.message)
 }
+
+export const BOARD_APP_NOT_INSTALLED_ACTION = 'Open Settings'
+export const BOARD_SERVICE_UNREACHABLE_ACTION = 'Try again'
 
 export function githubReadFailedCopy(failure: PipelineFailureKind, message: string): string {
   switch (failure) {
