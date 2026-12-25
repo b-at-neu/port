@@ -80,7 +80,7 @@ function scenario(world: World = {}) {
     return Promise.reject(new Error(`unscripted github ${request.path}`))
   }
 
-  const ghWrite: Platform['ghWrite'] = (argv) => {
+  const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
     argvs.push([...argv])
     if (argv[0] === 'label') {
       labelCalls += 1
@@ -116,8 +116,9 @@ const labelCreates = (s: Scenario): string[][] => s.argvs.filter((argv) => argv[
 const wrote = (s: Scenario): boolean => s.argvs.length > 0
 
 function adopt(s: Scenario, options: { form?: AdoptForm; entry?: RepositoryEntry; linearSetup?: LinearSetupGate; linearHttp?: Platform['linearHttp'] } = {}): Promise<AdoptResult> {
+  const operatorLogin = () => Promise.resolve({ ok: true as const, login: 'op' })
   const platform = { ...s.platform, env: { LINEAR_API_KEY: 'key' }, ...(options.linearHttp === undefined ? {} : { linearHttp: options.linearHttp }) }
-  const base = createTestContext({ repositories: [options.entry ?? unmanaged], platform, ...(options.linearSetup === undefined ? {} : { linearSetup: options.linearSetup }) })
+  const base = createTestContext({ repositories: [options.entry ?? unmanaged], platform, operatorLogin, ...(options.linearSetup === undefined ? {} : { linearSetup: options.linearSetup }) })
   const tracker = createRoutedTracker(base, {
     github: createGithubTracker(base),
     linear: createLinearTracker({ ...base, githubViewer: createViewerReader(base.identity) }),
@@ -146,8 +147,8 @@ describe('adoptRepository', () => {
     expect(s.treePaths).toHaveLength(count)
     expect(s.argvs.some((argv) => argv[0] === 'pr' && argv.includes('port/adopt') && argv.includes('dev'))).toBe(true)
     const assignedTo = (verb: string) => s.argvs.filter((argv) => argv[0] === verb && argv[1] === 'create').map((argv) => argv.slice(-2))
-    expect(assignedTo('issue')).toEqual([['--assignee', 'octocat']])
-    expect(assignedTo('pr')).toEqual([['--assignee', 'octocat']])
+    expect(assignedTo('issue')).toEqual([['--assignee', 'op']])
+    expect(assignedTo('pr')).toEqual([['--assignee', 'op']])
   })
 
   it('writes nothing new when every label exists and a pull request is open', async () => {
@@ -176,6 +177,7 @@ describe('adoptRepository', () => {
       repositories: [unmanaged],
       telemetry,
       platform: { ...s.platform, env: { LINEAR_API_KEY: 'key' }, run: () => Promise.resolve({ ok: true as const, stdout: '', stderr: '' }) },
+      operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }),
     })
     await recordLaunch(ctx, probeTools(ctx, true))
     await callAction(ctx, 'gh.status')

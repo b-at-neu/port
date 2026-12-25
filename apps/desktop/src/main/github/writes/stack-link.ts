@@ -2,6 +2,7 @@
 import { describe } from '@/main/github/release'
 import type { GitHubWriteContext } from '@/main/github/context'
 import { appendAudit } from '@/main/github/writes/audit'
+import { splitRepo } from '@/main/github/writes/apply'
 import type { RerunContext, StackLinkAuditEntry } from '@/types/writes'
 
 export type StackLinkResult = { readonly kind: 'applied' } | { readonly kind: 'extension-missing' | 'write-failed'; readonly message: string }
@@ -12,7 +13,7 @@ const EXTENSION_HINT = 'available as an official extension'
 
 export async function linkStack(ctx: GitHubWriteContext, request: RerunContext, params: { readonly number: number; readonly base: number; readonly bottomBase: string; readonly cwd: string }): Promise<StackLinkResult> {
   const argv = ['stack', 'link', '--base', params.bottomBase, String(params.base), String(params.number)]
-  const result = await ctx.ghWrite(argv, { cwd: params.cwd })
+  const result = await ctx.ghWrite(splitRepo(request.repo), argv, { cwd: params.cwd })
   const missing = !result.ok && 'stderr' in result && result.stderr.includes(EXTENSION_HINT)
   const failure = result.ok ? null : missing ? EXTENSION_MISSING_MESSAGE : describe(result)
   const entry: StackLinkAuditEntry = {

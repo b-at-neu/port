@@ -2,6 +2,7 @@
 import type { GitHubWriteContext } from '@/main/github/context'
 import { describe } from '@/main/github/release'
 import { appendAudit } from '@/main/github/writes/audit'
+import { splitRepo } from '@/main/github/writes/apply'
 import { buildCommand } from '@/main/github/writes/command'
 import type { LabelAdd, LabelChange, LabelMigrationTally } from '@/types/label-migration'
 import type { LabelMigrationAuditEntry } from '@/types/writes'
@@ -67,7 +68,7 @@ export async function applyLabelOps(ctx: GitHubWriteContext, request: LabelOpsRe
   let tally = EMPTY_TALLY
   for (const op of ops) {
     const argv = argvOf(op, request.repo)
-    const result = await ctx.ghWrite(argv)
+    const result = await ctx.ghWrite(splitRepo(request.repo), argv)
     const message = result.ok ? null : describe(result)
     const applied = result.ok || (op.kind === 'create' && message !== null && /already exists/i.test(message))
     const entry: LabelMigrationAuditEntry = {

@@ -2,11 +2,13 @@
 import { randomUUID } from 'node:crypto'
 import { describe } from '@/main/github/release'
 import type { GitHubWriteContext } from '@/main/github/context'
+import { splitRepo } from '@/main/github/writes/apply'
 import { git as defaultGit } from '@/main/platform/git'
 import { pathOps } from '@/main/platform/paths'
 import { removeFile, writeTextFile } from '@/main/platform/files'
 import { appendAudit } from '@/main/github/writes/audit'
 import type { CommandResult } from '@/types/platform'
+import type { GitHubRepoRef } from '@/types/github'
 import type { BranchHead, ReleaseAuditAction, ReleaseAuditEntry, ReleaseWriteContext, ReleaseWriteResult, VersionFileWrite } from '@/types/release'
 import { bumpBranchName, bumpSubject, releasePrTitle, releaseTag } from '@/utils/release/format'
 
@@ -37,8 +39,8 @@ async function withScratch(request: ReleaseWriteContext, name: string, text: str
   }
 }
 
-async function run(ctx: GitHubWriteContext, argv: readonly string[]): Promise<ReleaseWriteResult> {
-  const result = await ctx.ghWrite(argv)
+async function run(ctx: GitHubWriteContext, repo: GitHubRepoRef, argv: readonly string[]): Promise<ReleaseWriteResult> {
+  const result = await ctx.ghWrite(repo, argv)
   return result.ok ? { ok: true, stdout: result.stdout } : { ok: false, stderr: describe(result) }
 }
 
@@ -143,9 +145,10 @@ export async function createBumpBranch(ctx: GitHubWriteContext, request: Release
 
 async function createPr(ctx: GitHubWriteContext, request: ReleaseWriteContext, params: { readonly base: string; readonly head: string; readonly title: string; readonly body: string; readonly assignee: string | null }): Promise<ReleaseWriteResult> {
   let argv: readonly string[] | null = null
+  const repo = splitRepo(request.repo)
   const { result } = await withScratch(request, 'pr', params.body, (path) => {
     argv = ['pr', 'create', '--repo', request.repo, '--base', params.base, '--head', params.head, '--title', params.title, '--body-file', path, ...(params.assignee === null ? [] : ['--assignee', params.assignee])]
-    return run(ctx, argv)
+    return run(ctx, repo, argv)
   })
   return record(ctx, request, 'release-pr', argv, result)
 }
@@ -164,9 +167,10 @@ export function openReleasePr(ctx: GitHubWriteContext, request: ReleaseWriteCont
 export async function publishRelease(ctx: GitHubWriteContext, request: ReleaseWriteContext, params: { readonly target: string | null; readonly notes: string }): Promise<ReleaseWriteResult> {
   const tag = releaseTag(request.version)
   let argv: readonly string[] | null = null
+  const repo = splitRepo(request.repo)
   const { result } = await withScratch(request, 'notes', params.notes, (path) => {
     argv = ['release', 'create', tag, '--repo', request.repo, ...(params.target === null ? ['--verify-tag'] : ['--target', params.target]), '--title', tag, '--notes-file', path, '--latest']
-    return run(ctx, argv)
+    return run(ctx, repo, argv)
   })
   return record(ctx, request, 'release-publish', argv, result)
 }

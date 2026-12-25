@@ -67,7 +67,7 @@ function stepsOf(
   const done: Record<ChecklistStepId, boolean> = {
     'claude-install': diagnosis !== undefined && !CLAUDE_NOT_INSTALLED.includes(diagnosis),
     'claude-sign-in': diagnosis === 'verified' || diagnosis === 'unverified',
-    'gh-install': gh.data !== undefined && gh.data.kind !== 'missing',
+    'gh-install': gh.data?.kind === 'present',
     'github-sign-in': identity?.kind === 'signed-in',
     'gh-stack': stack.data?.kind === 'installed',
     repo: repos.data?.ok === true && repos.data.repositories.length > 0,
@@ -152,14 +152,14 @@ function doneStep(body: string): SetupStep {
   return { state: 'done', pillStatus: 'success', pillLabel: DONE, title: DONE, body, bodyCommand: null, bodySuffix: '', detail: null, action: null }
 }
 
-/** gh-install only: done whenever gh is present, regardless of sign-in state. */
+/** gh-install only: done when gh is present on PATH. */
 function ghStep(gh: QueryState<GhStatus>): SetupStep {
   if (gh.status === 'pending') return LOADING_STEP
   if (gh.status === 'error' || gh.data === undefined) return unreachableStep(SETUP_UNREACHABLE)
 
   const status = gh.data
+  if (status.kind === 'present') return doneStep(GH_INSTALLED)
   if (status.kind === 'missing') return needsYouStep(GH_MISSING, null, '', UNREACHABLE_ACTION)
-  if (status.kind === 'signed-in' || status.kind === 'signed-out') return doneStep(GH_INSTALLED)
   return { state: 'unreachable', pillStatus: 'danger', pillLabel: COULDNT_CHECK, title: COULDNT_CHECK, body: GH_UNKNOWN, bodyCommand: null, bodySuffix: '', detail: status.message, action: UNREACHABLE_ACTION }
 }
 

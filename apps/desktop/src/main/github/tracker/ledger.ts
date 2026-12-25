@@ -1,6 +1,6 @@
 // The budget gate's read of a ticket's `## Pipeline Cost` comment.
 import { bodyOf, describeHttp, parseEnvelope } from '@/main/github/envelope'
-import { graphqlRequest } from '@/main/github/request'
+import { repoGraphqlRequest } from '@/main/github/request'
 import type { GitHubReadContext } from '@/main/github/context'
 import type { GraphQLErrorEntry } from '@/types/github'
 import type { LedgerParams, LedgerRead } from '@/types/tracker'
@@ -30,7 +30,7 @@ export async function readLedger(ctx: GitHubReadContext, params: LedgerParams): 
   // One round trip for both facts: the ledger comment is scoped to this account's own author.
   // `viewer { login }` here is the writing identity — the account port authors this comment as.
   const document = `query($owner: String!, $name: String!) { viewer { login } repository(owner: $owner, name: $name) { issue(number: ${String(issue)}) { comments(first: 100) { nodes { databaseId body author { login } } } } } }`
-  const result = await ctx.githubHttp(graphqlRequest(document, { owner: params.owner, name: params.name }))
+  const result = await ctx.githubHttp(repoGraphqlRequest(document, { owner: params.owner, name: params.name }))
   // The envelope is read whatever the status: a response can carry `errors` beside usable data.
   const envelope = parseEnvelope(bodyOf(result) ?? '')
   if (!envelope.ok) return { ok: false, why: result.ok ? 'GitHub returned no parseable envelope' : describeHttp(result) }

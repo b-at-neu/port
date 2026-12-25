@@ -11,7 +11,7 @@ import type { TrackerPrecheckParams } from '@/types/tracker'
 type PrecheckParams = TrackerPrecheckParams & { readonly cache: EtagCache }
 
 export function precheckRequest(repo: PrecheckParams['repo']): Omit<ConditionalRequest, 'ifNoneMatch'> {
-  return { method: 'GET', path: `repos/${repo.owner}/${repo.name}/issues?state=all&sort=updated&direction=desc&per_page=1` }
+  return { method: 'GET', path: `repos/${repo.owner}/${repo.name}/issues?state=all&sort=updated&direction=desc&per_page=1`, repo }
 }
 
 /** The first response only primes the cache: with no ETag to compare against, a 200 says nothing changed. */

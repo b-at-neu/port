@@ -1,6 +1,7 @@
 // Creates the missing labels one at a time. An "already exists" reply counts as present, since another run may have created it.
 import type { GitHubWriteContext } from '@/main/github/context'
 import { describe } from '@/main/github/release'
+import { splitRepo } from '@/main/github/writes/apply'
 
 export interface LabelToCreate {
   readonly name: string
@@ -21,7 +22,7 @@ export async function createGitHubLabels(ctx: GitHubWriteContext, params: { read
   for (const label of params.labels) {
     const argv = ['label', 'create', label.name, '--repo', params.repo, '--color', label.color, '--description', label.description]
     calls.push(argv)
-    const result = await ctx.ghWrite(argv)
+    const result = await ctx.ghWrite(splitRepo(params.repo), argv)
     if (result.ok) {
       created.push(label.name)
       continue

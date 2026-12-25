@@ -44,7 +44,7 @@ async function link(
     const nodes = await readNodeIds([input.subject[1], input.object[1]])
     if (!nodes.ok) return { result: nodes.kind === 'not-found' ? { ok: false, kind: 'not-found', number: nodes.number } : { ok: false, kind: 'failed', classification: nodes.classification, message: nodes.message }, call: null }
     const argv = ['api', 'graphql', '-f', `query=${input.mutation}`, '-f', `issueId=${nodes.ids.get(input.subject[1]) ?? ''}`, '-f', `${input.object[0]}=${nodes.ids.get(input.object[1]) ?? ''}`]
-    const sent = await ctx.ghWrite(argv)
+    const sent = await ctx.ghWrite(target.repo, argv)
     const call = ['api', 'graphql', input.field, String(input.subject[1]), String(input.object[1])]
     const stdout = 'stdout' in sent ? sent.stdout : ''
     const problem = envelopeFailure(stdout, input.field)

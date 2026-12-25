@@ -1,5 +1,7 @@
 import type { LinearTransport } from '@/types/linear'
 import type { FileDownload, InstallTargetInput, NativeUpdater } from '@/types/update'
+import type { InstallationTokenRead } from '@/types/token'
+import type { GitHubRepoRef } from '@/types/github'
 
 export type ClaudeOptions =Omit<RunCommandOptions, 'whichEnv' | 'platform'>
 
@@ -45,9 +47,6 @@ export type GhClassification = 'unauthenticated' | 'rate-limited' | 'forbidden' 
 /** An injectable `gh` invocation, so a test runs against a fake runner and needs no real `gh` binary. */
 export type GhRunner = (args: readonly string[], options?: GhOptions) => Promise<GhResult>
 
-/** `output` is stdout then stderr, since older gh releases print the status on stderr. */
-export type GhAuthStatusResult = { readonly ok: true; readonly authenticated: boolean; readonly output: string } | Exclude<GhResult, { ok: true } | { ok: false; kind: 'unauthenticated' }>
-
 export type GhResult =
   | { readonly ok: true; readonly stdout: string; readonly stderr: string }
   | Exclude<CommandResult, { ok: true } | { ok: false; kind: 'nonzero' }>
@@ -60,12 +59,16 @@ export interface GitHubRequest {
   readonly accept?: string
   /** JSON text, POST only. */
   readonly body?: string
+  /** The target repository; used by the transport to select an installation token. Absent for public or repoless reads. */
+  readonly repo?: GitHubRepoRef
 }
 
 export type GitHubHttpResult =
   | { readonly ok: true; readonly status: number; readonly headers: Readonly<Record<string, string>>; readonly body: string }
   | Exclude<CommandResult, { ok: true } | { ok: false; kind: 'nonzero' }>
   | { readonly ok: false; readonly kind: GhClassification; readonly status: number | null; readonly body: string; readonly message: string }
+  | { readonly ok: false; readonly kind: 'app-not-installed'; readonly status: number | null; readonly body: string; readonly message: string; readonly installUrl?: string }
+  | { readonly ok: false; readonly kind: 'service-unreachable'; readonly status: number | null; readonly body: string; readonly message: string }
 
 /** Injectable, so a test runs against a fake and needs no network or token. */
 export type GitHubTransport = (request: GitHubRequest) => Promise<GitHubHttpResult>
@@ -76,6 +79,8 @@ export interface ConditionalRequest {
   readonly accept?: string
   /** Sent verbatim as `If-None-Match`; absent → an unconditional GET. */
   readonly ifNoneMatch?: string
+  /** The target repository; used by the transport to select an installation token. */
+  readonly repo?: GitHubRepoRef
 }
 
 /** A 304 is a success here — `notModified` is the discriminant, and only a request that sent a validator can produce one. */
@@ -273,6 +278,7 @@ export interface GithubAuthClient {
   pollDeviceToken(deviceCode: string): Promise<GithubAuthResult<DeviceTokenPayload>>
   fetchUser(userToken: string): Promise<GithubAuthResult<GithubUserInfo>>
   refresh(refreshToken: string): Promise<GithubAuthResult<TokenPair>>
+  mintInstallationToken(userToken: string, owner: string, name: string): Promise<InstallationTokenRead>
 }
 
 /** The three GitHub transports one client carries; the host's reads GitHub, the E2E build's reads the fake. */

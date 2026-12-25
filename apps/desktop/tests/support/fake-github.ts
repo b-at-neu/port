@@ -114,7 +114,7 @@ export function createFakeGitHub({ viewer = 'viewer', items, routes }: { readonl
     return Promise.resolve<GitHubHttpResult>({ ok: true, status: 200, headers: {}, body: JSON.stringify({ data: { repository, viewer: { login: viewer } } }) })
   }
 
-  const ghWrite: Platform['ghWrite'] = (argv) => {
+  const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
     const [subcommand, verb, rawNumber, ...flags] = argv
     if (verb === 'create' && (subcommand === 'pr' || subcommand === 'release')) {
       const flag = (name: string): string => argv[argv.indexOf(name) + 1] ?? ''

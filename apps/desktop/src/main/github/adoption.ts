@@ -69,7 +69,7 @@ export async function readAdoptionFacts(ctx: GitHubReadContext, params: { readon
 export async function readMergeBranchProtected(ctx: GitHubReadContext, params: { readonly repo: GitHubRepoRef; readonly branch: string }): Promise<boolean | null> {
   if (!isSafeRef(params.branch)) return null
   const encoded = params.branch.split('/').map(encodeURIComponent).join('/')
-  const result = await ctx.githubHttp(restRequest(`repos/${params.repo.owner}/${params.repo.name}/rules/branches/${encoded}`))
+  const result = await ctx.githubHttp(restRequest(`repos/${params.repo.owner}/${params.repo.name}/rules/branches/${encoded}`, undefined, params.repo))
   if (!result.ok) return null
   return parseRules(result.body)
 }

@@ -20,7 +20,7 @@ function legacyRepository(options: LabelWorldOptions = {}) {
     return Promise.reject(new Error(`unscripted git ${args.join(' ')}`))
   }
   const dir = mkdtempSync(join(tmpdir(), 'label-migration-'))
-  const ctx = { ...createFakePlatform(), git, githubHttp: (request: Parameters<Platform['githubHttp']>[0]) => Promise.resolve(world.read(request)), ghWrite: (argv: readonly string[]) => Promise.resolve(world.write(argv)), paths: { userData: dir, temp: dir, logs: dir }, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) }
+  const ctx = { ...createFakePlatform(), git, githubHttp: (request: Parameters<Platform['githubHttp']>[0]) => Promise.resolve(world.read(request)), ghWrite: (_repo: Parameters<Platform['ghWrite']>[0], argv: Parameters<Platform['ghWrite']>[1]) => Promise.resolve(world.write(argv)), paths: { userData: dir, temp: dir, logs: dir }, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) }
   return { ctx, items: world.items, labelNames: world.labelNames }
 }
 

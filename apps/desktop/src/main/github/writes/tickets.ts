@@ -4,8 +4,8 @@ import { hostFs } from '@/main/platform'
 import { removeFile, writeTextFile } from '@/main/platform/files'
 import { pathOps } from '@/main/platform/paths'
 import type { GitHubWriteContext } from '@/main/github/context'
-import { actingLogin } from '@/main/github/writes/acting-login'
 import { describeGhFailure } from '@/main/github/writes/apply'
+import type { GitHubRepoRef } from '@/types/github'
 import { auditedTicketWrite } from '@/main/github/writes/ticket-audit'
 import type { CreateTicketParams, TicketWriteResult, UpdateTicketParams, VendorTicketWrite } from '@/types/ticket-writes'
 
@@ -17,13 +17,13 @@ const CREATED_URL = /\/issues\/(\d+)$/
 const bytesOf = (text: string | null): number | null => (text === null ? null : Buffer.byteLength(text, 'utf8'))
 
 /** Runs `argvFor` with the body in a scratch file; the file is gone by the time this returns. */
-async function withBodyFile(ctx: GitHubWriteContext, params: { readonly scratchDir: string; readonly body: string }, argvFor: (path: string) => readonly string[]): Promise<{ readonly argv: readonly string[]; readonly result: Awaited<ReturnType<GitHubWriteContext['ghWrite']>> } | { readonly message: string }> {
+async function withBodyFile(ctx: GitHubWriteContext, repo: GitHubRepoRef, params: { readonly scratchDir: string; readonly body: string }, argvFor: (path: string) => readonly string[]): Promise<{ readonly argv: readonly string[]; readonly result: Awaited<ReturnType<GitHubWriteContext['ghWrite']>> } | { readonly message: string }> {
   const path = pathOps.join(params.scratchDir, `write-ticket-${randomUUID()}.md`)
   const written = await writeTextFile(path, params.body)
   if (!written.ok) return { message: written.message }
   try {
     const argv = argvFor(path)
-    return { argv, result: await ctx.ghWrite(argv) }
+    return { argv, result: await ctx.ghWrite(repo, argv) }
   } finally {
     await removeFile(path)
   }
@@ -37,10 +37,10 @@ export function createIssue(ctx: GitHubWriteContext, params: CreateTicketParams)
   const base = { repo, repoId: target.repoId, action: 'ticket-create', number: null, related: null, bodyBytes: bytesOf(body), titleChanged: true } as const
   return auditedTicketWrite(ctxOf(ctx), { repoRoot: target.repoRoot, auditDir: target.auditDir, prefix: '#' }, base, async (): Promise<VendorTicketWrite> => {
     if (title.trim() === '') return { result: { ok: false, kind: 'invalid', message: 'a ticket needs a title' }, call: null }
-    const login = params.assignSelf === true ? await actingLogin(ctx) : null
+    const login = params.assignSelf === true ? await ctx.operatorLogin() : null
     if (login !== null && !login.ok) return { result: { ok: false, kind: 'failed', classification: 'unknown', message: login.message }, call: null }
     const assignee = login === null ? [] : ['--assignee', login.login]
-    const sent = await withBodyFile(ctx, { scratchDir: target.scratchDir, body }, (path) => ['issue', 'create', '--repo', repo, '--title', title, '--body-file', path, ...assignee])
+    const sent = await withBodyFile(ctx, target.repo, { scratchDir: target.scratchDir, body }, (path) => ['issue', 'create', '--repo', repo, '--title', title, '--body-file', path, ...assignee])
     if ('message' in sent) return { result: { ok: false, kind: 'failed', classification: 'unknown', message: sent.message }, call: null }
     if (!sent.result.ok) return { result: { ok: false, kind: 'failed', classification: sent.result.kind, message: describeGhFailure(sent.result) }, call: sent.argv }
     const last = sent.result.stdout.split('\n').map((line) => line.trim()).filter((line) => line !== '').at(-1) ?? ''
@@ -65,11 +65,11 @@ export function updateIssue(ctx: GitHubWriteContext, readKind: (number: number) 
     if (kind.kind === 'pull-request') return { result: { ok: false, kind: 'invalid', message: `#${String(number)} is a pull request; a ticket write never edits one` }, call: null }
     const head = ['issue', 'edit', String(number), '--repo', repo, ...(title === null ? [] : ['--title', title])]
     if (body === null) {
-      const result = await ctx.ghWrite(head)
+      const result = await ctx.ghWrite(target.repo, head)
       if (!result.ok) return { result: { ok: false, kind: 'failed', classification: result.kind, message: describeGhFailure(result) }, call: head }
       return { result: { ok: true, number, url: null }, call: head }
     }
-    const sent = await withBodyFile(ctx, { scratchDir: target.scratchDir, body }, (path) => [...head, '--body-file', path])
+    const sent = await withBodyFile(ctx, target.repo, { scratchDir: target.scratchDir, body }, (path) => [...head, '--body-file', path])
     if ('message' in sent) return { result: { ok: false, kind: 'failed', classification: 'unknown', message: sent.message }, call: null }
     if (!sent.result.ok) return { result: { ok: false, kind: 'failed', classification: sent.result.kind, message: describeGhFailure(sent.result) }, call: sent.argv }
     return { result: { ok: true, number, url: null }, call: sent.argv }

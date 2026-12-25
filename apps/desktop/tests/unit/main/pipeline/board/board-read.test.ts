@@ -3,8 +3,8 @@ import type { BoardPullsFetch, RateLimitInfo } from '@/types/github'
 import type { TrackedRef } from '@/types/pipeline-state'
 import type { BoardIssuesFetch } from '@/types/tracker'
 import { mergeBoard, readBoard } from '@/main/pipeline/board/board-read'
-import { ghAuthStatus, ghJson } from '@/main/platform/gh'
-import { githubHttp } from '@/main/platform/github-http'
+import { gh, ghJson } from '@/main/platform/gh'
+import { createGitHubClient, API_BASE, TIMEOUT_MS, MAX_BYTES } from '@/main/platform/github-http'
 import { resolveDisplayVocabulary } from '@/utils/labels/display'
 import { RATE_LIMIT_REPLY, connection } from '../../../../fixtures/pipeline-reply'
 import { REPO, VOCABULARY, issueSweepBody, node, ok, pullSweepBody, scriptedBoard } from '../../../../fixtures/board-script'
@@ -204,11 +204,6 @@ describe('readBoard', () => {
 // environment. Resolves the repository with gh repo view rather than a hardcoded slug.
 describe('readBoard — live', () => {
   it('matches this repository — every matchedKeys is non-empty and the vocabulary is verified; logs the real and dry-run costs', async (ctx) => {
-    const auth = await ghAuthStatus({ timeoutMs: 8_000 })
-    if (!auth.ok || !auth.authenticated) {
-      ctx.skip()
-      return
-    }
     const repoInfo = await ghJson<{ nameWithOwner: string }>(['repo', 'view', '--json', 'nameWithOwner'], { timeoutMs: 8_000 })
     if (!repoInfo.ok) {
       ctx.skip()
@@ -219,8 +214,14 @@ describe('readBoard — live', () => {
       ctx.skip()
       return
     }
-
-    const recorder = dryRunCostRecorder(githubHttp)
+    const tokenResult = await gh(['auth', 'token'], { timeoutMs: 8_000 })
+    if (!tokenResult.ok) {
+      ctx.skip()
+      return
+    }
+    const userToken = tokenResult.stdout.trim()
+    const client = createGitHubClient({ fetch, token: () => Promise.resolve({ ok: true, token: userToken }), apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES })
+    const recorder = dryRunCostRecorder(client.request)
     const vocabulary = resolveDisplayVocabulary({})
     const result = await readBoard(boardCtx(recorder.transport), { repo: { owner, name }, vocabulary, integration: 'dev', openHeads: false })
 

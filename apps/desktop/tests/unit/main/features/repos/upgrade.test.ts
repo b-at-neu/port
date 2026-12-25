@@ -72,7 +72,7 @@ function scenario(world: World = {}) {
     return Promise.reject(new Error(`unscripted github ${request.path}`))
   }
 
-  const ghWrite: Platform['ghWrite'] = (argv) => {
+  const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
     if (argv[0] === 'api') {
       argvs.push([...argv])
       if (argv[3]?.endsWith('git/trees')) trees.push((JSON.parse(readFileSync(argv[argv.indexOf('--input') + 1] ?? '', 'utf8')) as { tree: { path: string; sha?: null; content?: string }[] }).tree)
@@ -95,7 +95,7 @@ type Scenario = ReturnType<typeof scenario>
 const legacyEntry = (config: Parameters<typeof readyEntry>[1] = {}): RepositoryEntry => readyEntry({ compatibility: compatibility('upgrade-required', '0.0') }, config)
 
 function context(s: Scenario, entry: RepositoryEntry) {
-  return createTestContext({ repositories: [entry], platform: s.platform })
+  return createTestContext({ repositories: [entry], platform: s.platform, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) })
 }
 
 const plan = (s: Scenario, entry: RepositoryEntry): Promise<UpgradePlanReply> => callAction(context(s, entry), 'repos.upgradePlan', { repoId: ID })

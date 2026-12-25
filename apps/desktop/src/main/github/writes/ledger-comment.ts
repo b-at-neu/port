@@ -1,6 +1,7 @@
 // Writes a ticket's `## Pipeline Cost` comment. Cost bookkeeping, not a pipeline write: it sets no label, so it bypasses command.ts and the audit log, as the script it replaces always did.
 import { randomUUID } from 'node:crypto'
 import type { LedgerWriteContext } from '@/main/github/context'
+import { splitRepo } from '@/main/github/writes/apply'
 import { pathOps } from '@/main/platform/paths'
 import type { LedgerWrite } from '@/types/tracker'
 
@@ -16,7 +17,7 @@ export async function writeLedger(ctx: LedgerWriteContext, params: { readonly re
       params.ref !== null
         ? ['api', '-X', 'PATCH', `repos/${params.repo}/issues/comments/${params.ref}`, '-F', `body=@${path}`]
         : ['api', `repos/${params.repo}/issues/${String(params.issue)}/comments`, '-F', `body=@${path}`]
-    const result = await ctx.ghWrite(args)
+    const result = await ctx.ghWrite(splitRepo(params.repo), args)
     if (result.ok) return { ok: true }
     if ('stderr' in result && result.stderr.trim() !== '') return { ok: false, error: firstLine(result.stderr, result.kind) }
     return { ok: false, error: result.kind === 'spawn-failed' ? result.message : result.kind }

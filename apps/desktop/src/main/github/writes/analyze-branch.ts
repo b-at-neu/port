@@ -1,6 +1,7 @@
 // Extends an open analyze pull request: one more commit on its branch through the Git Data API (a plain, non-force ref update), then a rewrite of its description. Never merges or force-updates.
 import type { GitHubWriteContext } from '@/main/github/context'
 import { run, withScratch, type Step } from '@/main/github/writes/config-pr'
+import { splitRepo } from '@/main/github/writes/apply'
 import type { BranchHead } from '@/types/release'
 import type { AllowWriteContext } from '@/types/writes'
 
@@ -14,10 +15,11 @@ export interface AppendCommitRequest {
 export type StepResult = { readonly ok: true } | { readonly ok: false; readonly message: string }
 
 async function post(ctx: GitHubWriteContext, request: AllowWriteContext, method: 'POST' | 'PATCH', endpoint: string, body: unknown, jq: string, calls: string[][]): Promise<Step> {
+  const repo = splitRepo(request.repo)
   return withScratch(request, endpoint.replaceAll('/', '-'), JSON.stringify(body), (path) => {
     const argv = ['api', '--method', method, `repos/${request.repo}/${endpoint}`, '--input', path, '--jq', jq]
     calls.push(argv)
-    return run(ctx, argv)
+    return run(ctx, repo, argv)
   })
 }
 

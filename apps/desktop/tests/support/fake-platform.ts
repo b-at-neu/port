@@ -4,6 +4,7 @@ import { createSecretStore } from '@/main/platform/secrets'
 import type { SdkModule } from '@/main/platform/sdk'
 import type { SecretBackend, SecretCipher } from '@/types/linear'
 import type { Clock, CommandResult, DirEntry, FileResult, GhResult, GithubAuthClient, PlatformFs, PlatformUpdates, WhichResult } from '@/types/platform'
+import type { GitHubRepoRef } from '@/types/github'
 import type { FileDownloadRequest } from '@/types/update'
 
 export interface FakeClock extends Clock {
@@ -135,9 +136,12 @@ export const fakeGithubAuth = (handler?: Partial<GithubAuthClient>): GithubAuthC
   pollDeviceToken: handler?.pollDeviceToken ?? ((code) => unscripted('githubAuth.pollDeviceToken', [code])),
   fetchUser: handler?.fetchUser ?? ((token) => unscripted('githubAuth.fetchUser', [token])),
   refresh: handler?.refresh ?? ((token) => unscripted('githubAuth.refresh', [token])),
+  mintInstallationToken: handler?.mintInstallationToken ?? ((_userToken, owner, name) => unscripted('githubAuth.mintInstallationToken', [owner, name])),
 })
 
 export const fakeGh = (handler?: Platform['gh']): Platform['gh'] => handler ?? ((args) => unscripted('gh', args) as Promise<GhResult>)
+
+export const fakeGhWrite = (handler?: Platform['ghWrite']): Platform['ghWrite'] => handler ?? ((_repo: GitHubRepoRef, args: readonly string[]) => unscripted('ghWrite', args) as Promise<GhResult>)
 
 export const fakeGit = (handler?: Platform['git']): Platform['git'] => handler ?? ((args, cwd) => unscripted('git', [...args, `(cwd ${cwd})`]) as Promise<CommandResult>)
 
@@ -218,7 +222,7 @@ export function createFakePlatform(): FakePlatform {
   const fs = createFakeFs(clock)
   return {
     gh: fakeGh(),
-    ghWrite: fakeGh(),
+    ghWrite: fakeGhWrite(),
     githubAuth: fakeGithubAuth(),
     git: fakeGit(),
     run: fakeRun(),

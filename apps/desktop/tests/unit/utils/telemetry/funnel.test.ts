@@ -65,8 +65,7 @@ describe('preflight outcomes', () => {
   })
 
   it.each([
-    ['signed-in', true, 'ok'],
-    ['signed-out', false, 'unauthenticated'],
+    ['present', true, 'ok'],
     ['missing', false, 'missing'],
     ['unknown', false, 'error'],
   ] as const)('maps the gh status %s', (kind, passed, reason) => {

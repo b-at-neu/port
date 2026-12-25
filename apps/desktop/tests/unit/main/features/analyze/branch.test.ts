@@ -30,7 +30,7 @@ function scenario(world: { readonly openPr?: boolean; readonly failRef?: boolean
     if (request.path.endsWith('/pulls/5')) return Promise.resolve(reply({ body: PR_BODY }))
     return Promise.reject(new Error(`unscripted github ${request.path}`))
   }
-  const ghWrite: Platform['ghWrite'] = (argv) => {
+  const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
     const flag = argv.findIndex((part) => part === '--input' || part === '--body-file')
     const inputPath = flag === -1 ? undefined : argv[flag + 1]
     const input = inputPath === undefined ? null : readFileSync(inputPath, 'utf8')
@@ -38,7 +38,8 @@ function scenario(world: { readonly openPr?: boolean; readonly failRef?: boolean
     if (world.failRef === true && argv.some((part) => part.includes('git/refs'))) return Promise.resolve({ ok: false as const, kind: 'unknown' as const, stdout: '', stderr: 'not fast-forward' })
     return Promise.resolve({ ok: true as const, stdout: argv[0] === 'pr' ? 'https://github.com/o/a/pull/9\n' : 'sha\n', stderr: '' })
   }
-  const ctx = createTestContext({ repositories: [readyEntry()], platform: { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir } } })
+  const base = createTestContext({ repositories: [readyEntry()], platform: { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir } } })
+  const ctx = { ...base, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) }
   return { ctx, run: { entry: readyEntry(), cwd: '/work' }, writes }
 }
 

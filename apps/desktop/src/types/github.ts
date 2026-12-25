@@ -195,6 +195,8 @@ export type PipelineFailureKind =
   | 'unparseable'
   | 'no-data'
   | 'repo-not-found'
+  | 'app-not-installed'
+  | 'service-unreachable'
 
 /** A tracked pull request that closed without merging, with the facts a stack above it needs to move off it. */
 export interface ClosedPull {

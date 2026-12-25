@@ -303,7 +303,11 @@ export const NOTHING_NEEDS_YOU = 'Nothing needs you right now.'
 export function needsYouGithubFailedCopy(repo: string, kind: PipelineFailureKind, message: string): string {
   switch (kind) {
     case 'unauthenticated':
-      return 'gh is signed out. Run `gh auth login`, then try again.'
+      return 'port is signed out of GitHub — sign in from Settings.'
+    case 'app-not-installed':
+      return 'The port GitHub App is not installed on this repository.'
+    case 'service-unreachable':
+      return "port's token service is unreachable. Check your connection, then try again."
     case 'network':
     case 'timeout':
       return "Couldn't reach GitHub. Check your connection, then try again."

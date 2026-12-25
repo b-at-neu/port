@@ -185,9 +185,10 @@ if (fixture.kind === 'invalid') {
       } else {
         // Bounded by its own timeout; a failure or skip leaves `claude` resolution unaffected.
         await applyLoginShellPath({ platform: process.platform, env: process.env, isE2E: e2e.kind === 'on' })
-        // In E2E mode the identity service is a stub that returns the viewer from PORT_E2E_VIEWER,
-        // since the harness has no real keychain and no device flow to authenticate through.
+        // In E2E mode the identity service and githubAuth are stubs: no real keychain, device flow,
+        // or POST /token calls — the token cache receives a fixed fake installation token instead.
         let e2eIdentity: IdentityService | undefined
+        let e2eGithubAuth: import('@/types/platform').GithubAuthClient | undefined
         if (e2e.kind === 'on') {
           const viewer = process.env['PORT_E2E_VIEWER'] ?? 'e2e-user'
           e2eIdentity = {
@@ -195,10 +196,17 @@ if (fixture.kind === 'invalid') {
             status: () => Promise.resolve({ kind: 'signed-in', login: viewer }),
             signOut: () => Promise.resolve(),
             identity: () => viewer,
+            userToken: () => Promise.resolve({ ok: true, token: 'e2e-user-token' }),
+          }
+          const { githubAuth: realGithubAuth } = await import('@/main/platform/github-auth')
+          e2eGithubAuth = {
+            ...realGithubAuth,
+            mintInstallationToken: () =>
+              Promise.resolve({ ok: true, token: 'e2e-installation-token', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }),
           }
         }
         // The context builds the real initial menu itself, from the hosted store it just created.
-        const ctx = createAppContext({ confirm: () => quitGuard.prepare(), cancel: () => quitGuard.cancelPrepared() }, { identity: e2eIdentity })
+        const ctx = createAppContext({ confirm: () => quitGuard.prepare(), cancel: () => quitGuard.cancelPrepared() }, { identity: e2eIdentity, githubAuth: e2eGithubAuth })
         registerActions(ctx)
         watcher = ctx.live.watcher
         hostedStore = ctx.live.hostedStore

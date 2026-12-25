@@ -46,13 +46,14 @@ function scenario(world: World = {}) {
     return Promise.reject(new Error(`unscripted github ${request.path}`))
   }
 
-  const ghWrite: Platform['ghWrite'] = (argv) => {
+  const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
     argvs.push([...argv])
     if (world.failCommit === true && argv[0] === 'api') return Promise.resolve({ ok: false as const, kind: 'unknown' as const, stdout: '', stderr: 'boom' })
     return Promise.resolve({ ok: true as const, stdout: argv[0] === 'pr' ? 'https://github.com/o/a/pull/9\n' : 'sha\n', stderr: '' })
   }
 
-  const ctx = createTestContext({ repositories: [readyEntry()], platform: { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir } } })
+  const base = createTestContext({ repositories: [readyEntry()], platform: { git, githubHttp, ghWrite, paths: { userData: dir, temp: dir, logs: dir } } })
+  const ctx = { ...base, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) }
   const run = { entry: readyEntry(), cwd: '/work' }
   return { ctx, run, argvs }
 }

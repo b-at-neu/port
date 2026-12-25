@@ -22,7 +22,7 @@ import type { PostCommentParams, ApplyLabelsParams } from '@/types/writes'
 type GhResultFailureKind = Exclude<GhResult, { ok: true }>['kind']
 export const _kindsCoverGhResult: AssertEqual<GhWriteFailureKind, GhResultFailureKind> = true
 
-function splitRepo(repo: string): GitHubRepoRef {
+export function splitRepo(repo: string): GitHubRepoRef {
   const slash = repo.indexOf('/')
   if (slash === -1) return { owner: repo, name: '' }
   return { owner: repo.slice(0, slash), name: repo.slice(slash + 1) }
@@ -98,7 +98,7 @@ export async function applyLabels(ctx: GitHubWriteContext & { readonly tracker: 
   }
 
   const argv = buildCommand(params)
-  const result = await ctx.ghWrite(argv)
+  const result = await ctx.ghWrite(splitRepo(params.repo), argv)
   const auditWithCall: AuditContext = { ...audit, call: argv }
 
   if (!result.ok) {
@@ -161,7 +161,7 @@ async function postBodyFile(ctx: GitHubWriteContext, params: PostCommentParams, 
 
   try {
     const argv = argvFor(scratchPath)
-    const result = await ctx.ghWrite(argv)
+    const result = await ctx.ghWrite(splitRepo(request.repo), argv)
     if (!result.ok) {
       return await record(ownership.kind, argv, { kind: 'write-failed', classification: result.kind, stderr: describeGhFailure(result), reread: null })
     }

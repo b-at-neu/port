@@ -18,7 +18,7 @@ export async function readAdoptBase(ctx: GitHubReadContext, params: { readonly r
   if (!isSafeRef(params.integration)) return { ok: false, message: `${params.integration} isn't a branch name port will read` }
   const slug = `${params.repo.owner}/${params.repo.name}`
 
-  const headRead = await ctx.githubHttp(restRequest(`repos/${slug}/commits/${params.integration}`))
+  const headRead = await ctx.githubHttp(restRequest(`repos/${slug}/commits/${params.integration}`, undefined, params.repo))
   if (!headRead.ok) return { ok: false, message: describeHttp(headRead) }
   const head = headOf(parse(headRead.body))
   if (head === null) return { ok: false, message: "GitHub's commit read wasn't the expected shape" }
@@ -26,14 +26,14 @@ export async function readAdoptBase(ctx: GitHubReadContext, params: { readonly r
   const texts: Record<string, string | null> = {}
   for (const path of params.paths) {
     const encoded = path.split('/').map(encodeURIComponent).join('/')
-    const file = await ctx.githubHttp(restRequest(`repos/${slug}/contents/${encoded}?ref=${head.oid}`, RAW_ACCEPT))
+    const file = await ctx.githubHttp(restRequest(`repos/${slug}/contents/${encoded}?ref=${head.oid}`, RAW_ACCEPT, params.repo))
     if (file.ok) texts[path] = file.body
     else if (file.kind === 'http-not-found') texts[path] = null
     else return { ok: false, message: `${path}: ${describeHttp(file)}` }
   }
 
   const headRef = encodeURIComponent(`${params.repo.owner}:${params.branch}`)
-  const prs = await ctx.githubHttp(restRequest(`repos/${slug}/pulls?head=${headRef}&state=open&per_page=1`))
+  const prs = await ctx.githubHttp(restRequest(`repos/${slug}/pulls?head=${headRef}&state=open&per_page=1`, undefined, params.repo))
   if (!prs.ok) return { ok: false, message: describeHttp(prs) }
   return { ok: true, head, texts, openPr: prOf(parse(prs.body)) }
 }

@@ -39,7 +39,7 @@ function quotedPhrase(phrase: string): string {
 export async function searchTickets(ctx: GitHubReadContext, params: TicketSearchParams): Promise<TicketSearchResponse> {
   const fetchedAt = ctx.clock.now().toISOString()
   const q = `repo:${params.repo.owner}/${params.repo.name} is:issue ${STATE_QUALIFIER[params.state]}${quotedPhrase(params.query)}`
-  const result = await ctx.githubHttp(graphqlRequest(searchDocument(params.first), { q }))
+  const result = await ctx.githubHttp({ ...graphqlRequest(searchDocument(params.first), { q }), repo: params.repo })
 
   const text = bodyOf(result)
   const parsed = text !== undefined ? parseEnvelope(text) : undefined

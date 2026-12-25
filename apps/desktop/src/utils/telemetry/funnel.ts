@@ -60,10 +60,8 @@ export function claudePreflight(diagnosis: RuntimeDiagnosis, belowMinimum: boole
 
 export function ghPreflight(kind: GhStatus['kind']): PreflightOutcome {
   switch (kind) {
-    case 'signed-in':
+    case 'present':
       return passed('gh')
-    case 'signed-out':
-      return failed('gh', 'unauthenticated')
     case 'missing':
       return failed('gh', 'missing')
     case 'unknown':

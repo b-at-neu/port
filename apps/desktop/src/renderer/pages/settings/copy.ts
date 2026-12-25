@@ -107,10 +107,8 @@ export const SETUP_INCOMPLETE_BANNER = 'Finish the steps below to complete setup
 export const CLAUDE_NOT_READY_BANNER = 'Claude Code needs attention.'
 
 export const GITHUB_TITLE = 'GitHub'
-export const GH_ROW_LABEL = 'gh'
 export const RATE_LIMIT_ROW_LABEL = 'API rate limit'
-export const GITHUB_API_NOTE = 'One gh login serves every repository, so one rate-limit reading is shared.'
-export const GH_SIGNED_OUT_BANNER = 'gh is signed out. Run gh auth login.'
+export const GITHUB_API_NOTE = 'One rate-limit reading is shared across every repository.'
 export const RATE_LIMITED_BANNER = 'GitHub is near its rate limit.'
 export function repoReadBanner(repo: string): string {
   return `Couldn't read ${repo}.`
