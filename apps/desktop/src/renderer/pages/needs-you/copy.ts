@@ -443,6 +443,7 @@ export function notOwnedTitle(number: number): string {
 export function stackLinkLead(failure: StackLinkFailure): string {
   const pr = `PR#${String(failure.number)}`
   if (failure.cause === 'extension-missing') return `Link ${pr} into its stack: the gh-stack extension isn't installed. Run \`gh extension install github/gh-stack\`, then retry.`
+  if (failure.cause === 'base-not-top') return `Link ${pr} into its stack above PR#${String(failure.base)} by hand: PR#${String(failure.base)} isn't the top of its stack, so port can't append to it.`
   return `Link ${pr} into its stack above PR#${String(failure.base)}: \`gh stack link\` failed.`
 }
 
