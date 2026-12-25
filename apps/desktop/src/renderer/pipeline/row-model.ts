@@ -11,13 +11,50 @@ import type { PhaseTone } from '@/types/components'
 import { phaseTone } from '@/renderer/pipeline/phase-model'
 import { dispatchedStageName, needsYouKindOf, stageNameOf } from '@/utils/pipeline/stages'
 import { mergeFirstLabel } from '@/renderer/pipeline/stack-copy'
-import type { ItemActionState, StageLinkTarget } from '@/types/board'
-import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISION_BUTTON_LABELS, decisionRefusalNote, moveResultOf, OPEN_PR_LABEL, STATUS_WORDS } from '@/renderer/pipeline/copy'
+import type { ItemActionState, RowHeld, StageLinkTarget } from '@/types/board'
+import { actionRefusalNote, actionResultCopy, AUTO_APPROVING_PHASE_LABEL, DECISION_BUTTON_LABELS, decisionRefusalNote, heldDetailLabel, moveResultOf, NEEDS_YOU_PHASE_LABEL, OPEN_PR_LABEL, REFRESHING_PHASE_LABEL, STATUS_WORDS, WAITING_PHASE_LABEL } from '@/renderer/pipeline/copy'
+
+export interface HeldBadge {
+  readonly category: 'stage' | 'waiting' | 'refreshing' | 'needs-you'
+  readonly label: string | null
+  readonly tone: PhaseTone | null
+  readonly detail: string | null
+}
+
+/** Maps the first tick-hold reason to the category, label, tone override and beside detail the pill and card render. `null` for no held entries. */
+export function heldBadgeOf(held: RowHeld | null): HeldBadge | null {
+  if (held === null) return null
+  const first = held.entries[0]
+  if (first === undefined) return null
+  const detail = heldDetailLabel(first)
+  switch (first.reason) {
+    case 'unowned':
+    case 'other-operator':
+    case 'session-required':
+      return { category: 'stage', label: null, tone: null, detail }
+    case 'stackable':
+    case 'contended':
+    case 'check-hold':
+    case 'integration-red':
+    case 'mergeability-unknown':
+      return { category: 'waiting', label: WAITING_PHASE_LABEL, tone: null, detail }
+    case 'conflicting':
+    case 'integration-green':
+      return held.owner === 'app'
+        ? { category: 'refreshing', label: REFRESHING_PHASE_LABEL, tone: { palette: 'refresh', fill: 'active', pulse: false }, detail: null }
+        : { category: 'waiting', label: WAITING_PHASE_LABEL, tone: null, detail: null }
+    case 'cycle-cap':
+    case 'zero-diff':
+      return { category: 'needs-you', label: NEEDS_YOU_PHASE_LABEL, tone: { palette: 'needs-you', fill: 'active', pulse: false }, detail }
+  }
+}
 
 // `waitingOnYou` mirrors board/sections.ts's own waiting-on-you predicate, so a row's
 // section and its pulse can never disagree.
 export function phaseToneFor(row: BoardItemRow): PhaseTone {
   const status = row.displayStatus.status
+  const badge = heldBadgeOf(row.held)
+  if (badge?.tone != null) return badge.tone
   return phaseTone({
     view: row.view,
     active: status === 'in-flight',
@@ -42,6 +79,8 @@ export function phaseLabelFor(row: BoardItemRow): string {
   if (row.autoApproving) return AUTO_APPROVING_PHASE_LABEL
   if (row.stack !== null && row.stack.mergeOrder !== null) return mergeFirstLabel(row.stack)
   if (row.liveStage !== null && isDispatchedRow(row)) return dispatchedStageName(row.view, row.liveStage.agent)
+  const badge = heldBadgeOf(row.held)
+  if (badge?.label != null) return badge.label
   return stageNameOf(row.view)
 }
 

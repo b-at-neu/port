@@ -19,6 +19,11 @@ describe('phaseTone', () => {
     expect(phaseTone({ ...IDLE, view, active: true })).toEqual({ palette: 'implement', fill: 'active', pulse: false })
   })
 
+  it('a held status is a ring even when active', () => {
+    const view = ticketViewOf(ticketAt('implement', { kind: 'held', on: 'paused', detail: '' }))
+    expect(phaseTone({ ...IDLE, view, active: true })).toEqual({ palette: 'implement', fill: 'queued', pulse: false })
+  })
+
   it('a running status is filled even when not active', () => {
     expect(phaseTone({ ...IDLE, view: ticketViewOf(ticketAt('plan', { kind: 'running', runId: null })) }).fill).toBe('active')
   })

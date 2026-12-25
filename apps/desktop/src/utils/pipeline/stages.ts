@@ -38,7 +38,7 @@ interface StageCells {
 }
 
 function cellsOf({ queued, running, waiting, blocked }: StageCells): Record<StatusKind, StageRow> {
-  return { queued, held: queued, running, 'waiting-on-you': waiting, blocked, done: row('Merged', 'merge', null, 'done', null) }
+  return { queued, held: { ...queued, name: 'Held', agent: null }, running, 'waiting-on-you': waiting, blocked, done: row('Merged', 'merge', null, 'done', null) }
 }
 
 export const STAGE_TABLE: Readonly<Record<Stage, Readonly<Record<StatusKind, StageRow>>>> = {

@@ -20,7 +20,7 @@ export const GROUP_NAMES: Readonly<Record<NeedsYouGroupKey, string>> = {
   permissions: 'Permission requests',
   interrupted: 'Interrupted',
   'usage-limit': 'Usage limit',
-  held: 'Held',
+  held: 'Waiting',
   stalled: 'Stalled',
   budget: 'Over budget',
   'half-labelled': 'Label problems',

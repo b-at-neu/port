@@ -56,8 +56,13 @@ describe('stageRowOf', () => {
     expect(stageRowOf(null)).toMatchObject({ name: 'Unstaged', phase: null, needsYou: null, palette: null })
   })
 
-  it('held copies the queued cell for every stage', () => {
-    for (const stage of STAGES) expect(STAGE_TABLE[stage].held).toBe(STAGE_TABLE[stage].queued)
+  it('the held cell reads "Held" and carries no agent, keeping the stage palette and phase', () => {
+    for (const stage of STAGES) {
+      expect(STAGE_TABLE[stage].held.name).toBe('Held')
+      expect(STAGE_TABLE[stage].held.agent).toBeNull()
+      expect(STAGE_TABLE[stage].held.palette).toBe(STAGE_TABLE[stage].queued.palette)
+      expect(STAGE_TABLE[stage].held.phase).toBe(STAGE_TABLE[stage].queued.phase)
+    }
   })
 
   it('every cell of every stage is defined', () => {

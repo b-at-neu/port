@@ -344,6 +344,10 @@ export function sessionLinkAccessibleName(link: TicketSessionLink, now: Date): s
 
 // --- Tick holds ---------------------------------------------------------------
 
+export const WAITING_PHASE_LABEL = 'Waiting'
+export const REFRESHING_PHASE_LABEL = 'Refreshing'
+export const NEEDS_YOU_PHASE_LABEL = 'Needs you'
+
 /** Ticket tags as a sentence list: one is returned as-is, two joined by "and", more by commas then "and". */
 function joinTags(numbers: readonly number[]): string {
   const tags = numbers.map((n) => `#${String(n)}`)
@@ -371,10 +375,10 @@ export function heldDetailCopy(held: TickHeld, owner: DispatchOwner = 'none'): s
     case 'contended': {
       const c = held.contention
       // Defensive: `planTick` never emits `reason: 'contended'` without a populated `contention`.
-      if (c === null) return `#${n} held — contended, with no detail reported.`
+      if (c === null) return `#${n} is contended, with no detail reported.`
       const blockers = c.blockers.length > 0 ? c.blockers : [c.blocker]
       const count = c.paths.length
-      return `#${n} held behind ${joinTags(blockers)} — ${String(count)} contended file${count === 1 ? '' : 's'}.`
+      return `#${n} is behind ${joinTags(blockers)} — ${String(count)} contended file${count === 1 ? '' : 's'}.`
     }
     case 'cycle-cap': {
       const e = held.escalation
@@ -390,70 +394,70 @@ export function heldDetailCopy(held: TickHeld, owner: DispatchOwner = 'none'): s
     case 'check-hold': {
       const e = held.escalation
       // Defensive: `planTick` never emits `reason: 'check-hold'` without a populated `escalation` of the same kind.
-      if (e === null || e.kind !== 'check-hold') return `#${n} held — waiting on a check.`
+      if (e === null || e.kind !== 'check-hold') return `#${n} is waiting on a check.`
       const names = e.checks.map((name) => `\`${name}\``).join(', ')
-      if (e.state === 'pending') return `#${n} held — waiting for ${names} to finish. It's reviewed again once it does.`
+      if (e.state === 'pending') return `#${n} is waiting for ${names} to finish. It's reviewed again once it does.`
       const at = e.escalateAt === null ? null : new Date(e.escalateAt)
       const many = e.checks.length > 1
       const time = at === null || Number.isNaN(at.getTime()) ? null : at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       if (byApp) {
         const later = time === null ? '' : `, or at ${time} if ${many ? 'they stay' : 'it stays'} red`
-        return `#${n} held — ${names} ${many ? 'are' : 'is'} still red on the reviewed head. It's reviewed again once ${many ? 'they pass' : 'it passes'}${later}.`
+        return `#${n}: ${names} ${many ? 'are' : 'is'} still red on the reviewed head. It's reviewed again once ${many ? 'they pass' : 'it passes'}${later}.`
       }
       const rerun = `Re-run ${many ? 'them' : 'it'} on GitHub, or post a \`## Gate cleared\` comment on the PR to authorise one review.`
       const escalation = time === null ? '' : ` It escalates to needs human at ${time} if ${many ? 'they stay' : 'it stays'} red.`
-      return `#${n} held — ${names} ${many ? 'are' : 'is'} still red on the reviewed head. ${rerun}${escalation}`
+      return `#${n}: ${names} ${many ? 'are' : 'is'} still red on the reviewed head. ${rerun}${escalation}`
     }
     case 'integration-red': {
       const e = held.escalation
       // Defensive: `planTick` never emits `reason: 'integration-red'` without a populated `escalation` of the same kind.
-      if (e === null || e.kind !== 'integration-red') return `#${n} held — the integration branch is red.`
+      if (e === null || e.kind !== 'integration-red') return `#${n}: the integration branch is red.`
       const names = e.checks.map((name) => `\`${name}\``).join(', ')
       if (e.expired) return `#${n} ${byApp ? 'escalating' : 'would escalate'} to needs human — the integration branch stayed red on ${names} past the hold window.`
       const at = e.escalateAt === null ? null : new Date(e.escalateAt)
       const escalation = at === null || Number.isNaN(at.getTime()) ? '' : `; it escalates to needs human at ${at.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })} if it stays red`
       const reason = e.state === 'unreadable' ? "the integration branch's checks couldn't be read" : `the integration branch is red on ${names}`
-      return `#${n} held — ${reason}, so review would only repeat it. It's refreshed once the integration branch is green${escalation}.`
+      return `#${n}: ${reason}, so review would only repeat it. It's refreshed once the integration branch is green${escalation}.`
     }
     case 'integration-green':
       return byApp
-        ? `#${n} held — the integration branch is green again, so this app is refreshing it (rebase + force-push) to resume review.`
-        : `#${n} held — the integration branch is green again. The cockpit's refresh sweep rebases it; this app doesn't.`
+        ? `#${n}: the integration branch is green again, so this app is refreshing it (rebase + force-push) to resume review.`
+        : `#${n}: the integration branch is green again. The cockpit's refresh sweep rebases it; this app doesn't.`
     case 'conflicting':
       return byApp
         ? `#${n} conflicts — this app is refreshing it (rebase + force-push).`
-        : `#${n} held — GitHub reports merge conflicts. The cockpit's refresh sweep rebases it; this app doesn't.`
+        : `#${n}: GitHub reports merge conflicts. The cockpit's refresh sweep rebases it; this app doesn't.`
     case 'mergeability-unknown':
-      return `#${n} held one poll — GitHub hasn't worked out mergeability yet.`
+      return `#${n} is waiting one poll — GitHub hasn't worked out mergeability yet.`
   }
 }
 
-/** The short inline label a held card carries; the full line stays `heldDetailCopy`'s. */
-export function heldTagLabel(held: TickHeld): string {
+/** The short muted beside text a held card carries; `null` for reasons that show no beside text. The full tooltip line stays `heldDetailCopy`'s. */
+export function heldDetailLabel(held: TickHeld): string | null {
   switch (held.reason) {
     case 'check-hold':
-      return held.escalation?.kind === 'check-hold' && held.escalation.state === 'red' ? 'Held · check red' : 'Held · check pending'
+      return held.escalation?.kind === 'check-hold' && held.escalation.state === 'red' ? 'Check red' : 'Check pending'
     case 'unowned':
-      return 'Held · unassigned'
+      return 'Unassigned'
     case 'other-operator':
-      return "Held · someone else's"
+      return "Someone else's"
     case 'session-required':
-      return 'Held · session required'
+      return 'Session required'
     case 'stackable':
-      return held.recommend === null ? 'Held · could stack' : `Held · could stack on #${String(held.recommend.base)}`
+      return held.recommend === null ? 'Could stack' : `Could stack on #${String(held.recommend.base)}`
     case 'contended':
-      return held.contention === null ? 'Held · contended' : `Held · behind #${String(held.contention.blocker)}`
+      return held.contention === null ? null : `Behind #${String(held.contention.blocker)}`
     case 'cycle-cap':
-      return 'Held · cycle cap'
+      return 'Cycle cap'
     case 'zero-diff':
-      return 'Held · reviewed twice'
+      return 'Reviewed twice'
     case 'integration-red':
-      return 'Held · integration red'
+      return 'Integration red'
     case 'integration-green':
-      return 'Held · refreshing'
+      return null
     case 'conflicting':
-      return 'Held · conflicts'
+      return null
     case 'mergeability-unknown':
-      return 'Held · checking mergeable'
+      return 'Checking mergeable'
   }
 }
