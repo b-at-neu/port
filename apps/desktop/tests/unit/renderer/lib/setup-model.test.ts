@@ -32,7 +32,7 @@ interface Case {
 
 const CASES: readonly Case[] = [
   { name: 'nothing set up', claude: preflight('cli-missing'), gh: gh('missing'), stack: stack('gh-missing'), repos: repos(0), done: [false, false, false, false, false, false], blockedBy: [[], [1], [], [3], [3], [1, 2, 3, 4, 5]], complete: false },
-  { name: 'tools present, signed out, no repository', claude: preflight('unauthenticated'), gh: gh('missing'), stack: stack('installed'), repos: repos(0), done: [true, false, true, false, true, false], blockedBy: [[], [], [], [], [], [2, 4]], complete: false },
+  { name: 'tools present, signed out, no repository', claude: preflight('unauthenticated'), gh: gh('present'), stack: stack('installed'), repos: repos(0), done: [true, false, true, false, true, false], blockedBy: [[], [], [], [], [], [2, 4]], complete: false },
   { name: 'claude installed but not yet tested counts as signed in', claude: preflight('unverified'), gh: gh('present'), identity: SIGNED_IN, stack: stack('installed'), repos: repos(0), done: [true, true, true, true, true, false], blockedBy: [[], [], [], [], [], []], complete: false },
   { name: 'everything done once sign-in is tested', claude: preflight('unverified'), probe: VERIFIED, gh: gh('present'), identity: SIGNED_IN, stack: stack('installed'), repos: repos(2), done: [true, true, true, true, true, true], blockedBy: [[], [], [], [], [], []], complete: true },
   { name: 'gh-stack missing blocks completion', claude: preflight('unverified'), probe: VERIFIED, gh: gh('present'), identity: SIGNED_IN, stack: stack('missing'), repos: repos(2), done: [true, true, true, true, false, true], blockedBy: [[], [], [], [], [], [5]], complete: false },
