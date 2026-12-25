@@ -12,6 +12,7 @@ import type { Ticket, TicketRef } from '@/types/ticket'
 import type { PhaseTone } from '@/types/components'
 import type { BlockerRead, ClaimBlocker, PipelineItemKind } from '@/types/github'
 import type { TicketView } from '@/utils/pipeline/stages'
+import type { StuckRepoCause } from '@/utils/pipeline/stuck'
 
 /** The four sources the watcher polls independently; `itemStates` is a dependent re-check fired internally, never independently schedulable. */
 export const SOURCE_KINDS = ['github', 'sessions', 'worktrees', 'denials'] as const
@@ -278,12 +279,16 @@ export type NeedsYouItem =
   /** `attempts` counts the consecutive failed launches at the tail of this ticket's own records. */
   | (NeedsYouItemBase & { readonly kind: 'dispatch-failed'; readonly record: DispatchRecord; readonly attempts: number })
   | (NeedsYouItemBase & { readonly kind: 'stack-unlinked'; readonly failure: StackLinkFailure })
+  /** A `needs-human` escalation with no recorded reason — its only exit is a manual unblock, but port can't say why. Reclassified out of `needs-human` so the Escalated group only shows escalations that have a reason. */
+  | (NeedsYouItemBase & { readonly kind: 'stuck-ticket' })
+  /** A repository that is effectively paused (no run-state entry, explicitly paused, or unreadable store) while ≥1 ticket is queued behind it. */
+  | (NeedsYouItemBase & { readonly kind: 'stuck-repo'; readonly cause: StuckRepoCause; readonly queued: number })
 
 /** The Needs you item keys last seen, by repository — `''` for an item with no repository. */
 export type NeedsYouBaseline = Readonly<Record<string, readonly string[]>>
 
 /** The groups Needs you renders — `stage-question`/`stage-questions` share `questions`, `stage-approval` is `approvals`, and `session-permission` is `permissions`. */
-export type NeedsYouGroupKey = 'plan-review' | 'ready-to-merge' | 'needs-human' | 'blocked' | 'questions' | 'approvals' | 'permissions' | 'interrupted' | 'usage-limit' | 'held' | 'stalled' | 'budget' | 'half-labelled' | 'launch-failed' | 'stack-unlinked' | 'leftover'
+export type NeedsYouGroupKey = 'stuck' | 'plan-review' | 'ready-to-merge' | 'needs-human' | 'blocked' | 'questions' | 'approvals' | 'permissions' | 'interrupted' | 'usage-limit' | 'held' | 'stalled' | 'budget' | 'half-labelled' | 'launch-failed' | 'stack-unlinked' | 'leftover'
 
 export const PHASE_KEYS = ['plan', 'implement', 'review', 'revision', 'merge'] as const
 

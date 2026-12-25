@@ -12,6 +12,7 @@ import { needsYouItems } from '@/renderer/pipeline/needs-you'
 import { stageNameOf } from '@/utils/pipeline/stages'
 import { openDecision } from '@/renderer/actions/decision/controller'
 import { openSession } from '@/renderer/app/navigation'
+import { useRunState } from '@/renderer/app/run-state'
 import {
   copiedPathToast,
   copyPathFailedToast,
@@ -50,6 +51,7 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
   const client = useQueryClient()
   const [pendingKey, setPendingKey] = useState<string | null>(null)
   const sessionListKey = ipcQueryOptions('session.list').queryKey
+  const runState = useRunState()
 
   const board = useActionMutation('board.refresh', {
     onResult: (fresh) => client.setQueryData(ipcQueryOptions('board.snapshot').queryKey, fresh),
@@ -191,6 +193,9 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
         return
       case 'override':
         override.request(intent.input)
+        return
+      case 'run':
+        runState.run(intent.repoId, intent.name)
     }
   }
 
@@ -200,6 +205,7 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       {discard.confirmDialog}
       {discardLeftover.confirmDialog}
       {override.confirmDialog}
+      {runState.confirmDialog}
     </>
   )
 

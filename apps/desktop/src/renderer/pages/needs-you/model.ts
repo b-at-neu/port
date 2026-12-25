@@ -52,8 +52,9 @@ import {
   stackLinkRetriedTitle,
   ticketRef,
 } from '@/renderer/pages/needs-you/copy'
+import { STUCK_REPO_NOTE, STUCK_TICKET_NOTE } from '@/renderer/pages/needs-you/stuck-copy'
 
-type NeedsYouActionKind = 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'retry-link' | 'copy-path' | 'discard' | 'discard-leftover'
+type NeedsYouActionKind = 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'retry-link' | 'copy-path' | 'discard' | 'discard-leftover' | 'run'
 
 export interface NeedsYouAction {
   readonly label: string
@@ -75,7 +76,7 @@ function readyToMergeAction(item: KindOf<'ready-to-merge'>): NeedsYouAction {
   return { ...open, secondaryLabel: DECISION_BUTTON_LABELS.revise, secondaryDisabledReason: DECISION_REFUSAL_COPY[revise.reason] }
 }
 
-function unblockAction(item: KindOf<'needs-human' | 'blocked'>): NeedsYouAction {
+function unblockAction(item: KindOf<'needs-human' | 'blocked' | 'stuck-ticket'>): NeedsYouAction {
   const decision = item.matchedRow?.decisions.unblock
   if (decision === undefined) return { label: ACTION_LABELS.unblock, kind: 'unblock', disabledReason: UNREADABLE_STATE_REASON }
   return { label: ACTION_LABELS.unblock, kind: 'unblock', disabledReason: decision.available ? null : DECISION_REFUSAL_COPY[decision.reason] }
@@ -114,6 +115,10 @@ function interruptedAction(item: KindOf<'stage-interrupted'>): NeedsYouAction {
 
 export function actionFor(item: NeedsYouItem, now: Date = new Date()): NeedsYouAction {
   switch (item.kind) {
+    case 'stuck-ticket':
+      return unblockAction(item)
+    case 'stuck-repo':
+      return { label: ACTION_LABELS.run, kind: 'run', disabledReason: null }
     case 'plan-review':
       return { label: ACTION_LABELS.reviewPlan, kind: 'open', disabledReason: null }
     case 'ready-to-merge':
@@ -166,6 +171,7 @@ export type NeedsYouIntent =
   | { readonly kind: 'retry-link'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
   | { readonly kind: 'label'; readonly action: 'hold' | 'refresh'; readonly input: ActionInput<'item.action'>; readonly shown: string }
   | { readonly kind: 'override'; readonly input: ActionInput<'item.override'> }
+  | { readonly kind: 'run'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly name: string }
 
 function decisionIntent(item: NeedsYouItem, decision: 'unblock' | 'grant' | 'revise'): NeedsYouIntent | null {
   const row = item.kind === 'ready-to-merge' ? item.row : item.matchedRow
@@ -188,10 +194,12 @@ function overrideIntent(item: NeedsYouItem): NeedsYouIntent | null {
   return { kind: 'override', input: { repoId: item.repoId, kind: item.matchedRow.item.kind, number: item.number, to, expected: ticketViewOfItem(item.matchedRow.item) } }
 }
 
-/** The second line and `+N −N` a row shows beside its lead — only an edit approval carries either. */
+/** The second line and `+N −N` a row shows beside its lead — edit approvals carry both; stuck items carry a note. */
 export function rowExtrasOf(item: NeedsYouItem): { readonly note: string | null; readonly counts: { readonly additions: number; readonly deletions: number } | null } {
   if (item.kind === 'stage-approval') return { note: item.agentReason, counts: item.counts }
   if (item.kind === 'flow-waiting') return { note: item.subject, counts: null }
+  if (item.kind === 'stuck-ticket') return { note: STUCK_TICKET_NOTE, counts: null }
+  if (item.kind === 'stuck-repo') return { note: STUCK_REPO_NOTE[item.cause], counts: null }
   return { note: null, counts: null }
 }
 
@@ -234,6 +242,8 @@ export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIn
     case 'hold':
     case 'refresh':
       return labelIntent(item, action.kind)
+    case 'run':
+      return item.kind === 'stuck-repo' && item.repoId !== null ? { kind: 'run', repoId: item.repoId, name: item.repo ?? '' } : null
   }
 }
 
@@ -242,6 +252,9 @@ export function secondaryIntentOf(item: NeedsYouItem, now: Date = new Date()): N
   const action = actionFor(item, now)
   if (action.secondaryLabel === undefined || action.secondaryDisabledReason != null) return null
   switch (item.kind) {
+    case 'stuck-ticket':
+    case 'stuck-repo':
+      return null
     case 'stage-interrupted':
       return action.kind === 'resume' ? { kind: 'restart', id: item.interrupted.id } : null
     case 'worktree-leftover':
@@ -261,6 +274,9 @@ export function secondaryIntentOf(item: NeedsYouItem, now: Date = new Date()): N
 
 export function hasDetail(item: NeedsYouItem): boolean {
   switch (item.kind) {
+    case 'stuck-ticket':
+    case 'stuck-repo':
+      return false
     case 'usage-limit':
     case 'stage-question':
     case 'dispatch-failed':

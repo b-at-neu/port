@@ -9,8 +9,10 @@ import type { InterruptedStage } from '@/types/stage'
 import type { HandoffRefusal, StackLinkFailure } from '@/types/tick'
 import { escalationOf } from '@/utils/actions/decide'
 import { agentStageName, liveStageName } from '@/utils/pipeline/stages'
+import { stuckLeadCopy } from '@/renderer/pages/needs-you/stuck-copy'
 
 export const GROUP_NAMES: Readonly<Record<NeedsYouGroupKey, string>> = {
+  stuck: 'Stuck',
   'plan-review': 'Plan reviews',
   'ready-to-merge': 'Ready to merge',
   'needs-human': 'Escalated',
@@ -226,6 +228,9 @@ function halfLabelledCopy(item: Extract<NeedsYouItem, { readonly kind: 'half-lab
 export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): string {
   const label = labelOf(item)
   switch (item.kind) {
+    case 'stuck-ticket':
+    case 'stuck-repo':
+      return stuckLeadCopy(item)
     case 'plan-review':
       return `Review the plan for ${label}`
     case 'ready-to-merge':
@@ -331,6 +336,7 @@ export const ACTION_LABELS = {
   reviewPlan: 'Review plan',
   openPr: 'Open PR',
   unblock: 'Unblock',
+  run: 'Run',
   openTicket: 'Open ticket',
   hold: 'Hold',
   answer: 'Answer',
