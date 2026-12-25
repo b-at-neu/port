@@ -26,13 +26,13 @@ describe('displayOf matches what each version-1 key set showed', () => {
     ['refreshBranch', ['port', 'revising']],
     ['refreshing', ['port', 'revising']],
     ['approved', ['port', 'approved']],
-    ['needsHuman', ['port', 'planning', 'needsYou']],
+    ['needsHuman', ['port']],
   ] as const)('an issue holding %s', (key, expected) => {
     expect(displayOf(fromKeys(['marker', key]))).toEqual(expected)
   })
 
-  it('shows a pull request holding needsHuman alone as reviewing, and a refresh beside approved as revising', () => {
-    expect(displayOf(fromKeys(['marker', 'prOpened'], ['marker', 'needsHuman']))).toEqual(['port', 'reviewing', 'needsYou'])
+  it('shows a pull request holding needsHuman alone as paused (port only), and a refresh beside approved as revising', () => {
+    expect(displayOf(fromKeys(['marker', 'prOpened'], ['marker', 'needsHuman']))).toEqual(['port'])
     expect(displayOf(fromKeys(['marker', 'prOpened'], ['marker', 'refreshBranch', 'approved']))).toEqual(['port', 'revising'])
   })
 

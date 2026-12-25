@@ -21,7 +21,7 @@ export const OPERATOR_DECISIONS = ['unblock', 'revise', 'grant'] as const
 export type OperatorDecision = (typeof OPERATOR_DECISIONS)[number]
 
 /** Unblock's own fork — which trigger the cleared item goes back to. */
-export const UNBLOCK_ROUTES = ['revision', 'review', 'implementation', 'refresh'] as const
+export const UNBLOCK_ROUTES = ['revision', 'review', 'implementation', 'refresh', 'plan'] as const
 export type UnblockRoute = (typeof UNBLOCK_ROUTES)[number]
 
 /** One typed operator write; `moves.ts` says what each does to a ticket. */

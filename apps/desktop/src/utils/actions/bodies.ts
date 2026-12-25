@@ -15,7 +15,7 @@ export const REVIEW_GRANT_LINE = '### Review grant'
 
 // A `### Cycle grant`, `### Review grant` or `### Rebase decisions` block, never together; a plain pull-request clear has no body.
 export function gateClearedBody(
-  route: 'revision' | 'review' | 'implementation',
+  route: 'revision' | 'review' | 'implementation' | 'plan',
   by: string,
   opts?: { readonly cycleGrant?: boolean; readonly reviewGrant?: boolean; readonly rebaseDecisions?: readonly { readonly id: string; readonly path: string; readonly letter: string; readonly label: string }[] },
 ): string | null {
@@ -29,7 +29,7 @@ export function gateClearedBody(
     const lines = decisions.map((d) => `- ${d.id} \`${d.path}\` — **${d.letter} ${d.label}**`)
     return `${base}\n\n${REBASE_DECISIONS_LINE}\n${lines.join('\n')}`
   }
-  if (!opts?.cycleGrant) return route === 'implementation' ? base : null
+  if (!opts?.cycleGrant) return route === 'implementation' || route === 'plan' ? base : null
   return `${base}\n\n${CYCLE_GRANT_LINE}\nOne extra review cycle for this PR only; reviewCycleCap is unchanged.`
 }
 

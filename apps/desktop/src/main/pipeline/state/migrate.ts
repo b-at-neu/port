@@ -127,7 +127,7 @@ interface HalfState {
   readonly dropped: readonly V1Key[]
 }
 
-const escalation = (): Status => ({ kind: 'waiting-on-you', gate: 'escalation', detail: '' })
+const escalation = (): Status => ({ kind: 'held', on: 'paused', detail: 'stopped' })
 
 function prefixed(half: 'issue' | 'pull-request', keys: readonly string[]): string[] {
   return keys.map((key) => `${half}:${key}`)

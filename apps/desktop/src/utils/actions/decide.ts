@@ -8,6 +8,7 @@ import type { Gate, Stage } from '@/utils/pipeline/ticket'
 import { CYCLE_CAP_ESCALATION_MARKER, PIPELINE_ESCALATION_HEADING } from '@/utils/actions/bodies'
 import type { DecisionAvailability, DecisionRefusal, OperatorDecision, OperatorMove, RebaseDecision, RebaseOption, RebasePick, UnblockRoute } from '@/types/actions'
 import { MAX_REVISE_NOTE_CHARS } from '@/types/actions'
+import { exitsOf } from '@/utils/pipeline/exits'
 
 export interface Escalation {
   readonly reason: string | null
@@ -132,6 +133,12 @@ function refused(reason: DecisionRefusal): DecisionAvailability {
   return { available: false, reason }
 }
 
+/** The unblock routes exitsOf lists for this ticket. */
+function tableRoutesOf(item: ReconciledItem, view: TicketView): readonly UnblockRoute[] {
+  return exitsOf({ stage: view.stage, status: item.ticket!.status, pr: item.ticket!.pr })
+    .flatMap((e) => (e.kind === 'unblock' && e.route !== undefined ? [e.route] : []))
+}
+
 export interface DecisionsForParams {
   readonly view: TicketView | null
   readonly item: ReconciledItem
@@ -157,19 +164,27 @@ export function decisionsFor(params: DecisionsForParams): Readonly<Record<Operat
   })
 
   let unblock: DecisionAvailability
-  if (item.kind === 'issue' && view?.stage === 'implement' && view.status.kind === 'blocked') {
-    unblock = liveStage ? refused('agent-live') : { available: true, context: { target: 'issue', reason: null, cyclesUsed: 0, cap: 0, decisions: [], routes: ['implementation'], headRefOid: null, revisionWarning: false, shaCap: false } }
+  if (item.kind === 'issue' && view?.status.kind === 'waiting-on-you' && view.status.gate === 'escalation') {
+    const routes = tableRoutesOf(item, view)
+    const reason = escalationOf(item.comments).reason
+    unblock = { available: true, context: { target: 'issue', reason, cyclesUsed: 0, cap: 0, decisions: [], routes, headRefOid: null, revisionWarning: false, shaCap: false } }
+  } else if (item.kind === 'issue' && view?.stage === 'implement' && view.status.kind === 'blocked') {
+    const routes = tableRoutesOf(item, view)
+    unblock = liveStage ? refused('agent-live') : { available: true, context: { target: 'issue', reason: null, cyclesUsed: 0, cap: 0, decisions: [], routes, headRefOid: null, revisionWarning: false, shaCap: false } }
   } else if (item.kind !== 'pull-request' || view?.status.kind !== 'waiting-on-you' || view.status.gate !== 'escalation') {
     unblock = refused('not-applicable')
   } else {
     const escalation = escalationOf(item.comments)
     const revisionWarning = escalation.cause === 'check-unfixable' && escalation.sha !== null && escalation.sha === item.headRefOid
+    const commentRoutes = routesOf(escalation)
+    const tableRoutes = tableRoutesOf(item, view)
+    const routes = commentRoutes.filter((r) => tableRoutes.includes(r))
     unblock =
       escalation.rebaseDecisions === 'unparseable'
         ? refused('rebase-decisions')
         : {
             available: true,
-            context: { target: 'pull-request', reason: escalation.reason, cyclesUsed, cap: effectiveCap, decisions: escalation.rebaseDecisions, routes: routesOf(escalation), headRefOid: item.headRefOid, revisionWarning, shaCap: escalation.cause === 'sha-cap' },
+            context: { target: 'pull-request', reason: escalation.reason, cyclesUsed, cap: effectiveCap, decisions: escalation.rebaseDecisions, routes, headRefOid: item.headRefOid, revisionWarning, shaCap: escalation.cause === 'sha-cap' },
           }
   }
 

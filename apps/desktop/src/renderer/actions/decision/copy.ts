@@ -5,7 +5,7 @@ import type { GrantContext, ItemDecisionResult, OperatorDecision, RebaseDecision
 
 const NEEDS_YOU = defaultNameOf('needsYou')
 
-const UNBLOCK_TARGET: Readonly<Record<UnblockRoute, string>> = { revision: 'revision', review: 'review', implementation: 'implementation', refresh: 'refresh' }
+const UNBLOCK_TARGET: Readonly<Record<UnblockRoute, string>> = { revision: 'revision', review: 'review', implementation: 'implementation', refresh: 'refresh', plan: 'plan' }
 
 export function dialogTitle(decision: OperatorDecision, number: number, target: UnblockContext['target'] = 'pull-request'): string {
   if (target === 'issue') return `Unblock #${String(number)}`
@@ -19,12 +19,16 @@ export function grantConsequence(context: GrantContext, number: number): string 
 }
 
 export function unblockReasonLine(context: UnblockContext): string {
+  if (context.target === 'issue' && context.routes.includes('plan')) {
+    if (context.reason !== null) return `Why it stopped: ${context.reason}`
+    return 'Port has no reason on record for this one: it was flagged needs you before Port saw it. Open the issue to see any comment.'
+  }
   if (context.target === 'issue') return "The agent's reason is in the ## Blocker comment on the ticket."
   return context.reason !== null ? `Why it stopped: ${context.reason}` : "Port hasn't read an escalation comment on this PR yet, so it can't say why this stopped. Open the PR to see the reason."
 }
 
 export function unblockConsequence(context: UnblockContext): string {
-  if (context.target === 'issue') {
+  if (context.target === 'issue' && !context.routes.includes('plan')) {
     return `Unblocking posts "## Gate cleared" on the ticket and puts it back in the queue for implementation. Implementation starts again on the next tick and picks up the branch the last run pushed. A fresh run reads the plan, not comments, so put any answer it needs into the plan first.`
   }
   if (context.decisions.length > 0) {
@@ -38,6 +42,8 @@ export const UNBLOCK_OPTIONS_HEADING = 'What each option does:'
 /** One consequence per offered route, for an escalation with no rebase decisions to pick. */
 export function unblockRouteLines(context: UnblockContext): readonly string[] {
   const lines: Partial<Record<UnblockRoute, string>> = {
+    plan: 'Send to planning — a fresh plan run starts. Use this when the plan is missing or wrong.',
+    implementation: 'Send to implementation — implementation starts from the approved plan and the branch the last run pushed.',
     refresh: 'Refresh branch — rebases it onto `dev` to pick up a fix there, then reviews it again. If it is already up to date, nothing changes and it comes back here.',
     review: `Send to review — reviews this head once more without changes. Use this after you fixed the cause outside the PR.${context.shaCap ? ' This head has had its two reviews; this grants one more.' : ''}`,
     revision: 'Send to revision — Claude works on it again, following your instruction below.',
@@ -120,7 +126,8 @@ export function decisionResultCopy(params: DecisionResultParams): DecisionResult
 /** Exhaustive over `ItemDecisionResult`. `route` disambiguates `unblock`'s own two lines. */
 function decisionResultLines(params: DecisionResultParams): DecisionResultLines {
   const { number, decision, route, picks, response, cap } = params
-  const n = route === 'implementation' ? `#${String(number)}` : `PR #${String(number)}`
+  const isIssueRoute = route === 'implementation' || route === 'plan'
+  const n = isIssueRoute ? `#${String(number)}` : `PR #${String(number)}`
 
   if (decision === 'grant' && response.ok && (response.labels.kind === 'applied' || response.labels.kind === 'no-op')) {
     const cycles = cap === undefined ? '' : ` (${String(cap + 1)})`
