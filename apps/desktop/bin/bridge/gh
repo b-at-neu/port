@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+'use strict'
+
+// gh wrapper — fetches an installation token and execs the real gh with GH_TOKEN set.
+// The session's isolated GH_CONFIG_DIR means no operator credentials are ever read.
+
+const fs = require('node:fs')
+const { join } = require('node:path')
+const { spawnSync } = require('node:child_process')
+const { pathToFileURL } = require('node:url')
+
+/** Returns the real gh binary, excluding the bridge bin dir from the PATH search. */
+function findRealGh() {
+  const override = process.env.PORT_REAL_GH
+  if (override) return override
+  const sep = process.platform === 'win32' ? ';' : ':'
+  const dirs = (process.env.PATH ?? '').split(sep).filter((d) => d !== __dirname)
+  const names = process.platform === 'win32' ? ['gh.exe', 'gh.bat', 'gh.cmd', 'gh'] : ['gh']
+  for (const dir of dirs) {
+    for (const name of names) {
+      const p = join(dir, name)
+      try {
+        fs.accessSync(p, fs.constants.X_OK)
+        return p
+      } catch {}
+    }
+  }
+  return null
+}
+
+;(async () => {
+  let token = null
+  try {
+    const { fetchToken } = await import(pathToFileURL(join(__dirname, 'client.mjs')).href)
+    token = await fetchToken()
+  } catch {}
+
+  const real = findRealGh()
+  if (!real) {
+    process.stderr.write('gh: real gh binary not found\n')
+    process.exit(1)
+  }
+
+  const env = { ...process.env }
+  if (token !== null) env.GH_TOKEN = token
+
+  const result = spawnSync(real, process.argv.slice(2), { stdio: 'inherit', env })
+  process.exit(result.status ?? 1)
+})()

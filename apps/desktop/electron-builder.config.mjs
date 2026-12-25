@@ -97,6 +97,8 @@ export default {
     { from: 'stage-prompts', to: 'stage-prompts' },
     // Run from disk by the stage sessions' `check_artifact` tool.
     { from: 'bin/artifacts.mjs', to: 'bin/artifacts.mjs' },
+    // The gh wrapper and git credential helper used by every stage/flow/hosted session.
+    { from: 'bin/bridge', to: 'bin/bridge' },
   ],
   linux: {
     target: ['AppImage', 'deb'],

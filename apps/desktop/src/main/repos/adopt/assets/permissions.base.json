@@ -143,6 +143,9 @@
     "Bash(git stash)",
     "Bash(git stash *)",
     "Bash(git -C * stash)",
-    "Bash(git -C * stash *)"
+    "Bash(git -C * stash *)",
+
+    "Bash(git credential *)",
+    "Bash(git -C * credential *)"
   ]
 }

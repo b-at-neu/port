@@ -180,7 +180,7 @@ Each rule is an ESLint rule in `apps/desktop/eslint.config.mjs`.
 - Every reachable non-done ticket state has at least one operator move in `utils/pipeline/exits.ts`; `exits.test.ts` asserts no state is a dead end.
 - Labels are a display mirror written after the ticket record commits; no decision reads one.
 - Only the write adapter writes to GitHub, and never runs merge, close, `--delete-branch` or ready.
-- The GitHub App installation token and the device-flow user token that mints it stay in main-process memory, minted from `apps/web`'s `/token` endpoint. Neither is sent to the renderer or seen by a stage session; the worker receives only a short-lived, per-call installation token.
+- The device-flow user token and the App credentials stay in main-process memory; neither reaches the renderer, the worker or a stage session. A stage session receives an installation token only one `gh`/`git` call at a time, over a per-run loopback bridge authenticated by a per-repo secret, and never persists it.
 - The GitHub device-flow user token and refresh token are encrypted at rest via `ctx.secrets`, read only in `main/github/identity/`, and never appear in an IPC reply or a log line. They are refused on a plaintext or unknown keyring (`safeStorage` unavailable maps to `IdentityStatus { kind: 'unavailable' }`).
 - The Linear API key is encrypted at rest, read only in `main/linear/`, and never in config, a log line, an error or an IPC reply. It is refused on a plaintext or unknown keyring. `LINEAR_API_KEY` is the only fallback, used only when nothing is stored or the backend cannot hold a key.
 - A Linear repository dispatches only while its setup check passes, and a check that cannot complete never counts as a pass.
