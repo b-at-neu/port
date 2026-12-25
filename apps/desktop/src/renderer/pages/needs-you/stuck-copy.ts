@@ -1,5 +1,3 @@
-// Lead and note copy for the two stuck Needs you kinds. Kept here so copy.ts stays under the
-// 500-line limit — copy.ts delegates its stuck cases here.
 import type { NeedsYouItem } from '@/types/board'
 import type { StuckRepoCause } from '@/utils/pipeline/stuck'
 

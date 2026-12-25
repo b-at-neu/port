@@ -109,7 +109,7 @@ export function boardSnapshot(
     health: [],
     policy: { baseIntervalMs: { github: 60_000, sessions: 15_000, worktrees: 15_000, denials: 15_000 }, backoffCeilingMs: 900_000, rateLimitFloor: 200, staleGraceMs: 30_000 },
     tick: [],
-    runStates: { store: { kind: 'loaded' }, repositories: [] },
+    runStates: { store: { kind: 'loaded' }, repositories: [], unrecorded: [] },
     nextWakeupAt: null,
     emittedAt: at,
     dispatch: [],

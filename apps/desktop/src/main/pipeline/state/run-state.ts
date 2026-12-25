@@ -29,10 +29,16 @@ export function createRunStateStore(source: Source, path: string): RunStateStore
     return entry === undefined ? pausedDefault(repoId) : { repoId, state: entry.state, since: entry.since }
   }
 
+  function unrecordedOf(repoIds: readonly RepoId[]): readonly RepoId[] {
+    if (status().kind !== 'loaded') return []
+    const entries = source.runStates()
+    return repoIds.filter((id) => !unwritten.has(id) && entries[id] === undefined)
+  }
+
   return {
     current: currentOf,
     status,
-    snapshot: (repoIds) => ({ store: status(), repositories: repoIds.map(currentOf) }),
+    snapshot: (repoIds) => ({ store: status(), repositories: repoIds.map(currentOf), unrecorded: unrecordedOf(repoIds) }),
     path,
 
     async set(repoIds, state, at): Promise<SetRunStateResult> {

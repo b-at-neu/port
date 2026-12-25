@@ -1,10 +1,19 @@
 // Pure stuck-ticket and stuck-repo classifiers. No I/O, no React, no renderer imports.
 import type { DispatchOwner, RunState } from '@/types/dispatch'
+import type { PullRequestCommentNode } from '@/types/github'
 import type { TicketView } from '@/utils/pipeline/stages'
+import { escalationOf } from '@/utils/actions/decide'
 
-// True when a ticket is at the escalation gate with no recorded reason — its only exit is a manual unblock.
-export function isStuckTicket(view: TicketView, hasReason: boolean): boolean {
-  return view.status.kind === 'waiting-on-you' && view.status.gate === 'escalation' && !hasReason
+export interface EscalationRecord {
+  // The ticket record's own status detail; empty for an imported escalation.
+  readonly detail: string
+  // null = never read, so a missing reason is unproven.
+  readonly comments: readonly PullRequestCommentNode[] | null
+}
+
+export function isStuckTicket(view: TicketView, record: EscalationRecord): boolean {
+  if (view.status.kind !== 'waiting-on-you' || view.status.gate !== 'escalation') return false
+  return record.detail === '' && record.comments !== null && escalationOf(record.comments).reason === null
 }
 
 export type StuckRepoCause = 'no-run-state' | 'paused' | 'unreadable'
@@ -19,8 +28,6 @@ export interface StuckRepoInput {
   readonly queued: number
 }
 
-// Decision order: terminal → null; queued=0 → null; storeUnreadable → 'unreadable';
-// runState null → 'no-run-state'; runState 'paused' → 'paused'; else → null.
 export function stuckRepo(input: StuckRepoInput): StuckRepoCause | null {
   if (input.owner === 'terminal') return null
   if (input.queued === 0) return null

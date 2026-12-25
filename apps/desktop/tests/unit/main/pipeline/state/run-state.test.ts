@@ -35,7 +35,9 @@ describe('createRunStateStore', () => {
     expect(runStates.current(A)).toEqual({ repoId: A, state: 'paused', since: null })
     await store.ready
     expect(runStates.status()).toEqual({ kind: 'loaded' })
-    expect(runStates.snapshot([A, B])).toEqual({ store: { kind: 'loaded' }, repositories: [{ repoId: A, state: 'paused', since: null }, { repoId: B, state: 'paused', since: null }] })
+    expect(runStates.snapshot([A, B])).toEqual({ store: { kind: 'loaded' }, repositories: [{ repoId: A, state: 'paused', since: null }, { repoId: B, state: 'paused', since: null }], unrecorded: [A, B] })
+    await runStates.set([A], 'paused', AT)
+    expect(runStates.snapshot([A, B]).unrecorded).toEqual([B])
   })
 
   it('writes a set into the dispatch section of the file, and a restart reads it back', async () => {

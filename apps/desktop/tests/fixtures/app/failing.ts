@@ -75,7 +75,7 @@ export function fixtureFailingBoard(now: Date): BoardSnapshot {
     health: [widgetsFailingHealth(now), repositoryHealth(GADGETS_ID, now)],
     policy: DEFAULT_POLL_POLICY,
     tick,
-    runStates: { store: { kind: 'unreadable', message: 'Unexpected end of JSON input', path: '/home/you/.config/port/dispatch.json' }, repositories: [] },
+    runStates: { store: { kind: 'unreadable', message: 'Unexpected end of JSON input', path: '/home/you/.config/port/dispatch.json' }, repositories: [], unrecorded: [] },
     nextWakeupAt: nextDecisionAt.toISOString(),
     emittedAt: now.toISOString(),
     dispatch: [],

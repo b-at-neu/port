@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isStuckTicket, stuckRepo } from '@/utils/pipeline/stuck'
-import type { StuckRepoInput } from '@/utils/pipeline/stuck'
+import type { EscalationRecord, StuckRepoInput } from '@/utils/pipeline/stuck'
 import type { TicketView } from '@/utils/pipeline/stages'
 import type { Gate } from '@/utils/pipeline/ticket'
 import type { DispatchOwner, RunState } from '@/types/dispatch'
@@ -23,30 +23,29 @@ const repo = (overrides: Partial<StuckRepoInput> = {}): StuckRepoInput => ({
 // --- isStuckTicket ---
 
 describe('isStuckTicket', () => {
-  const rows: readonly { readonly name: string; readonly view: TicketView; readonly hasReason: boolean; readonly expected: boolean }[] = [
-    // escalation gate: stuck only when no reason
-    { name: 'escalation, no reason', view: waiting('escalation'), hasReason: false, expected: true },
-    { name: 'escalation, has reason', view: waiting('escalation'), hasReason: true, expected: false },
-    // other gates: never stuck regardless of hasReason
-    { name: 'plan-approval, no reason', view: waiting('plan-approval'), hasReason: false, expected: false },
-    { name: 'plan-approval, has reason', view: waiting('plan-approval'), hasReason: true, expected: false },
-    { name: 'merge, no reason', view: waiting('merge'), hasReason: false, expected: false },
-    { name: 'merge, has reason', view: waiting('merge'), hasReason: true, expected: false },
-    { name: 'question, no reason', view: waiting('question'), hasReason: false, expected: false },
-    { name: 'question, has reason', view: waiting('question'), hasReason: true, expected: false },
-    { name: 'permission, no reason', view: waiting('permission'), hasReason: false, expected: false },
-    { name: 'permission, has reason', view: waiting('permission'), hasReason: true, expected: false },
-    { name: 'interrupted, no reason', view: waiting('interrupted'), hasReason: false, expected: false },
-    { name: 'interrupted, has reason', view: waiting('interrupted'), hasReason: true, expected: false },
+  const none: EscalationRecord = { detail: '', comments: [] }
+  const commented: EscalationRecord = { detail: '', comments: [{ body: '## Pipeline Escalation\nchecks stayed red', createdAt: '2026-01-01T00:00:00Z' }] }
+  const rows: readonly { readonly name: string; readonly view: TicketView; readonly record: EscalationRecord; readonly expected: boolean }[] = [
+    // escalation gate: stuck only when the lack of a reason is proven
+    { name: 'escalation, no reason', view: waiting('escalation'), record: none, expected: true },
+    { name: 'escalation, reason in a comment', view: waiting('escalation'), record: commented, expected: false },
+    { name: 'escalation, reason in status detail', view: waiting('escalation'), record: { detail: 'cycle-cap', comments: [] }, expected: false },
+    { name: 'escalation, issue whose comments were never read', view: waiting('escalation'), record: { detail: '', comments: null }, expected: false },
+    // other gates: never stuck
+    { name: 'plan-approval, no reason', view: waiting('plan-approval'), record: none, expected: false },
+    { name: 'merge, no reason', view: waiting('merge'), record: none, expected: false },
+    { name: 'question, no reason', view: waiting('question'), record: none, expected: false },
+    { name: 'permission, no reason', view: waiting('permission'), record: none, expected: false },
+    { name: 'interrupted, no reason', view: waiting('interrupted'), record: none, expected: false },
     // non-waiting statuses: never stuck
-    { name: 'queued, no reason', view: queued(), hasReason: false, expected: false },
-    { name: 'running, no reason', view: running(), hasReason: false, expected: false },
-    { name: 'blocked, no reason', view: blocked(), hasReason: false, expected: false },
+    { name: 'queued, no reason', view: queued(), record: none, expected: false },
+    { name: 'running, no reason', view: running(), record: none, expected: false },
+    { name: 'blocked, no reason', view: blocked(), record: none, expected: false },
   ]
 
   for (const row of rows) {
     it(row.name, () => {
-      expect(isStuckTicket(row.view, row.hasReason)).toBe(row.expected)
+      expect(isStuckTicket(row.view, row.record)).toBe(row.expected)
     })
   }
 })

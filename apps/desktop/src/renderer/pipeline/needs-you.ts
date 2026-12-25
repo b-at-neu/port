@@ -9,7 +9,6 @@ import { isRecord } from '@/utils/guards'
 import { isRunningSession } from '@/utils/stage/live'
 import { sessionTitle } from '@/utils/hosting/label'
 import { folderLabel } from '@/utils/workspace/label'
-import { escalationOf } from '@/utils/actions/decide'
 import { failingDispatches } from '@/renderer/pipeline/dispatch-failures'
 import { projectBoard } from '@/renderer/pipeline/project'
 import { readyRepositories } from '@/renderer/pipeline/repos'
@@ -256,10 +255,10 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
       const planSession = planSessionByKey.get(rowKey(row.item.repoId, row.item.number))
       items.push({ kind, repoId: row.item.repoId, repo: row.item.repo, number: row.item.number, title: row.item.title, url: row.item.url, ticket: row.ticket.ref, at: row.item.updatedAt, matchedRow: row, row, sessionKey: planSession?.sessionKey, permissionId: planSession?.permissionId })
     } else if (kind === 'needs-human') {
-      // A reason-less escalation has no way forward — reclassify it as stuck-ticket so it lands in the
-      // Stuck group instead of Escalated, and doesn't appear alongside escalations that have a reason.
-      const hasReason = escalationOf(row.item.comments).reason !== null
-      if (isStuckTicket(row.view, hasReason)) {
+      const status = row.item.ticket?.status
+      const detail = status?.kind === 'waiting-on-you' ? status.detail : ''
+      // An issue's comments arrive as `blockerComments`; `comments` is only ever a pull request's.
+      if (isStuckTicket(row.view, { detail, comments: row.item.comments ?? row.item.blockerComments })) {
         items.push({ kind: 'stuck-ticket', repoId: row.item.repoId, repo: row.item.repo, number: row.item.number, title: row.item.title, url: row.item.url, ticket: row.ticket.ref, at: row.item.updatedAt, matchedRow: row })
       } else {
         items.push({ kind, repoId: row.item.repoId, repo: row.item.repo, number: row.item.number, title: row.item.title, url: row.item.url, ticket: row.ticket.ref, at: row.item.updatedAt, matchedRow: row, row })
@@ -361,13 +360,11 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
     }
   }
 
-  // Stuck-repo detection: iterate every ready repository and report any that is effectively paused
-  // while tickets are queued behind it.
   const ownerByRepo = new Map(snapshot.dispatch.map((d) => [d.repoId, d.owner]))
   const storeUnreadable = snapshot.runStates.store.kind === 'unreadable'
   for (const repo of readyRepositories(snapshot)) {
     const repoRunEntry = snapshot.runStates.repositories.find((r) => r.repoId === repo.repoId)
-    const runState = repoRunEntry?.state ?? null
+    const runState = snapshot.runStates.unrecorded.includes(repo.repoId) ? null : (repoRunEntry?.state ?? null)
     const owner = ownerByRepo.get(repo.repoId) ?? null
     const ownerUnreadable = owner === 'unreadable'
     const queuedRows = rows.filter((r) => r.item.repoId === repo.repoId && r.view.status.kind === 'queued')
@@ -375,7 +372,7 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
     if (cause === null) continue
     const since = repoRunEntry?.since ?? null
     const oldestQueuedAt = queuedRows.reduce<string | null>((min, r) => r.item.updatedAt !== null && (min === null || r.item.updatedAt < min) ? r.item.updatedAt : min, null)
-    items.push({ kind: 'stuck-repo', repoId: repo.repoId, repo: repo.displayName, number: null, title: null, url: null, ticket: null, at: since ?? oldestQueuedAt, matchedRow: null, cause, queued: queuedRows.length })
+    items.push({ kind: 'stuck-repo', repoId: repo.repoId, repo: repo.displayName, number: null, title: null, url: null, ticket: null, at: since ?? oldestQueuedAt, matchedRow: null, cause, since, queued: queuedRows.length })
   }
 
   return items.sort((a, b) => compareItems(a, b, displayNameOf))

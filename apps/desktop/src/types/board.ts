@@ -282,7 +282,7 @@ export type NeedsYouItem =
   /** A `needs-human` escalation with no recorded reason — its only exit is a manual unblock, but port can't say why. Reclassified out of `needs-human` so the Escalated group only shows escalations that have a reason. */
   | (NeedsYouItemBase & { readonly kind: 'stuck-ticket' })
   /** A repository that is effectively paused (no run-state entry, explicitly paused, or unreadable store) while ≥1 ticket is queued behind it. */
-  | (NeedsYouItemBase & { readonly kind: 'stuck-repo'; readonly cause: StuckRepoCause; readonly queued: number })
+  | (NeedsYouItemBase & { readonly kind: 'stuck-repo'; readonly cause: StuckRepoCause; readonly since: string | null; readonly queued: number })
 
 /** The Needs you item keys last seen, by repository — `''` for an item with no repository. */
 export type NeedsYouBaseline = Readonly<Record<string, readonly string[]>>

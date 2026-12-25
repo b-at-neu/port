@@ -15,7 +15,7 @@ function eventOf(item: NeedsYouItem): string {
     case 'stuck-ticket':
       return newestMoveAt(item.matchedRow, true)
     case 'stuck-repo':
-      return item.cause
+      return `${item.cause}|${item.since ?? ''}`
     case 'plan-review':
     case 'ready-to-merge':
     case 'needs-human':

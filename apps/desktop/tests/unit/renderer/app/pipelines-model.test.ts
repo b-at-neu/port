@@ -143,8 +143,8 @@ describe('repository row label', () => {
 })
 
 describe('repository pill', () => {
-  const dispatching = boardSnapshot([repositoryState([])], undefined, { runStates: { store: { kind: 'loaded' }, repositories: [{ repoId: REPO, state: 'dispatching', since: null }] } })
-  const unreadableStore = boardSnapshot([repositoryState([])], undefined, { runStates: { store: { kind: 'unreadable', message: 'bad', path: '/p' }, repositories: [] } })
+  const dispatching = boardSnapshot([repositoryState([])], undefined, { runStates: { store: { kind: 'loaded' }, repositories: [{ repoId: REPO, state: 'dispatching', since: null }], unrecorded: [] } })
+  const unreadableStore = boardSnapshot([repositoryState([])], undefined, { runStates: { store: { kind: 'unreadable', message: 'bad', path: '/p' }, repositories: [], unrecorded: [] } })
   const unreadableOwner = boardSnapshot([repositoryState([])], undefined, { dispatch: [{ repoId: REPO, owner: 'unreadable' } as never] })
 
   it.each([
@@ -152,7 +152,7 @@ describe('repository pill', () => {
     { name: 'timeout', readiness: { kind: 'timeout', reason: 'slow' }, snapshot: dispatching, expected: { kind: 'error', timedOut: true } },
     { name: 'error', readiness: { kind: 'error', reason: 'boom' }, snapshot: dispatching, expected: { kind: 'error', timedOut: false, reason: 'boom' } },
     { name: 'ready and dispatching', readiness: READY, snapshot: dispatching, expected: { kind: 'run-state', display: 'dispatching' } },
-    { name: 'ready with an unread store', readiness: READY, snapshot: boardSnapshot([], undefined, { runStates: { store: { kind: 'unread' }, repositories: [] } }), expected: { kind: 'loading' } },
+    { name: 'ready with an unread store', readiness: READY, snapshot: boardSnapshot([], undefined, { runStates: { store: { kind: 'unread' }, repositories: [], unrecorded: [] } }), expected: { kind: 'loading' } },
     { name: 'ready with an unreadable store', readiness: READY, snapshot: unreadableStore, expected: { kind: 'run-state', display: 'stopped', status: 'danger' } },
     { name: 'ready with an unreadable owner', readiness: READY, snapshot: unreadableOwner, expected: { kind: 'run-state', display: 'stopped', status: 'danger' } },
   ] satisfies readonly { name: string; readiness: Readiness; snapshot: BoardSnapshot; expected: object }[])('$name', ({ readiness, snapshot, expected }) => {
