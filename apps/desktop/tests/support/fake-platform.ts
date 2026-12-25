@@ -137,6 +137,7 @@ export const fakeGithubAuth = (handler?: Partial<GithubAuthClient>): GithubAuthC
   fetchUser: handler?.fetchUser ?? ((token) => unscripted('githubAuth.fetchUser', [token])),
   refresh: handler?.refresh ?? ((token) => unscripted('githubAuth.refresh', [token])),
   mintInstallationToken: handler?.mintInstallationToken ?? ((_userToken, owner, name) => unscripted('githubAuth.mintInstallationToken', [owner, name])),
+  probeTokenService: handler?.probeTokenService ?? (() => Promise.resolve(false)),
 })
 
 export const fakeGh = (handler?: Platform['gh']): Platform['gh'] => handler ?? ((args) => unscripted('gh', args) as Promise<GhResult>)

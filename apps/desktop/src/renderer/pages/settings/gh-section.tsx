@@ -9,6 +9,7 @@ import { StatusPill } from '@/renderer/components/status-pill'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { connectionsDependencies } from '@/renderer/pages/settings/connections-model'
 import {
+  ACTS_AS_HELPER,
   ACTS_AS_ROW_LABEL,
   cardCheckError,
   checkedAgoLine,
@@ -22,6 +23,7 @@ import {
   repoReadBanner,
   repoReadsLabel,
   TOKEN_SERVICE_ROW_LABEL,
+  TOKEN_SERVICE_UNREACHABLE_HELPER,
 } from '@/renderer/pages/settings/copy'
 import { STEP_LABEL } from '@/renderer/lib/setup-copy'
 import { formatAgoSince } from '@/renderer/lib/time'
@@ -70,10 +72,10 @@ export function GhSection({ overview }: GhSectionProps) {
         return (
           <>
             {banner}
-            <SettingsRow label={ACTS_AS_ROW_LABEL}>
+            <SettingsRow label={ACTS_AS_ROW_LABEL} helper={ACTS_AS_HELPER}>
               <span className="font-mono text-small text-muted-foreground">{writer ?? PORT_BOT_LOGIN}</span>
             </SettingsRow>
-            <SettingsRow label={TOKEN_SERVICE_ROW_LABEL}>
+            <SettingsRow label={TOKEN_SERVICE_ROW_LABEL} helper={tokenServiceLine?.tone === 'danger' ? TOKEN_SERVICE_UNREACHABLE_HELPER : undefined}>
               {tokenServiceLine !== undefined ? <StatusPill status={TONE_PILL[tokenServiceLine.tone]} label={tokenServiceLine.state} /> : null}
               <Button variant="ghost" size="small" disabled={tokenService.isFetching} onClick={() => void tokenService.refetch()}>
                 {RECHECK_LABEL}

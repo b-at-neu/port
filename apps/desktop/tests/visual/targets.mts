@@ -74,6 +74,8 @@ export const SCENARIO_LANDING: Readonly<Record<NonDefaultScenario, string | null
   attention: null,
   'first-run': null,
   'nothing-set-up': '#/setup',
+  'app-not-installed': null,
+  'service-down': null,
 }
 
 export const VARIANT_TARGETS: readonly VariantTarget[] = [
@@ -141,7 +143,17 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
     target: { hash: '#/settings?section=repositories&repo=fixture-acme-sprockets', container: '#app', ready: '[data-slot="repo-entry"]' },
     variant: { name: 'confirm', click: '#repo-fixture-acme-sprockets button:has-text("Update config")', ready: '[data-slot="alert-dialog-content"]' },
   },
-  { name: 'telemetry-notice', scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: '[data-slot="telemetry-notice"]' } },
+  { name: 'board-app-not-installed', scenario: 'app-not-installed', target: { hash: '#/board?repo=fixture-acme-widgets', container: '#app', ready: 'text=so dispatch is paused' } },
+  { name: 'repositories-app-not-installed', scenario: 'app-not-installed', target: { hash: '#/settings?section=repositories&repo=fixture-acme-widgets', container: '#app', ready: 'text=Install on GitHub' } },
+  { name: 'board-service-down', scenario: 'service-down', target: { hash: '#/board?repo=fixture-acme-widgets', container: '#app', ready: 'text=Nothing runs under your own login' } },
+  {
+    name: 'connections-service-down',
+    scenario: 'service-down',
+    target: { hash: '#/settings?section=connections', container: '#app', ready: 'text=port mints a short-lived token' },
+    // The click scrolls the GitHub section into view; `:hover` keeps `ready` false until it has happened.
+    variant: { name: 'github', click: 'text=API rate limit', ready: '[data-slot="settings-row"]:has-text("API rate limit"):hover' },
+  },
+  { name: 'telemetry-notice',scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: '[data-slot="telemetry-notice"]' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
   { name: 'session-usage-reached', scenario: 'attention', target: { hash: '#/session?key=fixture-session-streaming', container: '#app', ready: '[data-slot="usage-meter"][data-status="rejected"]' } },
   { name: 'sidebar-usage-critical', scenario: 'failing', target: { hash: '#/board', container: '#app', ready: 'aside [data-slot="usage-meter"][role="meter"]' } },

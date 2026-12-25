@@ -197,6 +197,7 @@ if (fixture.kind === 'invalid') {
             signOut: () => Promise.resolve(),
             identity: () => viewer,
             userToken: () => Promise.resolve({ ok: true, token: 'e2e-user-token' }),
+            tokenServiceReachable: () => Promise.resolve(true),
           }
           const { githubAuth: realGithubAuth } = await import('@/main/platform/github-auth')
           e2eGithubAuth = {

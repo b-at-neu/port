@@ -25,7 +25,7 @@ import { fixtureSearchResult, fixtureSessionsScan } from './session-history'
 import { fixtureSessionIndex } from './session-index'
 import type { FixtureScenario } from '@/types/fixtures'
 import type { BoardSnapshot } from '@/types/board'
-import { FIXTURE_REGISTRY_ERROR, fixtureFailingBacklog, fixtureFailingBoard, fixtureFailingSessionScan } from './failing'
+import { FIXTURE_REGISTRY_ERROR, fixtureAppFailureBoard, fixtureFailingBacklog, fixtureFailingBoard, fixtureFailingSessionScan } from './failing'
 import { fixtureUpdateDownload, fixtureUpdateState } from './update'
 import { fixtureEmptySessionScan, fixtureUnregisteredBoard } from './unregistered'
 import { fixtureWorktreesPurge, fixtureWorktreesReclaim, fixtureWorktreesReport } from './worktrees'
@@ -40,6 +40,8 @@ const FIXTURE_MARKS = { pinned: ['fixture-claude-1', 'fixture-history-2'], archi
 function boardFor(now: Date, scenario: FixtureScenario): BoardSnapshot {
   if (scenario === 'unregistered') return fixtureUnregisteredBoard(now)
   if (scenario === 'failing') return fixtureFailingBoard(now)
+  if (scenario === 'app-not-installed') return fixtureAppFailureBoard(now, 'app-not-installed')
+  if (scenario === 'service-down') return fixtureAppFailureBoard(now, 'service-unreachable')
   return fixtureBoardSnapshot(now, scenario)
 }
 
@@ -152,7 +154,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'session.restore': () => ({ ok: false, kind: 'unknown-restore' }),
     'session.restoreDiscard': () => ({ ok: true }),
 
-    'gh.status': () => ({ kind: 'present', checkedAt: now.toISOString() }),
+    'gh.status': () => ({ kind: 'present', checkedAt: now.toISOString(), version: '2.40.1' }),
     'gh.stackExtension': () => ({ kind: scenario === 'nothing-set-up' ? 'missing' : 'installed', checkedAt: now.toISOString() }),
     'linear.status': () => (scenario === 'failing' ? { source: null, refusal: { kind: 'missing', message: 'No Linear API key. Add one in port, or set LINEAR_API_KEY.' } } : { source: 'stored', refusal: null }),
     'linear.save': () => ({ ok: true, viewer: { name: 'Octo Operator', organization: 'Octo' } }),
@@ -224,6 +226,8 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'auth.status': () => (scenario === 'nothing-set-up' ? { kind: 'signed-out' } : { kind: 'signed-in', login: 'octo-operator' }),
     'auth.start': () => ({ error: 'Not available in fixture mode.' }),
     'auth.signOut': () => undefined,
+    'auth.appInstall': () => (scenario === 'app-not-installed' ? { kind: 'not-installed', installUrl: 'https://github.com/apps/port-agent/installations/new' } : { kind: 'installed' }),
+    'auth.tokenService': () => ({ reachable: scenario !== 'service-down', checkedAt: now.toISOString() }),
     'image.fetch': () => ({ ok: false, kind: 'blocked' }),
   }
 }
