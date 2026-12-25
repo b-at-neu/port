@@ -14,6 +14,11 @@ export function bundledArtifactsScript(input: StageBundleRootInput): string {
   return input.isPackaged ? join(input.resourcesPath, 'bin', 'artifacts.mjs') : join(input.mainDir, '../../bin/artifacts.mjs')
 }
 
+/** The `bin/bridge/` directory shipped as an extra resource, or read from the checkout in dev. */
+export function bridgeBinDir(input: StageBundleRootInput): string {
+  return input.isPackaged ? join(input.resourcesPath, 'bin', 'bridge') : join(input.mainDir, '../../bin/bridge')
+}
+
 interface LoadStageAgentDefinitionParams {
   readonly root: string
   readonly agent: StageAgent

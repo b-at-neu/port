@@ -15,7 +15,7 @@ import type { PipelineMemos } from '@/main/pipeline/context'
 import { createWorkerEngine } from '@/main/worker/client'
 import { createAutoPlanner } from '@/main/dispatch/auto-plan'
 import { createDispatcher } from '@/main/dispatch/dispatcher'
-import { bundledArtifactsScript, stageBundleRoot } from '@/main/dispatch/stage/bundle'
+import { bridgeBinDir, bundledArtifactsScript, stageBundleRoot } from '@/main/dispatch/stage/bundle'
 import { createStageLauncher } from '@/main/dispatch/stage/launcher'
 import { createInterruptedSweeper } from '@/main/dispatch/stage/sweep'
 import { createAutoRestore } from '@/main/features/session/auto-restore'
@@ -38,7 +38,8 @@ import themeCss from '@/renderer/styles/theme.css?raw'
 import { electronCipher } from '@/main/platform/safe-storage'
 import { createRepos, type Repos } from '@/main/repos'
 import { createPipelineWatcher } from '@/main/pipeline/board/watcher'
-import { linearSessionEnv } from '@/main/linear/session-env'
+import { sessionEnvFor } from '@/main/app/session-env'
+import { createTokenBridge } from '@/main/platform/token-bridge'
 import { createHostedStore } from '@/main/sessions/hosting/store'
 import { createHostingPersistence } from '@/main/sessions/hosting/persist'
 import { createSessionIndex } from '@/main/sessions/hosting/session-index'
@@ -143,6 +144,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
   const githubAuth = options?.githubAuth ?? defaultGithubAuth
   const identity = options?.identity ?? createIdentityService({ githubAuth, secrets, clock })
   const tokenCache = createInstallationTokenCache({ identity, githubAuth, clock })
+  const bridge = createTokenBridge({ mint: (repo) => tokenCache.get(repo) })
   const binding = createGithubBinding(tokenCache, identity)
   const host: PlatformHost = {
     paths: { userData, temp: app.getPath('temp'), logs: app.getPath('logs') },
@@ -239,7 +241,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
       sessionMenu.refresh()
     },
     onEntries: (delta) => emit('session.entries', delta),
-    sessionEnv: (cwd) => linearSessionEnv(platform, cwd),
+    sessionEnv: (cwd, repoId) => sessionEnvFor({ ...platform, repos, bin: bridgeBinDir(bundleInput), userData }, bridge, cwd, repoId),
     telemetry,
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
@@ -282,6 +284,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
     shutdown: () => {
       dispatcher.shutdown()
       void closeOffload()
+      void bridge.close()
     },
   }
 

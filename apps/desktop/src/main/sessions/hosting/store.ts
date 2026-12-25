@@ -67,7 +67,7 @@ export interface HostedStoreOptions {
   /** Forwarded verbatim to every handle's own `onEntries`. */
   readonly onEntries?: (delta: SessionEntriesDelta) => void
   /** The SDK `env` for a session started in `cwd`, or `null` to inherit the process environment. */
-  readonly sessionEnv: (cwd: string) => Promise<Readonly<Record<string, string | undefined>> | null>
+  readonly sessionEnv: (cwd: string, repoId: StartSessionParams['repoId']) => Promise<Readonly<Record<string, string | undefined>> | null>
   readonly telemetry: Pick<Telemetry, 'track'>
 }
 
@@ -139,7 +139,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
       editAllowRead,
       disabledPluginsRead,
       skillsRead,
-      options.sessionEnv(cwd),
+      options.sessionEnv(cwd, params.repoId),
     ])
     const sessionKey = toSessionKey(bootToken, nextId)
     nextId += 1
