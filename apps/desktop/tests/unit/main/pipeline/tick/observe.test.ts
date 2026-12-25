@@ -9,7 +9,7 @@ import { NOW, queuedAt, ticketAt, ticketOf } from '../../../../support/tickets'
 
 const REPO = 'repo-a' as RepoId
 const PR = { number: 7, kind: 'pull-request', stage: 'revise' } as const
-const held = (reason: TickHeld['reason'], escalation: TickHeld['escalation'] = null, base: Pick<TickHeld, 'number' | 'kind' | 'stage'> = PR): TickHeld => ({ ...base, reason, contention: null, escalation })
+const held = (reason: TickHeld['reason'], escalation: TickHeld['escalation'] = null, base: Pick<TickHeld, 'number' | 'kind' | 'stage'> = PR): TickHeld => ({ ...base, reason, contention: null, recommend: null, escalation })
 const claim = (number: number): TickClaim => ({ number, kind: 'issue', stage: 'implement', class: 'stalled-confirmed', retryable: true })
 
 function observeParams(items: Parameters<typeof reconciledItem>[0][], over: { readonly claims?: TickClaim[]; readonly held?: TickHeld[] } = {}) {

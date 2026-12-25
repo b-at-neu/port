@@ -24,21 +24,17 @@ export interface GateHeld {
   readonly blockerLabel: string
   readonly depth: number
   readonly contendedPaths: readonly string[]
-}
-
-export interface GateDispatch {
-  readonly item: number
-  readonly stackedOn: number | null
+  /** The ticket this held candidate could stack on; `null` when stacking is off or no chain top applies. */
+  readonly recommend: number | null
 }
 
 export interface GateResult {
-  readonly dispatch: readonly GateDispatch[]
+  readonly dispatch: readonly number[]
   readonly held: readonly GateHeld[]
 }
 
 type GateOutcome =
   | { readonly kind: 'dispatch' }
-  | { readonly kind: 'stack'; readonly on: number }
   | { readonly kind: 'hold'; readonly held: Omit<GateHeld, 'item'> }
 
 /** One claimed path per non-blank line, the first token. `null` when the plan has no files fence: the caller dispatches it unchecked. */
@@ -112,6 +108,7 @@ function heldBy(
   listed: readonly OccupiedEntry[],
   primary: OccupiedEntry,
   sharedFiles: readonly string[],
+  recommend: number | null = null,
 ): GateOutcome {
   const listedPaths = listed.map((b) => excludeShared(b.paths, sharedFiles))
   const contendedPaths = nonShared.filter((cp) => listedPaths.some((paths) => paths.some((op) => claimsOverlap(cp, op))))
@@ -123,11 +120,12 @@ function heldBy(
       blockerLabel: primary.label,
       depth: contendedPaths.length,
       contendedPaths,
+      recommend,
     },
   }
 }
 
-/** Stack on the epic base when one is decided and nothing in the occupied set already stacked on it, else dispatch, stack on the top of the one chain the candidate contends with unless a ticket already stacks there, or hold. */
+/** Hold on the epic base when one is decided and nothing in the occupied set already stacked on it (recommending the base), else dispatch, or hold on the top of the one chain the candidate contends with (recommending the top when stacking is on). */
 function gateCandidate(
   item: number,
   candidatePaths: readonly string[],
@@ -138,7 +136,13 @@ function gateCandidate(
   epicStacks: ReadonlyMap<number, number>,
 ): GateOutcome {
   const epicBase = epicStacks.get(item)
-  if (epicBase !== undefined && !occupiedSet.some((o) => o.stackedOn === epicBase)) return { kind: 'stack', on: epicBase }
+  if (epicBase !== undefined && !occupiedSet.some((o) => o.stackedOn === epicBase)) {
+    const baseEntry = occupiedSet.find((o) => o.item === epicBase)
+    return {
+      kind: 'hold',
+      held: { blocker: epicBase, blockers: [epicBase], blockerLabel: baseEntry?.label ?? '', depth: 0, contendedPaths: [], recommend: epicBase },
+    }
+  }
   const nonShared = excludeShared(candidatePaths, sharedFiles)
   const blockers = blockersOf(nonShared, occupiedSet, sharedFiles, threshold)
   const first = blockers[0]
@@ -148,7 +152,7 @@ function gateCandidate(
   if (!top) return heldBy(nonShared, blockers, first, sharedFiles)
   if (!top.stackable) return heldBy(nonShared, blockers, top, sharedFiles)
   if (occupiedSet.some((o) => o.stackedOn === top.item)) return heldBy(nonShared, blockers, top, sharedFiles)
-  return { kind: 'stack', on: top.item }
+  return heldBy(nonShared, blockers, top, sharedFiles, top.item)
 }
 
 /** Survivors sort ascending by overlap count and dispatch in that order, growing the occupied set as each dispatches or stacks. */
@@ -179,7 +183,7 @@ export function gateCandidates(
 
   const ordered = [...survivors].sort((a, b) => conflictCount(a) - conflictCount(b))
 
-  const dispatch: GateDispatch[] = []
+  const dispatch: number[] = []
   let growing = occupiedSet
   for (const c of ordered) {
     const outcome = gateCandidate(c.item, c.paths, growing, sharedFiles, threshold, stacking, epicStacks)
@@ -187,9 +191,8 @@ export function gateCandidates(
       held.push({ item: c.item, ...outcome.held })
       continue
     }
-    const stackedOn = outcome.kind === 'stack' ? outcome.on : null
-    dispatch.push({ item: c.item, stackedOn })
-    growing = [...growing, { item: c.item, label: 'dispatching', paths: c.paths, stackedOn, stackable: false, openPullRequest: false }]
+    dispatch.push(c.item)
+    growing = [...growing, { item: c.item, label: 'dispatching', paths: c.paths, stackedOn: null, stackable: false, openPullRequest: false }]
   }
 
   return { dispatch, held }

@@ -29,7 +29,7 @@ export function heldReasonOf(
   unowned: ReadonlySet<number>,
   others: ReadonlySet<number>,
   holdSessionRequired: boolean,
-): Exclude<TickHeld['reason'], 'contended' | 'cycle-cap' | 'zero-diff' | 'check-hold' | 'integration-red' | 'integration-green'> | null {
+): Exclude<TickHeld['reason'], 'contended' | 'stackable' | 'cycle-cap' | 'zero-diff' | 'check-hold' | 'integration-red' | 'integration-green'> | null {
   if (unowned.has(item.number)) return 'unowned'
   if (others.has(item.number)) return 'other-operator'
   if (holdSessionRequired && item.sessionRequired) return 'session-required'
@@ -72,7 +72,7 @@ export function integrationRedHeld(item: TrackedReconciled, integrationChecks: I
     escalatedAt: escalatedAtOf(item.ticket),
   })
   if (gate.action === 'none' || gate.facts === undefined) return null
-  const base = { ...entryOf(item), contention: null }
+  const base = { ...entryOf(item), contention: null, recommend: null }
   if (gate.action === 'refresh') return { ...base, reason: 'integration-green', escalation: null }
   const { checks, state, escalateAt } = gate.facts
   return { ...base, reason: 'integration-red', escalation: { kind: 'integration-red', checks, state, escalateAt: escalateAt ?? null, expired: gate.action === 'escalate' } }

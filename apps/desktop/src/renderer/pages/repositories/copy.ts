@@ -244,7 +244,7 @@ export const ROW_LABEL = {
 
 export const ROW_HELPER = {
   budgetGate: 'On when the config sets a wall-clock budget.',
-  stacking: 'Stack a pull request on the one below it.',
+  stacking: 'Recommend stacking a pull request on the one below it, and wait for your approval.',
   concurrency: 'Shared files an in-flight ticket may overlap before one waits.',
 } as const
 

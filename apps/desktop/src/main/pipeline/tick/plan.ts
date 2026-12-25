@@ -108,7 +108,7 @@ interface TriggerParams {
 
 /** The review-only gates, first hit wins: mergeability, integration-red, a verdict already on the head, then zero-diff. */
 function reviewGate(item: TrackedReconciled, p: TriggerParams): { readonly held: TickHeld } | { readonly adoption: TickObservation } | null {
-  const entry = { ...entryOf(item), contention: null }
+  const entry = { ...entryOf(item), contention: null, recommend: null }
   const mergeHeld = mergeabilityHeld(item, p.repoId, p.unknownStreaks)
   if (mergeHeld !== null) return { held: { ...entry, reason: mergeHeld, escalation: null } }
   const redHeld = integrationRedHeld(item, p.integrationChecks, p.now)
@@ -149,7 +149,7 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
     const { stage } = entry
     const agent = stageRowOf(item.ticket).agent
     if (agent === null) continue
-    const heldEntry = { ...entry, contention: null, escalation: null }
+    const heldEntry = { ...entry, contention: null, recommend: null, escalation: null }
 
     const reason = heldReasonOf(item, unownedNumbers, othersNumbers, holdSessionRequired)
     if (reason !== null) {
@@ -200,7 +200,19 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
 
   const implCandidates = [...structuredCandidates.map((c) => c.item), ...ungated.filter((a) => a.unchecked).map((a) => a.number)]
   const epicStacks = concurrency.stacking ? epicStacksOf(items, implCandidates, occupiedSet) : new Map<number, number>()
-  const ungatedStacked = ungated.map((a) => (a.unchecked ? { ...a, stackedOn: epicStacks.get(a.number) ?? null } : a))
+
+  // Unchecked impl candidates with an epic base are held with a recommendation; all others pass through.
+  const ungatedActionable: TickActionable[] = []
+  for (const a of ungated) {
+    if (a.unchecked) {
+      const epicBase = epicStacks.get(a.number)
+      if (epicBase !== undefined) {
+        held.push({ number: a.number, kind: a.kind, stage: a.stage, reason: 'stackable', recommend: { base: epicBase, paths: [] }, contention: null, escalation: null })
+        continue
+      }
+    }
+    ungatedActionable.push(a)
+  }
 
   const forcedNumbers = new Set(structuredCandidates.filter((c) => forceDispatch?.has(repoId, c.item) ?? false).map((c) => c.item))
   const gateInput = structuredCandidates.filter((c) => !forcedNumbers.has(c.item))
@@ -212,24 +224,36 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
   }
 
   // Always `null` cycle: every structured candidate is an impl candidate over an issue.
-  const forcedActionable: TickActionable[] = [...forcedNumbers].map((number) => ({ number, ...metaOf(number, 'forceDispatch'), agent: 'impl', unchecked: false, stackedOn: epicStacks.get(number) ?? null, cycle: null }))
+  const forcedActionable: TickActionable[] = [...forcedNumbers].map((number) => ({ number, ...metaOf(number, 'forceDispatch'), agent: 'impl', unchecked: false, stackedOn: null, cycle: null }))
 
   const gated = gateCandidates(gateInput, occupiedSet, concurrency.sharedFiles, concurrency.overlapThreshold, concurrency.stacking, epicStacks)
-  const gatedActionable: TickActionable[] = gated.dispatch.map((d) => ({ number: d.item, ...metaOf(d.item, 'gateCandidates dispatched'), agent: 'impl', unchecked: false, stackedOn: d.stackedOn, cycle: null }))
+  const gatedActionable: TickActionable[] = gated.dispatch.map((n) => ({ number: n, ...metaOf(n, 'gateCandidates dispatched'), agent: 'impl', unchecked: false, stackedOn: null, cycle: null }))
 
   for (const h of gated.held) {
-    held.push({
-      number: h.item,
-      ...metaOf(h.item, 'gateCandidates held'),
-      reason: 'contended',
-      contention: { blocker: h.blocker, blockers: h.blockers, blockerStage: h.blockerLabel, depth: h.depth, paths: h.contendedPaths },
-      escalation: null,
-    })
+    if (h.recommend !== null) {
+      held.push({
+        number: h.item,
+        ...metaOf(h.item, 'gateCandidates held'),
+        reason: 'stackable',
+        recommend: { base: h.recommend, paths: h.contendedPaths },
+        contention: null,
+        escalation: null,
+      })
+    } else {
+      held.push({
+        number: h.item,
+        ...metaOf(h.item, 'gateCandidates held'),
+        reason: 'contended',
+        contention: { blocker: h.blocker, blockers: h.blockers, blockerStage: h.blockerLabel, depth: h.depth, paths: h.contendedPaths },
+        recommend: null,
+        escalation: null,
+      })
+    }
   }
 
   forceDispatch?.prune(repoId, new Set(structuredCandidates.map((c) => c.item)))
 
-  return { actionable: [...ungatedStacked, ...forcedActionable, ...gatedActionable], held, adoptions }
+  return { actionable: [...ungatedActionable, ...forcedActionable, ...gatedActionable], held, adoptions }
 }
 
 export function planTick(params: PlanTickParams): TickReport {

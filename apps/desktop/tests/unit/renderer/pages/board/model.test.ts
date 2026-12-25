@@ -24,7 +24,7 @@ const NO_DECISIONS = Object.fromEntries(OPERATOR_DECISIONS.map((d): [OperatorDec
 const BLOCKED: BlockedOn = { dependencies: null, session: null, comment: null }
 
 function tickHeld(reason: TickHeld['reason']): TickHeld {
-  return { number: 1, kind: 'issue', stage: 'plan', reason, contention: null, escalation: null }
+  return { number: 1, kind: 'issue', stage: 'plan', reason, contention: null, recommend: null, escalation: null }
 }
 
 function held(...reasons: TickHeld['reason'][]): RowHeld {
