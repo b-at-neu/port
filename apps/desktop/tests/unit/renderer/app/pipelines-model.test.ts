@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { pipelinesModel } from '@/renderer/app/pipelines-model'
 import type { BoardSnapshot, NeedsYouItem } from '@/types/board'
 import type { Readiness } from '@/renderer/components/readiness'
+import type { PipelineFailureKind } from '@/types/github'
 import type { HostedSessionSnapshot, PendingPermission } from '@/types/hosting'
-import type { ReconciledItem } from '@/types/state'
+import type { ReconciledItem, RepositoryState } from '@/types/state'
 import { STAGE_TABLE } from '@/utils/pipeline/stages'
 import type { RepoId, RepoProblem, RepositoryEntry } from '@/utils/repos'
 import { boardSnapshot, reconciledItem, repositoryState } from '../../../support/board-snapshot'
@@ -229,5 +230,29 @@ describe('sidebar item rows', () => {
       const rows = rowsFor([itemWith(ticket)], [])
       expect(rows.map((row) => row.number)).toEqual([NUMBER])
     })
+  })
+})
+
+const AT = '2026-01-01T00:00:00Z'
+const freshness = { github: { unavailable: 'app not installed' }, itemStates: { unavailable: 'no re-check needed' }, sessions: { at: AT }, worktrees: { at: AT }, denials: { at: AT } } as const
+
+describe('repository row appNotInstalled', () => {
+  function unavailableState(kind: PipelineFailureKind): RepositoryState {
+    return { ok: false, repoId: REPO, repo: 'o/a', displayName: 'o/a', reason: 'github-unavailable', kind, message: kind, freshness }
+  }
+
+  it.each([
+    { name: 'app-not-installed kind', kind: 'app-not-installed' as const, expected: true },
+    { name: 'service-unreachable kind', kind: 'service-unreachable' as const, expected: false },
+    { name: 'network kind', kind: 'network' as const, expected: false },
+  ])('$name → appNotInstalled=$expected', ({ kind, expected }) => {
+    const snap = boardSnapshot([unavailableState(kind)])
+    const row = pipelinesModel([readyEntry({ id: REPO })], snap, READY, NUMBERS_NONE, []).repos[0]
+    expect(row?.ready === true ? row.appNotInstalled : null).toBe(expected)
+  })
+
+  it('is false when the board is not yet read', () => {
+    const row = pipelinesModel([readyEntry({ id: REPO })], undefined, READY, NUMBERS_NONE, []).repos[0]
+    expect(row?.ready === true ? row.appNotInstalled : null).toBe(false)
   })
 })
