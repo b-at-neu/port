@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { bridgeSessionEnv } from '@/main/github/bridge/session-env'
 import type { TokenBridge } from '@/types/token-bridge'
@@ -11,10 +12,10 @@ function makeFsOk(repo: string | null = 'acme/my-repo'): Pick<PlatformFs, 'readJ
 }
 
 function makeWhich(ghPath = '/usr/bin/gh', nodePath = '/usr/bin/node'): (command: string) => Promise<WhichResult> {
-  return vi.fn((cmd) => {
-    if (cmd === 'gh') return Promise.resolve({ ok: true, path: ghPath })
-    if (cmd === 'node') return Promise.resolve({ ok: true, path: nodePath })
-    return Promise.resolve({ ok: false, kind: 'not-found' as const, command: cmd, searched: [] })
+  return vi.fn((cmd: string) => {
+    if (cmd === 'gh') return Promise.resolve({ ok: true as const, path: ghPath })
+    if (cmd === 'node') return Promise.resolve({ ok: true as const, path: nodePath })
+    return Promise.resolve({ ok: false as const, kind: 'not-found' as const, command: cmd, searched: [] as const })
   })
 }
 
@@ -86,8 +87,7 @@ describe('bridgeSessionEnv', () => {
   it('sets GH_CONFIG_DIR to <userData>/bridge/gh-config', async () => {
     const ctx = { fs: makeFsOk() as PlatformFs, which: makeWhich(), env: {} as WhichEnv, bin: BIN, userData: USER_DATA }
     const delta = await bridgeSessionEnv(ctx, makeBridge(), '/repo')
-    expect(delta?.GH_CONFIG_DIR).toContain('gh-config')
-    expect(delta?.GH_CONFIG_DIR).toContain(USER_DATA)
+    expect(delta?.GH_CONFIG_DIR).toBe(join(USER_DATA, 'bridge', 'gh-config'))
   })
 
   it('injects two GIT_CONFIG_* entries for the github.com credential helper', async () => {
@@ -121,9 +121,9 @@ describe('bridgeSessionEnv', () => {
   })
 
   it('calls secretFor with the parsed owner and name', async () => {
-    const bridge = makeBridge()
+    const secretFor = vi.fn().mockReturnValue('sec-abc')
     const ctx = { fs: makeFsOk('myorg/my-repo') as PlatformFs, which: makeWhich(), env: {} as WhichEnv, bin: BIN, userData: USER_DATA }
-    await bridgeSessionEnv(ctx, bridge, '/repo')
-    expect(bridge.secretFor).toHaveBeenCalledWith({ owner: 'myorg', name: 'my-repo' })
+    await bridgeSessionEnv(ctx, { ...makeBridge(), secretFor }, '/repo')
+    expect(secretFor).toHaveBeenCalledWith({ owner: 'myorg', name: 'my-repo' })
   })
 })

@@ -42,6 +42,9 @@ function findRealGh() {
   }
 
   const env = { ...process.env }
+  // An inherited operator token must never stand in for the bridge's.
+  delete env.GH_TOKEN
+  delete env.GITHUB_TOKEN
   if (token !== null) env.GH_TOKEN = token
 
   const result = spawnSync(real, process.argv.slice(2), { stdio: 'inherit', env })

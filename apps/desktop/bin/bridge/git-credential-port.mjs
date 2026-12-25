@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Git credential helper for github.com fetch/clone.
-// Called by git as: `!"<node>" "<this-script>" get|store|erase`
-// Reads credential attributes from stdin; for `get` + github.com, emits a fresh installation token.
+// Git credential helper: for `get` + github.com, emits a fresh installation token from the bridge.
 
 import { createInterface } from 'node:readline'
 import { fetchToken } from './client.mjs'

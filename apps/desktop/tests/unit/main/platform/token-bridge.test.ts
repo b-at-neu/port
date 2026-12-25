@@ -40,6 +40,9 @@ function delay(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
 }
 
+const minted = (token: string): InstallationTokenRead => ({ ok: true, token, expiresAt: '2099-01-01T00:00:00Z' })
+const mintOk = (): Promise<InstallationTokenRead> => Promise.resolve(minted('ghs_abc'))
+
 describe('createTokenBridge', () => {
   let closeFn: (() => Promise<void>) | undefined
 
@@ -49,8 +52,7 @@ describe('createTokenBridge', () => {
   })
 
   it('GET /token with valid secret returns 200 with the minted token', async () => {
-    const mint = async (): Promise<InstallationTokenRead> => ({ ok: true, token: 'ghs_abc', expiresAt: '2099-01-01T00:00:00Z' })
-    const bridge = createTokenBridge({ mint })
+    const bridge = createTokenBridge({ mint: mintOk })
     closeFn = bridge.close.bind(bridge)
     await delay(10)
 
@@ -61,7 +63,7 @@ describe('createTokenBridge', () => {
   })
 
   it('unknown secret returns 401 with no token in body', async () => {
-    const bridge = createTokenBridge({ mint: async () => ({ ok: true, token: 'ghs_abc', expiresAt: '2099-01-01T00:00:00Z' }) })
+    const bridge = createTokenBridge({ mint: mintOk })
     closeFn = bridge.close.bind(bridge)
     await delay(10)
 
@@ -72,9 +74,9 @@ describe('createTokenBridge', () => {
 
   it('secret minted for repo A never yields repo B token', async () => {
     const mintsFor: GitHubRepoRef[] = []
-    const mint = async (repo: GitHubRepoRef): Promise<InstallationTokenRead> => {
+    const mint = (repo: GitHubRepoRef): Promise<InstallationTokenRead> => {
       mintsFor.push(repo)
-      return { ok: true, token: `tok-${repo.name}`, expiresAt: '2099-01-01T00:00:00Z' }
+      return Promise.resolve(minted(`tok-${repo.name}`))
     }
     const bridge = createTokenBridge({ mint })
     closeFn = bridge.close.bind(bridge)
@@ -95,7 +97,7 @@ describe('createTokenBridge', () => {
     ['app-not-installed', 404],
     ['service-unreachable', 503],
   ] as const)('mint failure %s maps to %d with no token', async (kind, expectedStatus) => {
-    const mint = async (): Promise<InstallationTokenRead> => ({ ok: false, kind, message: `Failure: ${kind}` })
+    const mint = (): Promise<InstallationTokenRead> => Promise.resolve({ ok: false, kind, message: `Failure: ${kind}` })
     const bridge = createTokenBridge({ mint })
     closeFn = bridge.close.bind(bridge)
     await delay(10)
@@ -108,7 +110,7 @@ describe('createTokenBridge', () => {
   })
 
   it('close() stops the listener', async () => {
-    const bridge = createTokenBridge({ mint: async () => ({ ok: true, token: 'x', expiresAt: '2099-01-01T00:00:00Z' }) })
+    const bridge = createTokenBridge({ mint: mintOk })
     await delay(10)
     const url = bridge.url
     await bridge.close()
@@ -116,9 +118,10 @@ describe('createTokenBridge', () => {
     await expect(httpGet(`${url}/token`, 'any')).rejects.toThrow()
   })
 
-  it('secretFor memoises per repo key', () => {
-    const bridge = createTokenBridge({ mint: async () => ({ ok: true, token: 'x', expiresAt: '2099-01-01T00:00:00Z' }) })
+  it('secretFor memoises per repo key', async () => {
+    const bridge = createTokenBridge({ mint: mintOk })
     closeFn = bridge.close.bind(bridge)
+    await delay(10)
     const s1 = bridge.secretFor({ owner: 'o', name: 'r' })
     const s2 = bridge.secretFor({ owner: 'o', name: 'r' })
     const s3 = bridge.secretFor({ owner: 'o', name: 'r2' })
@@ -127,7 +130,7 @@ describe('createTokenBridge', () => {
   })
 
   it('missing Authorization header returns 401', async () => {
-    const bridge = createTokenBridge({ mint: async () => ({ ok: true, token: 'x', expiresAt: '2099-01-01T00:00:00Z' }) })
+    const bridge = createTokenBridge({ mint: mintOk })
     closeFn = bridge.close.bind(bridge)
     await delay(10)
     const result = await httpGetNoAuth(`${bridge.url}/token`)

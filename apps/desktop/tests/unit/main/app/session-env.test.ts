@@ -15,14 +15,19 @@ function makeFs(repo: string | null = 'acme/my-repo', tracker: string | null = n
 }
 
 function makeSecrets(key: string | null): SecretStore {
-  return { read: vi.fn().mockResolvedValue(key !== null ? { ok: true, value: key } : { ok: true, value: null }), write: vi.fn(), delete: vi.fn() }
+  return {
+    read: vi.fn().mockResolvedValue(key !== null ? { ok: true, value: key } : { ok: true, value: null }),
+    canStore: vi.fn().mockReturnValue(null),
+    write: vi.fn(),
+    remove: vi.fn(),
+  }
 }
 
 function makeWhich(ghPath = '/usr/bin/gh', nodePath = '/usr/bin/node'): (command: string) => Promise<WhichResult> {
   return vi.fn((cmd: string) => {
-    if (cmd === 'gh') return Promise.resolve({ ok: true, path: ghPath })
-    if (cmd === 'node') return Promise.resolve({ ok: true, path: nodePath })
-    return Promise.resolve({ ok: false, kind: 'not-found' as const, command: cmd, searched: [] })
+    if (cmd === 'gh') return Promise.resolve({ ok: true as const, path: ghPath })
+    if (cmd === 'node') return Promise.resolve({ ok: true as const, path: nodePath })
+    return Promise.resolve({ ok: false as const, kind: 'not-found' as const, command: cmd, searched: [] as const })
   })
 }
 
