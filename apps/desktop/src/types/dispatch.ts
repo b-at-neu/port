@@ -366,4 +366,8 @@ export type SetRunStateResult = { readonly ok: true } | { readonly ok: false; re
  *  reason other than `contended`" — the renderer never needs to tell the two apart. */
 export type HeldForceDispatchResult = { readonly kind: 'ok' } | { readonly kind: 'not-held' } | { readonly kind: 'not-owned' }
 
+/** `'held.approveStack'`'s own result. `not-held` covers never held, held for another reason, and
+ *  a recommendation that has since moved to a different base. */
+export type HeldApproveStackResult = { readonly kind: 'ok' } | { readonly kind: 'not-held' } | { readonly kind: 'not-owned' }
+
 export type StackRetryLinkResult = { readonly kind: 'ok' } | { readonly kind: 'not-failed' } | { readonly kind: 'not-owned' }

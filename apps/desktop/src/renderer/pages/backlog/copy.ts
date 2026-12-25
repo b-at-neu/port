@@ -108,19 +108,19 @@ export function backlogFilteredEmptyCopy(repo: string): string {
 export const BACKLOG_BLOCKED_LABEL = 'Blocked'
 
 export function backlogStackableLabel(base: number): string {
-  return `Stackable on #${String(base)}`
+  return `Could stack on #${String(base)}`
 }
 
 export function backlogStackableTooltip(base: number): string {
-  return `Builds on #${String(base)}'s open pull request. Opens #${String(base)} on GitHub.`
+  return `port suggests stacking this on #${String(base)}'s open pull request, and waits for your approval. Opens #${String(base)} on GitHub.`
 }
 
 export function backlogStackableMetaSuffix(base: number): string {
-  return ` · Stackable on #${String(base)}`
+  return ` · could stack on #${String(base)}`
 }
 
 export function backlogStackableMetaTooltip(base: number): string {
-  return `Blocked by · stackable on #${String(base)}`
+  return `Blocked by · port suggests stacking on #${String(base)} once you approve it`
 }
 
 export const BACKLOG_START_ANYWAY = 'Start anyway'

@@ -12,7 +12,7 @@ function rowStackTicketOf(row: BacklogItem): StackTicket {
   return { item: row.number, epic, openBlockers }
 }
 
-/** Backlog row to the base the shared stackability rule would stack it on at dispatch, judged against the board the tick plans from. */
+/** Backlog row to the base port suggests stacking it on, judged against the board the tick plans from. A suggestion only: nothing stacks until the operator approves it. */
 export function backlogStacksOf(rows: readonly BacklogItem[], repository: RepositoryState | undefined): ReadonlyMap<number, number> {
   const stacks = new Map<number, number>()
   if (repository === undefined || !repository.ok || !repository.concurrency.stacking) return stacks
