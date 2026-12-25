@@ -374,7 +374,7 @@ export function fixtureBoardSnapshot(now: Date, scenario: FixtureScenario = 'pop
     policy: DEFAULT_POLL_POLICY,
     tick,
     // acme/widgets reads `dispatching` — the ordinary, nothing-paused state a fresh registration starts in.
-    runStates: { store: { kind: 'loaded' }, repositories: [{ repoId: WIDGETS_ID, state: 'dispatching', since: now.toISOString() }] },
+    runStates: { store: { kind: 'loaded' }, repositories: [{ repoId: WIDGETS_ID, state: 'dispatching', since: now.toISOString() }], unrecorded: [] },
     nextWakeupAt: nextDecisionAt.toISOString(),
     emittedAt: now.toISOString(),
     dispatch: [

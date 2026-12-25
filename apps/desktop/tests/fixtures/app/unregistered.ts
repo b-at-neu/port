@@ -13,7 +13,7 @@ export function fixtureUnregisteredBoard(now: Date): BoardSnapshot {
     health: [],
     policy: DEFAULT_POLL_POLICY,
     tick: [],
-    runStates: { store: { kind: 'loaded' }, repositories: [] },
+    runStates: { store: { kind: 'loaded' }, repositories: [], unrecorded: [] },
     nextWakeupAt: new Date(now.getTime() + SOURCE_BASE_INTERVAL_MS.github).toISOString(),
     emittedAt: now.toISOString(),
     dispatch: [],

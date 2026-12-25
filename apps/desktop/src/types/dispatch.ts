@@ -55,6 +55,8 @@ export interface RepoRunState {
 export interface RunStatesSnapshot {
   readonly store: RunStateStoreStatus
   readonly repositories: readonly RepoRunState[]
+  /** Repositories in `repositories` that only read as paused because no entry was ever saved. */
+  readonly unrecorded: readonly RepoId[]
 }
 
 /** One in-flight item's own halt outcome. `stopped` mirrors `stopPlan`'s own `applied` write. `skipped` never reached `applyItemAction` at all. `refused` is any other `ItemActionResult` the write chokepoint returned. */

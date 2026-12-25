@@ -4,6 +4,8 @@ import { GROUP_NAMES } from '@/renderer/pages/needs-you/copy'
 
 // Exhaustive over every kind: a new kind is a compile error, never an ungrouped row.
 const GROUP_OF: Readonly<Record<NeedsYouItem['kind'], NeedsYouGroupKey>> = {
+  'stuck-ticket': 'stuck',
+  'stuck-repo': 'stuck',
   'plan-review': 'plan-review',
   'ready-to-merge': 'ready-to-merge',
   'needs-human': 'needs-human',
@@ -39,6 +41,7 @@ export function groupNeedsYou(items: readonly NeedsYouItem[]): readonly NeedsYou
     else members.push(item)
   }
   const groups = [...byKey].map(([key, members]) => ({ key, name: GROUP_NAMES[key], items: members }))
-  // Leftover worktrees are a note, so they sit after every actionable group.
-  return [...groups.filter((group) => group.key !== 'leftover'), ...groups.filter((group) => group.key === 'leftover')]
+  // Stuck is pinned first (highest urgency); leftover worktrees are a note pinned last.
+  const middle = groups.filter((group) => group.key !== 'stuck' && group.key !== 'leftover')
+  return [...groups.filter((group) => group.key === 'stuck'), ...middle, ...groups.filter((group) => group.key === 'leftover')]
 }

@@ -15,6 +15,7 @@ import { readyRepositories } from '@/renderer/pipeline/repos'
 import { rowKey } from '@/renderer/pipeline/row-key'
 import { stageRunsAgent, ticketViewOfItem } from '@/utils/pipeline/stages'
 import { needsYouKindOf, waitsOnYou as stagesWaitsOnYou } from '@/utils/pipeline/stages'
+import { isStuckTicket, stuckRepo } from '@/utils/pipeline/stuck'
 import type { BoardItemRow, BoardSnapshot, NeedsYouItem } from '@/types/board'
 
 function lineCount(value: unknown): number {
@@ -253,6 +254,15 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
     if (kind === 'plan-review') {
       const planSession = planSessionByKey.get(rowKey(row.item.repoId, row.item.number))
       items.push({ kind, repoId: row.item.repoId, repo: row.item.repo, number: row.item.number, title: row.item.title, url: row.item.url, ticket: row.ticket.ref, at: row.item.updatedAt, matchedRow: row, row, sessionKey: planSession?.sessionKey, permissionId: planSession?.permissionId })
+    } else if (kind === 'needs-human') {
+      const status = row.item.ticket?.status
+      const detail = status?.kind === 'waiting-on-you' ? status.detail : ''
+      // An issue's comments arrive as `blockerComments`; `comments` is only ever a pull request's.
+      if (isStuckTicket(row.view, { detail, comments: row.item.comments ?? row.item.blockerComments })) {
+        items.push({ kind: 'stuck-ticket', repoId: row.item.repoId, repo: row.item.repo, number: row.item.number, title: row.item.title, url: row.item.url, ticket: row.ticket.ref, at: row.item.updatedAt, matchedRow: row })
+      } else {
+        items.push({ kind, repoId: row.item.repoId, repo: row.item.repo, number: row.item.number, title: row.item.title, url: row.item.url, ticket: row.ticket.ref, at: row.item.updatedAt, matchedRow: row, row })
+      }
     } else {
       items.push({ kind, repoId: row.item.repoId, repo: row.item.repo, number: row.item.number, title: row.item.title, url: row.item.url, ticket: row.ticket.ref, at: row.item.updatedAt, matchedRow: row, row })
     }
@@ -348,6 +358,21 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
         repair,
       })
     }
+  }
+
+  const ownerByRepo = new Map(snapshot.dispatch.map((d) => [d.repoId, d.owner]))
+  const storeUnreadable = snapshot.runStates.store.kind === 'unreadable'
+  for (const repo of readyRepositories(snapshot)) {
+    const repoRunEntry = snapshot.runStates.repositories.find((r) => r.repoId === repo.repoId)
+    const runState = snapshot.runStates.unrecorded.includes(repo.repoId) ? null : (repoRunEntry?.state ?? null)
+    const owner = ownerByRepo.get(repo.repoId) ?? null
+    const ownerUnreadable = owner === 'unreadable'
+    const queuedRows = rows.filter((r) => r.item.repoId === repo.repoId && r.view.status.kind === 'queued')
+    const cause = stuckRepo({ runState, storeUnreadable: storeUnreadable || ownerUnreadable, owner, queued: queuedRows.length })
+    if (cause === null) continue
+    const since = repoRunEntry?.since ?? null
+    const oldestQueuedAt = queuedRows.reduce<string | null>((min, r) => r.item.updatedAt !== null && (min === null || r.item.updatedAt < min) ? r.item.updatedAt : min, null)
+    items.push({ kind: 'stuck-repo', repoId: repo.repoId, repo: repo.displayName, number: null, title: null, url: null, ticket: null, at: since ?? oldestQueuedAt, matchedRow: null, cause, since, queued: queuedRows.length })
   }
 
   return items.sort((a, b) => compareItems(a, b, displayNameOf))

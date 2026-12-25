@@ -11,7 +11,7 @@ function query(data: BoardSnapshot | undefined, status: 'pending' | 'error' | 's
 }
 
 function withStore(store: Store): BoardSnapshot {
-  return boardSnapshot([], undefined, { runStates: { store, repositories: [] } })
+  return boardSnapshot([], undefined, { runStates: { store, repositories: [], unrecorded: [] } })
 }
 
 describe('repoPillDependencies', () => {
