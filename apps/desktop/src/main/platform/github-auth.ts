@@ -151,4 +151,19 @@ async function mintInstallationToken(userToken: string, owner: string, name: str
   }
 }
 
-export const githubAuth: GithubAuthClient = { requestDeviceCode, pollDeviceToken, fetchUser, refresh, mintInstallationToken }
+const PROBE_TIMEOUT_MS = 5_000
+
+async function probeTokenService(): Promise<boolean> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
+  try {
+    await fetch(`${TOKEN_SERVICE_URL}/`, { method: 'GET', signal: controller.signal })
+    return true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export const githubAuth: GithubAuthClient = { requestDeviceCode, pollDeviceToken, fetchUser, refresh, mintInstallationToken, probeTokenService }

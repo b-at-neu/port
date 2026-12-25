@@ -196,5 +196,9 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
     return cachedLogin
   }
 
-  return { start, status, signOut, identity, userToken }
+  function tokenServiceReachable(): Promise<boolean> {
+    return githubAuth.probeTokenService()
+  }
+
+  return { start, status, signOut, identity, userToken, tokenServiceReachable }
 }

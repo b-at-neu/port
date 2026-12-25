@@ -9,3 +9,16 @@ export type InstallationTokenRead =
 export interface TokenProvider {
   get(repo: GitHubRepoRef, opts?: { readonly refresh?: boolean }): Promise<InstallationTokenRead>
 }
+
+/** The renderer-safe result of an on-demand install-status probe for one repository. */
+export type AppInstallStatus =
+  | { readonly kind: 'installed' }
+  | { readonly kind: 'not-installed'; readonly installUrl: string | null }
+  | { readonly kind: 'service-unreachable' }
+  | { readonly kind: 'signed-out' }
+
+/** The result of a token-service reachability ping. `checkedAt` is an ISO string. */
+export interface TokenServiceStatus {
+  readonly reachable: boolean
+  readonly checkedAt: string
+}

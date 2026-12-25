@@ -57,6 +57,8 @@ export interface ReadyPipelineRow {
   readonly held: HoldCause | null
   /** A Linear repository with no API key, so it can't run. Never true before the key status has loaded. */
   readonly needsKey: boolean
+  /** The GitHub App is not installed on this repository. */
+  readonly appNotInstalled: boolean
   readonly unreadableMessage: string | null
   readonly inFlight: number
   /** How many Needs you items belong to this repository — the same count its filtered screen lists. */

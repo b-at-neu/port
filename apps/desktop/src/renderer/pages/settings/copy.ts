@@ -107,6 +107,8 @@ export const SETUP_INCOMPLETE_BANNER = 'Finish the steps below to complete setup
 export const CLAUDE_NOT_READY_BANNER = 'Claude Code needs attention.'
 
 export const GITHUB_TITLE = 'GitHub'
+export const ACTS_AS_ROW_LABEL = 'Acts as'
+export const TOKEN_SERVICE_ROW_LABEL = 'Token service'
 export const RATE_LIMIT_ROW_LABEL = 'API rate limit'
 export const GITHUB_API_NOTE = 'One rate-limit reading is shared across every repository.'
 export const RATE_LIMITED_BANNER = 'GitHub is near its rate limit.'

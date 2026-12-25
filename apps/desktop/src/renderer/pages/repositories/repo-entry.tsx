@@ -19,6 +19,7 @@ import { LinearKeyDialog } from '@/renderer/pages/repositories/linear-key-dialog
 import { LinearSwitchDialog } from '@/renderer/pages/repositories/linear-switch-dialog'
 import { MaintenanceSection } from '@/renderer/pages/repositories/maintenance-section'
 import { repoName } from '@/renderer/pages/repositories/model'
+import { AppSection } from '@/renderer/pages/repositories/app-section'
 import { TrackerSection } from '@/renderer/pages/repositories/tracker-section'
 import { UpgradeSection, useUpgrade } from '@/renderer/pages/repositories/upgrade-section'
 import { isReadyRepo } from '@/utils/repos'
@@ -101,6 +102,7 @@ function ReadyBody({ entry, onAction, onOpenConfig, openingConfig }: ReadyBodyPr
       </div>
       <Banners banners={banners} onAction={dispatch} />
       <TrackerSection config={config} repoId={entry.id} onSwitch={() => setSwitchOpen(true)} />
+      <AppSection repoId={entry.id} />
       <ConfigSections config={config} repoId={entry.id} />
       <LabelsSection config={config} repoId={entry.id} />
       {showUpgrade && entry.compatibility !== undefined ? <UpgradeSection control={upgrade} compatibility={entry.compatibility} /> : null}

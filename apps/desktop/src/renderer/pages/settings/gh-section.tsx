@@ -1,5 +1,6 @@
-// The GitHub section: the port sign-in, the shared rate limit, and each repository's last read.
+// The GitHub section: the port sign-in, acts-as identity, token service, gh CLI, the shared rate limit, and each repository's last read.
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
+import { Button } from '@/renderer/components/ui/button'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { GithubSignIn } from '@/renderer/components/github-sign-in'
 import { ReadinessStates } from '@/renderer/components/readiness-states'
@@ -8,7 +9,10 @@ import { StatusPill } from '@/renderer/components/status-pill'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { connectionsDependencies } from '@/renderer/pages/settings/connections-model'
 import {
+  ACTS_AS_ROW_LABEL,
   cardCheckError,
+  checkedAgoLine,
+  CLI_ROW_LABEL,
   GITHUB_API_NOTE,
   GITHUB_TITLE,
   NO_REPOSITORY_READ,
@@ -17,9 +21,12 @@ import {
   RECHECK_LABEL,
   repoReadBanner,
   repoReadsLabel,
+  TOKEN_SERVICE_ROW_LABEL,
 } from '@/renderer/pages/settings/copy'
 import { STEP_LABEL } from '@/renderer/lib/setup-copy'
+import { formatAgoSince } from '@/renderer/lib/time'
 import { QuerySection } from '@/renderer/pages/settings/query-section'
+import { PORT_BOT_LOGIN } from '@/utils/github-app'
 import type { useConnectionOverview } from '@/renderer/app/use-connection-overview'
 import type { PillStatus } from '@/types/components'
 
@@ -30,12 +37,21 @@ interface GhSectionProps {
 }
 
 export function GhSection({ overview }: GhSectionProps) {
-  const { lines, snapshot, gh, board, repos } = overview
+  const { lines, snapshot, gh, tokenService, board, repos } = overview
   const refresh = useActionMutation('board.refresh')
   const github = lines.find((line) => line.key === 'github')
+  const tokenServiceLine = lines.find((line) => line.key === 'token-service')
   const repositoryLines = lines.filter((line) => line.key.startsWith('repo:'))
   const dependencies = connectionsDependencies(board, repos)
   const retries = [() => refresh.perform({}), board.refetch, repos.refetch]
+
+  let writer: string | null = null
+  for (const repo of snapshot?.state.repositories ?? []) {
+    if (repo.ok && repo.writer !== null) {
+      writer = repo.writer
+      break
+    }
+  }
 
   return (
     <>
@@ -43,7 +59,7 @@ export function GhSection({ overview }: GhSectionProps) {
         <GithubSignIn />
       </SettingsRow>
       <QuerySection title={GITHUB_TITLE} query={gh} errorMessage={cardCheckError('gh')}>
-      {() => {
+      {(ghStatus) => {
         const failingRepo = repositoryLines.find((line) => line.tone === 'danger' || line.tone === 'attention')
         const banner =
           github?.tone === 'attention' ? (
@@ -54,6 +70,22 @@ export function GhSection({ overview }: GhSectionProps) {
         return (
           <>
             {banner}
+            <SettingsRow label={ACTS_AS_ROW_LABEL}>
+              <span className="font-mono text-small text-muted-foreground">{writer ?? PORT_BOT_LOGIN}</span>
+            </SettingsRow>
+            <SettingsRow label={TOKEN_SERVICE_ROW_LABEL}>
+              {tokenServiceLine !== undefined ? <StatusPill status={TONE_PILL[tokenServiceLine.tone]} label={tokenServiceLine.state} /> : null}
+              <Button variant="ghost" size="small" disabled={tokenService.isFetching} onClick={() => void tokenService.refetch()}>
+                {RECHECK_LABEL}
+              </Button>
+            </SettingsRow>
+            <SettingsRow label={CLI_ROW_LABEL} helper={checkedAgoLine(formatAgoSince(ghStatus.checkedAt, new Date()))}>
+              {ghStatus.kind === 'present' && ghStatus.version !== null ? (
+                <span className="font-mono text-small text-muted-foreground">gh {ghStatus.version}</span>
+              ) : (
+                <StatusPill status={TONE_PILL[ghStatus.kind === 'missing' ? 'danger' : 'idle']} label={ghStatus.kind === 'missing' ? 'Not installed' : "Couldn't check"} />
+              )}
+            </SettingsRow>
             <ReadinessStates deps={dependencies} retries={retries} isEmpty={false} empty={null}>
               <SettingsRow label={RATE_LIMIT_ROW_LABEL} helper={GITHUB_API_NOTE}>
                 {github !== undefined ? <StatusPill status={TONE_PILL[github.tone]} label={github.state} /> : null}
