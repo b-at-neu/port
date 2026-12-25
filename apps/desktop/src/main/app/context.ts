@@ -30,7 +30,7 @@ import { createPlatform, hostFs, type Platform, type PlatformHost } from '@/main
 import { nativeNotify } from '@/main/platform/notify'
 import { createMockupCapture } from '@/main/platform/capture'
 import { createGithubBinding } from '@/main/platform/github-binding'
-import { githubAuth } from '@/main/platform/github-auth'
+import { githubAuth as defaultGithubAuth } from '@/main/platform/github-auth'
 import { createSecretStore } from '@/main/platform/secrets'
 import { createInstallationTokenCache } from '@/main/github/identity/token-cache'
 import { withRepoTokens } from '@/main/pipeline/token-engine'
@@ -140,6 +140,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
   const userData = app.getPath('userData')
   const clock = { now: () => new Date() }
   const secrets = createSecretStore({ fs: hostFs, file: pathOps.join(userData, 'secrets.json'), cipher: electronCipher })
+  const githubAuth = options?.githubAuth ?? defaultGithubAuth
   const identity = options?.identity ?? createIdentityService({ githubAuth, secrets, clock })
   const tokenCache = createInstallationTokenCache({ identity, githubAuth, clock })
   const binding = createGithubBinding(tokenCache, identity)
@@ -161,7 +162,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
       native: createNativeUpdater,
     },
   }
-  const platform = createPlatform(host, binding)
+  const platform = createPlatform(host, binding, clock)
   const operatorLogin = createViewerReader(identity)
   const repos = createRepos(platform)
   const linearSetup = createLinearSetupGate(platform)
