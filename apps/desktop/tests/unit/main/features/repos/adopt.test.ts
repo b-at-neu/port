@@ -124,7 +124,7 @@ function adopt(s: Scenario, options: { form?: AdoptForm; entry?: RepositoryEntry
     repos: base.repos,
     records: () => 'untracked',
   })
-  const ctx = { ...base, tracker }
+  const ctx = { ...base, tracker, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) }
   return callAction(ctx, 'repos.adopt', { repoId: ID, form: options.form ?? form })
 }
 
@@ -146,8 +146,8 @@ describe('adoptRepository', () => {
     expect(s.treePaths).toHaveLength(count)
     expect(s.argvs.some((argv) => argv[0] === 'pr' && argv.includes('port/adopt') && argv.includes('dev'))).toBe(true)
     const assignedTo = (verb: string) => s.argvs.filter((argv) => argv[0] === verb && argv[1] === 'create').map((argv) => argv.slice(-2))
-    expect(assignedTo('issue')).toEqual([['--assignee', 'octocat']])
-    expect(assignedTo('pr')).toEqual([['--assignee', 'octocat']])
+    expect(assignedTo('issue')).toEqual([['--assignee', 'op']])
+    expect(assignedTo('pr')).toEqual([['--assignee', 'op']])
   })
 
   it('writes nothing new when every label exists and a pull request is open', async () => {
@@ -172,11 +172,12 @@ describe('adoptRepository', () => {
   it('records the funnel in order: first launch, preflights, then the adoption', async () => {
     const s = scenario()
     const telemetry = recordingTelemetry()
-    const ctx = createTestContext({
+    const baseCtx = createTestContext({
       repositories: [unmanaged],
       telemetry,
       platform: { ...s.platform, env: { LINEAR_API_KEY: 'key' }, run: () => Promise.resolve({ ok: true as const, stdout: '', stderr: '' }) },
     })
+    const ctx = { ...baseCtx, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) }
     await recordLaunch(ctx, probeTools(ctx, true))
     await callAction(ctx, 'gh.status')
     expect(await callAction(ctx, 'repos.adopt', { repoId: ID, form })).toMatchObject({ kind: 'proposed' })

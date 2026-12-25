@@ -8,7 +8,7 @@ import type { GitHubRepoRef } from '@/types/github'
 import type { RepoId } from '@/utils/repos'
 import { createFakePlatform } from '../../../../support/fake-platform'
 
-function setup(ghWrite: GitHubWriteContext['ghWrite']) {
+function setup(ghWrite: GitHubWriteContext['ghWrite'], operatorLogin: GitHubWriteContext['operatorLogin'] = () => Promise.resolve({ ok: true as const, login: 'octocat' })) {
   const dir = mkdtempSync(join(tmpdir(), 'port-tickets-'))
   const platform = createFakePlatform()
   const argvs: (readonly string[])[] = []
@@ -19,7 +19,7 @@ function setup(ghWrite: GitHubWriteContext['ghWrite']) {
       argvs.push(argv)
       return ghWrite(_repo, argv)
     },
-    operatorLogin: () => Promise.resolve({ ok: true as const, login: 'octocat' }),
+    operatorLogin,
   } as unknown as GitHubWriteContext
   const target = { repo: { owner: 'o', name: 'a' }, repoId: 'r' as RepoId, repoRoot: dir, auditDir: dir, scratchDir: dir }
   const audit = () => readFileSync(join(dir, 'writes.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
@@ -47,7 +47,7 @@ describe('createIssue', () => {
   })
 
   it('fails without creating when the acting login cannot be resolved', async () => {
-    const { ctx, target, argvs } = setup(() => Promise.resolve({ ok: false as const, kind: 'forbidden', exitCode: 1, stdout: '', stderr: 'no' } as never))
+    const { ctx, target, argvs } = setup(stdout(''), () => Promise.resolve({ ok: false as const, kind: 'no-data', message: 'err' }))
     expect(await createIssue(ctx, { target, title: 't', body: 'b', assignSelf: true })).toMatchObject({ ok: false, kind: 'failed' })
     expect(argvs.some((argv) => argv[0] === 'issue')).toBe(false)
   })
