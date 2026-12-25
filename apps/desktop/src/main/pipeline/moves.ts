@@ -32,12 +32,12 @@ export const OPERATOR_MOVES: MoveTable = {
   hold: ({ stage, status }) => {
     if (status.kind === 'queued') return { stage, status: held(status.reason) }
     if (status.kind === 'running' || status.kind === 'blocked') return { stage, status: held('retry') }
-    return status.kind === 'held' && status.on !== 'paused' ? { stage, status: held(status.detail) } : null
+    return { stage, status: held((status as Extract<Status, { kind: 'held' }>).detail) }
   },
-  resume: ({ stage, status }, _move, at) => (status.kind === 'held' && status.on === 'paused' ? { stage, status: queued(at, reasonOf(status.detail)) } : null),
-  retry: ({ stage, status }, _move, at) => (status.kind === 'running' ? { stage, status: queued(at, 'retry') } : null),
+  resume: ({ stage, status }, _move, at) => ({ stage, status: queued(at, reasonOf((status as Extract<Status, { kind: 'held' }>).detail)) }),
+  retry: ({ stage }, _move, at) => ({ stage, status: queued(at, 'retry') }),
   override: (ticket, { to }, at) => (ticket.status.kind === 'done' ? null : overrideNext(ticket, to, at)),
-  refresh: (ticket, _move, at) => (refreshable(ticket) ? { stage: 'refresh', status: queued(at, 'new') } : null),
+  refresh: (_ticket, _move, at) => ({ stage: 'refresh', status: queued(at, 'new') }),
   unblock: (_ticket, { route }, at) => {
     if (route === 'plan') return { stage: 'plan', status: queued(at, 'new') }
     if (route === 'implementation') return { stage: 'implement', status: queued(at, 'new') }
@@ -45,13 +45,14 @@ export const OPERATOR_MOVES: MoveTable = {
     if (route === 'revision') return { stage: 'revise', status: queued(at, 'changes-requested') }
     return { stage: 'refresh', status: queued(at, 'new') }
   },
-  revise: ({ stage, status, pr }, _move, at) => {
-    if (stage !== 'merge' || status.kind !== 'waiting-on-you' || status.gate !== 'merge') return null
-    return { stage: 'revise', status: queued(at, 'changes-requested'), pr: pr === null ? null : { ...pr, approvedAt: null } }
-  },
-  grant: ({ stage, status }) => (stage === 'revise' && status.kind === 'queued' && status.reason === 'changes-requested' ? { stage, status } : null),
-  'approve-plan': ({ stage, status }, _move, at) => (stage === 'plan' && status.kind === 'waiting-on-you' && status.gate === 'plan-approval' ? { stage: 'implement', status: queued(at, 'new') } : null),
-  'request-plan-changes': ({ stage, status }, _move, at) => (stage === 'plan' && status.kind === 'waiting-on-you' && status.gate === 'plan-approval' ? { stage: 'plan', status: queued(at, 'changes-requested') } : null),
+  revise: ({ pr }, _move, at) => ({
+    stage: 'revise',
+    status: queued(at, 'changes-requested'),
+    pr: { ...pr!, approvedAt: null },
+  }),
+  grant: ({ stage, status }) => ({ stage, status }),
+  'approve-plan': (_ticket, _move, at) => ({ stage: 'implement', status: queued(at, 'new') }),
+  'request-plan-changes': (_ticket, _move, at) => ({ stage: 'plan', status: queued(at, 'changes-requested') }),
   escalate: ({ stage, status }, { detail }) => (status.kind === 'queued' || status.kind === 'held' || status.kind === 'running' ? { stage, status: { kind: 'waiting-on-you', gate: 'escalation', detail } } : null),
 }
 
