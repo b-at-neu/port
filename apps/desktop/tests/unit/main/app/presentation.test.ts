@@ -13,12 +13,12 @@ function makeWindow() {
 
 describe('windowPresentation', () => {
   it.each([
-    ['fixture on, win32 → invisible, no accessory', 'on', 'off', 'win32', 'invisible', null],
-    ['fixture on, darwin → inactive, accessory', 'on', 'off', 'darwin', 'inactive', 'accessory'],
-    ['fixture on, linux → inactive, no accessory', 'on', 'off', 'linux', 'inactive', null],
-    ['e2e on, win32 → invisible, no accessory', 'off', 'on', 'win32', 'invisible', null],
-    ['e2e on, darwin → inactive, no accessory', 'off', 'on', 'darwin', 'inactive', null],
-    ['e2e on, linux → inactive, no accessory', 'off', 'on', 'linux', 'inactive', null],
+    ['fixture on, win32 → invisible, no accessory', 'on', 'off', 'win32', 'invisible', null] as const,
+    ['fixture on, darwin → inactive, accessory', 'on', 'off', 'darwin', 'inactive', 'accessory'] as const,
+    ['fixture on, linux → inactive, no accessory', 'on', 'off', 'linux', 'inactive', null] as const,
+    ['e2e on, win32 → invisible, no accessory', 'off', 'on', 'win32', 'invisible', null] as const,
+    ['e2e on, darwin → inactive, no accessory', 'off', 'on', 'darwin', 'inactive', null] as const,
+    ['e2e on, linux → inactive, no accessory', 'off', 'on', 'linux', 'inactive', null] as const,
   ])('%s', (_name, fixture, e2e, platform, expectedShow, expectedActivationPolicy) => {
     const result = windowPresentation({ fixture, e2e, platform })
     expect(result.show).toBe(expectedShow)
