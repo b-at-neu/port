@@ -98,6 +98,42 @@ export function githubReadFailedCopy(failure: PipelineFailureKind, message: stri
   }
 }
 
+// --- Dispatch anyway ----------------------------------------------------------
+
+export const SHARED_FILES_LABEL = 'Shared files:'
+
+export const DISPATCH_ANYWAY_LABEL = 'Dispatch anyway'
+
+export const NOT_RUNNING_REPO_REASON = "This app isn't running this repository."
+
+export const FORCE_CONFIRM_LABEL = 'Dispatch anyway'
+
+export function forceDispatchTitle(number: number): string {
+  return `Dispatch #${String(number)} anyway?`
+}
+
+export function forceDispatchLead(number: number, paths: number, blocker: number, blockerStage: string): string {
+  return `#${String(number)} shares ${String(paths)} file(s) with #${String(blocker)} (${blockerStage}):`
+}
+
+export const FORCE_DISPATCH_WARNING = 'Both will edit these files at once, so whichever merges second will probably need a rebase.'
+
+export function forceDispatchPending(number: number): string {
+  return `Dispatching #${String(number)}…`
+}
+
+export function forceDispatchedTitle(number: number): string {
+  return `#${String(number)} will dispatch on the next tick.`
+}
+
+export function notHeldTitle(number: number): string {
+  return `#${String(number)} isn't held anymore. Nothing to force.`
+}
+
+export function notOwnedTitle(number: number): string {
+  return `This app doesn't run that repository, so it can't dispatch #${String(number)}.`
+}
+
 // --- Blocked tickets ----------------------------------------------------------
 
 export const BLOCKED_SECTION_HEADING = 'Blocked on'

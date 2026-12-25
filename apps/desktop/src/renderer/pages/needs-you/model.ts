@@ -3,7 +3,7 @@ import type { ItemActionResult, ItemOverrideResult, OverrideStage } from '@/type
 import type { NeedsYouItem } from '@/types/board'
 import type { SessionKey } from '@/types/hosting'
 import type { ActionInput } from '@/types/ipc'
-import type { HeldForceDispatchResult, StackRetryLinkResult } from '@/types/dispatch'
+import type { StackRetryLinkResult } from '@/types/dispatch'
 import type { InterruptedStage, StageDiscardResult, StageRestartResult, StageResumeResult } from '@/types/stage'
 import type { ActionToast } from '@/types/toast'
 import { createElement } from 'react'
@@ -18,7 +18,6 @@ import {
   ACTION_LABELS,
   DECISION_REFUSAL_COPY,
   DISCARD_DESCRIPTION,
-  NOT_RUNNING_REPO_REASON,
   NO_SESSION_ID_REASON,
   OPEN_SESSION_LABEL,
   REFRESH_LABEL,
@@ -27,13 +26,10 @@ import {
   discardFailedTitle,
   discardTitle,
   discardedTitle,
-  forceDispatchedTitle,
   labelActionDoneTitle,
   labelActionFailedTitle,
   labelOf,
-  notHeldTitle,
   noLeftoverTitle,
-  notOwnedTitle,
   notTrackedAsInterrupted,
   overrideRestartDescription,
   overrideRestartTitle,
@@ -57,7 +53,7 @@ import {
   ticketRef,
 } from '@/renderer/pages/needs-you/copy'
 
-type NeedsYouActionKind = 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'force' | 'retry-link' | 'copy-path' | 'discard' | 'discard-leftover'
+type NeedsYouActionKind = 'open' | 'unblock' | 'grant' | 'override' | 'hold' | 'refresh' | 'answer' | 'resume' | 'resume-all' | 'retry-link' | 'copy-path' | 'discard' | 'discard-leftover'
 
 export interface NeedsYouAction {
   readonly label: string
@@ -92,7 +88,6 @@ function heldAction(item: KindOf<'held'>): NeedsYouAction {
     const disabledReason = decision === undefined ? UNREADABLE_STATE_REASON : decision.available ? null : DECISION_REFUSAL_COPY[decision.reason]
     return { label: DECISION_BUTTON_LABELS.grant, kind: 'grant', disabledReason, secondaryLabel: ACTION_LABELS.openPr, secondaryDisabledReason: null }
   }
-  if (item.held.reason === 'contended') return { label: ACTION_LABELS.dispatchAnyway, kind: 'force', disabledReason: item.owner === 'app' ? null : NOT_RUNNING_REPO_REASON }
   return { label: ACTION_LABELS.openTicket, kind: 'open', disabledReason: null }
 }
 
@@ -168,7 +163,6 @@ export type NeedsYouIntent =
   | { readonly kind: 'discard'; readonly id: string }
   | { readonly kind: 'discard-leftover'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly path: string }
   | { readonly kind: 'copy-path'; readonly path: string; readonly label: string }
-  | { readonly kind: 'force'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
   | { readonly kind: 'retry-link'; readonly repoId: NonNullable<NeedsYouItem['repoId']>; readonly number: number }
   | { readonly kind: 'label'; readonly action: 'hold' | 'refresh'; readonly input: ActionInput<'item.action'>; readonly shown: string }
   | { readonly kind: 'override'; readonly input: ActionInput<'item.override'> }
@@ -233,8 +227,6 @@ export function intentOf(item: NeedsYouItem, now: Date = new Date()): NeedsYouIn
       return item.kind === 'dispatch-failed' && item.record.leftover !== null && item.repoId !== null ? { kind: 'discard-leftover', repoId: item.repoId, path: item.record.leftover.path } : null
     case 'copy-path':
       return item.kind === 'worktree-leftover' ? copyPathIntent(item) : null
-    case 'force':
-      return item.kind === 'held' && item.repoId !== null && item.number !== null ? { kind: 'force', repoId: item.repoId, number: item.number } : null
     case 'retry-link':
       return item.kind === 'stack-unlinked' && item.repoId !== null && item.number !== null ? { kind: 'retry-link', repoId: item.repoId, number: item.number } : null
     case 'override':
@@ -269,8 +261,6 @@ export function secondaryIntentOf(item: NeedsYouItem, now: Date = new Date()): N
 
 export function hasDetail(item: NeedsYouItem): boolean {
   switch (item.kind) {
-    case 'held':
-      return item.held.reason === 'contended' && item.held.contention !== null
     case 'usage-limit':
     case 'stage-question':
     case 'dispatch-failed':
@@ -328,11 +318,6 @@ export function discardToastOf(number: number | null, result: StageDiscardResult
   }
 }
 
-export function findHeld(items: readonly NeedsYouItem[], repoId: string, number: number): KindOf<'held'> | undefined {
-  for (const item of items) if (item.kind === 'held' && item.repoId === repoId && item.number === number) return item
-  return undefined
-}
-
 function toast(tone: ActionToast['tone'], title: string, action: ActionToast['action'] = null): ActionToast {
   return { tone, title, description: null, action, cancel: null }
 }
@@ -353,17 +338,6 @@ export function restartToastOf(number: number | null, result: StageRestartResult
       return toast('error', restartLabelRefusedTitle(number, result.reason))
     case 'unknown-stage':
       return toast('info', notTrackedAsInterrupted(number))
-  }
-}
-
-export function forceDispatchToastOf(number: number, result: HeldForceDispatchResult): ActionToast {
-  switch (result.kind) {
-    case 'ok':
-      return toast('success', forceDispatchedTitle(number))
-    case 'not-held':
-      return toast('info', notHeldTitle(number))
-    case 'not-owned':
-      return toast('error', notOwnedTitle(number))
   }
 }
 

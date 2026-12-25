@@ -223,13 +223,6 @@ function halfLabelledCopy(item: Extract<NeedsYouItem, { readonly kind: 'half-lab
   }
 }
 
-/** Ticket numbers as a sentence list: two joined by "and", more by commas then "and". */
-function joinBlockers(numbers: readonly number[]): string {
-  const tags = numbers.map((n) => `#${String(n)}`)
-  const last = tags.at(-1) ?? ''
-  return tags.length === 1 ? last : `${tags.slice(0, -1).join(', ')} and ${last}`
-}
-
 export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): string {
   const label = labelOf(item)
   switch (item.kind) {
@@ -252,12 +245,6 @@ export function needsYouLeadCopy(item: NeedsYouItem, now: Date = new Date()): st
       switch (item.held.reason) {
         case 'conflicting':
           return `${label} can't be reviewed: its branch conflicts with the base branch. Refresh it.`
-        case 'contended': {
-          const paths = item.held.contention?.paths.length ?? 0
-          const blockers = item.held.contention?.blockers ?? []
-          if (blockers.length > 1) return `${label} waits on ${joinBlockers(blockers)}: it shares ${String(paths)} file${paths === 1 ? '' : 's'} with them`
-          return `${label} waits on #${String(item.held.contention?.blocker ?? 0)}: both change ${String(paths)} file${paths === 1 ? '' : 's'}`
-        }
         default: {
           const escalation = item.held.escalation
           const cap = escalation?.kind === 'cycle-cap' ? escalation.cap : 0
@@ -326,8 +313,6 @@ export function needsYouCountErrorCopy(reason: string): string {
   return `Can't count what's waiting on you. ${reason} Open Needs you to try again.`
 }
 
-export const SHARED_FILES_LABEL = 'Shared files:'
-
 export const OPEN_SESSION_LABEL = 'Open session'
 
 export const EXPAND_DETAILS_LABEL = 'Expand details'
@@ -347,7 +332,6 @@ export const ACTION_LABELS = {
   openPr: 'Open PR',
   unblock: 'Unblock',
   openTicket: 'Open ticket',
-  dispatchAnyway: 'Dispatch anyway',
   hold: 'Hold',
   answer: 'Answer',
   review: 'Review',
@@ -361,8 +345,6 @@ export const ACTION_LABELS = {
 } as const
 
 export const UNREADABLE_STATE_REASON = "Can't read this item's current state."
-
-export const NOT_RUNNING_REPO_REASON = "This app isn't running this repository."
 
 export const NO_SESSION_ID_REASON = "This session ended before Claude started it, so there's nothing to resume."
 
@@ -392,22 +374,6 @@ export function restartDescription(number: number | null): string {
   return `Removes its worktree and puts ${ticketRef(number)} back in the queue, so the next run starts the stage from scratch. Anything it hadn't pushed is lost.`
 }
 
-export const FORCE_CONFIRM_LABEL = 'Dispatch anyway'
-
-export function forceDispatchTitle(number: number): string {
-  return `Dispatch #${String(number)} anyway?`
-}
-
-export function forceDispatchLead(number: number, paths: number, blocker: number, blockerStage: string): string {
-  return `#${String(number)} shares ${String(paths)} file(s) with #${String(blocker)} (${blockerStage}):`
-}
-
-export const FORCE_DISPATCH_WARNING = 'Both will edit these files at once, so whichever merges second will probably need a rebase.'
-
-export function forceDispatchPending(number: number): string {
-  return `Dispatching #${String(number)}…`
-}
-
 export function restartedTitle(number: number | null): string {
   return `Restarted ${ticketRef(number)}.`
 }
@@ -426,18 +392,6 @@ export function restartLabelRefusedTitle(number: number | null, reason: string):
 
 export function notTrackedAsInterrupted(number: number | null): string {
   return `${ticketRef(number)} is no longer tracked as interrupted.`
-}
-
-export function forceDispatchedTitle(number: number): string {
-  return `#${String(number)} will dispatch on the next tick.`
-}
-
-export function notHeldTitle(number: number): string {
-  return `#${String(number)} isn't held anymore. Nothing to force.`
-}
-
-export function notOwnedTitle(number: number): string {
-  return `This app doesn't run that repository, so it can't dispatch #${String(number)}.`
 }
 
 export function stackLinkLead(failure: StackLinkFailure): string {

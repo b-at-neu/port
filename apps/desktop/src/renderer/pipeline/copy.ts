@@ -344,11 +344,11 @@ export function sessionLinkAccessibleName(link: TicketSessionLink, now: Date): s
 
 // --- Tick holds ---------------------------------------------------------------
 
-/** Truncates a contended path list to the first three, naming the remainder as a count rather than overflowing the hover detail. */
-function contendedPathList(paths: readonly string[]): string {
-  const shown = paths.slice(0, 3)
-  const more = paths.length - shown.length
-  return more > 0 ? `${shown.join(', ')} and ${String(more)} more` : shown.join(', ')
+/** Ticket tags as a sentence list: one is returned as-is, two joined by "and", more by commas then "and". */
+function joinTags(numbers: readonly number[]): string {
+  const tags = numbers.map((n) => `#${String(n)}`)
+  if (tags.length === 1) return tags[0] ?? ''
+  return `${tags.slice(0, -1).join(', ')} and ${tags[tags.length - 1] ?? ''}`
 }
 
 /** `owner` defaults to `'none'`. While this app itself owns dispatch, the held reasons it actually writes (cycle-cap, zero-diff, integration-red, conflicting) read in the present tense rather than "would …". */
@@ -366,8 +366,9 @@ export function heldDetailCopy(held: TickHeld, owner: DispatchOwner = 'none'): s
       const c = held.contention
       // Defensive: `planTick` never emits `reason: 'contended'` without a populated `contention`.
       if (c === null) return `#${n} held — contended, with no detail reported.`
+      const blockers = c.blockers.length > 0 ? c.blockers : [c.blocker]
       const count = c.paths.length
-      return `#${n} held behind #${String(c.blocker)} — ${String(count)} contended file${count === 1 ? '' : 's'}: ${contendedPathList(c.paths)}.`
+      return `#${n} held behind ${joinTags(blockers)} — ${String(count)} contended file${count === 1 ? '' : 's'}.`
     }
     case 'cycle-cap': {
       const e = held.escalation

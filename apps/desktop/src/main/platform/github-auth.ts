@@ -133,19 +133,17 @@ async function mintInstallationToken(userToken: string, owner: string, name: str
       return { ok: false, kind: 'signed-out', message: `Not signed in (${status}).` }
     }
     if (status === 403) {
-      let errorCode: string | undefined
+      return { ok: false, kind: 'forbidden', message: `Access denied to ${owner}/${name} (${status}).` }
+    }
+    if (status === 404) {
       let installUrl: string | undefined
       try {
         const body = (await response.json()) as Record<string, unknown>
-        if (typeof body['error'] === 'string') errorCode = body['error']
         if (typeof body['install_url'] === 'string') installUrl = body['install_url']
       } catch {
-        // body is not JSON — treat as forbidden
+        // body is not JSON — that's fine
       }
-      if (errorCode === 'not_installed') {
-        return { ok: false, kind: 'app-not-installed', message: `port GitHub App is not installed on ${owner}/${name}.`, installUrl }
-      }
-      return { ok: false, kind: 'forbidden', message: `Access denied to ${owner}/${name} (${status}).` }
+      return { ok: false, kind: 'app-not-installed', message: `port GitHub App is not installed on ${owner}/${name}.`, installUrl }
     }
     return { ok: false, kind: 'service-unreachable', message: `Token service error: ${status}.` }
   } catch (error) {
