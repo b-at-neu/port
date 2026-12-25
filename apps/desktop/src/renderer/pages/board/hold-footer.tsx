@@ -2,7 +2,7 @@
 import type { BoardItemRow } from '@/types/board'
 import { BlockedOnDetail } from '@/renderer/pages/board/blocked-on-detail'
 import { DispatchAnyway } from '@/renderer/pages/board/dispatch-anyway'
-import { HELD_LABEL, PIPELINE_NOTES_LABEL, RECORD_HOLD_LINE, WAITING_ON_YOU_LABEL, waitingOnYouLine } from '@/renderer/pages/board/copy'
+import { HELD_LABEL, PIPELINE_NOTES_LABEL, RECORD_HOLD_LINE, TICK_HOLD_LABEL, WAITING_ON_YOU_LABEL, waitingOnYouLine } from '@/renderer/pages/board/copy'
 import { holdReasonsOf } from '@/renderer/pages/board/model'
 import type { HoldReason } from '@/renderer/pages/board/model'
 import { heldDetailCopy } from '@/renderer/pipeline/copy'
@@ -31,11 +31,13 @@ export function HoldFooter({ row, notes }: HoldFooterProps) {
   const { number } = row.ticket.ref
   const pr = row.ticket.pullRequest?.number ?? null
 
-  function lineOf(reason: Extract<HoldReason, { readonly kind: 'held' | 'tick' }>): string {
-    return reason.kind === 'held' ? RECORD_HOLD_LINE[reason.on] : heldDetailCopy(reason.held, reason.owner)
-  }
+  const recordLines = reasons
+    .filter((reason): reason is Extract<HoldReason, { readonly kind: 'held' }> => reason.kind === 'held')
+    .map((reason) => RECORD_HOLD_LINE[reason.on])
 
-  const heldLines = reasons.filter((reason) => reason.kind === 'held' || reason.kind === 'tick').map(lineOf)
+  const tickLines = reasons
+    .filter((reason): reason is Extract<HoldReason, { readonly kind: 'tick' }> => reason.kind === 'tick')
+    .map((reason) => heldDetailCopy(reason.held, reason.owner))
 
   const contendedReasons = reasons.filter(
     (reason): reason is Extract<HoldReason, { readonly kind: 'tick' }> =>
@@ -55,7 +57,8 @@ export function HoldFooter({ row, notes }: HoldFooterProps) {
             return null
         }
       })}
-      {heldLines.length > 0 ? <Group label={HELD_LABEL} lines={heldLines} /> : null}
+      {recordLines.length > 0 ? <Group label={HELD_LABEL} lines={recordLines} /> : null}
+      {tickLines.length > 0 ? <Group label={TICK_HOLD_LABEL} lines={tickLines} /> : null}
       {contendedReasons.map((reason) => (
         <DispatchAnyway key={reason.held.number} repoId={row.item.repoId} number={row.item.number} held={reason.held} owner={reason.owner} />
       ))}

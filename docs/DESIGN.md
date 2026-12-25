@@ -195,7 +195,7 @@ Scoping epics and analytics are out of scope for the first release.
 - repo tag;
 - `PhaseBar`;
 - phase pill;
-- held tag, on a held item only: `Held · <reason>`, with the full reason and its unblocking action in the tooltip;
+- beside text, on a tick-held item only: a short muted detail (`"Someone else's"`, `"Behind #N"`, etc.) with the full reason and its unblocking action in the tooltip; absent when the reason carries no beside text (`conflicting`, `integration-green`);
 - blocked-on tag, on a blocked ticket only: the open dependency it waits on, else the agent's or the ticket's reason, else "Reason on ticket". On a card the reason wraps to at most three lines with inline code rendered; in a row it stays one truncated line;
 - stacked-on tag on a stacked ticket only: `Stacked on #N`, linking to it; an approved stacked PR's phase pill reads `Merge #N first` instead of Ready to merge;
 - the one next action as a link ("Review plan", "Open PR", "Refresh").
@@ -203,7 +203,7 @@ Scoping epics and analytics are out of scope for the first release.
 **Board card anatomy, top to bottom** (kanban view):
 - ticket number (`muted-foreground`, mono, tabular), the muted `(PR#537)` suffix, a "No ticket" tag on an unlinked PR, then on the right 16px icons with tooltips for Auto-plan and Dispatched. The kanban never shows a repo tag, because the screen shows one repository;
 - title, clamped to two lines;
-- phase pill, held tag on a held item only (`Held · <reason>`, full reason and its unblocking action in the tooltip), blocked-on tag on a blocked ticket only, stacked-on tag on a stacked ticket only (`Stacked on #N`, linking to it; an approved stacked PR's phase pill reads `Merge #N first` instead of Ready to merge), an "Operator joined" tag after it when the operator has joined, then the one next action as a link;
+- phase pill (overridden to **Waiting** / **Refreshing** / **Needs you** for tick-held items per the category table), beside text for tick-held items (muted, with the full reason in the tooltip), blocked-on tag on a blocked ticket only, stacked-on tag on a stacked ticket only (`Stacked on #N`, linking to it; an approved stacked PR's phase pill reads `Merge #N first` instead of Ready to merge), an "Operator joined" tag after it when the operator has joined, then the one next action as a link;
 - a 4px left edge in the card's own phase dot colour (`needs-you` red for a card that waits on you). Each column header is a `PhaseDot`, the name and its inline count at 12px/500, over a 2px rule in the column's dot colour: plan, implement, review, revise, then `done` for Ready to merge. The five columns share the page width equally with a 9rem minimum, and the board scrolls sideways only below that. The pinned header row scrolls with them. Column bodies stay on `background`.
 
 **Board pane anatomy, top to bottom** (the detail pane for a ticket):
@@ -212,7 +212,7 @@ Scoping epics and analytics are out of scope for the first release.
 - `PhaseList`: the phase dots with who and when;
 - `SessionList`: every session the ticket ran, oldest first;
 - "History of writes";
-- hold footer, only when the ticket is held or waiting: a `border-t` block with a labelled group per reason, in this order: **Blocked on** (the dependencies, the agent's answer box, the ticket's reason), **Waiting on you** (the gate, leading with the action), **Held** (the record's hold, then each tick hold), **Pipeline** (unchecked, cycle, stalled and observation notes). It never uses a `muted` surface.
+- hold footer, only when the ticket is held or waiting: a `border-t` block with a labelled group per reason, in this order: **Blocked on** (the dependencies, the agent's answer box, the ticket's reason), **Waiting on you** (the gate, leading with the action), **Held** (the operator's own record pause — "Held by you. Resume queues it again."), **Waiting** (each tick hold, one line each), **Pipeline** (unchecked, cycle, stalled and observation notes). It never uses a `muted` surface.
 
 **Conversation:** document flow, not chat bubbles.
 - **Prompt card:** a stage session's first message, and the first message of a flow that shows its prompt, is a `PromptCard`: a `muted` block with an eyebrow, a title, and the instructions folded into a `Collapsible`. It is never editable.
@@ -345,7 +345,20 @@ Scoping epics and analytics are out of scope for the first release.
 
 A merged ticket reads Merged. Escalations, questions, permission prompts and interrupted runs read Needs you; plan approval and merge keep their cell name.
 
-Auto-plan is a ticket flag shown as an "Auto-plan" tag on the row, not a marker label. **Paused** is shown when the app reports an item as paused, using the `idle` status. **Plan auto-approving** replaces Plan review on an auto-plan ticket the app will act on, using the `working` status, and it does not wait on the operator.
+**Held** means the operator (or a stop) paused the ticket and it stays until Resume. It is distinct from the automatic tick holds:
+
+| Situation | Pill label | Dot | Beside text |
+| --- | --- | --- | --- |
+| Ticket status `held` (operator paused) | **Held** (stage palette) | ring | — |
+| `contended` / `check-hold` / `integration-red` / `mergeability-unknown` | **Waiting** (stage palette) | ring | short reason |
+| `conflicting` / `integration-green`, app owns dispatch | **Refreshing** (refresh palette) | filled grey | — |
+| `conflicting` / `integration-green`, app does not own dispatch | **Waiting** (stage palette) | ring | — |
+| `cycle-cap` / `zero-diff` | **Needs you** (needs-you palette) | filled red | short reason |
+| `unowned` / `other-operator` / `session-required` | stage name (unchanged) | unchanged | short reason |
+
+A held ticket uses its stage's phase palette with a ring dot, never the `idle` grey. The Needs you screen's group that lists `conflicting` and `cycle-cap` items is headed **Waiting** (key stays `held`).
+
+Auto-plan is a ticket flag shown as an "Auto-plan" tag on the row, not a marker label. **Plan auto-approving** replaces Plan review on an auto-plan ticket the app will act on, using the `working` status, and it does not wait on the operator.
 
 **Every pipeline item is identified by its ticket.** A ticket is one row, `#464 Title`, and its open pull request follows as muted `(PR#537)` text, never as a row of its own. A pull request that closes no ticket is `PR#35 Title` with a "No ticket" tag. A stage session is titled `#464 Title`, and its phase shows on the status dot.
 

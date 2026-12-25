@@ -19,8 +19,8 @@ interface PhaseToneInput {
 export function phaseTone({ view, active, waitingOnYou, operatorNeeded }: PhaseToneInput): PhaseTone {
   if (operatorNeeded) return NEEDS_YOU_TONE
   const { palette } = stageRowOf(view)
-  const queued = view.status.kind === 'queued' && !active
-  return { palette, fill: queued ? 'queued' : 'active', pulse: waitingOnYou }
+  const ring = view.status.kind === 'held' || (view.status.kind === 'queued' && !active)
+  return { palette, fill: ring ? 'queued' : 'active', pulse: waitingOnYou }
 }
 
 /** A session's type chip paints the phase it ran in; one no phase claims takes the neutral idle palette. */

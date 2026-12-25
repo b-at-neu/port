@@ -31,7 +31,7 @@ test('shows why a held pull request is held on its kanban card and in the pane',
   })
 
   const tag = page.locator('[data-slot="ticket-card"] [data-slot="held-tag"]')
-  await expect(tag).toHaveText("Held · someone else's")
+  await expect(tag).toHaveText("Someone else's")
 
   await tag.hover()
   await expect(page.getByRole('tooltip')).toContainText(sentence)
