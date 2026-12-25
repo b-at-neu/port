@@ -95,8 +95,7 @@ type Scenario = ReturnType<typeof scenario>
 const legacyEntry = (config: Parameters<typeof readyEntry>[1] = {}): RepositoryEntry => readyEntry({ compatibility: compatibility('upgrade-required', '0.0') }, config)
 
 function context(s: Scenario, entry: RepositoryEntry) {
-  const base = createTestContext({ repositories: [entry], platform: s.platform })
-  return { ...base, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) }
+  return createTestContext({ repositories: [entry], platform: s.platform, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) })
 }
 
 const plan = (s: Scenario, entry: RepositoryEntry): Promise<UpgradePlanReply> => callAction(context(s, entry), 'repos.upgradePlan', { repoId: ID })

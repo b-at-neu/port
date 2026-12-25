@@ -116,15 +116,16 @@ const labelCreates = (s: Scenario): string[][] => s.argvs.filter((argv) => argv[
 const wrote = (s: Scenario): boolean => s.argvs.length > 0
 
 function adopt(s: Scenario, options: { form?: AdoptForm; entry?: RepositoryEntry; linearSetup?: LinearSetupGate; linearHttp?: Platform['linearHttp'] } = {}): Promise<AdoptResult> {
+  const operatorLogin = () => Promise.resolve({ ok: true as const, login: 'op' })
   const platform = { ...s.platform, env: { LINEAR_API_KEY: 'key' }, ...(options.linearHttp === undefined ? {} : { linearHttp: options.linearHttp }) }
-  const base = createTestContext({ repositories: [options.entry ?? unmanaged], platform, ...(options.linearSetup === undefined ? {} : { linearSetup: options.linearSetup }) })
+  const base = createTestContext({ repositories: [options.entry ?? unmanaged], platform, operatorLogin, ...(options.linearSetup === undefined ? {} : { linearSetup: options.linearSetup }) })
   const tracker = createRoutedTracker(base, {
     github: createGithubTracker(base),
     linear: createLinearTracker({ ...base, githubViewer: createViewerReader(base.identity) }),
     repos: base.repos,
     records: () => 'untracked',
   })
-  const ctx = { ...base, tracker, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) }
+  const ctx = { ...base, tracker }
   return callAction(ctx, 'repos.adopt', { repoId: ID, form: options.form ?? form })
 }
 
@@ -172,12 +173,12 @@ describe('adoptRepository', () => {
   it('records the funnel in order: first launch, preflights, then the adoption', async () => {
     const s = scenario()
     const telemetry = recordingTelemetry()
-    const baseCtx = createTestContext({
+    const ctx = createTestContext({
       repositories: [unmanaged],
       telemetry,
       platform: { ...s.platform, env: { LINEAR_API_KEY: 'key' }, run: () => Promise.resolve({ ok: true as const, stdout: '', stderr: '' }) },
+      operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }),
     })
-    const ctx = { ...baseCtx, operatorLogin: () => Promise.resolve({ ok: true as const, login: 'op' }) }
     await recordLaunch(ctx, probeTools(ctx, true))
     await callAction(ctx, 'gh.status')
     expect(await callAction(ctx, 'repos.adopt', { repoId: ID, form })).toMatchObject({ kind: 'proposed' })

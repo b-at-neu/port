@@ -44,6 +44,7 @@ import { createErrorReporter } from '@/main/features/telemetry/errors'
 import { createIdentityService } from '@/main/github/identity/service'
 import { createViewerReader } from '@/main/github/viewer'
 import type { IdentityService } from '@/types/identity'
+import type { ViewerLoginRead } from '@/types/tracker'
 
 const SEEDED_AT = '2026-11-23T12:00:00.000Z'
 
@@ -61,6 +62,7 @@ export interface TestContextOptions {
   readonly telemetry?: Telemetry
   readonly errorReports?: ErrorReporter
   readonly identity?: IdentityService
+  readonly operatorLogin?: () => Promise<ViewerLoginRead>
   readonly stores?: Partial<AppContext['stores']>
   readonly live?: Partial<AppContext['live']>
 }
@@ -122,7 +124,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
   }
   const telemetry = options.telemetry ?? recordingTelemetry()
   const identity = options.identity ?? createIdentityService({ githubAuth: platform.githubAuth, secrets: platform.secrets, clock: platform.clock })
-  const operatorLogin = createViewerReader(identity)
+  const operatorLogin = options.operatorLogin ?? createViewerReader(identity)
   const state = createPipelineStateStore({ ...platform, telemetry })
   const stores = {
     runs: createRunStore({ store: state, newId: () => globalThis.crypto.randomUUID(), now: platform.clock.now }),
