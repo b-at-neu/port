@@ -39,8 +39,8 @@ export function displayPlan({ platform, hasXvfb, hasDisplay }) {
   return {
     kind: 'desktop',
     lines: [
-      '[screenshots] Windows has no virtual display — the app window opens in the background for this run.',
-      '  It takes no focus; it closes when the run finishes.',
+      '[screenshots] Windows has no virtual display — the app window opens transparent and off the taskbar for this run.',
+      '  It stays invisible until the run finishes.',
     ],
   }
 }
