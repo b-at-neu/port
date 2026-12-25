@@ -7,10 +7,10 @@ import type { DispatchOwner, RunState } from '@/types/dispatch'
 
 // --- helpers ---
 
-const waiting = (gate: Gate): TicketView => ({ stage: 'implement', status: { kind: 'waiting-on-you', gate, detail: '' } })
-const queued = (): TicketView => ({ stage: 'implement', status: { kind: 'queued', reason: 'new', since: null } })
-const running = (): TicketView => ({ stage: 'implement', status: { kind: 'running', runId: null } })
-const blocked = (): TicketView => ({ stage: 'implement', status: { kind: 'blocked', on: [], reason: '' } })
+const waiting = (gate: Gate): TicketView => ({ stage: 'implement', status: { kind: 'waiting-on-you', gate } })
+const queued = (): TicketView => ({ stage: 'implement', status: { kind: 'queued', reason: 'new' } })
+const running = (): TicketView => ({ stage: 'implement', status: { kind: 'running' } })
+const blocked = (): TicketView => ({ stage: 'implement', status: { kind: 'blocked' } })
 
 const repo = (overrides: Partial<StuckRepoInput> = {}): StuckRepoInput => ({
   runState: 'dispatching',

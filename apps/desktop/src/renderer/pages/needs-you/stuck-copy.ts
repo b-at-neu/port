@@ -2,10 +2,13 @@
 // 500-line limit — copy.ts delegates its stuck cases here.
 import type { NeedsYouItem } from '@/types/board'
 import type { StuckRepoCause } from '@/utils/pipeline/stuck'
-import { plural } from '@/renderer/pages/needs-you/copy'
 
 type StuckTicket = Extract<NeedsYouItem, { readonly kind: 'stuck-ticket' }>
 type StuckRepo = Extract<NeedsYouItem, { readonly kind: 'stuck-repo' }>
+
+function countNoun(count: number, noun: string): string {
+  return `${String(count)} ${noun}${count === 1 ? '' : 's'}`
+}
 
 export function stuckTicketLead(item: StuckTicket): string {
   if (item.ticket !== null) {
@@ -19,7 +22,7 @@ export function stuckTicketLead(item: StuckTicket): string {
 export function stuckRepoLead(item: StuckRepo): string {
   const repo = item.repo ?? 'This repository'
   const queued = item.queued
-  return `${repo} is paused, so ${plural(queued, 'queued ticket')} ${queued === 1 ? 'is' : 'are'} not moving`
+  return `${repo} is paused, so ${countNoun(queued, 'queued ticket')} ${queued === 1 ? 'is' : 'are'} not moving`
 }
 
 export function stuckLeadCopy(item: StuckTicket | StuckRepo): string {
