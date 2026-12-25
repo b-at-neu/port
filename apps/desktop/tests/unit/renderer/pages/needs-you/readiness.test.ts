@@ -38,7 +38,7 @@ describe('repoGithubRead', () => {
   })
 
   it('names the failure kind in the reason', () => {
-    expect(repoGithubRead(snapshotOf(unavailable('unauthenticated'), [health(true)]), REPO)).toMatchObject({ kind: 'failed', reason: expect.any(String) })
+    expect(repoGithubRead(snapshotOf(unavailable('unauthenticated'), [health(true)]), REPO)).toEqual({ kind: 'failed', reason: 'port is signed out of GitHub — sign in from Settings.' })
   })
 })
 

@@ -162,7 +162,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
       native: createNativeUpdater,
     },
   }
-  const platform = createPlatform(host, binding, secrets)
+  const platform = createPlatform(host, binding, secrets, clock)
   const operatorLogin = createViewerReader(identity)
   const repos = createRepos(platform)
   const linearSetup = createLinearSetupGate(platform)
