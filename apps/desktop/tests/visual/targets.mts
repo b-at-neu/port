@@ -170,6 +170,7 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'kanban', hash: '#/board?view=board', ready: '[data-slot="ticket-card"]' },
       { name: 'kanban-detail', hash: '#/board?view=board&item=fixture-acme-widgets:38', ready: '[role="complementary"]' },
       { name: 'kanban-held-detail', hash: '#/board?view=board&item=fixture-acme-widgets:58', ready: '[data-slot="held-tag"]' },
+      { name: 'stackable-held-detail', hash: '#/board?item=fixture-acme-widgets:64', ready: '[data-slot="held-tag"]' },
       { name: 'kanban-repo', hash: '#/board?view=board&repo=fixture-acme-widgets', ready: '[data-slot="ticket-card"]' },
     ],
   },

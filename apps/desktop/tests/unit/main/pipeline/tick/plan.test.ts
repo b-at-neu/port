@@ -69,20 +69,20 @@ describe('planTick — trigger-stage items: actionable vs held', () => {
   it('an unassigned trigger item is held, unowned — never actionable', () => {
     const repo = readyRepo([item({ assignees: [] })])
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
-    expect(report.held).toEqual([{ number: 1, kind: 'issue', stage: 'plan', reason: 'unowned', contention: null, escalation: null }])
+    expect(report.held).toEqual([{ number: 1, kind: 'issue', stage: 'plan', reason: 'unowned', contention: null, recommend: null, escalation: null }])
     expect(report.actionable).toEqual([])
   })
 
   it('a trigger item assigned to another operator is held, other-operator', () => {
     const repo = readyRepo([item({ assignees: ['someone-else'] })])
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
-    expect(report.held).toEqual([{ number: 1, kind: 'issue', stage: 'plan', reason: 'other-operator', contention: null, escalation: null }])
+    expect(report.held).toEqual([{ number: 1, kind: 'issue', stage: 'plan', reason: 'other-operator', contention: null, recommend: null, escalation: null }])
   })
 
   it('a session-required trigger item owned by the viewer is held, session-required', () => {
     const repo = readyRepo([item({ sessionRequired: true })])
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
-    expect(report.held).toEqual([{ number: 1, kind: 'issue', stage: 'plan', reason: 'session-required', contention: null, escalation: null }])
+    expect(report.held).toEqual([{ number: 1, kind: 'issue', stage: 'plan', reason: 'session-required', contention: null, recommend: null, escalation: null }])
   })
 
   it('holdSessionRequired: false dispatches a marked ticket and leaves every other gate intact', () => {
@@ -95,7 +95,7 @@ describe('planTick — trigger-stage items: actionable vs held', () => {
   it('holdSessionRequired: false still holds an other-operator item — the session-required rung is the only one it skips', () => {
     const repo = readyRepo([item({ sessionRequired: true, assignees: ['someone-else'] })])
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: false })
-    expect(report.held).toEqual([{ number: 1, kind: 'issue', stage: 'plan', reason: 'other-operator', contention: null, escalation: null }])
+    expect(report.held).toEqual([{ number: 1, kind: 'issue', stage: 'plan', reason: 'other-operator', contention: null, recommend: null, escalation: null }])
   })
 
   it('an ordinary owned trigger item is actionable with its routed agent', () => {
@@ -168,6 +168,7 @@ describe('planTick — file-contention gate (#106)', () => {
         mode: 'implement',
         reason: 'contended',
         contention: { blocker: 67, blockers: [67], blockerStage: 'Implementing', depth: 2, paths: ['src/lib/auth.ts', 'src/lib/session.ts'] },
+        recommend: null,
         escalation: null,
       },
     ])
@@ -198,6 +199,7 @@ describe('planTick — file-contention gate (#106)', () => {
         mode: 'implement',
         reason: 'contended',
         contention: { blocker: 67, blockers: [67], blockerStage: 'Waiting for review', depth: 2, paths: ['src/lib/auth.ts', 'src/lib/session.ts'] },
+        recommend: null,
         escalation: null,
       },
     ])
@@ -210,10 +212,10 @@ describe('planTick — file-contention gate (#106)', () => {
     const plan = (repo: ReturnType<typeof readyRepo>) =>
       planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true })
 
-    it('a candidate contending with an issue that has an open pull request is actionable, stacked on it', () => {
+    it('a candidate contending with an issue that has an open pull request is held with a stack recommendation', () => {
       const report = plan(readyRepo([prOpenedItem(), pullRequestItem, candidateItem({ claimedFiles: BOTH })]))
-      expect(report.held).toEqual([])
-      expect(report.actionable.map((a) => ({ number: a.number, stackedOn: a.stackedOn }))).toEqual([{ number: 52, stackedOn: 67 }])
+      expect(report.actionable).toEqual([])
+      expect(report.held.map((h) => ({ number: h.number, reason: h.reason, base: h.recommend?.base }))).toEqual([{ number: 52, reason: 'stackable', base: 67 }])
     })
 
     it('a candidate contending with an escalated issue is held', () => {
@@ -282,7 +284,7 @@ describe('planTick — forceDispatch override (#465)', () => {
     const forceDispatch = createForceDispatch()
     forceDispatch.set(REPO, 1)
     const report = planTick({ repository: repo, unknownStreaks: createUnknownStreaks(), nextDecisionAt: NEXT_DECISION_AT, now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: NO_CHECK_DISPOSITIONS, holdSessionRequired: true, forceDispatch })
-    expect(report.held).toEqual([{ number: 1, kind: 'issue', stage: 'plan', reason: 'unowned', contention: null, escalation: null }])
+    expect(report.held).toEqual([{ number: 1, kind: 'issue', stage: 'plan', reason: 'unowned', contention: null, recommend: null, escalation: null }])
   })
 
   it('prunes a stale entry once the number is no longer a structured candidate', () => {

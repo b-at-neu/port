@@ -48,6 +48,7 @@ describe('planTick — integration-red hold', () => {
         stage: 'review',
         reason: 'integration-red',
         contention: null,
+        recommend: null,
         escalation: { kind: 'integration-red', checks: ['test'], state: 'red', escalateAt: '2026-01-02T00:00:00.000Z', expired: false },
       },
     ])

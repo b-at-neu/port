@@ -54,6 +54,7 @@ describe('planTick — check-hold on the zero-diff gate', () => {
         stage: 'review',
         reason: 'check-hold',
         contention: null,
+        recommend: null,
         escalation: { kind: 'check-hold', checks: ['run-e2e'], state: 'pending', escalateAt: null },
       },
     ])

@@ -362,6 +362,12 @@ export function heldDetailCopy(held: TickHeld, owner: DispatchOwner = 'none'): s
       return `#${n} assigned to someone else.`
     case 'session-required':
       return byApp ? `#${n} is marked session-required — port runs it and asks you in Needs you before each protected edit.` : `#${n} session required — you run this one in your own session.`
+    case 'stackable': {
+      const r = held.recommend
+      // Defensive: `planTick` never emits `reason: 'stackable'` without a populated `recommend`.
+      if (r === null) return `#${n} held — would stack on another ticket, with no recommendation available.`
+      return `#${n} held — it could stack on #${String(r.base)} once you approve it, so it isn't dispatched on #${String(r.base)}'s branch on its own.`
+    }
     case 'contended': {
       const c = held.contention
       // Defensive: `planTick` never emits `reason: 'contended'` without a populated `contention`.
@@ -432,6 +438,8 @@ export function heldTagLabel(held: TickHeld): string {
       return "Held · someone else's"
     case 'session-required':
       return 'Held · session required'
+    case 'stackable':
+      return held.recommend === null ? 'Held · could stack' : `Held · could stack on #${String(held.recommend.base)}`
     case 'contended':
       return held.contention === null ? 'Held · contended' : `Held · behind #${String(held.contention.blocker)}`
     case 'cycle-cap':

@@ -32,7 +32,7 @@ const reviewItem = (overrides: Partial<ReconciledItem> = {}): ReconciledItem =>
 const REVISE = { number: 204, kind: 'pull-request', stage: 'revise' } as const
 const REVIEW = { number: 157, kind: 'pull-request', stage: 'review' } as const
 const dispatchReview = (count: number) => ({ ...REVIEW, mode: 'review', agent: 'review', unchecked: false, stackedOn: null, cycle: { count, cap: 5 } })
-const held = (base: typeof REVISE | typeof REVIEW, reason: string, escalation: unknown = null) => ({ ...base, reason, contention: null, escalation })
+const held = (base: typeof REVISE | typeof REVIEW, reason: string, escalation: unknown = null) => ({ ...base, reason, contention: null, recommend: null, escalation })
 
 describe('planTick — cycle-cap and zero-diff gates (#108)', () => {
   it('a revise candidate below the cap is actionable, carrying its cycle count', () => {

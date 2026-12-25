@@ -25,12 +25,13 @@ export interface EndedStage {
   readonly labels: StageLabelResult | null
 }
 
-/** Why a trigger-stage item is held rather than actionable — first hit wins: `unowned` before `other-operator` before `session-required` before `contended`. `cycle-cap`/`zero-diff`/`check-hold`/`integration-red` are checked per-item after that ladder, and `integration-green` marks a pull request the integration-red hold hands to a refresh; this app computes the decision and the report, never the write. */
+/** Why a trigger-stage item is held rather than actionable — first hit wins: `unowned` before `other-operator` before `session-required` before `contended`. `cycle-cap`/`zero-diff`/`check-hold`/`integration-red` are checked per-item after that ladder, and `integration-green` marks a pull request the integration-red hold hands to a refresh; this app computes the decision and the report, never the write. `stackable` is a would-have-stacked candidate held with a recommended base, never surfaced to Needs you. */
 export type TickHeldReason =
   | 'unowned'
   | 'other-operator'
   | 'session-required'
   | 'contended'
+  | 'stackable'
   | 'cycle-cap'
   | 'zero-diff'
   | 'check-hold'
@@ -46,6 +47,14 @@ export type TickEscalation =
   | { readonly kind: 'check-hold'; readonly checks: readonly string[]; readonly state: 'pending' | 'red'; readonly escalateAt: string | null }
   /** `expired` is the hold window running out, which is what `observe.ts` escalates; until then it is a plain hold with `escalateAt` as its deadline. */
   | { readonly kind: 'integration-red'; readonly checks: readonly string[]; readonly state: 'red' | 'unreadable'; readonly escalateAt: string | null; readonly expired: boolean }
+
+/** The recommended stack base for `reason: 'stackable'` — `null` for all other reasons. */
+export interface TickRecommend {
+  /** The ticket this held candidate could stack on once approved. */
+  readonly base: number
+  /** The file paths causing the overlap; empty for an epic-chain hold with no file contention. */
+  readonly paths: readonly string[]
+}
 
 /** The file-contention gate's own held detail — populated only for `reason: 'contended'`, `null` for the other reasons. */
 export interface TickContention {
@@ -79,6 +88,8 @@ export interface TickHeld {
   readonly stage: Stage
   readonly reason: TickHeldReason
   readonly contention: TickContention | null
+  /** Populated only for `reason: 'stackable'`, `null` for every other reason. */
+  readonly recommend: TickRecommend | null
   /** Populated only for `reason: 'cycle-cap'` / `'zero-diff'` / `'check-hold'` / `'integration-red'`, `null` for every other reason. */
   readonly escalation: TickEscalation | null
 }
