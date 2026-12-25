@@ -192,11 +192,11 @@ export interface RefreshMemo {
   readonly landed: (repoId: RepoId, number: number, head: string, atMs: number) => void
 }
 
-/** A `gh stack link` attempt that did not apply — `extension-missing` needs an install, `write-failed` carries gh's own message. */
+/** A `gh stack link` attempt that did not apply — `extension-missing` needs an install, `write-failed` carries gh's own message, `base-not-top` means the base is mid-stack. */
 export interface StackLinkFailure {
   readonly number: number
   readonly base: number
-  readonly cause: 'extension-missing' | 'write-failed'
+  readonly cause: 'extension-missing' | 'write-failed' | 'base-not-top'
   readonly message: string
   readonly at: string
 }

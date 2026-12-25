@@ -131,8 +131,8 @@ export function handoffRefusalIntent(record: HandoffRefused, reason: HandoffRefu
 }
 
 /** A `gh stack link` that did not apply. */
-export function stackLinkIntent(cause: 'extension-missing' | 'write-failed'): IncidentIntent {
-  const condition = cause === 'extension-missing' ? 'stack-link-extension-missing' : 'stack-link-failed'
+export function stackLinkIntent(cause: 'extension-missing' | 'write-failed' | 'base-not-top'): IncidentIntent {
+  const condition = cause === 'extension-missing' ? 'stack-link-extension-missing' : cause === 'base-not-top' ? 'stack-link-base-not-top' : 'stack-link-failed'
   return { bucket: 'refused-write', stage: 'stack', condition, decision: { action: 'observe-stack-link', detail: cause, intended: null }, inputs: {} }
 }
 
