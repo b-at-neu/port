@@ -36,10 +36,6 @@ function httpGetNoAuth(url: string): Promise<{ status: number }> {
   })
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms))
-}
-
 const minted = (token: string): InstallationTokenRead => ({ ok: true, token, expiresAt: '2099-01-01T00:00:00Z' })
 const mintOk = (): Promise<InstallationTokenRead> => Promise.resolve(minted('ghs_abc'))
 
@@ -54,10 +50,10 @@ describe('createTokenBridge', () => {
   it('GET /token with valid secret returns 200 with the minted token', async () => {
     const bridge = createTokenBridge({ mint: mintOk })
     closeFn = bridge.close.bind(bridge)
-    await delay(10)
+    await bridge.ready
 
     const secret = bridge.secretFor({ owner: 'acme', name: 'repo' })
-    const result = await httpGet(`${bridge.url}/token`, secret)
+    const result = await httpGet(`${await bridge.ready}/token`, secret)
     expect(result.status).toBe(200)
     expect((result.body as { token: string }).token).toBe('ghs_abc')
   })
@@ -65,9 +61,9 @@ describe('createTokenBridge', () => {
   it('unknown secret returns 401 with no token in body', async () => {
     const bridge = createTokenBridge({ mint: mintOk })
     closeFn = bridge.close.bind(bridge)
-    await delay(10)
+    await bridge.ready
 
-    const result = await httpGet(`${bridge.url}/token`, 'not-a-registered-secret')
+    const result = await httpGet(`${await bridge.ready}/token`, 'not-a-registered-secret')
     expect(result.status).toBe(401)
     expect((result.body as { token?: unknown }).token).toBeUndefined()
   })
@@ -80,12 +76,12 @@ describe('createTokenBridge', () => {
     }
     const bridge = createTokenBridge({ mint })
     closeFn = bridge.close.bind(bridge)
-    await delay(10)
+    await bridge.ready
 
     const secretA = bridge.secretFor({ owner: 'o', name: 'alpha' })
     bridge.secretFor({ owner: 'o', name: 'beta' })
 
-    const result = await httpGet(`${bridge.url}/token`, secretA)
+    const result = await httpGet(`${await bridge.ready}/token`, secretA)
     expect(result.status).toBe(200)
     expect((result.body as { token: string }).token).toBe('tok-alpha')
     expect(mintsFor.map((r) => r.name)).toEqual(['alpha'])
@@ -100,10 +96,10 @@ describe('createTokenBridge', () => {
     const mint = (): Promise<InstallationTokenRead> => Promise.resolve({ ok: false, kind, message: `Failure: ${kind}` })
     const bridge = createTokenBridge({ mint })
     closeFn = bridge.close.bind(bridge)
-    await delay(10)
+    await bridge.ready
 
     const secret = bridge.secretFor({ owner: 'o', name: 'r' })
-    const result = await httpGet(`${bridge.url}/token`, secret)
+    const result = await httpGet(`${await bridge.ready}/token`, secret)
     expect(result.status).toBe(expectedStatus)
     expect((result.body as { token?: unknown }).token).toBeUndefined()
     expect((result.body as { message: string }).message).toContain(kind)
@@ -111,8 +107,7 @@ describe('createTokenBridge', () => {
 
   it('close() stops the listener', async () => {
     const bridge = createTokenBridge({ mint: mintOk })
-    await delay(10)
-    const url = bridge.url
+    const url = await bridge.ready
     await bridge.close()
     closeFn = undefined
     await expect(httpGet(`${url}/token`, 'any')).rejects.toThrow()
@@ -121,7 +116,7 @@ describe('createTokenBridge', () => {
   it('secretFor memoises per repo key', async () => {
     const bridge = createTokenBridge({ mint: mintOk })
     closeFn = bridge.close.bind(bridge)
-    await delay(10)
+    await bridge.ready
     const s1 = bridge.secretFor({ owner: 'o', name: 'r' })
     const s2 = bridge.secretFor({ owner: 'o', name: 'r' })
     const s3 = bridge.secretFor({ owner: 'o', name: 'r2' })
@@ -132,8 +127,8 @@ describe('createTokenBridge', () => {
   it('missing Authorization header returns 401', async () => {
     const bridge = createTokenBridge({ mint: mintOk })
     closeFn = bridge.close.bind(bridge)
-    await delay(10)
-    const result = await httpGetNoAuth(`${bridge.url}/token`)
+    await bridge.ready
+    const result = await httpGetNoAuth(`${await bridge.ready}/token`)
     expect(result.status).toBe(401)
   })
 })

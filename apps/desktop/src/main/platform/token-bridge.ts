@@ -2,6 +2,7 @@
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import type { InstallationTokenRead } from '@/types/token'
 import type { GitHubRepoRef } from '@/types/github'
 import type { TokenBridge, BridgeScope } from '@/types/token-bridge'
@@ -69,6 +70,10 @@ export function createTokenBridge(options: TokenBridgeOptions): TokenBridge {
   const repoSecrets = new Map<string, string>()
 
   const server = createServer((req, res) => handleRequest(req, res, secrets, mint))
+  const ready = new Promise<string | null>((resolve) => {
+    server.once('listening', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`))
+    server.on('error', () => resolve(null))
+  })
   server.listen(0, '127.0.0.1')
 
   function secretFor(repo: GitHubRepoRef): string {
@@ -81,12 +86,6 @@ export function createTokenBridge(options: TokenBridgeOptions): TokenBridge {
     return secret
   }
 
-  function getUrl(): string {
-    const addr = server.address()
-    if (typeof addr !== 'object' || addr === null) throw new Error('Token bridge not yet listening')
-    return `http://127.0.0.1:${addr.port}`
-  }
-
   function close(): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       server.close((err) => { if (err) reject(err); else resolve() })
@@ -94,7 +93,7 @@ export function createTokenBridge(options: TokenBridgeOptions): TokenBridge {
   }
 
   return {
-    get url() { return getUrl() },
+    ready,
     secretFor,
     close,
   }

@@ -23,9 +23,9 @@ if (attrs['host'] !== 'github.com') process.exit(0)
 let token
 try {
   token = await fetchToken()
-} catch {
-  // No credentials — git falls through to the next helper or fails cleanly.
-  process.exit(0)
+} catch (error) {
+  process.stderr.write(`git-credential-port: ${error instanceof Error ? error.message : String(error)}\n`)
 }
 
-process.stdout.write(`protocol=https\nhost=github.com\nusername=x-access-token\npassword=${token}\n`)
+// `quit=1` stops git before it asks another helper, askpass or the terminal.
+process.stdout.write(token === undefined ? 'quit=1\n' : `protocol=https\nhost=github.com\nusername=x-access-token\npassword=${token}\n`)

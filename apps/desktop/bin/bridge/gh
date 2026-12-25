@@ -2,7 +2,7 @@
 'use strict'
 
 // gh wrapper — fetches an installation token and execs the real gh with GH_TOKEN set.
-// The session's isolated GH_CONFIG_DIR means no operator credentials are ever read.
+// Without a bridge token it never runs gh: gh would fall back to the operator's keyring login.
 
 const fs = require('node:fs')
 const { join } = require('node:path')
@@ -29,11 +29,14 @@ function findRealGh() {
 }
 
 ;(async () => {
-  let token = null
+  let token
   try {
     const { fetchToken } = await import(pathToFileURL(join(__dirname, 'client.mjs')).href)
     token = await fetchToken()
-  } catch {}
+  } catch (error) {
+    process.stderr.write(`gh: no installation token: ${error instanceof Error ? error.message : String(error)}\n`)
+    process.exit(1)
+  }
 
   const real = findRealGh()
   if (!real) {
@@ -45,7 +48,7 @@ function findRealGh() {
   // An inherited operator token must never stand in for the bridge's.
   delete env.GH_TOKEN
   delete env.GITHUB_TOKEN
-  if (token !== null) env.GH_TOKEN = token
+  env.GH_TOKEN = token
 
   const result = spawnSync(real, process.argv.slice(2), { stdio: 'inherit', env })
   process.exit(result.status ?? 1)

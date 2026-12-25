@@ -241,7 +241,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
       sessionMenu.refresh()
     },
     onEntries: (delta) => emit('session.entries', delta),
-    sessionEnv: (cwd) => sessionEnvFor({ ...platform, bin: bridgeBinDir(bundleInput), userData }, bridge, cwd),
+    sessionEnv: (cwd, repoId) => sessionEnvFor({ ...platform, repos, bin: bridgeBinDir(bundleInput), userData }, bridge, cwd, repoId),
     telemetry,
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)

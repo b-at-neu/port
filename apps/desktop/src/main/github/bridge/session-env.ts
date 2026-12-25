@@ -1,10 +1,7 @@
 import { pathOps } from '@/main/platform/paths'
+import type { GitHubRepoRef } from '@/types/github'
 import type { PlatformFs, WhichEnv, WhichResult } from '@/types/platform'
 import type { TokenBridge } from '@/types/token-bridge'
-
-interface ConfigShape {
-  readonly repo?: unknown
-}
 
 interface BridgeEnvCtx {
   readonly fs: PlatformFs
@@ -19,47 +16,40 @@ function toPosixStr(p: string): string {
   return pathOps.toPosix(p)
 }
 
-/** The env delta that makes the bridge available to a session, or `null` when the cwd carries no parseable GitHub slug. */
-export async function bridgeSessionEnv(ctx: BridgeEnvCtx, bridge: TokenBridge, cwd: string): Promise<Readonly<Record<string, string | undefined>> | null> {
-  const config = await ctx.fs.readJson<ConfigShape>(pathOps.join(cwd, '.claude', 'port.config.json'))
-  if (!config.ok) return null
-  const repo = config.value.repo
-  if (typeof repo !== 'string') return null
-  const slash = repo.indexOf('/')
-  if (slash < 1 || slash === repo.length - 1) return null
-  const owner = repo.slice(0, slash)
-  const name = repo.slice(slash + 1)
-  if (owner === '' || name === '' || name.includes('/')) return null
-
+/** The env delta that makes the bridge available to a session for `repo`, its registered repository. */
+export async function bridgeSessionEnv(ctx: BridgeEnvCtx, bridge: TokenBridge, repo: GitHubRepoRef): Promise<Readonly<Record<string, string | undefined>>> {
   const ghConfigDir = pathOps.join(ctx.userData, 'bridge', 'gh-config')
-  // Best-effort: a failed ensureDir still leaves GH_CONFIG_DIR pointing somewhere isolated.
+  // Best-effort: GH_CONFIG_DIR only hides the operator's gh settings, not the keyring.
   await ctx.fs.ensureDir(ghConfigDir)
 
-  const [ghResult, nodeResult] = await Promise.all([ctx.which('gh'), ctx.which('node')])
+  const [url, ghResult, nodeResult] = await Promise.all([bridge.ready, ctx.which('gh'), ctx.which('node')])
 
   const delimiter = pathOps.flavour === 'win32' ? ';' : ':'
   const delta: Record<string, string | undefined> = {
     PATH: `${ctx.bin}${delimiter}${ctx.env.PATH ?? ''}`,
-    PORT_TOKEN_BRIDGE_URL: bridge.url,
-    PORT_TOKEN_BRIDGE_SECRET: bridge.secretFor({ owner, name }),
+    PORT_TOKEN_BRIDGE_URL: url ?? undefined,
+    PORT_TOKEN_BRIDGE_SECRET: bridge.secretFor(repo),
     GH_CONFIG_DIR: ghConfigDir,
+    // Deliberately invalid: a call that bypasses the wrapper fails instead of reading the keyring.
+    GH_TOKEN: 'port-token-bridge-required',
   }
 
   if (ghResult.ok) delta['PORT_REAL_GH'] = ghResult.path
 
+  // Injected via env config, which applies after all config files: an empty entry resets the
+  // helper list for github.com, so the operator's own helper never answers, then ours is added.
+  const values = ['']
   if (nodeResult.ok) {
-    const nodePosix = toPosixStr(nodeResult.path)
     const helperPosix = toPosixStr(pathOps.join(ctx.bin, 'git-credential-port.mjs'))
-    // Inject git credential helper via env config: first entry resets the helper list for github.com,
-    // second entry sets ours. Applied after all config files, so it overrides user/system config.
-    const existingCount = parseInt(ctx.env.GIT_CONFIG_COUNT ?? '0', 10)
-    const base = isNaN(existingCount) ? 0 : existingCount
-    delta['GIT_CONFIG_COUNT'] = String(base + 2)
-    delta[`GIT_CONFIG_KEY_${base}`] = 'credential.https://github.com.helper'
-    delta[`GIT_CONFIG_VALUE_${base}`] = ''
-    delta[`GIT_CONFIG_KEY_${base + 1}`] = 'credential.https://github.com.helper'
-    delta[`GIT_CONFIG_VALUE_${base + 1}`] = `!"${nodePosix}" "${helperPosix}"`
+    values.push(`!"${toPosixStr(nodeResult.path)}" "${helperPosix}"`)
   }
+  const existingCount = parseInt(ctx.env.GIT_CONFIG_COUNT ?? '0', 10)
+  const base = isNaN(existingCount) ? 0 : existingCount
+  delta['GIT_CONFIG_COUNT'] = String(base + values.length)
+  values.forEach((value, index) => {
+    delta[`GIT_CONFIG_KEY_${base + index}`] = 'credential.https://github.com.helper'
+    delta[`GIT_CONFIG_VALUE_${base + index}`] = value
+  })
 
   return delta
 }

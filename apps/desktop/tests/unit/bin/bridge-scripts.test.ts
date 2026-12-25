@@ -15,9 +15,9 @@ async function loadFetchToken(): Promise<() => Promise<string>> {
 }
 
 /** Spawns without blocking the event loop, so the in-process mock bridge can answer the child. */
-function run(args: readonly string[], env: NodeJS.ProcessEnv, input = ''): Promise<{ stdout: string; status: number | null }> {
+function run(args: readonly string[], env: NodeJS.ProcessEnv, input = '', command = NODE): Promise<{ stdout: string; status: number | null }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(NODE, args, { env })
+    const child = spawn(command, args, { env })
     let stdout = ''
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk })
     child.on('error', reject)
@@ -105,11 +105,23 @@ describe('gh wrapper', () => {
     }
   })
 
-  it('runs the real gh without GH_TOKEN on a failed bridge fetch', async () => {
+  it('does not run the real gh on a failed bridge fetch', async () => {
     const { url, secret, stop } = await withBridgeServer(null)
     try {
-      const { stdout } = await runWrapper(url, secret)
-      expect(stdout).toBe('none')
+      const { stdout, status } = await runWrapper(url, secret)
+      expect(stdout).toBe('')
+      expect(status).toBe(1)
+    } finally {
+      await stop()
+    }
+  })
+
+  it.runIf(process.platform === 'win32')('is reachable from cmd and PowerShell through gh.cmd', async () => {
+    const { url, secret, stop } = await withBridgeServer('ghs_cmd_tok')
+    try {
+      const env = { ...process.env, PORT_TOKEN_BRIDGE_URL: url, PORT_TOKEN_BRIDGE_SECRET: secret, PORT_REAL_GH: NODE }
+      const { stdout } = await run(['/c', join(BIN_BRIDGE, 'gh.cmd'), '-p', 'process.env.GH_TOKEN'], env, '', 'cmd.exe')
+      expect(stdout.trim()).toBe('ghs_cmd_tok')
     } finally {
       await stop()
     }
@@ -139,10 +151,14 @@ describe('git-credential-port.mjs', () => {
   it.each([
     ['get on a non-github.com host', 'ghs_cred_tok', 'get', 'protocol=https\nhost=gitlab.com\n\n'],
     ['the store action', 'ghs_cred_tok', 'store', 'protocol=https\nhost=github.com\npassword=x\n\n'],
-    ['a bridge failure', null, 'get', 'protocol=https\nhost=github.com\n\n'],
   ])('emits nothing for %s', async (_name, token, action, input) => {
     const { stdout, status } = await runCredentialHelper(token, action, input)
     expect(status).toBe(0)
     expect(stdout).toBe('')
+  })
+
+  it('tells git to quit on a bridge failure', async () => {
+    const { stdout } = await runCredentialHelper(null, 'get', 'protocol=https\nhost=github.com\n\n')
+    expect(stdout).toBe('quit=1\n')
   })
 })

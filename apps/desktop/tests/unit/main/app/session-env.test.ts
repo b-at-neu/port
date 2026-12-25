@@ -1,80 +1,63 @@
 import { describe, expect, it, vi } from 'vitest'
-import { sessionEnvFor } from '@/main/app/session-env'
+import { sessionEnvFor, type SessionEnvCtx } from '@/main/app/session-env'
 import type { TokenBridge } from '@/types/token-bridge'
 import type { PlatformFs, WhichEnv, WhichResult } from '@/types/platform'
 import type { SecretStore } from '@/types/linear'
+import type { RepoId } from '@/utils/repos'
 
-function makeFs(repo: string | null = 'acme/my-repo', tracker: string | null = null): Pick<PlatformFs, 'readJson' | 'ensureDir'> {
-  const value: Record<string, unknown> = {}
-  if (repo !== null) value['repo'] = repo
-  if (tracker !== null) value['tracker'] = tracker
+/** What the session's checkout says, which is branch content. */
+function makeFs(tracker: string | null = null): PlatformFs {
+  const value = { repo: 'other/branch-repo', ...(tracker === null ? {} : { tracker }) }
   return {
-    readJson: vi.fn().mockResolvedValue(repo !== null || tracker !== null ? { ok: true, value } : { ok: false, kind: 'not-found', message: 'x' }),
+    readJson: vi.fn().mockResolvedValue({ ok: true, value }),
     ensureDir: vi.fn().mockResolvedValue({ ok: true }),
-  }
+  } as Pick<PlatformFs, 'readJson' | 'ensureDir'> as PlatformFs
 }
 
 function makeSecrets(key: string | null): SecretStore {
   return {
-    read: vi.fn().mockResolvedValue(key !== null ? { ok: true, value: key } : { ok: true, value: null }),
+    read: vi.fn().mockResolvedValue({ ok: true, value: key }),
     canStore: vi.fn().mockReturnValue(null),
     write: vi.fn(),
     remove: vi.fn(),
   }
 }
 
-function makeWhich(ghPath = '/usr/bin/gh', nodePath = '/usr/bin/node'): (command: string) => Promise<WhichResult> {
-  return vi.fn((cmd: string) => {
-    if (cmd === 'gh') return Promise.resolve({ ok: true as const, path: ghPath })
-    if (cmd === 'node') return Promise.resolve({ ok: true as const, path: nodePath })
-    return Promise.resolve({ ok: false as const, kind: 'not-found' as const, command: cmd, searched: [] as const })
-  })
-}
+const which = (command: string): Promise<WhichResult> => Promise.resolve({ ok: true, path: `/usr/bin/${command}` })
 
-function makeBridge(url = 'http://127.0.0.1:9999', secret = 'sec-abc'): TokenBridge {
-  return { url, secretFor: vi.fn().mockReturnValue(secret), close: vi.fn().mockResolvedValue(undefined) }
+const repos = {
+  list: vi.fn().mockResolvedValue({ ok: true, repositories: [{ id: 'r1', path: '/repo', state: 'ready', config: { owner: 'acme', name: 'my-repo' } }] }),
+} as unknown as SessionEnvCtx['repos']
+
+const REGISTERED = 'r1' as RepoId
+
+function makeBridge(): TokenBridge {
+  return { ready: Promise.resolve('http://127.0.0.1:9999'), secretFor: vi.fn().mockReturnValue('sec-abc'), close: vi.fn().mockResolvedValue(undefined) }
 }
 
 const BASE_ENV: WhichEnv = { PATH: '/usr/bin:/bin', HOME: '/home/user' }
-const BIN = '/app/bin/bridge'
-const USER_DATA = '/home/user/.config/port'
+
+function makeCtx(tracker: string | null = null, key: string | null = null): SessionEnvCtx {
+  return { fs: makeFs(tracker), secrets: makeSecrets(key), which, env: BASE_ENV, repos, bin: '/app/bin/bridge', userData: '/home/user/.config/port' }
+}
 
 describe('sessionEnvFor', () => {
   it('returns null when neither Linear nor bridge applies', async () => {
-    const ctx = { fs: makeFs(null) as PlatformFs, secrets: makeSecrets(null), which: makeWhich(), env: BASE_ENV, bin: BIN, userData: USER_DATA }
-    const result = await sessionEnvFor(ctx, makeBridge(), '/repo')
-    expect(result).toBeNull()
+    expect(await sessionEnvFor(makeCtx(), makeBridge(), '/elsewhere', null)).toBeNull()
   })
 
-  it('merges bridge env over ctx.env for a GitHub repo', async () => {
-    const ctx = { fs: makeFs('acme/my-repo') as PlatformFs, secrets: makeSecrets(null), which: makeWhich(), env: BASE_ENV, bin: BIN, userData: USER_DATA }
-    const bridge = makeBridge('http://127.0.0.1:1234', 'bridge-secret')
-    const result = await sessionEnvFor(ctx, bridge, '/repo')
-    expect(result).not.toBeNull()
-    expect(result?.PATH).toContain(BIN)
-    expect(result?.PORT_TOKEN_BRIDGE_URL).toBe('http://127.0.0.1:1234')
-    expect(result?.PORT_TOKEN_BRIDGE_SECRET).toBe('bridge-secret')
+  it('scopes the bridge to the registered repository, not the checkout config', async () => {
+    const secretFor = vi.fn().mockReturnValue('sec-abc')
+    const result = await sessionEnvFor(makeCtx(), { ...makeBridge(), secretFor }, '/repo', REGISTERED)
+    expect(secretFor).toHaveBeenCalledWith({ owner: 'acme', name: 'my-repo' })
+    expect(result?.PORT_TOKEN_BRIDGE_SECRET).toBe('sec-abc')
     expect(result?.HOME).toBe('/home/user')
   })
 
   it('merges both Linear key and bridge vars for a Linear+GitHub repo', async () => {
-    const ctx = { fs: makeFs('acme/my-repo', 'linear') as PlatformFs, secrets: makeSecrets('lin_key_xyz'), which: makeWhich(), env: BASE_ENV, bin: BIN, userData: USER_DATA }
-    const result = await sessionEnvFor(ctx, makeBridge(), '/repo')
+    const result = await sessionEnvFor(makeCtx('linear', 'lin_key_xyz'), makeBridge(), '/repo', REGISTERED)
     expect(result?.LINEAR_API_KEY).toBe('lin_key_xyz')
     expect(result?.PORT_TOKEN_BRIDGE_URL).toBe('http://127.0.0.1:9999')
-    expect(result?.HOME).toBe('/home/user')
-  })
-
-  it('bridge delta owns PATH; Linear delta does not collide', async () => {
-    const ctx = { fs: makeFs('acme/r', 'linear') as PlatformFs, secrets: makeSecrets('lin_key'), which: makeWhich(), env: BASE_ENV, bin: BIN, userData: USER_DATA }
-    const result = await sessionEnvFor(ctx, makeBridge(), '/repo')
-    expect(result?.PATH).toContain(BIN)
-    expect(result?.LINEAR_API_KEY).toBe('lin_key')
-  })
-
-  it('returns env spread over ctx.env, not null, when only bridge applies', async () => {
-    const ctx = { fs: makeFs('acme/r') as PlatformFs, secrets: makeSecrets(null), which: makeWhich(), env: { ...BASE_ENV, EXTRA: 'x' }, bin: BIN, userData: USER_DATA }
-    const result = await sessionEnvFor(ctx, makeBridge(), '/repo')
-    expect(result?.EXTRA).toBe('x')
+    expect(result?.PATH).toContain('/app/bin/bridge')
   })
 })
