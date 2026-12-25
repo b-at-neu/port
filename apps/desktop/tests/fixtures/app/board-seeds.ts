@@ -186,9 +186,14 @@ const ATTENTION_ITEM_SEEDS: readonly ItemSeed[] = [
   { kind: 'pull-request', number: 58, title: 'Compress exported PDFs', stageKey: 'readyForReview', body: 'Closes #57', assignees: ['someone-else'] },
   // No attached agent, so the stall ladder's unmatched read reaches the Needs-you 'stalled' classification.
   { kind: 'issue', number: 54, title: 'Migrate session storage to Redis', stageKey: 'inProgress', updatedMinutesAgo: -40 },
+  // An open pull request whose issue's plan overlaps the candidate below on 2+ files: planTick holds the candidate (stackable) recommending #62.
+  { kind: 'issue', number: 62, title: 'Rewrite the billing calculation', stageKey: 'prOpened', body: '```files\nsrc/billing.ts — rewrites the core calculation\nsrc/billing.test.ts — updates the tests\n```' },
+  { kind: 'pull-request', number: 63, title: 'Rewrite the billing calculation', stageKey: 'readyForReview', body: 'Closes #62' },
+  // Candidate held as `stackable` with recommend = 62: its plan overlaps #62's on 2 files, and stacking is on (default).
+  { kind: 'issue', number: 64, title: 'Add currency rounding rules', stageKey: 'planApproved', body: '```files\nsrc/billing.ts — adds rounding rules for each currency\nsrc/billing.test.ts — adds currency-specific tests\n```' },
 ]
 
-const HEALTHY_NUMBERS: ReadonlySet<number> = new Set([41, 38, 44, 36, 35, 46, 47, 52, 55, 57, 58])
+const HEALTHY_NUMBERS: ReadonlySet<number> = new Set([41, 38, 44, 36, 35, 46, 47, 52, 55, 57, 58, 62, 63, 64])
 
 /** A healthy pipeline: every stage family non-empty, with only routine Needs-you kinds (plan review, ready to merge, a ticket waiting on dependencies). */
 const POPULATED_ITEM_SEEDS: readonly ItemSeed[] = ATTENTION_ITEM_SEEDS.filter((seed) => HEALTHY_NUMBERS.has(seed.number))
