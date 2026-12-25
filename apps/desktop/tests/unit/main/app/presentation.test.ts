@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { presentWindow, windowPresentation } from '@/main/app/shell/presentation'
 
-type ModeKind = 'off' | 'ignored' | 'invalid' | 'on'
-
 function makeWindow() {
   return {
     show: vi.fn(),
@@ -15,12 +13,12 @@ function makeWindow() {
 
 describe('windowPresentation', () => {
   it.each([
-    ['fixture on, win32 → invisible, no accessory', 'on' as ModeKind, 'off' as ModeKind, 'win32' as NodeJS.Platform, 'invisible', null],
-    ['fixture on, darwin → inactive, accessory', 'on' as ModeKind, 'off' as ModeKind, 'darwin' as NodeJS.Platform, 'inactive', 'accessory'],
-    ['fixture on, linux → inactive, no accessory', 'on' as ModeKind, 'off' as ModeKind, 'linux' as NodeJS.Platform, 'inactive', null],
-    ['e2e on, win32 → invisible, no accessory', 'off' as ModeKind, 'on' as ModeKind, 'win32' as NodeJS.Platform, 'invisible', null],
-    ['e2e on, darwin → inactive, no accessory', 'off' as ModeKind, 'on' as ModeKind, 'darwin' as NodeJS.Platform, 'inactive', null],
-    ['e2e on, linux → inactive, no accessory', 'off' as ModeKind, 'on' as ModeKind, 'linux' as NodeJS.Platform, 'inactive', null],
+    ['fixture on, win32 → invisible, no accessory', 'on', 'off', 'win32', 'invisible', null],
+    ['fixture on, darwin → inactive, accessory', 'on', 'off', 'darwin', 'inactive', 'accessory'],
+    ['fixture on, linux → inactive, no accessory', 'on', 'off', 'linux', 'inactive', null],
+    ['e2e on, win32 → invisible, no accessory', 'off', 'on', 'win32', 'invisible', null],
+    ['e2e on, darwin → inactive, no accessory', 'off', 'on', 'darwin', 'inactive', null],
+    ['e2e on, linux → inactive, no accessory', 'off', 'on', 'linux', 'inactive', null],
   ])('%s', (_name, fixture, e2e, platform, expectedShow, expectedActivationPolicy) => {
     const result = windowPresentation({ fixture, e2e, platform })
     expect(result.show).toBe(expectedShow)
