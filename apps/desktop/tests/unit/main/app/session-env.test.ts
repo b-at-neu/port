@@ -54,6 +54,18 @@ describe('sessionEnvFor', () => {
     expect(result?.HOME).toBe('/home/user')
   })
 
+  it.each([
+    ['the registry cannot be read', { ok: false }],
+    ['the repository is no longer ready', { ok: true, repositories: [] }],
+  ])('fails closed when %s', async (_case, listed) => {
+    const unresolved = { list: vi.fn().mockResolvedValue(listed) } as unknown as SessionEnvCtx['repos']
+    const env: WhichEnv = { ...BASE_ENV, GH_TOKEN: 'operator', PORT_TOKEN_BRIDGE_SECRET: 'inherited' }
+    const result = await sessionEnvFor({ ...makeCtx(), env, repos: unresolved }, makeBridge(), '/repo', REGISTERED)
+    expect(result?.GH_TOKEN).toBe('port-token-bridge-required')
+    expect(result?.PORT_TOKEN_BRIDGE_SECRET).toBeUndefined()
+    expect(result?.GIT_CONFIG_VALUE_0).toBe('')
+  })
+
   it('merges both Linear key and bridge vars for a Linear+GitHub repo', async () => {
     const result = await sessionEnvFor(makeCtx('linear', 'lin_key_xyz'), makeBridge(), '/repo', REGISTERED)
     expect(result?.LINEAR_API_KEY).toBe('lin_key_xyz')

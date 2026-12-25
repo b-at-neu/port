@@ -16,8 +16,8 @@ function toPosixStr(p: string): string {
   return pathOps.toPosix(p)
 }
 
-/** The env delta that makes the bridge available to a session for `repo`, its registered repository. */
-export async function bridgeSessionEnv(ctx: BridgeEnvCtx, bridge: TokenBridge, repo: GitHubRepoRef): Promise<Readonly<Record<string, string | undefined>>> {
+/** The env delta that makes the bridge available to a session for `repo`, its registered repository; `null` gets no secret, so `gh` and `git` fail. */
+export async function bridgeSessionEnv(ctx: BridgeEnvCtx, bridge: TokenBridge, repo: GitHubRepoRef | null):Promise<Readonly<Record<string, string | undefined>>> {
   const ghConfigDir = pathOps.join(ctx.userData, 'bridge', 'gh-config')
   // Best-effort: GH_CONFIG_DIR only hides the operator's gh settings, not the keyring.
   await ctx.fs.ensureDir(ghConfigDir)
@@ -28,7 +28,7 @@ export async function bridgeSessionEnv(ctx: BridgeEnvCtx, bridge: TokenBridge, r
   const delta: Record<string, string | undefined> = {
     PATH: `${ctx.bin}${delimiter}${ctx.env.PATH ?? ''}`,
     PORT_TOKEN_BRIDGE_URL: url ?? undefined,
-    PORT_TOKEN_BRIDGE_SECRET: bridge.secretFor(repo),
+    PORT_TOKEN_BRIDGE_SECRET: repo === null ? undefined : bridge.secretFor(repo),
     GH_CONFIG_DIR: ghConfigDir,
     // Deliberately invalid: a call that bypasses the wrapper fails instead of reading the keyring.
     GH_TOKEN: 'port-token-bridge-required',

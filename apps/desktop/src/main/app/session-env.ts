@@ -14,8 +14,7 @@ export type SessionEnvCtx = Pick<Platform, 'fs' | 'secrets' | 'which' | 'env'> &
 }
 
 /** The token's repository comes from the app's registry, never from the checkout: a branch can rewrite its own config. */
-async function registeredRepo(repos: Pick<Repos, 'list'>, repoId: RepoId | null): Promise<GitHubRepoRef | null> {
-  if (repoId === null) return null
+async function registeredRepo(repos: Pick<Repos, 'list'>, repoId: RepoId): Promise<GitHubRepoRef | null> {
   const listed = await repos.list()
   if (!listed.ok) return null
   const entry = listed.repositories.filter(isReadyEntry).find((candidate) => candidate.id === repoId)
@@ -26,7 +25,8 @@ async function registeredRepo(repos: Pick<Repos, 'list'>, repoId: RepoId | null)
 export async function sessionEnvFor(ctx: SessionEnvCtx, bridge: TokenBridge, cwd: string, repoId: RepoId | null): Promise<Readonly<Record<string, string | undefined>> | null> {
   const [linearDelta, bridgeDelta] = await Promise.all([
     linearSessionEnv(ctx, cwd),
-    registeredRepo(ctx.repos, repoId).then((repo) => (repo === null ? null : bridgeSessionEnv(ctx, bridge, repo))),
+    // An unresolvable repository still gets the bridge env: skipping it would leave the operator's own login.
+    repoId === null ? null : registeredRepo(ctx.repos, repoId).then((repo) => bridgeSessionEnv(ctx, bridge, repo)),
   ])
   if (linearDelta === null && bridgeDelta === null) return null
   return { ...ctx.env, ...linearDelta, ...bridgeDelta }
