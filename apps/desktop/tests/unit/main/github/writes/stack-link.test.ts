@@ -9,10 +9,6 @@ import type { GhResult } from '@/types/platform'
 import type { RepoId } from '@/utils/repos'
 import { createFakePlatform } from '../../../../support/fake-platform'
 
-// ---------------------------------------------------------------------------
-// Test helpers
-// ---------------------------------------------------------------------------
-
 function setup(ghWrite: (repo: GitHubRepoRef, argv: readonly string[]) => Promise<GhResult>) {
   const dir = mkdtempSync(join(tmpdir(), 'port-stack-link-'))
   const platform = createFakePlatform()
@@ -54,10 +50,6 @@ const THREE_DEEP_STACK = JSON.stringify([
 /** Empty stacks array. */
 const EMPTY_STACKS = '[]'
 
-// ---------------------------------------------------------------------------
-// parseStacks
-// ---------------------------------------------------------------------------
-
 describe('parseStacks', () => {
   it('returns ordered members for a well-formed payload', () => {
     const result = parseStacks(THREE_DEEP_STACK)
@@ -95,10 +87,6 @@ describe('parseStacks', () => {
     expect(parseStacks('not-json')).toEqual([])
   })
 })
-
-// ---------------------------------------------------------------------------
-// planStackLink
-// ---------------------------------------------------------------------------
 
 describe('planStackLink', () => {
   const stacks = parseStacks(THREE_DEEP_STACK)
@@ -149,10 +137,6 @@ describe('planStackLink', () => {
     expect(plan).toEqual({ kind: 'pair' })
   })
 })
-
-// ---------------------------------------------------------------------------
-// linkStack via fake ghWrite
-// ---------------------------------------------------------------------------
 
 describe('linkStack', () => {
   const params = { number: 1403, base: 1402, bottomBase: 'my-branch', cwd: '/repo' }

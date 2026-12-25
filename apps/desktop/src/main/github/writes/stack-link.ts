@@ -87,7 +87,7 @@ export async function linkStack(
 
   const stacks = parseStacks(stacksResult.stdout)
   // Fail toward not running a command when the response parses to nothing but isn't an empty array — §4 fail direction.
-  const unreadable = stacksResult.stdout.trim() !== '' && stacksResult.stdout.trim() !== '[]' && stacks.length === 0
+  const unreadable = stacksResult.stdout.trim() !== '' && stacksResult.stdout.trim() !== '[]' && stacksResult.stdout.trim() !== 'null' && stacks.length === 0
   if (unreadable) {
     const message = 'Stacks response could not be parsed'
     await writeAudit(ctx, request, params, null, 'failed', message)
