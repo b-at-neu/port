@@ -261,8 +261,7 @@ export type NeedsYouItem =
   | (NeedsYouItemBase & { readonly kind: 'needs-human'; readonly row: BoardItemRow })
   | (NeedsYouItemBase & { readonly kind: 'blocked'; readonly row: BoardItemRow })
   | (NeedsYouItemBase & { readonly kind: 'budget'; readonly note: BudgetNote })
-  /** `owner` is this held item's own repository's `RepoDispatchStatus.owner` — `null` only when the repository reported none (never rendered: `heldAction` reads it only for a `contended` hold, which never arises on an unready repository). */
-  | (NeedsYouItemBase & { readonly kind: 'held'; readonly held: TickHeld; readonly owner: DispatchOwner | null })
+  | (NeedsYouItemBase & { readonly kind: 'held'; readonly held: TickHeld })
   | (NeedsYouItemBase & { readonly kind: 'stalled'; readonly claim: TickClaim })
   | (NeedsYouItemBase & { readonly kind: 'stage-question'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly questions: readonly AskQuestion[] })
   | (NeedsYouItemBase & { readonly kind: 'stage-approval'; readonly sessionKey: SessionKey; readonly permissionId: string; readonly agent: StageAgent; readonly toolName: string; readonly path: string; readonly agentReason: string | null; readonly counts: { readonly additions: number; readonly deletions: number } | null })

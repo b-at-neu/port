@@ -16,7 +16,7 @@ export interface GithubBinding {
   readonly images: ImageTransport
 }
 
-export function createGithubBinding(provider: TokenProvider, identity?: IdentityService, fetch: typeof globalThis.fetch = globalThis.fetch): GithubBinding {
+export function createGithubBinding(provider: TokenProvider, identity?: IdentityService): GithubBinding {
   const tokenFn = async (repo: GitHubRepoRef, refresh: boolean) => {
     const result = await provider.get(repo, { refresh })
     if (result.ok) return { ok: true as const, token: result.token }
@@ -42,11 +42,11 @@ export function createGithubBinding(provider: TokenProvider, identity?: Identity
   const imageLru = createImageLru({ maxEntries: IMAGE_MAX_ENTRIES, maxBytes: IMAGE_MAX_BYTES })
 
   const client = githubClient(
-    createGitHubClient({ fetch, token: tokenFn, apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES }),
+    createGitHubClient({ fetch: globalThis.fetch, token: tokenFn, apiBase: API_BASE, timeoutMs: TIMEOUT_MS, maxBytes: MAX_BYTES }),
     runCommand
   )
 
-  const rawImageFetch = createImageFetcher({ fetch, token: userTokenFn, lru: imageLru, maxBytes: IMAGE_MAX_BYTES, timeoutMs: IMAGE_TIMEOUT_MS })
+  const rawImageFetch = createImageFetcher({ fetch: globalThis.fetch, token: userTokenFn, lru: imageLru, maxBytes: IMAGE_MAX_BYTES, timeoutMs: IMAGE_TIMEOUT_MS })
 
   async function ghWrite(repo: GitHubRepoRef, args: readonly string[], options?: GhOptions): Promise<GhResult> {
     const tokenResult = await provider.get(repo)
@@ -55,7 +55,7 @@ export function createGithubBinding(provider: TokenProvider, identity?: Identity
         case 'signed-out':
           return { ok: false, kind: 'unauthenticated', stdout: '', stderr: tokenResult.message }
         case 'app-not-installed':
-          return { ok: false, kind: 'forbidden', stdout: '', stderr: tokenResult.message }
+          return { ok: false, kind: 'unauthenticated', stdout: '', stderr: tokenResult.message }
         case 'service-unreachable':
           return { ok: false, kind: 'network', stdout: '', stderr: tokenResult.message }
         case 'forbidden':

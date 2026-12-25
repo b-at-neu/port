@@ -4,8 +4,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { NeedsYouItem } from '@/types/board'
 import type { HostedSessionSnapshot } from '@/types/hosting'
-import type { TickContention } from '@/types/tick'
-import type { ConfirmSpec } from '@/renderer/components/confirm-dialog'
 import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { useDiscardLeftover } from '@/renderer/actions/leftover/use-discard-leftover'
 import { ipcQueryOptions } from '@/renderer/data/query'
@@ -15,14 +13,9 @@ import { stageNameOf } from '@/utils/pipeline/stages'
 import { openDecision } from '@/renderer/actions/decision/controller'
 import { openSession } from '@/renderer/app/navigation'
 import {
-  FORCE_CONFIRM_LABEL,
-  FORCE_DISPATCH_WARNING,
   copiedPathToast,
   copyPathFailedToast,
   discardPending,
-  forceDispatchLead,
-  forceDispatchPending,
-  forceDispatchTitle,
   restartPending,
   ticketRef,
 } from '@/renderer/pages/needs-you/copy'
@@ -31,10 +24,8 @@ import { dismissKeyOf } from '@/renderer/pages/needs-you/dismiss-key'
 import {
   discardConfirm,
   discardToastOf,
-  findHeld,
   findInterrupted,
   findLeftover,
-  forceDispatchToastOf,
   intentOf,
   labelActionToastOf,
   overrideConfirm,
@@ -53,28 +44,6 @@ import type { NeedsYouIntent, ResumeTally } from '@/renderer/pages/needs-you/mod
 
 function openUrl(url: string): void {
   window.open(url, '_blank')
-}
-
-function forceDispatchConfirm(number: number, contention: TickContention | null): ConfirmSpec {
-  return {
-    title: forceDispatchTitle(number),
-    confirmLabel: FORCE_CONFIRM_LABEL,
-    tone: 'destructive',
-    description:
-      contention === null ? undefined : (
-        <>
-          <p>{forceDispatchLead(number, contention.paths.length, contention.blocker, contention.blockerStage)}</p>
-          <ul className="list-inside list-disc">
-            {contention.paths.map((path) => (
-              <li key={path} className="font-mono">
-                {path}
-              </li>
-            ))}
-          </ul>
-          <p>{FORCE_DISPATCH_WARNING}</p>
-        </>
-      ),
-  }
 }
 
 export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
@@ -123,16 +92,6 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       pending: ({ repoId, number }) => restartPending(Number(overrideShownOf(items, repoId, number))),
       id: ({ repoId, number }) => `override:${repoId}:${String(number)}`,
       result: (result, { repoId, number }) => overrideToastOf(overrideShownOf(items, repoId, number), result, new Date()),
-    },
-    invalidates: ['board.snapshot'],
-  })
-
-  const force = useActionMutation('held.forceDispatch', {
-    confirm: ({ repoId, number }) => forceDispatchConfirm(number, findHeld(items, repoId, number)?.held.contention ?? null),
-    toast: {
-      pending: ({ number }) => forceDispatchPending(number),
-      id: ({ repoId, number }) => `force-dispatch:${repoId}:${String(number)}`,
-      result: (result, { number }) => forceDispatchToastOf(number, result),
     },
     invalidates: ['board.snapshot'],
   })
@@ -224,9 +183,6 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       case 'copy-path':
         void copyPath(intent.path, intent.label)
         return
-      case 'force':
-        force.request({ repoId: intent.repoId, number: intent.number })
-        return
       case 'retry-link':
         retryLink.request({ repoId: intent.repoId, number: intent.number })
         return
@@ -244,7 +200,6 @@ export function useNeedsYouActions(items: readonly NeedsYouItem[]) {
       {discard.confirmDialog}
       {discardLeftover.confirmDialog}
       {override.confirmDialog}
-      {force.confirmDialog}
     </>
   )
 

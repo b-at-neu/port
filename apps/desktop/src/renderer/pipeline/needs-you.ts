@@ -38,7 +38,7 @@ export function waitsOnYou(row: BoardItemRow): boolean {
 }
 
 // A held reason outside this set is routine queueing, never something waiting on the operator.
-const HELD_KINDS: ReadonlySet<TickHeld['reason']> = new Set(['conflicting', 'contended', 'cycle-cap'])
+const HELD_KINDS: ReadonlySet<TickHeld['reason']> = new Set(['conflicting', 'cycle-cap'])
 
 // The budget gate's other note kinds are routine; only these two ever need the operator.
 const BUDGET_KINDS: ReadonlySet<BudgetNote['kind']> = new Set(['escalated', 'escalation-failed'])
@@ -93,7 +93,6 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
   )
   const viewerByRepo = new Map<RepoId, string | null>(readyRepositories(snapshot).map((repo) => [repo.repoId, repo.viewer]))
   const displayNameOf = new Map<RepoId, string>(readyRepositories(snapshot).map((repo) => [repo.repoId, repo.displayName]))
-  const ownerByRepo = new Map(snapshot.dispatch.map((d) => [d.repoId, d.owner] as const))
 
   const items: NeedsYouItem[] = []
 
@@ -274,7 +273,6 @@ export function needsYouItems(snapshot: BoardSnapshot, now: Date, sessions: read
         at: matched?.item.updatedAt ?? null,
         matchedRow: matched,
         held,
-        owner: ownerByRepo.get(report.repoId) ?? null,
       })
     }
     for (const claim of report.claims) {

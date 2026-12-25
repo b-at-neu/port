@@ -4,7 +4,7 @@ import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { LEFTOVER_HELP } from '@/renderer/actions/leftover/copy'
 import { QuestionCard } from '@/renderer/session/question-card'
 import { QUESTION_SKIPPED_MESSAGE } from '@/renderer/session/copy'
-import { CLEANUP_FAILED_HELP, LAUNCH_FAILED_HELP, LAUNCH_FAILED_NO_DETAIL, SHARED_FILES_LABEL, STACK_LINK_HELP, usageLimitEntryLine } from '@/renderer/pages/needs-you/copy'
+import { CLEANUP_FAILED_HELP, LAUNCH_FAILED_HELP, LAUNCH_FAILED_NO_DETAIL, STACK_LINK_HELP, usageLimitEntryLine } from '@/renderer/pages/needs-you/copy'
 import { primaryLine } from '@/renderer/session/permission/copy'
 import type { NeedsYouItem } from '@/types/board'
 
@@ -32,20 +32,6 @@ function StageQuestionCard({ item }: { readonly item: Extract<NeedsYouItem, { re
 }
 
 export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
-  if (item.kind === 'held' && item.held.contention !== null) {
-    return (
-      <div className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
-        <p>{SHARED_FILES_LABEL}</p>
-        <ul className="list-inside list-disc">
-          {item.held.contention.paths.map((path) => (
-            <li key={path} className="font-mono">
-              {path}
-            </li>
-          ))}
-        </ul>
-      </div>
-    )
-  }
   if (item.kind === 'usage-limit') {
     return (
       <ul className="border-t border-border px-4 py-2 text-meta text-muted-foreground">

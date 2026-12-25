@@ -140,7 +140,7 @@ export const hostFs: PlatformFs = {
   readLinesFrom,
 }
 
-export function createPlatform(host: PlatformHost, binding: GithubBinding, sharedSecrets?: SecretStore, sharedClock?: Clock): Platform {
+export function createPlatform(host: PlatformHost, binding: GithubBinding, sharedClock?: Clock): Platform {
   const { cipher, ...rest } = host
   return {
     gh,
@@ -151,7 +151,7 @@ export function createPlatform(host: PlatformHost, binding: GithubBinding, share
     fs: hostFs,
     sdk: defaultSdk,
     linearHttp,
-    secrets: sharedSecrets ?? createSecretStore({ fs: hostFs, file: pathOps.join(host.paths.userData, 'secrets.json'), cipher }),
+    secrets: createSecretStore({ fs: hostFs, file: pathOps.join(host.paths.userData, 'secrets.json'), cipher }),
     clock: sharedClock ?? { now: () => new Date() },
     which: (command) => which({ command, env: process.env, platform: process.platform }),
     env: process.env,

@@ -1,6 +1,7 @@
 // The Board pane's last block: why the ticket is held and what it waits for, then the pipeline's own notes.
 import type { BoardItemRow } from '@/types/board'
 import { BlockedOnDetail } from '@/renderer/pages/board/blocked-on-detail'
+import { DispatchAnyway } from '@/renderer/pages/board/dispatch-anyway'
 import { HELD_LABEL, PIPELINE_NOTES_LABEL, RECORD_HOLD_LINE, WAITING_ON_YOU_LABEL, waitingOnYouLine } from '@/renderer/pages/board/copy'
 import { holdReasonsOf } from '@/renderer/pages/board/model'
 import type { HoldReason } from '@/renderer/pages/board/model'
@@ -36,6 +37,11 @@ export function HoldFooter({ row, notes }: HoldFooterProps) {
 
   const heldLines = reasons.filter((reason) => reason.kind === 'held' || reason.kind === 'tick').map(lineOf)
 
+  const contendedReasons = reasons.filter(
+    (reason): reason is Extract<HoldReason, { readonly kind: 'tick' }> =>
+      reason.kind === 'tick' && reason.held.reason === 'contended' && reason.held.contention !== null,
+  )
+
   return (
     <div className="flex flex-col gap-3 border-t pt-3">
       {reasons.map((reason) => {
@@ -50,6 +56,9 @@ export function HoldFooter({ row, notes }: HoldFooterProps) {
         }
       })}
       {heldLines.length > 0 ? <Group label={HELD_LABEL} lines={heldLines} /> : null}
+      {contendedReasons.map((reason) => (
+        <DispatchAnyway key={reason.held.number} repoId={row.item.repoId} number={row.item.number} held={reason.held} owner={reason.owner} />
+      ))}
       {notes.length > 0 ? <Group label={PIPELINE_NOTES_LABEL} lines={notes} /> : null}
     </div>
   )

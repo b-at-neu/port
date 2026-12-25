@@ -28,7 +28,7 @@ function eventOf(item: NeedsYouItem): string {
     case 'session-permission':
       return item.permissionId
     case 'held':
-      return `${item.held.reason}|${item.matchedRow?.item.headRefOid ?? ''}|${String(item.held.contention?.blocker ?? '')}`
+      return `${item.held.reason}|${item.matchedRow?.item.headRefOid ?? ''}`
     case 'stalled':
       return `${item.claim.class}|${newestMoveAt(item.matchedRow)}`
     case 'budget':

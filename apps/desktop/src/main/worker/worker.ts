@@ -32,7 +32,7 @@ function createSeedableProvider(): TokenProvider & { seed(repo: GitHubRepoRef, t
 }
 
 const provider = createSeedableProvider()
-const binding = createGithubBinding(provider, undefined, globalThis.fetch)
+const binding = createGithubBinding(provider)
 const platform = createPlatform(headlessHost(workerData.paths), binding)
 const engine = createInProcessEngine({ ...platform, stagePromptsDir: stagePromptsDir(workerData.paths.userData), seedToken: (repo, token) => provider.seed(repo, token) })
 

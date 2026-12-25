@@ -143,7 +143,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
   const githubAuth = options?.githubAuth ?? defaultGithubAuth
   const identity = options?.identity ?? createIdentityService({ githubAuth, secrets, clock })
   const tokenCache = createInstallationTokenCache({ identity, githubAuth, clock })
-  const binding = createGithubBinding(tokenCache, identity, globalThis.fetch)
+  const binding = createGithubBinding(tokenCache, identity)
   const host: PlatformHost = {
     paths: { userData, temp: app.getPath('temp'), logs: app.getPath('logs') },
     info: () => ({ app: app.getVersion(), electron: process.versions.electron, node: process.versions.node, chromium: process.versions.chrome, commit: __PORT_BUILD_COMMIT__, releaseBuild: __PORT_RELEASE_BUILD__ }),
@@ -162,7 +162,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
       native: createNativeUpdater,
     },
   }
-  const platform = createPlatform(host, binding, secrets, clock)
+  const platform = createPlatform(host, binding, clock)
   const operatorLogin = createViewerReader(identity)
   const repos = createRepos(platform)
   const linearSetup = createLinearSetupGate(platform)
