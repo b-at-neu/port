@@ -8,5 +8,5 @@ interface ScreenHeaderProps {
 }
 
 export function ScreenHeader({ children, className }: ScreenHeaderProps) {
-  return <div className={cn('flex h-11 shrink-0 items-center border-b border-border px-4 text-title font-semibold', className)}>{children}</div>
+  return <div data-slot="screen-header" className={cn('flex h-11 shrink-0 items-center border-b border-border px-4 text-title font-semibold', className)}>{children}</div>
 }

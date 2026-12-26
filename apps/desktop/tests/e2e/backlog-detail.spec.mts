@@ -113,7 +113,7 @@ test('closes on a press on blank space or on the shown row', async () => {
 
   await row.getByText('First step').click()
   await expect(pane).toBeVisible()
-  await page.locator('div.h-11 > span', { hasText: 'Backlog' }).click()
+  await page.locator('[data-slot="screen-header"] > span', { hasText: 'Backlog' }).click()
   await expect(pane).toHaveCount(0)
   await expect(page.locator('[data-slot="backlog-row"].bg-selection')).toHaveCount(0)
 
