@@ -4,12 +4,12 @@ import type { BoardSnapshot, RepositoryHealth } from '@/types/board'
 import type { BacklogResponse } from '@/types/backlog'
 import type { ReposListResponse } from '@/types/ipc'
 import type { SessionScan } from '@/types/sessions'
-import type { PipelineFetch } from '@/types/github'
+import type { PipelineFailureKind, PipelineFetch } from '@/types/github'
 import type { RepoId } from '@/utils/repos'
 import { reconcileRepository } from '@/main/pipeline/board/reconcile'
 import { createRefreshMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
 import { planTick } from '@/main/pipeline/tick/plan'
-import { gadgetsRepositoryState, notReadyRepositoryState, repositoryHealth, widgetsEntry } from './board'
+import { fixtureBoardSnapshot, gadgetsRepositoryState, notReadyRepositoryState, repositoryHealth, widgetsEntry } from './board'
 import { fixtureEmptySessionScan } from './unregistered'
 import { GADGETS_ID, WIDGETS_ID } from './repos'
 
@@ -32,9 +32,9 @@ export function fixtureFailingSessionScan(now: Date): Extract<SessionScan, { rea
   return { ok: false, kind: 'projects-unreadable', message: "EACCES: permission denied, scandir '/home/you/.claude/projects'", scannedAt: now.toISOString() }
 }
 
-function widgetsGithubUnavailable(now: Date) {
+function widgetsGithubUnavailable(now: Date, kind: PipelineFailureKind = 'network', message: string = NETWORK_MESSAGE) {
   const entry = widgetsEntry()
-  const pipelineFetch: PipelineFetch = { ok: false, kind: 'network', message: NETWORK_MESSAGE, fetchedAt: now.toISOString() }
+  const pipelineFetch: PipelineFetch = { ok: false, kind, message, fetchedAt: now.toISOString() }
   return reconcileRepository({
     entry,
     pipelineFetch,
@@ -43,6 +43,21 @@ function widgetsGithubUnavailable(now: Date) {
     worktrees: { ok: true, mainPath: '/home/you/src/widgets', entries: [], subjectsAvailable: true, readAt: now.toISOString() },
     denials: { ok: true, present: false, path: '/home/you/src/widgets/.agents/denials.log', readAt: now.toISOString() },
   })
+}
+
+/** The populated board with one repository's read failing the way the GitHub App or token service makes it fail. */
+export function fixtureAppFailureBoard(now: Date, kind: 'app-not-installed' | 'service-unreachable'): BoardSnapshot {
+  const board = fixtureBoardSnapshot(now)
+  const widgets = widgetsGithubUnavailable(now, kind, kind)
+  const config = widgetsEntry().config
+  const nextDecisionAt = new Date(now.getTime() + SOURCE_BASE_INTERVAL_MS.github)
+  const decision = planTick({ repository: widgets, unknownStreaks: createUnknownStreaks(), nextDecisionAt, now: () => now, reviewCycleCap: config.reviewCycleCap, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: config.checkDispositions, holdSessionRequired: true })
+
+  return {
+    ...board,
+    state: { ...board.state, repositories: board.state.repositories.map((repository) => (repository.repoId === WIDGETS_ID ? widgets : repository)) },
+    tick: board.tick.map((report) => (report.repoId === WIDGETS_ID ? decision : report)),
+  }
 }
 
 function widgetsFailingHealth(now: Date): RepositoryHealth {

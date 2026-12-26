@@ -44,6 +44,7 @@ import { createErrorReporter } from '@/main/features/telemetry/errors'
 import { createIdentityService } from '@/main/github/identity/service'
 import { createViewerReader } from '@/main/github/viewer'
 import type { IdentityService } from '@/types/identity'
+import type { TokenProvider } from '@/types/token'
 import type { ViewerLoginRead } from '@/types/tracker'
 
 const SEEDED_AT = '2026-11-23T12:00:00.000Z'
@@ -139,9 +140,12 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     ...options.stores,
   }
 
+  const tokenCache: TokenProvider = { get: () => Promise.resolve({ ok: false, kind: 'signed-out' as const, message: 'test context has no token cache' }) }
+
   return {
     ...platform,
     identity,
+    tokenCache,
     operatorLogin,
     stagePrompts: '/test/stage-prompts',
     artifactsScript: '/test/bin/artifacts.mjs',

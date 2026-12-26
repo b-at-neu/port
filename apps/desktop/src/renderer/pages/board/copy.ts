@@ -79,7 +79,20 @@ export function repoProblemCopy(problem: RepoProblem): string {
 
 export function notReadyCopy(state: Extract<RepositoryState, { readonly ok: false }>): string {
   if (state.reason === 'not-ready') return repoProblemCopy(state.problem)
-  return `Couldn't reach GitHub: ${state.message}. Retrying automatically.`
+  return githubUnavailableBanner(state.kind, state.message).message
+}
+
+export const BOARD_TRY_AGAIN_LABEL = 'Try again'
+
+export function githubUnavailableBanner(failure: PipelineFailureKind, message: string): { readonly message: string; readonly retry: boolean } {
+  switch (failure) {
+    case 'service-unreachable':
+      return { message: "port's token service is unreachable, so dispatch is paused. Nothing runs under your own login.", retry: true }
+    case 'app-not-installed':
+      return { message: "The port GitHub App isn't installed on this repository, so dispatch is paused. Install it under Settings → Repositories.", retry: false }
+    default:
+      return { message: `Couldn't reach GitHub: ${message}. Retrying automatically.`, retry: false }
+  }
 }
 
 export function githubReadFailedCopy(failure: PipelineFailureKind, message: string): string {

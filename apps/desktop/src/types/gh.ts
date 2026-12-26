@@ -2,7 +2,7 @@
 
 // A binary-presence signal: `present` when `gh --version` exits 0, `missing` when the binary is not found, `unknown` for any other failure.
 export type GhStatus =
-  | { readonly kind: 'present'; readonly checkedAt: string }
+  | { readonly kind: 'present'; readonly checkedAt: string; readonly version: string | null }
   | { readonly kind: 'missing'; readonly checkedAt: string }
   | { readonly kind: 'unknown'; readonly message: string; readonly checkedAt: string }
 

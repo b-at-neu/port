@@ -201,6 +201,16 @@ export const checksUnparseableToast = (integration: string): string => `.claude/
 export const checksInvalidToast = (message: string): string => `These checks wouldn't validate: ${message}`
 export const checksFailedToast = (message: string): string => `Couldn't open the config PR: ${message}`
 
+// --- port app section --------------------------------------------------
+
+export const PORT_APP_SECTION_TITLE = 'port app'
+export const PORT_APP_CHECK_AGAIN = 'Check again'
+export const PORT_APP_INSTALL = 'Install on GitHub'
+export const PORT_APP_INSTALL_DISABLED_TOOLTIP = "port couldn't get an install link — try Check again."
+export const PORT_APP_ORG_NOTE = 'An organization repository may need an owner to approve the install.'
+export const PORT_APP_INVOKE_ERROR = "Couldn't reach the main process to check the port app."
+export const portAppCheckedLine = (ago: string): string => `Checked ${ago}`
+
 export function repositoriesCount(count: number): string {
   return `${String(count)} ${count === 1 ? 'repository' : 'repositories'}`
 }

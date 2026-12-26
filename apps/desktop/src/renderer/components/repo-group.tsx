@@ -187,9 +187,9 @@ export function RepoGroup({ row, count, collapsed, selectedKey, selection, activ
         <span className="flex-1 truncate" title={row.name}>
           {row.label}
         </span>
-        {row.held !== null || row.needsKey ? (
+        {row.held !== null || row.needsKey || row.appNotInstalled ? (
           <Link to={ROUTE_IDS.settings} search={{ section: 'repositories', repo: row.repoId }} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {row.held !== null ? <StatusPill status="attention" label="Held" /> : <StatusPill status="danger" label="Needs key" />}
+            {row.held !== null ? <StatusPill status="attention" label="Held" /> : row.needsKey ? <StatusPill status="danger" label="Needs key" /> : <StatusPill status="danger" label="Needs app" />}
           </Link>
         ) : (
           <>

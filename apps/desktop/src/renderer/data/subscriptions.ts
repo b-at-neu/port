@@ -6,6 +6,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { ReposListResponse } from '@/types/ipc'
 import type { BoardSnapshot } from '@/types/board'
 import type { HostedSessionSnapshot } from '@/types/hosting'
+import type { RepoId } from '@/utils/repos'
 import type { EventListener, SubscribableEvent, SubscriptionBridge, Subscriptions } from '@/types/data'
 import { ipcQueryOptions } from '@/renderer/data/query'
 import { invoke } from '@/renderer/data/invoke'
@@ -98,10 +99,25 @@ function reposListIsStale(client: QueryClient, snapshot: BoardSnapshot): boolean
   return snapshot.state.repositories.some((repo) => repo.ok && !ready.has(repo.repoId))
 }
 
+function unavailableKinds(snapshot: BoardSnapshot): ReadonlyMap<RepoId, string | null> {
+  return new Map(snapshot.state.repositories.map((repo) => [repo.repoId, !repo.ok && repo.reason === 'github-unavailable' ? repo.kind : null]))
+}
+
+/** The on-demand probes clear on the next sweep. The install probe mints a token, so it refetches only when that repository's failure changes. */
+function refreshProbes(client: QueryClient, previous: BoardSnapshot | undefined, next: BoardSnapshot): void {
+  void client.invalidateQueries({ queryKey: ipcQueryOptions('auth.tokenService').queryKey })
+  if (previous === undefined) return
+  const before = unavailableKinds(previous)
+  for (const [repoId, kind] of unavailableKinds(next)) {
+    if (before.has(repoId) && before.get(repoId) !== kind) void client.invalidateQueries({ queryKey: ipcQueryOptions('auth.appInstall', { repoId }).queryKey })
+  }
+}
+
 export function connectQueryCache(client: QueryClient, subscriptions: Subscriptions = sharedSubscriptions()): () => void {
   const key = ipcQueryOptions('board.snapshot').queryKey
   const detachBoard = subscriptions.subscribe('board.update', (snapshot) => {
     void client.cancelQueries({ queryKey: key })
+    refreshProbes(client, client.getQueryData<BoardSnapshot>(key), snapshot)
     client.setQueryData(key, snapshot)
     if (reposListIsStale(client, snapshot)) void client.invalidateQueries({ queryKey: ipcQueryOptions('repos.list').queryKey })
   })

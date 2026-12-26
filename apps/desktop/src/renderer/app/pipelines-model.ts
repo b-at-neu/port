@@ -173,6 +173,7 @@ function repoRows(
     const stageNumbers = new Set(stageSessions.flatMap((s) => (s.stage !== null ? [ticketNumberOf(s.stage, index)] : [])))
 
     const held = holdOf(entry)
+    const appNotInstalled = repoState !== undefined && !repoState.ok && repoState.reason === 'github-unavailable' && repoState.kind === 'app-not-installed'
     return {
       ready: true,
       repoId: entry.id,
@@ -182,6 +183,7 @@ function repoRows(
       owner,
       held,
       needsKey: entry.config.tracker === 'linear' && linearKey === 'missing',
+      appNotInstalled,
       unreadableMessage: dispatchStatus?.unreadableMessage ?? null,
       inFlight: tick?.claims.length ?? 0,
       needsYouCount: held === null ? repoNeedsYou(needsYou, entry.id) : 0,

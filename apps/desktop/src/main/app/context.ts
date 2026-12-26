@@ -78,10 +78,13 @@ import { createIdentityService } from '@/main/github/identity/service'
 import type { IdentityService } from '@/types/identity'
 import type { ViewerLoginRead } from '@/types/tracker'
 import type { GithubAuthClient } from '@/types/platform'
+import type { TokenProvider } from '@/types/token'
 
 export type AppContext = Platform & {
   /** The GitHub identity: device-flow sign-in, silent refresh, sign-out. */
   readonly identity: IdentityService
+  /** Per-repo installation token cache. Main-only; never sent through IPC. */
+  readonly tokenCache: TokenProvider
   /** The operator's signed-in login, resolved from the identity service. */
   readonly operatorLogin: () => Promise<ViewerLoginRead>
   /** The app's bundled stage-prompts directory; flow prompts live under `flows/`. */
@@ -207,6 +210,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
   const ctx: AppContext = {
     ...platform,
     identity,
+    tokenCache,
     operatorLogin,
     stagePrompts: stageBundleRoot(bundleInput),
     artifactsScript: bundledArtifactsScript(bundleInput),

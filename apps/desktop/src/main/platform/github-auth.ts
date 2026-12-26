@@ -8,9 +8,9 @@ const GITHUB_ACCESS_TOKEN_URL = 'https://github.com/login/oauth/access_token'
 const GITHUB_API_USER_URL = 'https://api.github.com/user'
 const TIMEOUT_MS = 15_000
 
-async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     return await fetch(url, { ...init, signal: controller.signal })
   } finally {
@@ -151,4 +151,15 @@ async function mintInstallationToken(userToken: string, owner: string, name: str
   }
 }
 
-export const githubAuth: GithubAuthClient = { requestDeviceCode, pollDeviceToken, fetchUser, refresh, mintInstallationToken }
+const PROBE_TIMEOUT_MS = 5_000
+
+async function probeTokenService(): Promise<boolean> {
+  try {
+    await fetchWithTimeout(`${TOKEN_SERVICE_URL}/`, { method: 'GET' }, PROBE_TIMEOUT_MS)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const githubAuth: GithubAuthClient = { requestDeviceCode, pollDeviceToken, fetchUser, refresh, mintInstallationToken, probeTokenService }

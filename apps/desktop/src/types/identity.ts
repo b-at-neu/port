@@ -31,4 +31,6 @@ export interface IdentityService {
   identity(): string | null
   /** Returns the valid user token (silently refreshed if needed) or a typed failure. Main-only; never surfaced through IPC. */
   userToken(): Promise<{ readonly ok: true; readonly token: string } | { readonly ok: false; readonly kind: 'signed-out' | 'service-unreachable' }>
+  /** Pings the token service. `true` when any HTTP response is received, `false` on network error or timeout. */
+  tokenServiceReachable(): Promise<boolean>
 }

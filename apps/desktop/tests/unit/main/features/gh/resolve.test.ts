@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseGhExtensions, readGhStackExtension } from '@/main/features/gh/resolve'
+import { parseGhExtensions, parseGhVersion, readGhStackExtension } from '@/main/features/gh/resolve'
 import type { CommandResult } from '@/types/platform'
 
 const NOW = new Date('2026-01-01T00:00:00.000Z')
@@ -11,6 +11,17 @@ const PARSE_CASES: readonly { readonly name: string; readonly stdout: string; re
   { name: "another publisher's stack", stdout: 'gh stack\tsomeone/gh-stack\tv1\n', expected: false },
   { name: 'empty', stdout: '', expected: false },
 ]
+
+describe('parseGhVersion', () => {
+  it.each([
+    { name: 'standard output', stdout: 'gh version 2.40.1 (2024-01-15)\nhttps://github.com/cli/cli/releases/tag/v2.40.1\n', expected: '2.40.1' },
+    { name: 'version on first line only', stdout: 'gh version 1.0.0 (2021-01-01)\n', expected: '1.0.0' },
+    { name: 'empty stdout', stdout: '', expected: null },
+    { name: 'no version line', stdout: 'something else\n', expected: null },
+  ] as const)('$name', ({ stdout, expected }) => {
+    expect(parseGhVersion(stdout)).toBe(expected)
+  })
+})
 
 describe('parseGhExtensions', () => {
   it.each(PARSE_CASES)('$name', ({ stdout, expected }) => {

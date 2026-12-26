@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { connectionOverview } from '@/renderer/app/connections-model'
 import { formatHourMinute } from '@/renderer/lib/time'
 import type { BoardSnapshot, RepositoryHealth, SourceHealth } from '@/types/board'
+import type { GhStatus } from '@/types/gh'
+import type { TokenServiceStatus } from '@/types/token'
 
 const NOW = new Date('2026-01-01T12:00:00.000Z')
 const BASE = 60_000
 const FUTURE = new Date(NOW.getTime() + 300_000).toISOString()
+const CHECKED = NOW.toISOString()
 
 function ago(ms: number): string {
   return new Date(NOW.getTime() - ms).toISOString()
@@ -24,9 +27,18 @@ function snapshotOf(health: readonly RepositoryHealth[]): BoardSnapshot {
   return { state: { repositories: [] }, health, policy: { baseIntervalMs } } as unknown as BoardSnapshot
 }
 
+const pending = { status: 'pending', data: undefined } as const
+
 function lines(health: readonly RepositoryHealth[], displayNames: Record<string, string> = {}) {
-  const pending = { status: 'pending', data: undefined } as const
-  return connectionOverview({ preflight: pending, gh: pending, snapshot: snapshotOf(health), displayNames, now: NOW })
+  return connectionOverview({ preflight: pending, gh: pending, tokenService: pending, snapshot: snapshotOf(health), displayNames, now: NOW })
+}
+
+function ghQuery(data: GhStatus): { status: 'success'; data: GhStatus } {
+  return { status: 'success', data }
+}
+
+function tokenServiceQuery(data: TokenServiceStatus): { status: 'success'; data: TokenServiceStatus } {
+  return { status: 'success', data }
 }
 
 describe('connectionOverview repository lines', () => {
@@ -65,5 +77,43 @@ describe('connectionOverview source lines', () => {
 
   it('has no source lines without repositories', () => {
     expect(lines([]).some((l) => l.key.startsWith('source:'))).toBe(false)
+  })
+})
+
+describe('connectionOverview token-service line', () => {
+  function tokenServiceLine(query: { status: 'pending'; data: undefined } | { status: 'success'; data: TokenServiceStatus } | { status: 'error'; data: undefined }) {
+    return connectionOverview({ preflight: pending, gh: pending, tokenService: query, snapshot: snapshotOf([]), displayNames: {}, now: NOW }).find((l) => l.key === 'token-service')
+  }
+
+  it('shows checking while pending', () => {
+    expect(tokenServiceLine(pending)).toMatchObject({ label: 'Token service', state: 'checking…', tone: 'idle' })
+  })
+
+  it('shows reachable when the service responds', () => {
+    expect(tokenServiceLine(tokenServiceQuery({ reachable: true, checkedAt: CHECKED }))).toMatchObject({ state: 'reachable', tone: 'success' })
+  })
+
+  it('shows unreachable when the service does not respond', () => {
+    expect(tokenServiceLine(tokenServiceQuery({ reachable: false, checkedAt: CHECKED }))).toMatchObject({ state: 'unreachable', tone: 'danger' })
+  })
+
+  it('shows an age when checked', () => {
+    const line = tokenServiceLine(tokenServiceQuery({ reachable: true, checkedAt: ago(90_000) }))
+    expect(line?.age).toMatch(/checked/)
+  })
+})
+
+describe('connectionOverview gh line', () => {
+  function ghLine(query: { status: 'success'; data: GhStatus } | { status: 'pending'; data: undefined }) {
+    return connectionOverview({ preflight: pending, gh: query, tokenService: pending, snapshot: snapshotOf([]), displayNames: {}, now: NOW }).find((l) => l.key === 'gh')
+  }
+
+  it.each([
+    { name: 'present with version', data: { kind: 'present', checkedAt: CHECKED, version: '2.40.1' } satisfies GhStatus, state: 'gh 2.40.1', tone: 'success' },
+    { name: 'present without version', data: { kind: 'present', checkedAt: CHECKED, version: null } satisfies GhStatus, state: 'installed', tone: 'success' },
+    { name: 'missing', data: { kind: 'missing', checkedAt: CHECKED } satisfies GhStatus, state: 'not installed', tone: 'danger' },
+    { name: 'unknown', data: { kind: 'unknown', checkedAt: CHECKED, message: 'failed' } satisfies GhStatus, state: "couldn't check", tone: 'idle' },
+  ] satisfies readonly { name: string; data: GhStatus; state: string; tone: string }[])('$name', ({ data, state, tone }) => {
+    expect(ghLine(ghQuery(data))).toMatchObject({ state, tone })
   })
 })

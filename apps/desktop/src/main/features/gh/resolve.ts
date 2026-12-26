@@ -20,11 +20,17 @@ function messageFor(result: Exclude<CommandResult, { ok: true } | { ok: false; k
   }
 }
 
+/** Parses the version string from `gh --version` stdout, e.g. "gh version 2.40.1 (…)" → "2.40.1". Returns `null` when unparseable. */
+export function parseGhVersion(stdout: string): string | null {
+  const match = /^gh version (\S+)/m.exec(stdout)
+  return match?.[1] ?? null
+}
+
 /** Binary presence check: `present` when `gh --version` exits 0, `missing` when the binary is not found, `unknown` for any other failure. */
 export async function readGhStatus(ctx: Pick<AppContext, 'run' | 'clock'>): Promise<GhStatus> {
   const checkedAt = ctx.clock.now().toISOString()
   const result = await ctx.run('gh', ['--version'], { timeoutMs: 8_000 })
-  if (result.ok) return { kind: 'present', checkedAt }
+  if (result.ok) return { kind: 'present', checkedAt, version: parseGhVersion(result.stdout) }
   if (result.kind === 'not-found') return { kind: 'missing', checkedAt }
   if (result.kind === 'nonzero') return { kind: 'unknown', message: result.stderr.trim() || 'gh --version failed', checkedAt }
   return { kind: 'unknown', message: messageFor(result), checkedAt }

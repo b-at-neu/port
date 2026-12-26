@@ -6,6 +6,7 @@ import { RATE_LIMIT_FLOOR } from '@/types/board'
 import type { GhStatus } from '@/types/gh'
 import type { RuntimePreflight } from '@/types/runtime'
 import type { ConnectionLine } from '@/types/settings'
+import type { TokenServiceStatus } from '@/types/token'
 import { formatAgo, formatAgoSince, formatHourMinute } from '@/renderer/lib/time'
 import type { Freshness } from '@/renderer/app/freshness-model'
 import { freshnessTone, sourceFreshness, worstFreshness } from '@/renderer/app/freshness-model'
@@ -15,6 +16,7 @@ type QueryLike<T> = Pick<QueryObserverResult<T>, 'status' | 'data'>
 interface ConnectionOverviewParams {
   readonly preflight: QueryLike<RuntimePreflight>
   readonly gh: QueryLike<GhStatus>
+  readonly tokenService: QueryLike<TokenServiceStatus>
   readonly snapshot: BoardSnapshot | undefined
   readonly displayNames: Readonly<Record<string, string>>
   readonly now: Date
@@ -45,12 +47,23 @@ function ghLine(query: QueryLike<GhStatus>, now: Date): ConnectionLine {
   const age = checkedAgo(status.checkedAt, now)
   switch (status.kind) {
     case 'present':
-      return { key, label, state: 'installed', age, tone: 'success' }
+      return { key, label, state: status.version !== null ? `gh ${status.version}` : 'installed', age, tone: 'success' }
     case 'missing':
       return { key, label, state: 'not installed', age, tone: 'danger' }
     case 'unknown':
       return { key, label, state: "couldn't check", age, tone: 'idle' }
   }
+}
+
+function tokenServiceLine(query: QueryLike<TokenServiceStatus>, now: Date): ConnectionLine {
+  const key = 'token-service'
+  const label = 'Token service'
+  if (query.status === 'pending') return { key, label, state: 'checking…', age: null, tone: 'idle' }
+  if (query.status === 'error' || query.data === undefined) return { key, label, state: "couldn't check", age: null, tone: 'idle' }
+  const { reachable, checkedAt } = query.data
+  const age = checkedAgo(checkedAt, now)
+  if (reachable) return { key, label, state: 'reachable', age, tone: 'success' }
+  return { key, label, state: 'unreachable', age, tone: 'danger' }
 }
 
 /** The rate limit of the repository whose GitHub read succeeded last — every repository shares one gh token, so one number is honest. */
@@ -116,8 +129,8 @@ function sourceLines(snapshot: BoardSnapshot | undefined, now: Date): readonly C
 }
 
 export function connectionOverview(params: ConnectionOverviewParams): readonly ConnectionLine[] {
-  const { preflight, gh, snapshot, displayNames, now } = params
-  return [claudeLine(preflight, now), ghLine(gh, now), rateLimitLine(snapshot), ...repositoryLines(snapshot, displayNames, now), ...sourceLines(snapshot, now)]
+  const { preflight, gh, tokenService, snapshot, displayNames, now } = params
+  return [claudeLine(preflight, now), ghLine(gh, now), tokenServiceLine(tokenService, now), rateLimitLine(snapshot), ...repositoryLines(snapshot, displayNames, now), ...sourceLines(snapshot, now)]
 }
 
 /** `Claude Code · ready · checked 2m ago` — the popover's and the tab's one line shape. */

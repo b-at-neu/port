@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest'
+import { githubUnavailableBanner } from '@/renderer/pages/board/copy'
+import type { PipelineFailureKind } from '@/types/github'
+
+describe('githubUnavailableBanner', () => {
+  it.each<{ readonly kind: PipelineFailureKind; readonly expected: RegExp; readonly retry: boolean }>([
+    { kind: 'app-not-installed', expected: /isn't installed on this repository, so dispatch is paused/, retry: false },
+    { kind: 'service-unreachable', expected: /Nothing runs under your own login/, retry: true },
+    { kind: 'network', expected: /Couldn't reach GitHub: boom\. Retrying automatically\./, retry: false },
+  ])('$kind', ({ kind, expected, retry }) => {
+    const banner = githubUnavailableBanner(kind, 'boom')
+
+    expect(banner.message).toMatch(expected)
+    expect(banner.retry).toBe(retry)
+  })
+})

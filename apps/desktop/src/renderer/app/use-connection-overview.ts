@@ -10,6 +10,7 @@ interface ConnectionOverviewView {
   readonly snapshot: BoardSnapshot | undefined
   readonly preflight: ReturnType<typeof useIpcQuery<'runtime.preflight'>>
   readonly gh: ReturnType<typeof useIpcQuery<'gh.status'>>
+  readonly tokenService: ReturnType<typeof useIpcQuery<'auth.tokenService'>>
   readonly board: ReturnType<typeof useIpcQuery<'board.snapshot'>>
   readonly repos: ReturnType<typeof useIpcQuery<'repos.list'>>
 }
@@ -17,6 +18,7 @@ interface ConnectionOverviewView {
 export function useConnectionOverview(): ConnectionOverviewView {
   const preflight = useIpcQuery('runtime.preflight')
   const gh = useIpcQuery('gh.status')
+  const tokenService = useIpcQuery('auth.tokenService')
   const board = useIpcQuery('board.snapshot')
   const repos = useIpcQuery('repos.list')
   const displayNames: Record<string, string> = {}
@@ -24,6 +26,6 @@ export function useConnectionOverview(): ConnectionOverviewView {
     for (const entry of repos.data.repositories) displayNames[entry.id] = 'config' in entry ? entry.config.repo : entry.displayName
   }
   const now = useNow()
-  const lines = connectionOverview({ preflight, gh, snapshot: board.data, displayNames, now })
-  return { lines, snapshot: board.data, preflight, gh, board, repos }
+  const lines = connectionOverview({ preflight, gh, tokenService, snapshot: board.data, displayNames, now })
+  return { lines, snapshot: board.data, preflight, gh, tokenService, board, repos }
 }

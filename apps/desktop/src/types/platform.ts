@@ -279,6 +279,8 @@ export interface GithubAuthClient {
   fetchUser(userToken: string): Promise<GithubAuthResult<GithubUserInfo>>
   refresh(refreshToken: string): Promise<GithubAuthResult<TokenPair>>
   mintInstallationToken(userToken: string, owner: string, name: string): Promise<InstallationTokenRead>
+  /** GET to the token service root with a short timeout; `true` on any HTTP reply, `false` on network error or timeout. */
+  probeTokenService(): Promise<boolean>
 }
 
 /** The three GitHub transports one client carries; the host's reads GitHub, the E2E build's reads the fake. */
