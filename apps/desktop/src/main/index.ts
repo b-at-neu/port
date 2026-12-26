@@ -22,7 +22,8 @@ import { chromeSandboxPath, needsNoSandbox } from '@/main/app/shell/sandbox'
 import type { RunStore } from '@/types/stage'
 import type { Telemetry } from '@/types/telemetry'
 import { installMainErrorReporting } from '@/main/features/telemetry/errors'
-import type { IdentityService } from '@/types/identity'
+import { authOverrides } from '#app-route'
+import { githubAuth } from '@/main/platform/github-auth'
 import { DURATION_BUCKETS, bucketOf } from '@/utils/telemetry/properties'
 
 // A hung registry write must never block quitting.
@@ -185,29 +186,9 @@ if (fixture.kind === 'invalid') {
       } else {
         // Bounded by its own timeout; a failure or skip leaves `claude` resolution unaffected.
         await applyLoginShellPath({ platform: process.platform, env: process.env, isE2E: e2e.kind === 'on' })
-        // In E2E mode the identity service and githubAuth are stubs: no real keychain, device flow,
-        // or POST /token calls — the token cache receives a fixed fake installation token instead.
-        let e2eIdentity: IdentityService | undefined
-        let e2eGithubAuth: import('@/types/platform').GithubAuthClient | undefined
-        if (e2e.kind === 'on') {
-          const viewer = process.env['PORT_E2E_VIEWER'] ?? 'e2e-user'
-          e2eIdentity = {
-            start: () => Promise.resolve({ error: 'Sign-in not available in E2E mode' }),
-            status: () => Promise.resolve({ kind: 'signed-in', login: viewer }),
-            signOut: () => Promise.resolve(),
-            identity: () => viewer,
-            userToken: () => Promise.resolve({ ok: true, token: 'e2e-user-token' }),
-            tokenServiceReachable: () => Promise.resolve(true),
-          }
-          const { githubAuth: realGithubAuth } = await import('@/main/platform/github-auth')
-          e2eGithubAuth = {
-            ...realGithubAuth,
-            mintInstallationToken: () =>
-              Promise.resolve({ ok: true, token: 'e2e-installation-token', expiresAt: new Date(Date.now() + 3_600_000).toISOString() }),
-          }
-        }
         // The context builds the real initial menu itself, from the hosted store it just created.
-        const ctx = createAppContext({ confirm: () => quitGuard.prepare(), cancel: () => quitGuard.cancelPrepared() }, { identity: e2eIdentity, githubAuth: e2eGithubAuth })
+        // Only the E2E build's route replaces the identity and token mint.
+        const ctx = createAppContext({ confirm: () => quitGuard.prepare(), cancel: () => quitGuard.cancelPrepared() }, authOverrides(githubAuth))
         registerActions(ctx)
         watcher = ctx.live.watcher
         hostedStore = ctx.live.hostedStore

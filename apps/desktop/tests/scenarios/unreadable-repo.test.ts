@@ -34,7 +34,8 @@ describe('a repository the snapshot could not read', () => {
     const due = rig.runs.list()
     expect(due).toHaveLength(2)
 
-    const resume = vi.fn((_request: { readonly entry: { readonly id: string } }) => Promise.resolve({ ok: true as const, sessionKey: 'hosted-9' }))
+    type Resume = (request: { readonly entry: { readonly id: string } }) => Promise<{ ok: true; sessionKey: string }>
+    const resume = vi.fn<Resume>(() => Promise.resolve({ ok: true, sessionKey: 'hosted-9' }))
     Object.assign(rig.ctx.live.stageLauncher, { resume: resume as unknown as AppContext['live']['stageLauncher']['resume'] })
     const sweeper = createInterruptedSweeper(rig.ctx)
 

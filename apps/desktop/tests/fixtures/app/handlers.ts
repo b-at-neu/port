@@ -42,6 +42,8 @@ function boardFor(now: Date, scenario: FixtureScenario): BoardSnapshot {
   if (scenario === 'failing') return fixtureFailingBoard(now)
   if (scenario === 'app-not-installed') return fixtureAppFailureBoard(now, 'app-not-installed')
   if (scenario === 'service-down') return fixtureAppFailureBoard(now, 'service-unreachable')
+  if (scenario === 'signed-out') return fixtureAppFailureBoard(now, 'unauthenticated')
+  if (scenario === 'no-access') return fixtureAppFailureBoard(now, 'forbidden')
   return fixtureBoardSnapshot(now, scenario)
 }
 
@@ -224,10 +226,14 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'update.open': () => fixtureUpdateDownload(now, scenario),
     'release.run': () => ({ kind: 'refused', reason: 'unsupported', message: 'Fixture mode: releases are not cut.' }),
 
-    'auth.status': () => (scenario === 'nothing-set-up' ? { kind: 'signed-out' } : { kind: 'signed-in', login: 'octo-operator' }),
+    'auth.status': () => (scenario === 'nothing-set-up' || scenario === 'signed-out' ? { kind: 'signed-out' } : { kind: 'signed-in', login: 'octo-operator' }),
     'auth.start': () => ({ error: 'Not available in fixture mode.' }),
     'auth.signOut': () => undefined,
-    'auth.appInstall': () => (scenario === 'app-not-installed' ? { kind: 'not-installed', installUrl: 'https://github.com/apps/port-agent/installations/new' } : { kind: 'installed' }),
+    'auth.appInstall': () => {
+      if (scenario === 'app-not-installed') return { kind: 'not-installed', installUrl: 'https://github.com/apps/port-agent/installations/new' }
+      if (scenario === 'signed-out' || scenario === 'no-access') return { kind: scenario }
+      return { kind: 'installed' }
+    },
     'auth.tokenService': () => ({ reachable: scenario !== 'service-down', checkedAt: now.toISOString() }),
     'image.fetch': () => ({ ok: false, kind: 'blocked' }),
   }
