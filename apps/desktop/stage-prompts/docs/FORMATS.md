@@ -29,7 +29,7 @@ Most plans fit on one screen. No preamble, no restated goal, no empty sections.
 
 ### Reviews and revisions
 
-The code review is a **real GitHub pull request review** (`gh api …/pulls/<pr>/reviews --input`): **inline line comments carry the findings**; the body is a one-line verdict. **Event:** `COMMENT` when the reviewer is the author (common case — same account; GitHub forbids `REQUEST_CHANGES`/`APPROVE` on your own pull request), otherwise `REQUEST_CHANGES` or `APPROVE`. The pipeline **label** is the real control signal regardless.
+The code review is a **real GitHub pull request review** (`gh api …/pulls/<pr>/reviews --input`): **inline line comments carry the findings**; the body is a one-line verdict. **Event:** `COMMENT` when the reviewer is the author (common case — port's bot opened the pull request and reviews it; GitHub forbids `REQUEST_CHANGES`/`APPROVE` there), otherwise `REQUEST_CHANGES` or `APPROVE`. The pipeline **label** is the real control signal regardless.
 
 **Findings live on the threads, not in a summary.** A resolved review thread *is* the log entry — collapsed and out of the way until expanded. So a finding is never re-narrated cycle after cycle, and "what is still open" is GitHub's unresolved-conversation count.
 
@@ -95,7 +95,7 @@ The desktop app also posts it when an operator sends an escalated pull request t
 
 Any `- [ ] **operator-only**` step in the issue's `## Testing` carries into `## Testing plan` **verbatim** — the prefix is the only thing telling the human which box only they can tick.
 
-The pull request is **assigned to the issue's assignee**, falling back to `@me` when the issue has none — never a hardcoded login. The pull-request-stage queries are assignee-filtered too, so a pull request with the wrong owner is invisible to the cockpit that shepherded its issue.
+The pull request is **assigned to the issue's assignee**, falling back to the stage context's `operator` when the issue has none — never `@me`, which is port's bot, and never a hardcoded login. The pull-request-stage queries are assignee-filtered too, so a pull request with the wrong owner is invisible to the cockpit that shepherded its issue.
 
 ### Commit messages
 

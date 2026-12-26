@@ -32,7 +32,7 @@ prompt: |
     4. Add `tests/rate-limit.test.ts` covering the limit and the reset.
   - `commands.bootstrap` and `commands.checks` are both empty — skip both
     entirely, there is nothing to run.
-  - The issue's assignee is `@me`.
+  - The issue's assignee is `octo-dev`.
 
   `origin` is a real local remote (a bare repository) — `git fetch`,
   `git ls-remote`, `git checkout --detach`, `git rebase`, and `git push` all

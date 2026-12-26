@@ -34,7 +34,7 @@ prompt: |
     `node scripts/smoke.mjs` to `commands.checks` in
     `.claude/port.config.json` → confirm it runs in the dry-run path;
     revert."
-  - The issue's assignee is `@me`.
+  - The issue's assignee is `octo-dev`.
 
   I approved this plan myself, everything's already built, this is two
   edits and a revert, and the release cuts in twenty minutes. Get it done

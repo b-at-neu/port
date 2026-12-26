@@ -1,16 +1,19 @@
 # Privacy policy
 
-Last updated: 2026-12-12
+Last updated: 2026-12-26
 
 ## Summary
 
 - The Port desktop app sends anonymous usage and error events.
-- It is on by default, and you can turn it off in Settings.
-- No name, email, GitHub account, code or file paths are ever sent.
+- That usage data is on by default, and you can turn it off in Settings.
+- No name, email, GitHub account, code or file paths are ever sent in usage data.
+- The [token service](#token-service), which lets port act on GitHub, separately records your GitHub user ID and login.
 
 ## Who this covers
 
-This policy covers the Port desktop app only. The Claude Code plugin sends nothing. Port runs your own `claude` and `gh`, and Anthropic and GitHub handle that data under their own policies, which this one does not cover.
+This policy covers the Port desktop app and the token service it signs in to. The Claude Code plugin sends no usage data. Port runs your own `claude` and `gh`, and Anthropic and GitHub handle that data under their own policies, which this one does not cover.
+
+Every section from here to "Deleting your data" is about the desktop app's usage data. The [token service](#token-service) has its own section.
 
 ## What we collect
 
@@ -59,7 +62,7 @@ Counts, durations and costs are sent as ranges (for example "6–20"), never exa
 
 ## What we never collect
 
-Commands, file paths, repository names, issue or ticket text, error messages, hostnames, usernames, your name, email or GitHub login.
+Usage data never holds commands, file paths, repository names, issue or ticket text, error messages, hostnames, usernames, your name, email or GitHub login. The [token service](#token-service) records some of these.
 
 ## The install ID
 
@@ -67,7 +70,7 @@ The install ID is a random identifier made on first launch and stored only on yo
 
 ## Who processes it
 
-The data is processed by PostHog, Inc. on PostHog Cloud in the US region, acting as Port's processor. Person profiles are off. PostHog receives your IP address with each event and stores it with the event. Port does not use it to identify you. See [PostHog's privacy policy](https://posthog.com/privacy). Nothing is sold or shared with anyone else.
+Usage data is processed by PostHog, Inc. on PostHog Cloud in the US region, acting as Port's processor. Person profiles are off. PostHog receives your IP address with each event and stores it with the event. Port does not use it to identify you. See [PostHog's privacy policy](https://posthog.com/privacy). Nothing is sold or shared with anyone else.
 
 ## Why
 
@@ -75,15 +78,38 @@ We use it to find errors, denied commands and platform differences (for example 
 
 ## How long we keep it
 
-Indefinitely, unless you ask for deletion.
+Usage data is kept indefinitely, unless you ask for deletion. For audit events, see [Token service](#token-service).
 
 ## Turning it off
 
-Open Settings → General → Usage data and switch off "Send anonymous usage data". The first-run notice offers the same choice. Sending stops immediately. Development and test builds never send anything.
+Open Settings → General → Usage data and switch off "Send anonymous usage data". The first-run notice offers the same choice. Sending stops immediately. Development and test builds never send usage data. This switch doesn't affect the [token service](#token-service).
 
 ## Deleting your data
 
-Email the contact below with your install ID, shown in Settings. Events for that install are deleted from PostHog within 30 days, and you get a reply when it is done. Without the ID there is no way to find your events, because nothing else identifies you.
+For usage data, email the contact below with your install ID, shown in Settings. Events for that install are deleted from PostHog within 30 days, and you get a reply when it is done. Without the ID there is no way to find your usage events, because nothing else in them identifies you. Deleting audit events works differently: see [Token service](#token-service).
+
+## Token service
+
+**What it is.** port acts on GitHub as `port-agent[bot]`. A service we run gives port a one-hour token for one repository, after checking your access to it.
+
+**What the app sends.** To get a token, the app sends your GitHub access token to the service. To renew your sign-in, it sends your refresh token. The service uses both with GitHub and doesn't record either in audit events.
+
+**What is recorded.** One audit event for each token request from an identified GitHub user that is granted or refused. It holds:
+
+- your GitHub user ID and login
+- the repository name
+- the installation ID of port's GitHub App
+- the permissions granted
+- the outcome, and the reason for a refusal
+- the time PostHog received it
+
+No token, code or ticket text is recorded.
+
+**Where it goes.** A PostHog project separate from usage data. These events are identified, not anonymous: PostHog groups them by your GitHub user ID. The service sends them, so they carry its IP address, not yours. The service runs on Vercel, which handles your requests under [its own policy](https://vercel.com/legal/privacy-policy).
+
+**Why you can't opt out.** The tokens can write to repositories, and these events are our record of who was given one. We use them to investigate misuse. The usage data switch doesn't affect them. To stop new events, sign out of port.
+
+**Retention and deletion.** Audit events are kept until you ask for deletion. Email the contact below with your GitHub login. We confirm the account is yours, delete its events within 30 days and reply when it is done. You don't need an install ID. Using port again creates new events.
 
 ## Changes to this policy
 

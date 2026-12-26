@@ -122,6 +122,7 @@ export function buildStageContext(request: StageLaunchRequest, pluginRoot: strin
     ['branches.production', config.branches.production ?? 'null'],
   ]
   if (branch !== null) context.push(['branch', branch])
+  if (request.operator !== null) context.push(['operator', request.operator])
   if (request.stackBase !== null) context.push(['stack.base', request.stackBase])
   if (request.stackUpstream !== null) context.push(['stack.upstream', request.stackUpstream])
   for (const [key, enabled] of Object.entries(config.modules)) context.push([`modules.${key}`, String(enabled)])

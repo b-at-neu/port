@@ -80,7 +80,7 @@ If none is found, stop and report: "No open pull request found linked to issue #
 
 port has already moved the pull request's label; you never touch one.
 
-**Review facts come from the stage context.** `review.cycle` is this review's cycle number. `review.selfAuthored` is `true` when the pull request is yours. The app worked both out before dispatch, so use them as given and never work either out yourself.
+**Review facts come from the stage context.** `review.cycle` is this review's cycle number. `review.selfAuthored` is `true` when the account port writes as also opened the pull request. That account is port's bot, not the operator. The app worked both out before dispatch, so use them as given and never work either out yourself.
 
 If either line is missing, stop, change nothing, and report which line is missing.
 
@@ -156,8 +156,8 @@ If either line is missing, stop, change nothing, and report which line is missin
 
 4. **Post a real GitHub pull request review** — findings inline, a one-line body. Format: `${CLAUDE_PLUGIN_ROOT}/docs/FORMATS.md` → "Reviews and revisions".
 
-   **Pick the event** from `review.selfAuthored`, since GitHub forbids `REQUEST_CHANGES` and `APPROVE` on your own pull request:
-   - `true` (the common case, same account) → **`event: "COMMENT"`**
+   **Pick the event** from `review.selfAuthored`, since GitHub forbids `REQUEST_CHANGES` and `APPROVE` on a pull request the reviewing account opened:
+   - `true` (the common case, port's bot opened it) → **`event: "COMMENT"`**
    - `false` → `REQUEST_CHANGES` if any Critical or Medium, else `APPROVE`
 
    The **`handback` call** is the real control signal regardless of the event.
