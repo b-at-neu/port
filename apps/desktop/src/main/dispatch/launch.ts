@@ -100,7 +100,7 @@ async function claim(ctx: DispatchContext, entry: ReadyEntry, candidate: TickAct
   if (resolved === undefined) return false
   const result = await applyStageClaim(ctx, { entry, candidate, resolved, auditDir: ctx.paths.userData })
   if (result.kind === 'applied') return true
-  if (result.reason !== 'moved') await launchFailed(ctx, entry, candidate, model, `claim-${result.reason}`,`port couldn't move the label before starting: ${result.reason}${result.detail === null ? '' : ` (${result.detail})`}`, false)
+  if (result.reason !== 'moved') await launchFailed(ctx, entry, candidate, model, `claim-${result.reason}`, `port couldn't move the label before starting: ${result.reason}${result.detail === null ? '' : ` (${result.detail})`}`, false)
   return false
 }
 
@@ -218,7 +218,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
           await launchFailed(ctx, entry, candidate, model, result.cause, result.message, true, result.leftover ?? null)
         }
       } catch (error) {
-        await launchFailed(ctx, entry, candidate, model, 'threw',error instanceof Error ? error.message : String(error), true)
+        await launchFailed(ctx, entry, candidate, model, 'threw', error instanceof Error ? error.message : String(error), true)
       }
     } finally {
       pass.state.launching.delete(description)

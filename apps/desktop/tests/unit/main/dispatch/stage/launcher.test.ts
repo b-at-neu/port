@@ -38,7 +38,7 @@ interface StartRequest {
 
 const ROOT = { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#', models: { plan: 'opus', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' } }
 
-const AGENT_FILE ='---\nname: impl-agent\ndescription: implements\n---\nbody'
+const AGENT_FILE = '---\nname: impl-agent\ndescription: implements\n---\nbody'
 
 async function resumedLauncher(status: { stdout: string } = { stdout: '' }) {
   const interrupt = vi.fn(() => Promise.resolve())

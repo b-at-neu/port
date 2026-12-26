@@ -41,7 +41,7 @@ function contextOf(options: {
   readonly limit?: number
   readonly openSessions?: ReadonlyArray<{ readonly phase: string }>
   readonly replan?: { readonly reason: string }
-}):{ ctx: RecoverContext; launch: ReturnType<typeof vi.fn>; cleared: ReturnType<typeof vi.fn> } {
+}): { ctx: RecoverContext; launch: ReturnType<typeof vi.fn>; cleared: ReturnType<typeof vi.fn> } {
   const launch = vi.fn(() => Promise.resolve())
   const cleared = vi.fn(() => Promise.resolve(undefined))
   const ctx = {

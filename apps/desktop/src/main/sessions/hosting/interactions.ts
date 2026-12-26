@@ -106,7 +106,7 @@ const REVISE_TOOLS: Readonly<Record<FlowCard['kind'], string>> = { reading: 'con
 function cardDenyMessage(card: FlowCard, decision: Exclude<CardDecision, { kind: 'approve' | 'publish' }>): string {
   if (decision.kind === 'recut') return `The operator wants this as ${decision.shape === 'epic' ? 'an epic' : 'one ticket'}. Re-cut it and call propose_tickets again.`
   if (decision.kind === 'replan') return 'The operator moved this ticket to a stronger model. This session is over: end your turn.'
-  if (decision.kind === 'overrule') return'The operator considers this major. Call propose_build again with major: true, and the components, data flow and trade-offs.'
+  if (decision.kind === 'overrule') return 'The operator considers this major. Call propose_build again with major: true, and the components, data flow and trade-offs.'
   if (card.kind === 'reading') return `The operator corrected your reading: ${decision.feedback}\nRevise it, then call confirm_reading again.`
   if (card.kind === 'mockups') return `The operator wants changes to the mockups: ${decision.feedback}\nRevise them, then call show_mockups again.`
   return `The operator wants changes: ${decision.feedback}\nKeep working, then call ${REVISE_TOOLS[card.kind]} again.`

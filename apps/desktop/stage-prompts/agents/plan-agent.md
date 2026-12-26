@@ -72,6 +72,8 @@ Plan-agent specifics:
 gh issue view N --repo <repo> --json title
 ```
 
+A `replan:` line in the stage context says why an earlier plan attempt was discarded: the planner's own reason, or the operator's feedback on that plan. The new plan must address it.
+
 The stage context's `mode:` line is only a hint. When the issue body already holds a plan, treat the human comments after it as change requests and revise precisely. port has already moved the ticket's label; you never touch one.
 
 ## Work
