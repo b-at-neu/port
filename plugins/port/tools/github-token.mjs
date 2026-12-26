@@ -15,7 +15,7 @@ const EXPIRY_MARGIN_MS = 5 * 60_000;
 const LOCK_WAIT_MS = 45_000;
 const STALE_DEAD_MS = 30_000;
 const STALE_ALWAYS_MS = 10 * 60_000;
-// Leaves room for one last request inside Bash's two-minute default.
+// How long one `sign-in --wait` call polls. Finishing an approval takes longer, so the skill raises Bash's timeout.
 const SIGN_IN_WAIT_MS = 85_000;
 const STORE_VERSION = 1;
 const BUSY = ['EPERM', 'EACCES', 'EBUSY'];
@@ -24,6 +24,9 @@ const SIGNED_OUT = 'Not signed in to GitHub. Run `/port:sign-in`.';
 const SESSION_EXPIRED = 'Your GitHub sign-in expired. Run `/port:sign-in`.';
 const SERVICE_DOWN = "port's token service isn't responding. You're still signed in, so try again shortly.";
 const GITHUB_DOWN = "GitHub isn't responding. Try again shortly.";
+// The session is kept, so `status` still reports it: signing out is the only way to replace it.
+const SIGN_IN_REFUSED = "port's token service refused your sign-in. Sign out with `/port:sign-in`, then sign in again.";
+const SIGN_IN_CANCELLED = 'This sign-in was cancelled by a sign-out or a newer sign-in. Run `/port:sign-in`.';
 
 export class Failure extends Error {
   constructor(code, text) {
@@ -325,7 +328,7 @@ export function createClient({
       auth = await session(auth.accessToken);
       result = await mint(auth);
     }
-    if (result.kind === 'unauthorized') throw new Failure(EXIT.signedOut, SIGNED_OUT);
+    if (result.kind === 'unauthorized') throw new Failure(EXIT.signedOut, SIGN_IN_REFUSED);
     if (result.kind === 'not-installed') {
       throw new Failure(EXIT.notInstalled, `port isn't installed on ${slug}.${result.installUrl ? ` Install it: ${result.installUrl}` : ''}`);
     }
@@ -373,19 +376,39 @@ export function createClient({
     throw new Failure(EXIT.unavailable, "GitHub isn't responding. Run `/port:sign-in` to try again.");
   }
 
-  async function finishSignIn(tokens) {
-    // The device code is spent from here on, whatever happens next.
-    rmSync(pendingFile, { force: true });
-    const user = await fetchUser(tokens.accessToken);
-    await locked(async () => {
+  /** False once a sign-out or a newer sign-in has taken this code's `pending.json`. */
+  const isPending = async (deviceCode) => (await readJsonFile(pendingFile))?.deviceCode === deviceCode;
+
+  async function dropPending(deviceCode) {
+    if (await isPending(deviceCode)) rmSync(pendingFile, { force: true });
+  }
+
+  /** Runs `action` under the lock, unless the sign-in was cancelled meanwhile. */
+  const whilePending = (deviceCode, action) =>
+    locked(async () => {
+      if (!(await isPending(deviceCode))) throw new Failure(EXIT.signedOut, SIGN_IN_CANCELLED);
+      await action();
+    });
+
+  async function finishSignIn(tokens, deviceCode) {
+    let user;
+    try {
+      user = await fetchUser(tokens.accessToken);
+    } catch (e) {
+      // The device code is spent, so there is nothing left to wait for.
+      await dropPending(deviceCode);
+      throw e;
+    }
+    await whilePending(deviceCode, async () => {
       rmSync(tokensDir, { recursive: true, force: true });
       await writeJsonFile(authFile, { version: STORE_VERSION, ...tokens, ...user });
+      rmSync(pendingFile, { force: true });
     });
     return signedInLine(user.login);
   }
 
-  function endSignIn(message) {
-    rmSync(pendingFile, { force: true });
+  async function endSignIn(deviceCode, message) {
+    await dropPending(deviceCode);
     throw new Failure(EXIT.signedOut, message);
   }
 
@@ -395,7 +418,7 @@ export function createClient({
     const deadline = now() + SIGN_IN_WAIT_MS;
     let { interval } = pending;
     for (;;) {
-      if (now() >= pending.expiresAt) endSignIn('The code expired. Run `/port:sign-in` for a new one.');
+      if (now() >= pending.expiresAt) await endSignIn(pending.deviceCode, 'The code expired. Run `/port:sign-in` for a new one.');
       if (now() + interval * 1000 > deadline) throw new Failure(EXIT.pending, 'Waiting for you to approve port on GitHub.');
       await sleep(interval * 1000);
       const reply = await request(`${githubUrl}/login/oauth/access_token`, {
@@ -404,13 +427,13 @@ export function createClient({
       // No usable reply keeps polling until the code expires.
       if (reply.status !== 200 || !reply.body) continue;
       const step = pollStep(reply.body, interval, now());
-      if (step.kind === 'success') return finishSignIn(step.tokens);
-      if (step.kind === 'denied') endSignIn('Sign-in was declined on GitHub. Run `/port:sign-in` to try again.');
-      if (step.kind === 'expired') endSignIn('The code expired. Run `/port:sign-in` for a new one.');
-      if (step.kind === 'failed') endSignIn('GitHub refused the sign-in. Run `/port:sign-in` to try again.');
+      if (step.kind === 'success') return finishSignIn(step.tokens, pending.deviceCode);
+      if (step.kind === 'denied') await endSignIn(pending.deviceCode, 'Sign-in was declined on GitHub. Run `/port:sign-in` to try again.');
+      if (step.kind === 'expired') await endSignIn(pending.deviceCode, 'The code expired. Run `/port:sign-in` for a new one.');
+      if (step.kind === 'failed') await endSignIn(pending.deviceCode, 'GitHub refused the sign-in. Run `/port:sign-in` to try again.');
       if (step.interval !== interval) {
         interval = step.interval;
-        await writeJsonFile(pendingFile, { ...pending, interval });
+        await whilePending(pending.deviceCode, () => writeJsonFile(pendingFile, { ...pending, interval }));
       }
     }
   }

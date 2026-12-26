@@ -31,7 +31,7 @@ Run each command exactly as written, one call each, and show the operator what i
 
    Show the operator the link and the code **in your reply**, before running anything else.
 
-3. Wait for the approval:
+3. Wait for the approval. Run this with a Bash timeout of 240000 ms, because it can outlast the default and a killed call loses the approved sign-in:
 
    ```bash
    node "${CLAUDE_PLUGIN_ROOT}/tools/github-token.mjs" sign-in --wait --data "${CLAUDE_PLUGIN_DATA}"

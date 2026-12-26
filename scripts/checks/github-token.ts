@@ -113,7 +113,7 @@ export default async function ({ expect, fail, note }: Reporter) {
 
   // A computed specifier keeps the scripts typecheck out of the desktop's build-time globals.
   const { TOKEN_SERVICE_URL } = await import(pathToFileURL(join(root, 'apps/desktop/src/utils/github-app.ts')).href);
-  expect(tool.SERVICE_URL === TOKEN_SERVICE_URL,CHECK, `${TOOL_REL}'s service URL (${tool.SERVICE_URL}) must equal the desktop's TOKEN_SERVICE_URL (${TOKEN_SERVICE_URL})`);
+  expect(tool.SERVICE_URL === TOKEN_SERVICE_URL, CHECK, `${TOOL_REL}'s service URL (${tool.SERVICE_URL}) must equal the desktop's TOKEN_SERVICE_URL (${TOKEN_SERVICE_URL})`);
   expect(!/client_secret|PRIVATE KEY/i.test(readFileSync(join(root, TOOL_REL), 'utf8')), CHECK, `${TOOL_REL} must hold no client secret or private key`);
 
   const base = mkdtempSync(join(tmpdir(), 'port-github-token-'));
@@ -168,6 +168,11 @@ export default async function ({ expect, fail, note }: Reporter) {
 
     await client(dir).signOut();
     expect(!existsSync(join(dir, 'auth.json')) && !existsSync(join(dir, 'tokens')), CHECK, 'sign-out must delete auth.json and tokens/');
+
+    await client(dir).signIn();
+    const signOutWhileWaiting = client(dir, { sleep: async () => { await client(dir).signOut(); } });
+    const cancelled = await signOutWhileWaiting.waitSignIn().then(() => false, () => true);
+    expect(cancelled && !existsSync(join(dir, 'auth.json')), CHECK, 'a sign-out during sign-in --wait must not be undone by the approval');
 
     // --- Stale and live locks --------------------------------------------------
     const lockDir = join(base, 'lock');
