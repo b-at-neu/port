@@ -36,6 +36,16 @@ export function appInstallView(status: AppInstallStatus): AppInstallView {
         banner: "port's token service is unreachable, so port can't check the install. Check your connection, then check again.",
       }
 
+    case 'no-access':
+      return {
+        pill: { status: 'danger', label: 'No access' },
+        line: 'Your GitHub account needs write access to this repository, so its pipeline is paused.',
+        action: null,
+        installUrl: null,
+        note: false,
+        banner: null,
+      }
+
     case 'signed-out':
       return {
         pill: null,

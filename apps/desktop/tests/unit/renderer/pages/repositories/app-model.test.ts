@@ -25,6 +25,11 @@ describe('appInstallView', () => {
       expected: { pill: null, line: null, action: null, installUrl: null, note: false },
     },
     {
+      name: 'no-access',
+      status: { kind: 'no-access' } satisfies AppInstallStatus,
+      expected: { pill: { status: 'danger' }, action: null, installUrl: null, note: false, banner: null },
+    },
+    {
       name: 'signed-out',
       status: { kind: 'signed-out' } satisfies AppInstallStatus,
       expected: { pill: null, action: null, installUrl: null, note: false, banner: null },

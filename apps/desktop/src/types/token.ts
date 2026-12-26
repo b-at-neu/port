@@ -16,6 +16,7 @@ export type AppInstallStatus =
   | { readonly kind: 'not-installed'; readonly installUrl: string | null }
   | { readonly kind: 'service-unreachable' }
   | { readonly kind: 'signed-out' }
+  | { readonly kind: 'no-access' }
 
 /** The result of a token-service reachability ping. `checkedAt` is an ISO string. */
 export interface TokenServiceStatus {

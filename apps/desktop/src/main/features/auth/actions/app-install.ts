@@ -23,8 +23,9 @@ export const authAppInstall = defineAction({
       case 'service-unreachable':
         return { kind: 'service-unreachable' }
       case 'signed-out':
-      case 'forbidden':
         return { kind: 'signed-out' }
+      case 'forbidden':
+        return { kind: 'no-access' }
     }
   },
 })

@@ -90,6 +90,10 @@ export function githubUnavailableBanner(failure: PipelineFailureKind, message: s
       return { message: "port's token service is unreachable, so dispatch is paused. Nothing runs under your own login.", retry: true }
     case 'app-not-installed':
       return { message: "The port GitHub App isn't installed on this repository, so dispatch is paused. Install it under Settings → Repositories.", retry: false }
+    case 'unauthenticated':
+      return { message: 'Sign in to GitHub under Settings → Connections. port is signed out, so dispatch is paused.', retry: false }
+    case 'forbidden':
+      return { message: `GitHub refused access, so dispatch is paused. ${message.replace(/\.$/, '')}.`, retry: false }
     default:
       return { message: `Couldn't reach GitHub: ${message}. Retrying automatically.`, retry: false }
   }
