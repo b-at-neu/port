@@ -1,4 +1,4 @@
-export const FIXTURE_SCENARIOS = ['populated', 'empty', 'unregistered', 'failing', 'registry-error', 'update-available', 'update-downloading', 'update-download-failed', 'update-ready', 'update-restart-pending', 'update-restarting', 'attention', 'first-run', 'nothing-set-up', 'app-not-installed', 'service-down'] as const
+export const FIXTURE_SCENARIOS = ['populated', 'empty', 'unregistered', 'failing', 'registry-error', 'update-available', 'update-downloading', 'update-download-failed', 'update-ready', 'update-restart-pending', 'update-restarting', 'attention', 'first-run', 'nothing-set-up', 'app-not-installed', 'service-down', 'signed-out', 'no-access'] as const
 
 export type FixtureScenario = (typeof FIXTURE_SCENARIOS)[number]
 

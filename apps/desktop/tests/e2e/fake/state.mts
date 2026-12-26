@@ -28,6 +28,13 @@ export interface SandboxPull {
   readonly comments?: readonly string[]
 }
 
+/** What the E2E route's identity and token stubs answer with. */
+export interface SandboxAuth {
+  signedIn: boolean
+  installed: boolean
+  serviceUp: boolean
+}
+
 export interface SandboxStateInput {
   readonly viewer: string
   readonly repo: string
@@ -46,6 +53,7 @@ export interface SandboxState {
   issues: SandboxIssue[]
   pulls: SandboxPull[]
   readonly extraLabels: readonly string[]
+  auth: SandboxAuth
 }
 
 /** The one builder every flow uses to seed `fake-state.json` — defaults fill in everything a
@@ -59,5 +67,6 @@ export function sandboxState(input: SandboxStateInput): SandboxState {
     issues: input.issues !== undefined ? input.issues.map((issue) => ({ ...issue })) : [],
     pulls: input.pulls !== undefined ? input.pulls.map((pull) => ({ ...pull })) : [],
     extraLabels: input.extraLabels ?? [],
+    auth: { signedIn: true, installed: true, serviceUp: true },
   }
 }

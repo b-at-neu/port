@@ -76,6 +76,8 @@ export const SCENARIO_LANDING: Readonly<Record<NonDefaultScenario, string | null
   'nothing-set-up': '#/setup',
   'app-not-installed': null,
   'service-down': null,
+  'signed-out': '#/setup',
+  'no-access': null,
 }
 
 export const VARIANT_TARGETS: readonly VariantTarget[] = [
@@ -145,6 +147,10 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   },
   { name: 'board-app-not-installed', scenario: 'app-not-installed', target: { hash: '#/board?repo=fixture-acme-widgets', container: '#app', ready: 'text=so dispatch is paused' } },
   { name: 'repositories-app-not-installed', scenario: 'app-not-installed', target: { hash: '#/settings?section=repositories&repo=fixture-acme-widgets', container: '#app', ready: 'text=Install on GitHub' } },
+  { name: 'setup-signed-out', scenario: 'signed-out', target: { hash: '#/setup', container: '#app', ready: 'text=Sign in to GitHub' } },
+  { name: 'board-signed-out', scenario: 'signed-out', target: { hash: '#/board?repo=fixture-acme-widgets', container: '#app', ready: 'text=port is signed out' } },
+  { name: 'board-no-access', scenario: 'no-access', target: { hash: '#/board?repo=fixture-acme-widgets', container: '#app', ready: 'text=GitHub refused access' } },
+  { name: 'repositories-no-access', scenario: 'no-access', target: { hash: '#/settings?section=repositories&repo=fixture-acme-widgets', container: '#app', ready: 'text=No access' } },
   { name: 'board-service-down', scenario: 'service-down', target: { hash: '#/board?repo=fixture-acme-widgets', container: '#app', ready: 'text=Nothing runs under your own login' } },
   {
     name: 'connections-service-down',

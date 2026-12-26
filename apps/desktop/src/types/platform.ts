@@ -2,6 +2,7 @@ import type { LinearTransport } from '@/types/linear'
 import type { FileDownload, InstallTargetInput, NativeUpdater } from '@/types/update'
 import type { InstallationTokenRead } from '@/types/token'
 import type { GitHubRepoRef } from '@/types/github'
+import type { IdentityService } from '@/types/identity'
 
 export type ClaudeOptions =Omit<RunCommandOptions, 'whichEnv' | 'platform'>
 
@@ -313,6 +314,8 @@ export interface PlatformRoute {
   githubClient(real: GitHubClient, run: (command: KnownCommand, args: readonly string[]) => Promise<CommandResult>): GitHubClient
   linearTransport(real: LinearTransport): LinearTransport
   imageTransport(real: ImageTransport): ImageTransport
+  /** Replaces the GitHub identity and token mint; empty on the host route. */
+  authOverrides(real: GithubAuthClient): { readonly identity?: IdentityService; readonly githubAuth?: GithubAuthClient }
 }
 
 export type WhichResult =

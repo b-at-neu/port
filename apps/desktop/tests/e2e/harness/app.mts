@@ -24,8 +24,10 @@ export interface Call {
 export interface E2EApp {
   app: ElectronApplication
   page: Page
-  /** Closes and relaunches the app on the same user data and fake state, past the setup wizard. */
-  relaunch(): Promise<void>
+  /** Closes and relaunches the app on the same user data and fake state, past the setup wizard unless `stayOnSetup`, which also skips the seed wait. */
+  relaunch(options?: { readonly stayOnSetup?: boolean }): Promise<void>
+  /** Rewrites the fake's state file while the app runs. */
+  update(change: (state: SandboxState) => void): Promise<void>
   /** Every call the fake has recorded so far, oldest first. */
   calls(): Promise<readonly Call[]>
   /** The fake's mutable state file, re-read fresh every call — the next poll's own view. */
@@ -109,7 +111,7 @@ export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
 
   const electronBinary = createRequire(import.meta.url)('electron') as unknown as string
 
-  const start = async (): Promise<{ app: ElectronApplication; page: Page }> => {
+  const start = async (stayOnSetup = false): Promise<{ app: ElectronApplication; page: Page }> => {
     const app = await _electron.launch({
       executablePath: electronBinary,
       args: ['--force-device-scale-factor=1', APP_DIR],
@@ -120,6 +122,8 @@ export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
     await app.evaluate(({ BrowserWindow }: typeof import('electron')) => {
       BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 800)
     })
+
+    if (stayOnSetup) return { app, page }
 
     // The setup wizard's own Claude Code check always fails here (the fake refuses `claude
     // --version`); "Skip for now" is always present, so every flow starts past the wizard.
@@ -138,9 +142,9 @@ export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
   const harness: E2EApp = {
     app: first.app,
     page: first.page,
-    async relaunch() {
+    async relaunch(options) {
       await harness.app.close()
-      const next = await start()
+      const next = await start(options?.stayOnSetup)
       harness.app = next.app
       harness.page = next.page
     },
@@ -154,6 +158,11 @@ export async function launchE2EApp(params: LaunchParams): Promise<E2EApp> {
     },
     async state() {
       return JSON.parse(await readFile(statePath, 'utf8')) as SandboxState
+    },
+    async update(change) {
+      const state = await harness.state()
+      change(state)
+      await writeFile(statePath, JSON.stringify(state, null, 2))
     },
     async close() {
       await harness.app.close()

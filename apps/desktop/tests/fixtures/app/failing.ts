@@ -46,9 +46,10 @@ function widgetsGithubUnavailable(now: Date, kind: PipelineFailureKind = 'networ
 }
 
 /** The populated board with one repository's read failing the way the GitHub App or token service makes it fail. */
-export function fixtureAppFailureBoard(now: Date, kind: 'app-not-installed' | 'service-unreachable'): BoardSnapshot {
+export function fixtureAppFailureBoard(now: Date, kind: 'app-not-installed' | 'service-unreachable' | 'unauthenticated' | 'forbidden'): BoardSnapshot {
   const board = fixtureBoardSnapshot(now)
-  const widgets = widgetsGithubUnavailable(now, kind, kind)
+  // Only the forbidden banner shows the read's message.
+  const widgets = widgetsGithubUnavailable(now, kind, kind === 'forbidden' ? 'Your GitHub account needs write access to acme/widgets' : kind)
   const config = widgetsEntry().config
   const nextDecisionAt = new Date(now.getTime() + SOURCE_BASE_INTERVAL_MS.github)
   const decision = planTick({ repository: widgets, unknownStreaks: createUnknownStreaks(), nextDecisionAt, now: () => now, reviewCycleCap: config.reviewCycleCap, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: config.checkDispositions, holdSessionRequired: true })

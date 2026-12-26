@@ -5,7 +5,7 @@ import type { Platform } from '@/main/platform'
 import { isReadyEntry, type Repos } from '@/main/repos'
 import type { ReadyEntry } from '@/types/actions'
 import type { AutoPlanner, Dispatcher, RunStateStore } from '@/types/dispatch'
-import type { ItemsByNumberFetch, LocalRepoRef } from '@/types/github'
+import type { ItemsByNumberFetch, LocalRepoRef, PipelineFailureKind } from '@/types/github'
 import type { IncidentLog } from '@/types/incidents'
 import type { PipelineStateStore, PipelineView, TrackedRef } from '@/types/pipeline-state'
 import type { RunSearchParams, SearchResult } from '@/types/search'
@@ -49,6 +49,13 @@ interface GithubParams {
   readonly token?: string
 }
 
+interface GithubFailureParams {
+  readonly repoId: RepoId
+  readonly kind: PipelineFailureKind
+  readonly message: string
+  readonly at: string
+}
+
 interface ItemStatesParams {
   readonly repoId: RepoId
   /** The caller's by-number re-read of the orphans, or `null` when there were none. */
@@ -63,6 +70,7 @@ export interface StateEngine {
   refreshWorktrees(params: WorktreesParams): Promise<RefreshOutcome>
   refreshDenials(params: RepoRoot): Promise<RefreshOutcome>
   refreshGithub(params: GithubParams): Promise<RefreshOutcome>
+  recordGithubFailure(params: GithubFailureParams): Promise<void>
   recordItemStates(params: ItemStatesParams): Promise<void>
   precheckGithub(params: Pick<GithubParams, 'repoId' | 'repo' | 'token'>): Promise<GithubPrecheckOutcome>
   project(params: { readonly repositories: readonly RepositoryEntry[]; readonly views?: Readonly<Record<string, PipelineView>> }): Promise<PipelineState>

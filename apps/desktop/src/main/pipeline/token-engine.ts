@@ -24,7 +24,11 @@ export function withRepoTokens(engine: StateEngine, cache: TokenProvider): State
     async refreshGithub(params) {
       const at = new Date().toISOString()
       const token = await resolveToken(params.repo)
-      if (!token.ok) return { ok: false, at, error: token.message, failureKind: token.failureKind }
+      if (!token.ok) {
+        // The board projects from the source cache, so the failure has to land there to be named.
+        await engine.recordGithubFailure({ repoId: params.repoId, kind: token.failureKind, message: token.message, at })
+        return { ok: false, at, error: token.message, failureKind: token.failureKind }
+      }
       return engine.refreshGithub({ ...params, token: token.token })
     },
     async precheckGithub(params) {

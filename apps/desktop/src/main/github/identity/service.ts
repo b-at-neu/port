@@ -11,6 +11,8 @@ export interface IdentityServiceOptions {
   readonly githubAuth: GithubAuthClient
   readonly secrets: SecretStore
   readonly clock: Clock
+  /** Called once a new sign-in is stored. */
+  readonly onSignedIn?: () => void
 }
 
 interface PendingFlow {
@@ -93,6 +95,7 @@ export function createIdentityService(options: IdentityServiceOptions): Identity
         }
         cachedLogin = session.login
         pendingFlow = null
+        options.onSignedIn?.()
         return
       }
 

@@ -8,7 +8,7 @@ import { createSdkSessionReader } from '@/main/sessions/reader'
 import { createTailStore } from '@/main/sessions/tail'
 import { runSearch } from '@/main/sessions/search/query'
 import { projectFromCache } from '@/main/pipeline/board/read'
-import { createSourceCache, recordItemStates, refreshDenials, refreshGithub, refreshSessions, refreshWorktrees } from '@/main/pipeline/board/sources'
+import { createSourceCache, recordGithubFailure, recordItemStates, refreshDenials, refreshGithub, refreshSessions, refreshWorktrees } from '@/main/pipeline/board/sources'
 import type { GitHubRepoRef } from '@/types/github'
 
 type EngineContext = Pick<Platform, 'git' | 'ghWrite' | 'githubHttp' | 'githubConditional' | 'sdk' | 'fs' | 'clock' | 'claudeHome'> & {
@@ -39,6 +39,10 @@ export function createInProcessEngine(ctx: EngineContext, reader: SessionReader 
       const worktreeEntries = worktrees?.ok ? worktrees.entries : []
       const agents = cache.sessions?.ok ? cache.sessions.agents.filter((agent) => agent.repoId === repoId) : []
       return refreshGithub(boardCtx, cache, { repoId, repo, vocabulary, integration, tracked, openHeads, issues, worktreeEntries, agents })
+    },
+    recordGithubFailure: (params) => {
+      recordGithubFailure(cache, params)
+      return Promise.resolve()
     },
     recordItemStates: (params) => {
       recordItemStates(cache, params)

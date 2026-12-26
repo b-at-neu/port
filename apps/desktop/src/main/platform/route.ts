@@ -12,3 +12,5 @@ export const githubClient: PlatformRoute['githubClient'] = (real) => real
 export const linearTransport: PlatformRoute['linearTransport'] = (real) => real
 
 export const imageTransport: PlatformRoute['imageTransport'] = (real) => real
+
+export const authOverrides: PlatformRoute['authOverrides'] = () => ({})

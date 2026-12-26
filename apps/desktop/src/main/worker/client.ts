@@ -104,6 +104,7 @@ export function createWorkerEngine(ctx: Pick<Platform, 'clock' | 'paths'>, optio
     refreshWorktrees: (params) => call('refreshWorktrees', params).catch(failedOutcome),
     refreshDenials: (params) => call('refreshDenials', params).catch(failedOutcome),
     refreshGithub: (params) => call('refreshGithub', params).catch(failedOutcome),
+    recordGithubFailure: (params) => call('recordGithubFailure', params).catch(() => undefined),
     recordItemStates: (params) => call('recordItemStates', params).catch(() => undefined),
     precheckGithub: (params) => call('precheckGithub', params).catch((error: unknown) => ({ ok: false, at: now().toISOString(), error: reasonOf(error) })),
     project: (params) => call('project', params),

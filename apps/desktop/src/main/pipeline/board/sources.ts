@@ -13,7 +13,7 @@ import type { WorktreeEntry } from '@/types/local'
 import type { AgentRecord, ReadSessionStateParams } from '@/types/sessions'
 import type { RefreshOutcome, SourceCache } from '@/types/state'
 import type { TrackedRef } from '@/types/pipeline-state'
-import type { ItemsByNumberFetch } from '@/types/github'
+import type { ItemsByNumberFetch, PipelineFailureKind, PipelineFetch } from '@/types/github'
 import type { BoardIssuesFetch, ItemRef } from '@/types/tracker'
 
 export function createSourceCache(): SourceCache {
@@ -21,7 +21,7 @@ export function createSourceCache(): SourceCache {
 }
 
 function projectOk<T extends { readonly ok: boolean }>(previous: T | null, attempt: T): T {
-  return attempt.ok ? attempt : (previous ?? attempt)
+  return !attempt.ok && previous?.ok === true ? previous : attempt
 }
 
 interface RefreshGithubParams {
@@ -58,6 +58,12 @@ export async function refreshGithub(ctx: BoardReadContext, cache: SourceCache, p
   return fetch.ok
     ? { ok: true, at: fetch.fetchedAt, rateLimit: fetch.rateLimit, closed: fetch.closed, merged: fetch.merged, closedPulls: fetch.closedPulls, ...(orphans === undefined ? {} : { orphans }) }
     : { ok: false, at: fetch.fetchedAt, error: fetch.message, failureKind: fetch.kind }
+}
+
+/** A read that failed before GitHub was asked, such as a token that could not be minted. */
+export function recordGithubFailure(cache: SourceCache, params: { readonly repoId: RepoId; readonly kind: PipelineFailureKind; readonly message: string; readonly at: string }): void {
+  const previous = cache.github.get(params.repoId) ?? null
+  cache.github.set(params.repoId, projectOk<PipelineFetch>(previous, { ok: false, kind: params.kind, message: params.message, fetchedAt: params.at }))
 }
 
 /** Stores the caller's own orphan re-read, so `itemStates` holds the same shape whichever side read it. */

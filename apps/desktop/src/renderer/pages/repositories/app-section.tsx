@@ -1,11 +1,13 @@
 // The port app SettingsSection inside a ready repository entry.
+import { useQueryClient } from '@tanstack/react-query'
+import { useActionMutation } from '@/renderer/actions/use-action-mutation'
 import { Button } from '@/renderer/components/ui/button'
 import { Skeleton } from '@/renderer/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/renderer/components/ui/tooltip'
 import { ErrorBanner } from '@/renderer/components/error-banner'
 import { SettingsSection } from '@/renderer/components/settings-section'
 import { StatusPill } from '@/renderer/components/status-pill'
-import { useIpcQuery } from '@/renderer/data/query'
+import { ipcQueryOptions, useIpcQuery } from '@/renderer/data/query'
 import { formatAgoSince } from '@/renderer/lib/time'
 import { appInstallView } from '@/renderer/pages/repositories/app-model'
 import type { AppInstallView } from '@/renderer/pages/repositories/app-model'
@@ -70,13 +72,19 @@ interface AppSectionProps {
 export function AppSection({ repoId }: AppSectionProps) {
   const query = useIpcQuery('auth.appInstall', { repoId })
 
-  const checkAgain = () => void query.refetch()
+  const queryClient = useQueryClient()
+  const refresh = useActionMutation('board.refresh', {
+    onResult: (fresh) => queryClient.setQueryData(ipcQueryOptions('board.snapshot').queryKey, fresh),
+  })
+
+  // The probe only updates this section; the board re-read is what lifts the repository's pause.
+  const checkAgain = () => void query.refetch().then(() => refresh.request({ repoId, source: 'github' }))
 
   return (
     <SettingsSection
       title={PORT_APP_SECTION_TITLE}
       actions={
-        <Button variant="ghost" size="small" disabled={query.isFetching} onClick={checkAgain}>
+        <Button variant="ghost" size="small" disabled={query.isFetching || refresh.pending} onClick={checkAgain}>
           {PORT_APP_CHECK_AGAIN}
         </Button>
       }
