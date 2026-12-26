@@ -17,5 +17,5 @@ export async function pushSessionBranch(ctx: SessionPushCtx, request: PushReques
   const { repo, branches } = entry.config
   const protectedBranches = branches.production === null ? [branches.integration] : [branches.integration, branches.production]
   const target = { repo, repoId, cwd, env, protectedBranches, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp }
-  return pushBranch({ ghWrite: ctx.ghWrite, clock: ctx.clock, git }, target, branch)
+  return pushBranch({ ...ctx, git }, target, branch)
 }

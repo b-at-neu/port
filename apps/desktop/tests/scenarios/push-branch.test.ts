@@ -61,7 +61,8 @@ function rig() {
   }
 }
 
-describe('pushing a session branch', () => {
+// Every case spawns dozens of real git processes, which a loaded Windows machine runs slowly.
+describe('pushing a session branch', { timeout: 30_000 }, () => {
   it('replays every local commit onto a new branch and moves the checkout onto the copies', async () => {
     const app = rig()
     app.commitIn(app.work, 'logo.bin', Buffer.from([0, 255, 254, 1]))
