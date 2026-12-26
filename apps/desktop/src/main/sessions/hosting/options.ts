@@ -71,16 +71,16 @@ function flowOptions(flow: NonNullable<BuildSessionOptionsParams['flow']>, defau
   }
 }
 
-function stageSettings(stage: NonNullable<BuildSessionOptionsParams['stage']>): NonNullable<Options['settings']> | null {
-  const settings = {
+function stageSettings(stage: NonNullable<BuildSessionOptionsParams['stage']>): NonNullable<Options['settings']> {
+  return {
+    // Stage calls come seconds apart, and a one-hour cache write costs more.
+    promptCacheTtl: '5m' as const,
     ...(stage.disabledPlugins.length > 0 ? { enabledPlugins: Object.fromEntries(stage.disabledPlugins.map((id) => [id, false])) } : {}),
     ...(stage.agent.selfContained ? { autoCompactWindow: STAGE_AUTO_COMPACT_WINDOW } : {}),
   }
-  return Object.keys(settings).length > 0 ? settings : null
 }
 
 function stageOptions(stage: NonNullable<BuildSessionOptionsParams['stage']>, cwd: string): Options {
-  const settings = stageSettings(stage)
   return {
     agents: { [stage.agent.name]: { ...stage.agent.definition, model: stage.model } },
     agent: stage.agent.name,
@@ -90,7 +90,7 @@ function stageOptions(stage: NonNullable<BuildSessionOptionsParams['stage']>, cw
     strictMcpConfig: true,
     hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [labelGuardHook(cwd)] }] },
     skills: [...stage.skills],
-    ...(settings !== null ? { settings } : {}),
+    settings: stageSettings(stage),
   }
 }
 
