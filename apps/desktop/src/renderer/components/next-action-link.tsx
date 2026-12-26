@@ -30,6 +30,7 @@ export function NextActionLink({ row }: { readonly row: BoardItemRow }) {
       onMouseDown={(event) => event.stopPropagation()}
       onFocus={(event) => event.stopPropagation()}
       onClick={handleClick}
+      title={action.label}
       className="max-w-full shrink-0 truncate text-small text-primary-text hover:underline"
     >
       {action.label}

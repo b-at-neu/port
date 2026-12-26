@@ -39,7 +39,7 @@ export function ToolGroupRow({ group, marks, children }: { readonly group: ToolG
         <ChevronRight aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
         <GroupIcon kind={group.groupKind} />
         <span className="shrink-0 text-foreground-secondary">{groupTitle(group.groupKind, group.callCount)}</span>
-        <span className="flex-1 truncate font-mono text-meta text-muted-foreground">{preview}</span>
+        <span title={preview} className="min-w-0 flex-1 truncate font-mono text-meta text-muted-foreground">{preview}</span>
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-1 border-l border-border py-1 pl-6">{children}</CollapsibleContent>
     </Collapsible>

@@ -99,10 +99,10 @@ export function RestoreBanner() {
   const now = new Date()
 
   return (
-    <div aria-live="polite" className="flex flex-col gap-2 rounded-lg bg-attention-pill px-3 py-2 text-small text-attention-pill-foreground">
+    <div aria-live="polite" className="flex max-h-[40vh] min-w-0 shrink-0 flex-col gap-2 overflow-y-auto wrap-break-word rounded-lg bg-attention-pill px-3 py-2 text-small text-attention-pill-foreground">
       <p>{restoreBannerLine(entries.length)}</p>
       {notice !== null ? <p className="text-meta">{notice}</p> : null}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button size="small" variant="outline" onClick={() => void resumeAll()}>
           {RESTORE_RESUME_ALL}
         </Button>
@@ -119,7 +119,7 @@ export function RestoreBanner() {
             const label = entry.title ?? `Resumed session ${entry.origin.from.slice(0, 8)}`
             return (
               <div key={entry.restoreId} className="flex items-center justify-between gap-2 rounded-md bg-background/50 px-2 py-1">
-                <div className="flex flex-col">
+                <div className="flex min-w-0 flex-col">
                   <span className="text-foreground">
                     {labelFor(repos.data?.ok === true ? repos.data.repositories : undefined, entry)} · {label}
                   </span>

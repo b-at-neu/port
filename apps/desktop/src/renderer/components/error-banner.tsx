@@ -24,7 +24,7 @@ export function ErrorBanner({ message, action, tone = 'danger', className }: Err
   return (
     <div role={attention ? 'status' : 'alert'} className={cn('flex items-center gap-2 rounded-lg border px-3 py-2 text-small', attention ? 'border-attention-pill bg-attention-pill text-attention-pill-foreground' : 'border-danger-pill bg-danger-pill text-danger-pill-foreground', className)}>
       <Icon aria-hidden="true" className="size-4 shrink-0" />
-      <div className="flex-1">{message}</div>
+      <div className="min-w-0 flex-1 wrap-anywhere">{message}</div>
       {action !== undefined ? (
         <Button variant="outline" size="small" onClick={action.onClick} className="shrink-0">
           {action.label}

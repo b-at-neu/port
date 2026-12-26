@@ -15,7 +15,7 @@ export function UpdateNotice() {
   if (notice === null) return null
   const view = downloadViewOf(notice.release, download)
   return (
-    <div role="status" data-slot="update-notice" data-state={view.kind} className="mx-2 mb-2 flex flex-col gap-2 rounded-lg border border-border p-3">
+    <div role="status" data-slot="update-notice" data-state={view.kind} className="mx-2 mb-2 flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto wrap-anywhere rounded-lg border border-border p-3">
       <DownloadControls view={view} release={notice.release} />
     </div>
   )

@@ -22,10 +22,10 @@ export function PlanReviewCard({ plan, sending, error, onDecide }: PlanReviewCar
   const revising = feedbackPrimary(feedback) === 'revise'
 
   return (
-    <div data-slot="plan-review-card" className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
+    <div data-slot="plan-review-card" className="flex flex-col gap-3 min-w-0 wrap-break-word rounded-[10px] border border-border bg-card p-3">
       <div className="flex items-center gap-2">
-        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2" />
-        <h3 className="text-body font-semibold">{PLAN_REVIEW_HEADING}</h3>
+        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2 shrink-0" />
+        <h3 className="min-w-0 text-body font-semibold">{PLAN_REVIEW_HEADING}</h3>
       </div>
       <div className="max-h-[60vh] overflow-y-auto rounded-md bg-muted p-3">
         <Markdown source={plan} />

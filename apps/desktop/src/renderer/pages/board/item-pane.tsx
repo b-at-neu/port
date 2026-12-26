@@ -80,10 +80,10 @@ export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPane
   const prSuffix = prSuffixOf(ticket.ref)
 
   return (
-    <DetailPane onClose={onClose} pageMinWidth={pageMinWidth}>
+    <DetailPane onClose={onClose} pageMinWidth={pageMinWidth} className="wrap-anywhere">
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-2">
-          <h2 title={ticket.ref.title} className="text-title font-semibold text-foreground"><InlineMarkdown source={ticket.ref.title} /></h2>
+          <h2 title={ticket.ref.title} className="min-w-0 text-title font-semibold text-foreground"><InlineMarkdown source={ticket.ref.title} /></h2>
           <PaneCloseButton label={CLOSE_DETAILS_LABEL} onClick={onClose} />
         </div>
         <div className="flex flex-wrap items-center gap-2 text-small text-muted-foreground">
@@ -94,7 +94,7 @@ export function ItemPane({ row, report, owner, onClose, pageMinWidth }: ItemPane
           <span>{item.repo}</span>
           <PhasePill tone={phaseToneFor(row)} label={phaseLabelFor(row)} />
         </div>
-        <div className="flex items-center gap-3 text-small">
+        <div className="flex flex-wrap items-center gap-3 text-small">
           {ticket.issue !== null ? (
             <a href={ticket.issue.url} target="_blank" rel="noreferrer" className="text-primary-text hover:underline">
               {OPEN_TICKET_LABEL}

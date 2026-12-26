@@ -43,10 +43,12 @@ function Caption({ children }: { readonly children: string }) {
 function CheckValueRow({ index, check }: { readonly index: number; readonly check: CheckEntry }) {
   return (
     <SettingsRow label={checkLabel(index + 1)}>
-      <Caption>{RUN_CAPTION}</Caption>
-      <ConfigValue value={check.run} mono />
-      <Caption>{FIX_CAPTION}</Caption>
-      <ConfigValue value={check.fix ?? NO_FIX} mono={check.fix !== null} />
+      <div className="flex max-w-md flex-wrap items-center justify-end gap-2">
+        <Caption>{RUN_CAPTION}</Caption>
+        <ConfigValue value={check.run} mono />
+        <Caption>{FIX_CAPTION}</Caption>
+        <ConfigValue value={check.fix ?? NO_FIX} mono={check.fix !== null} />
+      </div>
     </SettingsRow>
   )
 }

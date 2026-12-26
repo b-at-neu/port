@@ -20,8 +20,8 @@ function IssueRow({ issue }: { readonly issue: ReleaseIssue }) {
   return (
     <a data-slot="release-issue-row" href={issue.url} target="_blank" rel="noreferrer" aria-label={`#${String(issue.number)} ${issue.title}`} className={ROW_CLASS}>
       <span className="shrink-0 font-mono tabular-nums text-muted-foreground">#{issue.number}</span>
-      <span title={issue.title} className="min-w-0 flex-1 truncate text-foreground"><InlineMarkdown source={issue.title} /></span>
-      <div className="flex min-w-0 shrink gap-1">
+      <span title={issue.title} className="min-w-24 flex-1 truncate text-foreground"><InlineMarkdown source={issue.title} /></span>
+      <div className="flex min-w-0 max-w-48 shrink gap-1 overflow-hidden">
         {issue.labels.slice(0, MAX_CHIPS).map((label) => (
           <LabelChip key={label.name} label={label} />
         ))}

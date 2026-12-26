@@ -232,7 +232,7 @@ export function PromptInput({ sessionKey, repoId, snapshot, disabled, placeholde
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <Composer
         value={draft}
         onChange={(value) => {
@@ -256,7 +256,7 @@ export function PromptInput({ sessionKey, repoId, snapshot, disabled, placeholde
         suggestionList={triggerOpen ? <SuggestionList id={listId} rows={suggestionRows} selectedIndex={selectedIndex} selectableKeys={selectableKeys} onSelect={accept} /> : null}
       />
       {notice !== null ? (
-        <p aria-live="polite" className="text-meta text-danger-pill-foreground">
+        <p aria-live="polite" className="text-meta wrap-anywhere text-danger-pill-foreground">
           {notice}
         </p>
       ) : null}
@@ -267,8 +267,8 @@ export function PromptInput({ sessionKey, repoId, snapshot, disabled, placeholde
 function CommandRow({ command }: { readonly command: SlashCommandSummary }) {
   return (
     <>
-      <span className="font-mono">/{command.name}</span>
-      <span className="truncate text-muted-foreground">{command.description}</span>
+      <span className="max-w-[60%] shrink-0 truncate font-mono">/{command.name}</span>
+      <span className="min-w-0 truncate text-muted-foreground">{command.description}</span>
     </>
   )
 }
@@ -279,9 +279,11 @@ function FileRow({ path }: { readonly path: string }) {
   const dir = lastSlash === -1 ? '' : path.slice(0, lastSlash)
   return (
     <>
-      <span className="truncate">{base}</span>
+      <span className="max-w-[70%] shrink-0 truncate" title={path}>
+        {base}
+      </span>
       {dir !== '' ? (
-        <span className="truncate text-muted-foreground" style={{ direction: 'rtl' }}>
+        <span className="min-w-0 truncate text-muted-foreground" style={{ direction: 'rtl' }}>
           {dir}
         </span>
       ) : null}

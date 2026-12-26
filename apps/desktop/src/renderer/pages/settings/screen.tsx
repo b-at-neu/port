@@ -6,6 +6,7 @@ import { Page } from '@/renderer/components/page'
 import { ScreenHeader } from '@/renderer/components/screen-header'
 import { Tabs, TabsList, TabsTrigger } from '@/renderer/components/ui/tabs'
 import { ROUTE_IDS } from '@/renderer/app/routes'
+import { cn } from '@/renderer/lib/utils'
 import { SETTINGS_SECTIONS } from '@/types/router'
 import type { SettingsSection } from '@/types/router'
 import { SECTION_LABEL, SETTINGS_COLUMN, SETTINGS_TITLE } from '@/renderer/pages/settings/copy'
@@ -23,21 +24,21 @@ function TabBody({ section, repositoriesTab }: { readonly section: SettingsSecti
   switch (section) {
     case 'general':
       return (
-        <div className={SETTINGS_COLUMN}>
+        <div className={cn(SETTINGS_COLUMN, 'wrap-break-word')}>
           <GeneralTab />
         </div>
       )
     case 'repositories':
-      return <div className={SETTINGS_COLUMN}>{repositoriesTab}</div>
+      return <div className={cn(SETTINGS_COLUMN, 'wrap-break-word')}>{repositoriesTab}</div>
     case 'connections':
       return (
-        <div className={SETTINGS_COLUMN}>
+        <div className={cn(SETTINGS_COLUMN, 'wrap-break-word')}>
           <ConnectionsTab />
         </div>
       )
     case 'usage':
       return (
-        <div className={SETTINGS_COLUMN}>
+        <div className={cn(SETTINGS_COLUMN, 'wrap-break-word')}>
           <UsageTab />
         </div>
       )

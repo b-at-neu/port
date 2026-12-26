@@ -17,7 +17,7 @@ function RebaseDecisionFields({ decisions, picks, onPick }: { readonly decisions
   return (
     <div className="flex max-h-[50vh] flex-col gap-3 overflow-y-auto p-1">
       {decisions.map((decision) => (
-        <fieldset key={decision.id} className="flex flex-col gap-1.5">
+        <fieldset key={decision.id} className="flex min-w-0 flex-col gap-1.5 wrap-anywhere">
           <legend className="text-small font-medium">{rebaseLegend(decision)}</legend>
           {decision.summary !== null ? <p className="text-small text-muted-foreground">{decision.summary}</p> : null}
           {decision.options.map((option) => (
@@ -30,7 +30,7 @@ function RebaseDecisionFields({ decisions, picks, onPick }: { readonly decisions
                 onChange={() => onPick(decision.id, option.letter)}
                 className="size-4 shrink-0 accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
-              <span>{rebaseOptionLabel(option)}</span>
+              <span className="min-w-0">{rebaseOptionLabel(option)}</span>
               {decision.recommended === option.letter ? <span className="text-meta text-muted-foreground">Recommended</span> : null}
             </label>
           ))}

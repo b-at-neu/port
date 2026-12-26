@@ -60,7 +60,7 @@ export function PluginsCard({ input, sending, error, onApprove, onDecline }: Dec
         </>
       }
     >
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-meta text-muted-foreground">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-meta text-muted-foreground">
         {(Object.keys(PLUGINS_SEARCHED_LABELS) as (keyof typeof PLUGINS_SEARCHED_LABELS)[]).map((key) => (
           <div key={key} className="contents">
             <dt className="font-medium">{PLUGINS_SEARCHED_LABELS[key]}</dt>

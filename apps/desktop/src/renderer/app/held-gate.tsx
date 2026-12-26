@@ -23,12 +23,12 @@ function HeldCard({ held }: { readonly held: HeldScreen }) {
   }
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-      <div ref={focusOnMount} tabIndex={-1} role="dialog" aria-modal="false" aria-labelledby="held-gate-title" data-slot="held-gate-card" className="pointer-events-auto flex outline-none w-full max-w-md flex-col gap-3 rounded-lg border border-border bg-card p-5 shadow-lg">
+      <div ref={focusOnMount} tabIndex={-1} role="dialog" aria-modal="false" aria-labelledby="held-gate-title" data-slot="held-gate-card" className="pointer-events-auto flex outline-none max-h-full w-full max-w-md flex-col overflow-y-auto wrap-anywhere gap-3 rounded-lg border border-border bg-card p-5 shadow-lg">
         <h2 id="held-gate-title" className="text-heading font-medium text-foreground">
           {copy.title}
         </h2>
         <p className="text-body text-foreground-secondary">{copy.body}</p>
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end">
           <Button onClick={review}>
             {copy.button}
           </Button>

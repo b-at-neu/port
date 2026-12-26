@@ -47,7 +47,7 @@ export function GithubSignIn() {
       <>
         <Check aria-hidden="true" className="size-4 text-success-dot" />
         <span className="text-small text-muted-foreground">{GITHUB_SIGNED_IN}</span>
-        <span className="text-small text-muted-foreground">{status.login}</span>
+        <span className="min-w-0 text-small wrap-anywhere text-muted-foreground">{status.login}</span>
         <Button variant="outline" size="small" disabled={signOut.pending} onClick={() => signOut.request(undefined)}>
           {SIGN_OUT}
         </Button>

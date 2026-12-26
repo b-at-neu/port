@@ -27,11 +27,11 @@ export function PermissionCard({ item, total }: PermissionCardProps) {
   const diff = formatted.ok ? editDiffOf(permission.toolName, permission.input, item.root) : null
 
   return (
-    <div ref={armRef} data-slot="permission-card" className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
+    <div ref={armRef} data-slot="permission-card" className="flex flex-col gap-3 min-w-0 wrap-break-word rounded-[10px] border border-border bg-card p-3">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <PhaseDot tone={NEEDS_YOU_TONE} className="size-2" />
-          <h3 className="text-body font-semibold">{headingText(permission)}</h3>
+          <PhaseDot tone={NEEDS_YOU_TONE} className="size-2 shrink-0" />
+          <h3 className="min-w-0 text-body font-semibold">{headingText(permission)}</h3>
         </div>
         {permission.protectedPath !== null ? <p className="font-mono text-small">{permission.protectedPath}</p> : null}
         {permission.agentReason !== null ? (

@@ -57,7 +57,7 @@ export function NeedsYouItem({
 }: NeedsYouItemProps) {
   return (
     <div data-slot="needs-you-item" className="flex flex-col border-b border-border">
-      <div className={cn('flex items-center gap-2 px-4 text-body', note ? 'min-h-9 py-1.5' : 'h-9')}>
+      <div className={cn('flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 px-4 text-body', note ? 'py-1.5' : 'py-1')}>
         <PhaseDot tone={NEEDS_YOU_TONE} />
         {expandable ? (
           <button type="button" onClick={onToggleExpand} className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent" aria-label={expanded ? COLLAPSE_DETAILS_LABEL : EXPAND_DETAILS_LABEL}>
@@ -65,64 +65,66 @@ export function NeedsYouItem({
           </button>
         ) : null}
         {note ? (
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-foreground">{leadCopy}</span>
+          <div className="flex min-w-40 flex-1 flex-col">
+            <span title={leadCopy} className="truncate text-foreground">{leadCopy}</span>
             <span className="truncate text-meta text-muted-foreground" title={note}>
               {note}
             </span>
           </div>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-foreground">{leadCopy}</span>
+          <span title={leadCopy} className="min-w-40 flex-1 truncate text-foreground">{leadCopy}</span>
         )}
-        {counts ? <EditCounts diff={{ ...counts, isNewFile: false }} /> : null}
-        {repo !== null ? <span className="shrink-0 text-meta text-muted-foreground">{repo}</span> : null}
-        {at !== null ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="shrink-0 text-meta tabular-nums text-muted-foreground">{formatAgoSince(at, now)}</span>
-            </TooltipTrigger>
-            <TooltipContent>{exactTime(at)}</TooltipContent>
-          </Tooltip>
-        ) : null}
-        {actionDisabledReason !== null ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span>
-                <Button variant="ghost" size="small" disabled className="shrink-0">
-                  {actionLabel}
-                </Button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>{actionDisabledReason}</TooltipContent>
-          </Tooltip>
-        ) : (
-          <Button variant="ghost" size="small" onClick={onAction} disabled={actionPending} className="shrink-0">
-            {actionPending ? WORKING_LABEL : actionLabel}
-          </Button>
-        )}
-        {secondaryActionLabel !== undefined && onSecondaryAction !== undefined ? (
-          secondaryActionDisabledReason != null ? (
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+          {counts ? <EditCounts diff={{ ...counts, isNewFile: false }} /> : null}
+          {repo !== null ? <span title={repo} className="max-w-40 truncate text-meta text-muted-foreground">{repo}</span> : null}
+          {at !== null ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="shrink-0 text-meta tabular-nums text-muted-foreground">{formatAgoSince(at, now)}</span>
+              </TooltipTrigger>
+              <TooltipContent>{exactTime(at)}</TooltipContent>
+            </Tooltip>
+          ) : null}
+          {actionDisabledReason !== null ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <span>
-                  <Button variant="outline" size="small" disabled className="shrink-0">
-                    {secondaryActionLabel}
+                  <Button variant="ghost" size="small" disabled className="shrink-0">
+                    {actionLabel}
                   </Button>
                 </span>
               </TooltipTrigger>
-              <TooltipContent>{secondaryActionDisabledReason}</TooltipContent>
+              <TooltipContent>{actionDisabledReason}</TooltipContent>
             </Tooltip>
           ) : (
-            <Button variant="outline" size="small" onClick={onSecondaryAction} disabled={actionPending} className="shrink-0">
-              {secondaryActionLabel}
+            <Button variant="ghost" size="small" onClick={onAction} disabled={actionPending} className="shrink-0">
+              {actionPending ? WORKING_LABEL : actionLabel}
             </Button>
-          )
-        ) : null}
-        {onDismiss !== undefined ? (
-          <IconButton label={DISMISS_LABEL} onClick={onDismiss}>
-            <X aria-hidden="true" />
-          </IconButton>
-        ) : null}
+          )}
+          {secondaryActionLabel !== undefined && onSecondaryAction !== undefined ? (
+            secondaryActionDisabledReason != null ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <Button variant="outline" size="small" disabled className="shrink-0">
+                      {secondaryActionLabel}
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{secondaryActionDisabledReason}</TooltipContent>
+              </Tooltip>
+            ) : (
+              <Button variant="outline" size="small" onClick={onSecondaryAction} disabled={actionPending} className="shrink-0">
+                {secondaryActionLabel}
+              </Button>
+            )
+          ) : null}
+          {onDismiss !== undefined ? (
+            <IconButton label={DISMISS_LABEL} onClick={onDismiss}>
+              <X aria-hidden="true" />
+            </IconButton>
+          ) : null}
+        </div>
       </div>
       {expanded ? children : null}
     </div>

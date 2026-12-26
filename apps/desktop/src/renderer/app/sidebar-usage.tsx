@@ -31,7 +31,7 @@ export function SidebarUsage() {
   )
 
   return (
-    <div className="border-t border-border px-3 py-2">
+    <div className="shrink-0 border-t border-border px-3 py-2">
       <UsageMeter meter={meter} now={now} refresh={refreshButton} />
     </div>
   )

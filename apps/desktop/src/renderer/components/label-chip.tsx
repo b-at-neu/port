@@ -9,7 +9,7 @@ export function LabelChip({ label }: { readonly label: BacklogLabel }) {
     <span
       data-slot="label-chip"
       title={label.name}
-      className={cn('inline-block max-w-32 truncate rounded-full border border-border px-1.5 text-meta font-medium', colors === null && 'bg-muted text-foreground-secondary')}
+      className={cn('inline-block max-w-[min(8rem,100%)] truncate rounded-full border border-border px-1.5 text-meta font-medium', colors === null && 'bg-muted text-foreground-secondary')}
       style={colors === null ? undefined : { background: colors.background, color: colors.text }}
     >
       {label.name}

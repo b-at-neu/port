@@ -49,9 +49,9 @@ export function WorktreePane({ row, now, onClose, onRemove, onOpenIncidents }: W
   const { worktree, lastSession } = row
   const producer = worktree === null ? null : producerCopy(worktree.producer)
   return (
-    <DetailPane aria-label={row.name} onClose={onClose}>
+    <DetailPane aria-label={row.name} onClose={onClose} className="wrap-anywhere">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="break-all font-mono text-title font-semibold text-foreground">{row.name}</h2>
+        <h2 className="min-w-0 break-all font-mono text-title font-semibold text-foreground">{row.name}</h2>
         <PaneCloseButton label={CLOSE_PANE_LABEL} onClick={onClose} />
       </div>
       {worktree === null ? (

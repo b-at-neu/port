@@ -22,10 +22,10 @@ export function PlanCard({ plan, sending, error, onApprove, onKeepPlanning }: Pl
   const revising = feedbackPrimary(feedback) === 'revise'
 
   return (
-    <div data-slot="plan-card" className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
+    <div data-slot="plan-card" className="flex flex-col gap-3 min-w-0 wrap-break-word rounded-[10px] border border-border bg-card p-3">
       <div className="flex items-center gap-2">
-        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2" />
-        <h3 className="text-body font-semibold">{PLAN_HEADING}</h3>
+        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2 shrink-0" />
+        <h3 className="min-w-0 text-body font-semibold">{PLAN_HEADING}</h3>
       </div>
       <div className="max-h-[60vh] overflow-y-auto rounded-md bg-muted p-3">{plan !== null && plan !== '' ? <Markdown source={plan} /> : <p className="text-small text-muted-foreground">{PLAN_EMPTY}</p>}</div>
       <Textarea value={feedback} onChange={(event) => setFeedback(event.target.value)} placeholder={PLAN_FEEDBACK_PLACEHOLDER} disabled={sending} rows={2} className="resize-none" />

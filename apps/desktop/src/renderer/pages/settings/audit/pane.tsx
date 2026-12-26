@@ -11,9 +11,9 @@ import type { AuditRowView } from '@/types/writes'
 export function AuditPane({ row, readAt, onClose }: { readonly row: AuditRowView; readonly readAt: string; readonly onClose: () => void }) {
   const subtitle = [row.ticket, shortRepo(row.repo), formatAgoSince(row.at, new Date(readAt))].filter((part) => part !== null).join(' · ')
   return (
-    <DetailPane aria-label={row.action} onClose={onClose}>
+    <DetailPane aria-label={row.action} onClose={onClose} className="wrap-anywhere">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="break-all font-mono text-title font-semibold text-foreground">{row.action}</h2>
+        <h2 className="min-w-0 break-all font-mono text-title font-semibold text-foreground">{row.action}</h2>
         <PaneCloseButton label={CLOSE_PANE_LABEL} onClick={onClose} />
       </div>
       <p className="text-small text-muted-foreground">{subtitle}</p>

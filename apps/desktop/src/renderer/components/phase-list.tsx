@@ -24,7 +24,7 @@ export function PhaseList({ view, details, extraCurrentLine, className }: PhaseL
         return (
           <div key={phase} className="flex items-start gap-2">
             <span aria-hidden="true" className={cn('mt-1 size-2 shrink-0 rounded-full', segmentClass(segment))} />
-            <div className="flex flex-col">
+            <div className="flex min-w-0 flex-col wrap-anywhere">
               <span className={cn('text-small', isCurrent ? 'font-medium text-foreground' : 'text-muted-foreground')}>{label}</span>
               {detail !== null ? (
                 detail.at !== null ? (

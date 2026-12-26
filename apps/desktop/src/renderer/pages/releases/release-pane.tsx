@@ -19,9 +19,9 @@ interface ReleasePaneProps {
 
 export function ReleasePane({ release, repoId, now, onClose }: ReleasePaneProps) {
   return (
-    <DetailPane onClose={onClose} data-slot="release-pane">
-      <div className="flex items-center gap-2">
-        <h2 className="min-w-0 truncate font-mono text-title font-semibold text-foreground">{release.tagName}</h2>
+    <DetailPane onClose={onClose} data-slot="release-pane" className="wrap-anywhere">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 title={release.tagName} className="min-w-0 truncate font-mono text-title font-semibold text-foreground">{release.tagName}</h2>
         {release.publishedAt !== null ? (
           <Tooltip>
             <TooltipTrigger asChild>

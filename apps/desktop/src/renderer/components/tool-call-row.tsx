@@ -71,16 +71,16 @@ export function ToolCallRow({ row, childCount, marks, children }: { readonly row
       >
         <ChevronRight aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} />
         <ToolIcon name={row.name} className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className={cn('shrink-0', running ? 'text-foreground' : 'text-foreground-secondary')}>{row.name === 'Task' || row.name === 'Agent' ? 'Subagent' : row.name === 'TaskCreate' || row.name === 'TaskUpdate' ? 'Todo' : row.name}</span>
-        {row.detail?.kind === 'task' && row.detail.subagentType !== null ? <span className="shrink-0 rounded bg-muted px-1 font-mono text-meta text-muted-foreground">{row.detail.subagentType}</span> : null}
-        <span className={cn('flex-1 truncate font-mono text-meta', running ? 'text-foreground' : 'text-muted-foreground')}>{row.headline}</span>
+        <span title={row.name} className={cn('max-w-2/5 shrink-0 truncate', running ? 'text-foreground' : 'text-foreground-secondary')}>{row.name === 'Task' || row.name === 'Agent' ? 'Subagent' : row.name === 'TaskCreate' || row.name === 'TaskUpdate' ? 'Todo' : row.name}</span>
+        {row.detail?.kind === 'task' && row.detail.subagentType !== null ? <span title={row.detail.subagentType} className="max-w-32 shrink-0 truncate rounded bg-muted px-1 font-mono text-meta text-muted-foreground">{row.detail.subagentType}</span> : null}
+        <span title={row.headline} className={cn('min-w-0 flex-1 truncate font-mono text-meta', running ? 'text-foreground' : 'text-muted-foreground')}>{row.headline}</span>
         {row.diff !== null && row.result.kind !== 'error' ? (
           <EditCounts diff={row.diff} />
         ) : (
-          <span className={cn('shrink-0 text-meta', row.result.kind === 'error' ? 'text-danger-pill-foreground' : running ? 'text-working-pill-foreground' : 'text-muted-foreground')}>{summary}</span>
+          <span title={summary} className={cn('max-w-2/5 shrink-0 truncate text-meta', row.result.kind === 'error' ? 'text-danger-pill-foreground' : running ? 'text-working-pill-foreground' : 'text-muted-foreground')}>{summary}</span>
         )}
       </CollapsibleTrigger>
-      <CollapsibleContent className="flex flex-col gap-2 py-1 pl-9">
+      <CollapsibleContent className="flex min-w-0 flex-col gap-2 py-1 pl-9 wrap-anywhere">
         {row.diff !== null ? (
           <DiffView diff={row.diff} />
         ) : row.detail?.kind === 'bash' ? (
@@ -98,12 +98,12 @@ export function ToolCallRow({ row, childCount, marks, children }: { readonly row
         ) : (
           <div className="flex flex-col gap-1">
             <span className="text-meta font-medium text-muted-foreground">Input</span>
-            <pre className="break-words rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.input.text}</pre>
+            <pre className="wrap-anywhere rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.input.text}</pre>
             {row.input.omittedChars > 0 ? <p className="text-meta text-muted-foreground">{row.input.omittedChars} characters not shown</p> : null}
             {row.result.kind !== 'none' ? (
               <div className="flex flex-col gap-1">
                 <span className="text-meta font-medium text-muted-foreground">Result</span>
-                <pre className="break-words rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
+                <pre className="wrap-anywhere rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
                 {row.result.payload.omittedChars > 0 ? <p className="text-meta text-muted-foreground">{row.result.payload.omittedChars} characters not shown</p> : null}
               </div>
             ) : null}

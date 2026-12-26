@@ -75,13 +75,13 @@ export function SessionPane({ snapshot, tab, entries, live, firstIndex, onReveal
   return (
     <>
       <DetailPane focusOnMount={false} rootClassName="hidden lg:flex" aria-label={PANE_TABS_LABEL} data-slot="session-pane">
-        <Tabs value={tab} onValueChange={(value) => select(paneTabOf(value))} className="min-h-0 flex-1 gap-3">
+        <Tabs value={tab} onValueChange={(value) => select(paneTabOf(value))} className="min-h-0 min-w-0 flex-1 gap-3">
           <TabsList className="grid w-full grid-cols-3">
             {PANE_TABS.map(({ key, label }) => {
               const count = counts[key]
               return (
-                <TabsTrigger key={key} value={key}>
-                  {label}
+                <TabsTrigger key={key} value={key} className="min-w-0 overflow-hidden">
+                  <span className="truncate">{label}</span>
                   {count !== null ? (
                     <span className={cn('rounded-full px-1.5 text-meta tabular-nums', count.tone === 'danger' ? 'bg-danger-pill text-danger-pill-foreground' : 'bg-background text-muted-foreground')}>{count.text}</span>
                   ) : null}

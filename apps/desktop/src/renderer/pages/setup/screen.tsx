@@ -25,7 +25,7 @@ export function SetupScreen() {
       <p data-slot="standards-line" className="text-small text-muted-foreground">
         {SETUP_STANDARDS_LINE}
       </p>
-      <div className="flex items-center gap-2 pt-2">
+      <div className="flex flex-wrap items-center gap-2 pt-2">
         {setup.model.complete ? (
           <Button onClick={openBoard}>{OPEN_BOARD}</Button>
         ) : (

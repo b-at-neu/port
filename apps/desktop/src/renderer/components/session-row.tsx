@@ -48,9 +48,9 @@ function OpenButton({ props, pinned }: { readonly props: SessionRowProps; readon
     >
       {leading}
       {pinned ? <SessionPinGlyph /> : null}
-      <span className={cn('truncate', density === 'sidebar' && 'flex-1', density === 'list' && 'text-small')}>{title}</span>
+      <span title={props.tooltip === undefined ? title : undefined} className={cn('min-w-0 truncate', density === 'sidebar' && 'flex-1', density === 'list' && 'text-small')}>{title}</span>
       {statusText !== undefined ? <span className="sr-only">{statusText}</span> : null}
-      {meta !== undefined ? <span className="shrink-0 truncate text-meta text-muted-foreground">{meta}</span> : null}
+      {meta !== undefined ? <span title={meta} className="max-w-1/2 shrink-0 truncate text-meta text-muted-foreground">{meta}</span> : null}
     </button>
   )
   if (props.tooltip === undefined) return button
@@ -58,8 +58,8 @@ function OpenButton({ props, pinned }: { readonly props: SessionRowProps; readon
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
       <TooltipContent side="right">
-        <div className="break-words font-medium">{props.tooltip.title}</div>
-        <div className="opacity-80">{props.tooltip.line}</div>
+        <div className="wrap-anywhere font-medium">{props.tooltip.title}</div>
+        <div className="wrap-anywhere opacity-80">{props.tooltip.line}</div>
       </TooltipContent>
     </Tooltip>
   )

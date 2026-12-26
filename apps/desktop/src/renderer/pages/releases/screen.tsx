@@ -57,12 +57,12 @@ export function ReleasesScreen() {
     <Screen
       onMouseDown={selection.surfaceProps().onMouseDown}
       header={
-        <ScreenHeader className="justify-between">
+        <ScreenHeader className="h-auto min-h-11 flex-wrap justify-between gap-x-3 gap-y-1 py-1">
           <span>
             {RELEASES_TITLE}
             {currentVersion !== null ? <span className="ml-2 text-meta font-normal tabular-nums text-muted-foreground">{currentVersion}</span> : null}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {stale !== null ? <span className="text-meta font-normal text-attention-dot">Updated {formatAgoSince(new Date(stale).toISOString(), now)}</span> : null}
             <Button variant="ghost" size="small" onClick={refreshAll} disabled={isFetching}>
               <RefreshCw aria-hidden="true" className={isFetching ? 'size-3.5 animate-spin' : 'size-3.5'} />
@@ -73,7 +73,7 @@ export function ReleasesScreen() {
       }
     >
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <ScreenBody variant="list" className="flex-1">
+        <ScreenBody variant="list" className="min-w-0 flex-1">
           <ReadinessStates
             key={scopedRepo ?? 'none'}
             variant="list"

@@ -39,7 +39,7 @@ function StepAction({ step, setup }: { readonly step: ChecklistStep; readonly se
     case 'gh-stack':
       return (
         <>
-          <code className="font-mono text-small text-foreground-secondary">{GH_STACK_INSTALL_COMMAND}</code>
+          <code className="min-w-0 font-mono text-small wrap-anywhere text-foreground-secondary">{GH_STACK_INSTALL_COMMAND}</code>
           <Button variant="secondary" size="small" disabled={pending.stack} onClick={setup.recheckStack}>
             {pending.stack ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
             {pending.stack ? PENDING_LABEL['check-again'] : CHECK_AGAIN}
@@ -64,7 +64,7 @@ export function SetupChecklist({ setup }: { readonly setup: Setup }) {
           key={step.id}
           label={
             <span data-step data-done={step.done} className="flex items-center gap-2">
-              {step.done ? <CircleCheck aria-hidden="true" className="size-4 text-success" /> : <Circle aria-hidden="true" className="size-4 text-muted-foreground" />}
+              {step.done ? <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-success" /> : <Circle aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
               {STEP_LABEL[step.id]}
             </span>
           }

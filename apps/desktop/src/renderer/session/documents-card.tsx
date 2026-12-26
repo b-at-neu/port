@@ -38,19 +38,19 @@ export function DocumentsCard({ documents, report, sending, error, onWrite, onKe
   const first = documents[0]?.kind ?? PR_TAB
 
   return (
-    <div data-slot="documents-card" className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
+    <div data-slot="documents-card" className="flex flex-col gap-3 min-w-0 wrap-break-word rounded-[10px] border border-border bg-card p-3">
       <div className="flex items-center gap-2">
-        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2" />
-        <h3 className="text-body font-semibold">{DOCUMENTS_HEADING}</h3>
+        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2 shrink-0" />
+        <h3 className="min-w-0 text-body font-semibold">{DOCUMENTS_HEADING}</h3>
       </div>
       <Tabs defaultValue={first}>
-        <TabsList className="self-start">
+        <TabsList className="h-auto max-w-full flex-wrap self-start">
           {documents.map((document) => (
-            <TabsTrigger key={document.kind} value={document.kind}>
+            <TabsTrigger key={document.kind} value={document.kind} className="h-6">
               {DOCUMENTS_TAB_LABELS[document.kind]}
             </TabsTrigger>
           ))}
-          <TabsTrigger value={PR_TAB}>{DOCUMENTS_PR_TAB}</TabsTrigger>
+          <TabsTrigger value={PR_TAB} className="h-6">{DOCUMENTS_PR_TAB}</TabsTrigger>
         </TabsList>
         {documents.map((document) => (
           <TabsContent key={document.kind} value={document.kind} className="flex flex-col gap-2">

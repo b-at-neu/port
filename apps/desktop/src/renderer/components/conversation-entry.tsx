@@ -44,7 +44,7 @@ function PromptText({ row, editInfo, onSubmit }: PromptTextProps) {
           </span>
         ) : null}
       </div>
-      <pre className="break-words font-sans text-body leading-[1.6] whitespace-pre-wrap">{shown}</pre>
+      <pre className="wrap-anywhere font-sans text-body leading-[1.6] whitespace-pre-wrap">{shown}</pre>
       {clamped && !expanded ? (
         <button type="button" onClick={() => setExpanded(true)} className="mt-1 text-meta text-primary-text hover:underline">
           Show all
@@ -63,7 +63,7 @@ function ThinkingRow({ row }: { readonly row: Extract<RowView, { readonly kind: 
         Thinking · {row.wordCount} words
       </CollapsibleTrigger>
       <CollapsibleContent className="px-1 py-1 text-small text-muted-foreground">
-        <pre className="break-words font-sans whitespace-pre-wrap">{row.text.text}</pre>
+        <pre className="wrap-anywhere font-sans whitespace-pre-wrap">{row.text.text}</pre>
       </CollapsibleContent>
     </Collapsible>
   )
@@ -108,13 +108,13 @@ function EntryBody({ node, marks, editing }: EntryProps) {
       return <FlowSummaryCard summary={row.summary} />
     case 'flow-step':
       return (
-        <div data-slot="flow-step" className="flex items-center gap-1.5 text-small text-foreground-secondary">
+        <div data-slot="flow-step" className="flex min-w-0 items-center gap-1.5 text-small wrap-anywhere text-foreground-secondary">
           <Check aria-hidden="true" size={14} className="shrink-0 text-success" />
           {flowStepTick(row.result.step, row.result.outcome, row.result.note)}
         </div>
       )
     case 'meta':
-      return <div className="text-meta text-muted-foreground">System · {row.label}</div>
+      return <div className="text-meta wrap-anywhere text-muted-foreground">System · {row.label}</div>
   }
 }
 

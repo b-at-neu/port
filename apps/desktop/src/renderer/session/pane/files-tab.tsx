@@ -25,7 +25,7 @@ export function FilesTab({ snapshot }: { readonly snapshot: HostedSessionSnapsho
   const baseSha = snapshot.workspace.base?.sha ?? null
 
   return (
-    <div data-slot="files-tab" className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+    <div data-slot="files-tab" className="flex min-h-0 min-w-0 flex-col gap-3 overflow-x-hidden overflow-y-auto wrap-anywhere">
       {query.isError ? (
         <ErrorBanner message={changesErrorCopy('unreachable', baseSha)} />
       ) : data === undefined ? (
@@ -65,7 +65,7 @@ function FilesBody({ changes, baseSha, onRefresh }: { readonly changes: OkChange
             <TooltipContent>{sha}</TooltipContent>
           </Tooltip>
         </div>
-        <div className="flex items-center justify-between gap-2 text-meta text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-meta text-muted-foreground">
           <span>{filesUpdatedLine(formatAgoSeconds(now.getTime() - new Date(changes.readAt).getTime()))}</span>
           <IconButton label={REFRESH_CHANGES} onClick={onRefresh}>
             <RefreshCw aria-hidden="true" className="size-3.5" />

@@ -26,9 +26,11 @@ const PILL_CLASS: Readonly<Record<PillStatus, string>> = {
 
 export function StatusPill({ status, label, className }: StatusPillProps) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-meta font-medium', PILL_CLASS[status], className)}>
+    <span className={cn('inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-meta font-medium', PILL_CLASS[status], className)}>
       <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', DOT_CLASS[status])} />
-      {label}
+      <span title={label} className="truncate">
+        {label}
+      </span>
     </span>
   )
 }

@@ -9,7 +9,7 @@ export function ContextMeter({ usage }: { readonly usage: SessionUsage | null })
 
   return (
     <div role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined} aria-label="Context used" data-slot="context-meter" className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-2 text-meta">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-meta">
         <span className="text-muted-foreground">{CONTEXT_CAPTION}</span>
         <span className="tabular-nums text-foreground-secondary">{reading}</span>
       </div>

@@ -28,7 +28,7 @@ const DOT_CLASS: Readonly<Record<NowView['tone'], string>> = {
 
 function Section({ label, slot, children }: { readonly label: string; readonly slot?: string; readonly children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-1.5" data-slot={slot}>
+    <section className="flex min-w-0 flex-col gap-1.5 wrap-break-word" data-slot={slot}>
       <h3 className="text-small font-medium text-muted-foreground">{label}</h3>
       {children}
     </section>
@@ -39,9 +39,9 @@ function NowLine({ view }: { readonly view: NowView }) {
   const now = useSecondsNow()
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="flex items-center gap-2 text-body">
+      <div className="flex flex-wrap items-center gap-x-2 text-body">
         <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', DOT_CLASS[view.tone])} />
-        <span aria-live="polite">{view.label}</span>
+        <span aria-live="polite" className="min-w-0">{view.label}</span>
         {view.since !== null ? <span className="text-muted-foreground tabular-nums">· {formatElapsed(now.getTime() - new Date(view.since).getTime())}</span> : null}
       </div>
       {view.detail !== null ? (
@@ -49,7 +49,7 @@ function NowLine({ view }: { readonly view: NowView }) {
           <TooltipTrigger asChild>
             <span className="truncate pl-4 font-mono text-small text-muted-foreground">{view.detail}</span>
           </TooltipTrigger>
-          <TooltipContent>{view.detail}</TooltipContent>
+          <TooltipContent className="wrap-anywhere">{view.detail}</TooltipContent>
         </Tooltip>
       ) : null}
     </div>
@@ -64,7 +64,7 @@ function TodoRow({ item }: { readonly item: TodoItem }) {
       {item.status === 'in_progress' ? <Contrast aria-hidden="true" className={cn(iconClass, 'text-working-dot')} /> : null}
       {item.status === 'pending' ? <Circle aria-hidden="true" className={cn(iconClass, 'text-muted-foreground')} /> : null}
       <span className="sr-only">{TODO_STATUS_LABEL[item.status]}: </span>
-      <span className={cn(item.status === 'completed' && 'text-foreground-secondary', item.status === 'in_progress' && 'font-medium')}>{item.content}</span>
+      <span className={cn('min-w-0', item.status === 'completed' && 'text-foreground-secondary', item.status === 'in_progress' && 'font-medium')}>{item.content}</span>
     </li>
   )
 }
@@ -91,7 +91,7 @@ function TodosSection({ todos }: { readonly todos: TodosView }) {
 function RecentItem({ row, now }: { readonly row: RecentRow; readonly now: Date }) {
   return (
     <li className="flex h-7 items-center gap-2 text-small">
-      <span className="flex-1 truncate text-foreground-secondary">
+      <span className="min-w-0 flex-1 truncate text-foreground-secondary" title={recentSummary(row)}>
         {recentSummary(row)}
         {row.kind === 'edit' ? (
           <span aria-label={editCountsLabel(row.additions, row.deletions)} className="tabular-nums">

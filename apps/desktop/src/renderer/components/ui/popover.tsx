@@ -19,7 +19,7 @@ export function PopoverContent({ className, sideOffset = 6, align = 'start', ...
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          'z-50 rounded-lg border border-border bg-card p-3 text-card-foreground shadow-md outline-none',
+          'z-50 max-h-(--radix-popover-content-available-height) max-w-(--radix-popover-content-available-width) overflow-y-auto wrap-anywhere rounded-lg border border-border bg-card p-3 text-card-foreground shadow-md outline-none',
           'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-1',
           'data-[state=closed]:animate-out data-[state=closed]:fade-out-0',
           'duration-150 ease-out',

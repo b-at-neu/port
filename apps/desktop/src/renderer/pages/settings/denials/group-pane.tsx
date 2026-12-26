@@ -8,7 +8,7 @@ import type { ActorRowView, ShapeRowView } from '@/renderer/pages/settings/denia
 function PaneHeader({ title, onClose }: { readonly title: string; readonly onClose: () => void }) {
   return (
     <div className="flex items-start justify-between gap-2">
-      <h2 className="break-all font-mono text-title font-semibold text-foreground">{title}</h2>
+      <h2 className="min-w-0 break-all font-mono text-title font-semibold text-foreground">{title}</h2>
       <PaneCloseButton label={CLOSE_PANE_LABEL} onClick={onClose} />
     </div>
   )
@@ -17,7 +17,7 @@ function PaneHeader({ title, onClose }: { readonly title: string; readonly onClo
 export function ShapeDetailPane({ row, onClose }: { readonly row: ShapeRowView; readonly onClose: () => void }) {
   const { group } = row
   return (
-    <DetailPane aria-label={group.shape} onClose={onClose}>
+    <DetailPane aria-label={group.shape} onClose={onClose} className="wrap-anywhere">
       <PaneHeader title={group.shape} onClose={onClose} />
       <DetailFields
         fields={[
@@ -36,7 +36,7 @@ export function ShapeDetailPane({ row, onClose }: { readonly row: ShapeRowView; 
 export function ActorDetailPane({ row, onClose }: { readonly row: ActorRowView; readonly onClose: () => void }) {
   const { group } = row
   return (
-    <DetailPane aria-label={group.key} onClose={onClose}>
+    <DetailPane aria-label={group.key} onClose={onClose} className="wrap-anywhere">
       <PaneHeader title={group.key} onClose={onClose} />
       <DetailFields
         fields={[

@@ -58,7 +58,7 @@ export function SearchScreen() {
     <Page
       variant="page"
       header={
-        <ScreenHeader className="gap-2">
+        <ScreenHeader className="h-auto min-h-11 flex-wrap gap-x-2 gap-y-1 py-1">
           <Button variant="ghost" size="small" onClick={() => void navigate({ to: ROUTE_IDS.history, search: {} })} aria-label={BACK_LABEL}>
             <ChevronLeft aria-hidden="true" className="size-4" />
           </Button>
@@ -85,7 +85,7 @@ export function SearchScreen() {
             }}
             className="flex gap-2"
           >
-            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={QUERY_PLACEHOLDER} className="flex-1" />
+            <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={QUERY_PLACEHOLDER} className="min-w-0 flex-1" />
             <Button type="submit">
               <SearchIcon aria-hidden="true" className="size-3.5" />
               {SEARCH_ACTION}
@@ -111,7 +111,7 @@ export function SearchScreen() {
             <p className="text-small text-muted-foreground">{IDLE_NOTICE}</p>
           )
         ) : result.data?.ok === true ? (
-          <p className="text-small text-muted-foreground">{emptyCopy(result.data)}</p>
+          <p className="wrap-anywhere text-small text-muted-foreground">{emptyCopy(result.data)}</p>
         ) : null
       }
     >
@@ -124,7 +124,7 @@ function SearchResults({ data }: { readonly data: Extract<SearchResult, { readon
   const navigate = useNavigate()
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3 wrap-anywhere">
       <p className="text-small text-muted-foreground">{summaryLine(data)}</p>
       {data.groups.map((group) => (
         <div key={`${group.sessionId}:${group.agentId ?? ''}`} className="flex flex-col gap-1">
@@ -145,7 +145,7 @@ function SearchResults({ data }: { readonly data: Extract<SearchResult, { readon
                   }
                   className="flex flex-col items-start gap-0.5 rounded-md px-2 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <div className="flex items-center gap-2 text-meta text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-2 text-meta text-muted-foreground">
                     <span>{kindChip(hit)}</span>
                     <span>{formatTimeOfDay(hit.timestamp)}</span>
                   </div>

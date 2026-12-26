@@ -22,7 +22,7 @@ export function SessionLinkRow({ link, now, onOpen }: SessionLinkRowProps) {
     >
       <PhasePill tone={sessionTone(link)} label={sessionLinkName(link.who)} />
       {link.state === 'live' ? <StatusPill status="working" label="Live" /> : null}
-      <span className="text-meta text-muted-foreground tabular-nums">{sessionLinkMeta(link, now)}</span>
+      <span className="min-w-0 text-meta wrap-anywhere text-muted-foreground tabular-nums">{sessionLinkMeta(link, now)}</span>
     </button>
   )
   if (link.title === null) return row

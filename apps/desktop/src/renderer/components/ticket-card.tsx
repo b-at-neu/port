@@ -77,7 +77,7 @@ export function TicketCard({ row, operatorJoined = false, rowProps }: TicketCard
           </span>
         ) : null}
       </div>
-      <div title={ref.title} className="line-clamp-2 break-words text-foreground">
+      <div title={ref.title} className="line-clamp-2 wrap-anywhere text-foreground">
         <InlineMarkdown source={ref.title} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -86,7 +86,7 @@ export function TicketCard({ row, operatorJoined = false, rowProps }: TicketCard
         {row.blockedOn !== null ? <BlockedOnTag blockedOn={row.blockedOn} wrap /> : null}
         {row.stack !== null ? <StackedOnTag stack={row.stack} /> : null}
         {operatorJoined ? (
-          <span title={OPERATOR_JOINED_TAG_TITLE} aria-label={OPERATOR_JOINED_TAG_TITLE} className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary">
+          <span title={OPERATOR_JOINED_TAG_TITLE} aria-label={OPERATOR_JOINED_TAG_TITLE} className="max-w-full truncate rounded-full bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary">
             {OPERATOR_JOINED_TAG_LABEL}
           </span>
         ) : null}

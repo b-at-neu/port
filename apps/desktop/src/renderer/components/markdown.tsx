@@ -16,7 +16,7 @@ function renderInline(nodes: readonly InlineNode[], links = true): ReactNode {
         return <span key={index}>{node.value}</span>
       case 'code':
         return (
-          <code key={index} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em] break-words text-foreground">
+          <code key={index} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em] wrap-anywhere text-foreground">
             {node.value}
           </code>
         )
@@ -124,7 +124,7 @@ function MarkdownBlocks({ nodes }: { readonly nodes: readonly BlockNode[] }) {
           }
           case 'table':
             return (
-              <table key={index} className="border-collapse border border-border text-body">
+              <table key={index} className="max-w-full border-collapse border border-border text-body">
                 <thead>
                   <tr>
                     {node.header.map((cell, cellIndex) => (
@@ -169,7 +169,7 @@ export function InlineMarkdown({ source }: { readonly source: string }) {
 // Parses and renders in one call, from a raw markdown string.
 export function Markdown({ source, className, breaks = false }: MarkdownProps) {
   return (
-    <div className={cn('flex flex-col gap-2', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-2 wrap-anywhere', className)}>
       <MarkdownBlocks nodes={parseMarkdown(source, { breaks })} />
     </div>
   )

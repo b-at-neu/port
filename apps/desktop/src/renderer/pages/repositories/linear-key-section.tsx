@@ -86,7 +86,7 @@ export function LinearKeySection({ compact = false }: { readonly compact?: boole
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
               <StatusPill status={model.pill.status} label={model.pill.label} />
-              <span className="text-small text-muted-foreground">{model.body}</span>
+              <span className="min-w-0 wrap-anywhere text-small text-muted-foreground">{model.body}</span>
             </div>
             {showInput ? (
               <form
@@ -98,7 +98,7 @@ export function LinearKeySection({ compact = false }: { readonly compact?: boole
               >
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span className="flex-1">
+                    <span className="min-w-0 flex-1">
                       <Input type="password" autoComplete="off" aria-label={KEY_INPUT_LABEL} placeholder={KEY_PLACEHOLDER} value={draft} disabled={!model.canSave} onChange={(event) => setDraft(event.target.value)} />
                     </span>
                   </TooltipTrigger>

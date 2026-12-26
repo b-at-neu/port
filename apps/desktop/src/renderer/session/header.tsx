@@ -17,8 +17,10 @@ export function SessionHeader({ snapshot, repoLabel, onClose }: { readonly snaps
     <ScreenHeader className="justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2">
         {snapshot.stage !== null ? <span className="shrink-0 font-mono text-muted-foreground">#{snapshot.stage.number}</span> : null}
-        <span className="truncate">{title}</span>
-        {pill !== null ? <PhasePill tone={pill.tone} label={pill.label} /> : null}
+        <span className="min-w-0 truncate" title={title}>
+          {title}
+        </span>
+        {pill !== null ? <PhasePill tone={pill.tone} label={pill.label} className="shrink-0 whitespace-nowrap" /> : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <Button variant="outline" size="small" disabled={closing} onClick={onClose}>

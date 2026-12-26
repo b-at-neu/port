@@ -110,7 +110,7 @@ export function DetailPane({ onClose, focusOnMount = true, children, className, 
       >
         <div className="ml-2 h-full w-0.5 group-hover:bg-ring group-focus-visible:bg-ring group-data-[dragging]:bg-ring" />
       </div>
-      <div className={cn('flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4', className)}>{children}</div>
+      <div className={cn('flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4 wrap-anywhere', className)}>{children}</div>
     </div>
   )
 }

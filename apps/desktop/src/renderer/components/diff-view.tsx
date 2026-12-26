@@ -6,7 +6,7 @@ import { diffSummary, hunkHeader } from '@/renderer/components/conversation-mode
 function HunkView({ hunk, header }: { readonly hunk: DiffHunk; readonly header: boolean }) {
   return (
     <div className="flex flex-col">
-      {header ? <div className="px-3 py-1 font-mono text-meta text-muted-foreground">{hunkHeader(hunk)}</div> : null}
+      {header ? <div className="px-3 py-1 font-mono text-meta wrap-anywhere text-muted-foreground">{hunkHeader(hunk)}</div> : null}
       <pre className={cn('overflow-x-auto px-3 font-mono text-meta leading-[1.5]', header ? 'pb-2' : 'py-1')}>
         {hunk.lines.map((line, index) => (
           <div
@@ -28,8 +28,8 @@ function HunkView({ hunk, header }: { readonly hunk: DiffHunk; readonly header: 
 /** `header={false}` omits the summary bar for a caller that already names the file; `hunkHeaders={false}` omits each `@@` line. */
 export function DiffView({ diff, header = true, hunkHeaders = true }: { readonly diff: FileDiff; readonly header?: boolean; readonly hunkHeaders?: boolean }) {
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg border border-border">
-      {header ? <div className="border-b border-border bg-muted px-3 py-1.5 font-mono text-meta text-foreground-secondary">{diffSummary(diff)}</div> : null}
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border">
+      {header ? <div className="border-b border-border bg-muted px-3 py-1.5 font-mono text-meta wrap-anywhere text-foreground-secondary">{diffSummary(diff)}</div> : null}
       {diff.hunks.map((hunk, index) => (
         <HunkView key={index} hunk={hunk} header={hunkHeaders} />
       ))}

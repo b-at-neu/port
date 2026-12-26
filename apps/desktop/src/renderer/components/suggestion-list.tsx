@@ -19,7 +19,7 @@ export function SuggestionList({ id, rows, selectedIndex, selectableKeys, onSele
     <div
       id={id}
       role="listbox"
-      className="absolute bottom-full left-0 z-10 mb-1 w-full overflow-y-auto rounded-[8px] border border-border bg-popover text-popover-foreground shadow-md"
+      className="absolute bottom-full left-0 z-10 mb-1 w-full overflow-x-hidden overflow-y-auto rounded-[8px] border border-border bg-popover text-popover-foreground shadow-md"
       style={{ maxHeight: ROW_HEIGHT * MAX_VISIBLE_ROWS }}
     >
       {rows.map((row, index) => {

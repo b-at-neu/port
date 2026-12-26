@@ -76,6 +76,7 @@ export function CommandPalette() {
             {live.map((session) => (
               <CommandItem
                 key={session.sessionKey}
+                className="min-w-0 wrap-anywhere"
                 onSelect={() => {
                   selectSession(session.sessionKey)
                   closePalette()
@@ -102,6 +103,7 @@ export function CommandPalette() {
                 <div key={repo.id}>
                   {runStateNow !== 'dispatching' ? (
                     <CommandItem
+                      className="min-w-0 wrap-anywhere"
                       onSelect={() => {
                         runState.run(repo.id, repo.config.repo)
                         closePalette()
@@ -112,6 +114,7 @@ export function CommandPalette() {
                   ) : null}
                   {runStateNow === 'dispatching' ? (
                     <CommandItem
+                      className="min-w-0 wrap-anywhere"
                       onSelect={() => {
                         runState.drain(repo.id, repo.config.repo)
                         closePalette()
@@ -122,6 +125,7 @@ export function CommandPalette() {
                   ) : null}
                   {runStateNow !== 'stopped' ? (
                     <CommandItem
+                      className="min-w-0 wrap-anywhere"
                       onSelect={() => {
                         runState.stop(repo.id, repo.config.repo)
                         closePalette()

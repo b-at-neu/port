@@ -62,8 +62,8 @@ export function HistoryScreen() {
     <Page
       variant="list"
       header={
-        <ScreenHeader className="justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+        <ScreenHeader className="h-auto min-h-11 flex-wrap justify-between gap-x-3 gap-y-1 py-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <span>{HISTORY_TITLE}</span>
             <Select value={search.repo ?? 'all'} onValueChange={(value) => void navigate({ to: ROUTE_IDS.history, search: { ...search, repo: value === 'all' ? null : (value as RepoId) } })}>
               <SelectTrigger className="w-48">
@@ -164,7 +164,7 @@ function HistoryEntry({
       marks={{ sessionId: session.sessionId, marks }}
       trailing={
         <>
-          <span className="shrink-0 text-meta text-muted-foreground">{repoTag}</span>
+          <span title={repoTag} className="max-w-40 truncate text-meta text-muted-foreground">{repoTag}</span>
           {canHost ? (
             <div className="flex shrink-0 gap-1">
               <Button variant="outline" size="small" onClick={() => void startFromTranscript(session.repoId as RepoId, session.sessionId, 'resume')}>
@@ -185,9 +185,11 @@ function HistoryEntry({
               key={agent.agentId}
               type="button"
               onClick={() => onOpen(session.sessionId, agent.agentId, agentLabel(agent))}
-              className="flex h-7 items-center gap-2 rounded-md px-4 text-left text-meta text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-7 min-w-0 items-center gap-2 rounded-md px-4 text-left text-meta text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {[agentLabel(agent), agent.model, agent.description, relativeTime(agent.idleMs)].filter((part): part is string => part !== null && part !== '').join(' · ')}
+              <span title={agent.description ?? undefined} className="min-w-0 truncate">
+                {[agentLabel(agent), agent.model, agent.description, relativeTime(agent.idleMs)].filter((part): part is string => part !== null && part !== '').join(' · ')}
+              </span>
             </button>
           ))}
         </div>

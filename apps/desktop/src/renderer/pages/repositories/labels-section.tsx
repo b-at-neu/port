@@ -48,7 +48,7 @@ export function LabelsSection({ config, repoId }: { readonly config: ResolvedRep
       actions={creatable ? <CreateLabelsButton repoId={repoId} repoName={config.repo} missing={missing} onCreated={() => refresh.request({ repoId, source: 'github' })} /> : undefined}
     >
       <div data-slot="label-verdict" className="pb-1">
-        <StatusPill status={VERDICT_STATUS[labels.verdict]} label={verdictCopy(labels.verdict, labels.rows.length, missing, labels.unverifiedReason)} />
+        <StatusPill status={VERDICT_STATUS[labels.verdict]} label={verdictCopy(labels.verdict, labels.rows.length, missing, labels.unverifiedReason)} className="max-w-full whitespace-normal" />
       </div>
       {labels.problems.map((problem, index) => (
         <p key={index} className="py-1 text-small text-attention-dot">

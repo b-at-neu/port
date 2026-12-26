@@ -29,7 +29,7 @@ export function LinearTeamSection({ team, onTeamChange, hint }: LinearTeamSectio
       ) : (
         <>
           <Select value={team ?? undefined} onValueChange={onTeamChange}>
-            <SelectTrigger aria-label={TEAM_LABEL} className="w-72">
+            <SelectTrigger aria-label={TEAM_LABEL} className="w-72 max-w-full">
               <SelectValue placeholder={CHOOSE_TEAM} />
             </SelectTrigger>
             <SelectContent>

@@ -38,7 +38,7 @@ export function MarkdownImage({ alt, src, href, block }: MarkdownImageProps) {
 
   const label = alt !== '' ? alt : src
   return (
-    <a href={target} target="_blank" rel="noreferrer" className="text-primary-text underline-offset-2 hover:underline">
+    <a href={target} target="_blank" rel="noreferrer" className="wrap-anywhere text-primary-text underline-offset-2 hover:underline">
       {label}
     </a>
   )

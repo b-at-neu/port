@@ -77,12 +77,12 @@ function BacklogHeader({
   readonly onRefresh: () => void
 }) {
   return (
-    <ScreenHeader className="justify-between">
+    <ScreenHeader className="h-auto min-h-11 flex-wrap justify-between gap-x-3 gap-y-1 py-1">
       <span>
         {BACKLOG_TITLE}
         {count !== null ? <span className="text-meta font-normal text-muted-foreground"> · {count}</span> : null}
       </span>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {stale !== null ? <span className="text-meta font-normal text-attention-dot">{backlogUpdatedCopy(formatAgo(now.getTime() - stale))}</span> : null}
         {labelFilter}
         {newTicket}

@@ -47,7 +47,7 @@ function QueuedChip({ sessionKey, send, inStage }: ChipProps) {
 
   if (editing) {
     return (
-      <div data-slot="queued-send-edit" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2">
+      <div data-slot="queued-send-edit" className="flex min-w-0 shrink-0 flex-col gap-2 rounded-lg border border-border bg-card p-2">
         <Textarea
           autoFocus
           aria-label={QUEUED_EDIT_LABEL}
@@ -66,7 +66,7 @@ function QueuedChip({ sessionKey, send, inStage }: ChipProps) {
             }
           }}
         />
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" size="small" onClick={discard}>
             {QUEUED_DISCARD}
           </Button>
@@ -79,9 +79,11 @@ function QueuedChip({ sessionKey, send, inStage }: ChipProps) {
   }
 
   return (
-    <div data-slot="queued-send" className="flex h-9 items-center gap-2 rounded-lg border border-border px-2 text-small">
+    <div data-slot="queued-send" className="flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-lg border border-border px-2 text-small">
       <span className="shrink-0 rounded bg-muted px-1 text-meta text-muted-foreground">{QUEUED_TAG}</span>
-      <span className="flex-1 truncate">{send.text}</span>
+      <span className="min-w-0 flex-1 truncate" title={send.text}>
+        {send.text}
+      </span>
       {send.attachmentNames.length > 0 ? <span className="shrink-0 text-meta text-muted-foreground">{attachmentCount(send.attachmentNames.length)}</span> : null}
       <Tooltip>
         <TooltipTrigger asChild>
@@ -106,7 +108,7 @@ function QueuedChip({ sessionKey, send, inStage }: ChipProps) {
 export function QueuedSends({ snapshot }: { readonly snapshot: HostedSessionSnapshot }) {
   if (snapshot.queuedSends.length === 0) return null
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex max-h-40 min-w-0 shrink-0 flex-col gap-1 overflow-y-auto">
       {snapshot.queuedSends.map((send) => (
         <QueuedChip key={send.id} sessionKey={snapshot.sessionKey} send={send} inStage={snapshot.stage !== null} />
       ))}

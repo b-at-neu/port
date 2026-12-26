@@ -23,8 +23,7 @@ export function BlockedOnTag({ blockedOn, wrap = false }: { readonly blockedOn: 
           className={cn(
             'bg-muted px-1.5 py-0.5 text-meta text-foreground-secondary',
             FOCUS_RING,
-            wrapped ? 'min-w-0 max-w-full rounded-md text-left break-words whitespace-normal line-clamp-3' : 'shrink-0 rounded-full',
-            reason && !wrapped && 'max-w-48 truncate',
+            wrapped ? 'min-w-0 max-w-full rounded-md text-left wrap-anywhere whitespace-normal line-clamp-3' : 'max-w-[min(12rem,100%)] shrink-0 truncate rounded-full',
           )}
         >
           {reason ? <InlineMarkdown source={blockedTagLabel(tag)} /> : blockedTagLabel(tag)}

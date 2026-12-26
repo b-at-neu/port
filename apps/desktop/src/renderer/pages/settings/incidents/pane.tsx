@@ -19,7 +19,7 @@ export function IncidentPane({ row, repoId, readAt, onClose }: { readonly row: I
   const meaning = BUCKET_MEANING[row.bucketId]
   const navigate = useNavigate()
   return (
-    <DetailPane aria-label={row.bucket} onClose={onClose}>
+    <DetailPane aria-label={row.bucket} onClose={onClose} className="wrap-anywhere">
       <div className="flex items-start justify-between gap-2">
         <StatusPill status={row.tone} label={row.bucket} />
         <PaneCloseButton label={CLOSE_PANE_LABEL} onClick={onClose} />

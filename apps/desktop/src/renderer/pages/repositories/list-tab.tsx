@@ -63,7 +63,7 @@ export function RepositoriesTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-small text-muted-foreground">{repositoriesCount(repositories.length)}</span>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="small" onClick={() => void reposQuery.refetch()} disabled={reposQuery.isFetching}>

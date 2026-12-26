@@ -26,7 +26,7 @@ export function PublishCard({ status, version, tagged, pending, onPublish }: Pub
   const blank = notes.trim() === ''
 
   return (
-    <div data-slot="publish-card" className="flex flex-col gap-2 px-4 py-2">
+    <div data-slot="publish-card" className="flex flex-col gap-2 px-4 py-2 wrap-anywhere">
       <p className="text-body text-foreground">{readyToPublishCopy(version, production)}</p>
       <Textarea aria-label={NOTES_LABEL} value={notes} onChange={(event) => setNotes(event.target.value)} className="min-h-32 font-mono text-small" />
       <Tooltip>
