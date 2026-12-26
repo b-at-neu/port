@@ -4,7 +4,7 @@ import { createHostedStore } from '@/main/sessions/hosting/store'
 import type { StartSessionParams } from '@/types/hosting'
 import type { ModelReading } from '@/utils/runtime/models'
 import { hostingCtx, storeOptions, REPO_ID } from '../../../../fixtures/hosting/store'
-import { fakeSdk } from '../../../../support/fake-platform'
+import { createFakePlatform, fakeSdk } from '../../../../support/fake-platform'
 
 const INIT = { type: 'system', subtype: 'init', session_id: 'sdk-1', permissionMode: 'default', model: 'claude-sonnet-4-6', claude_code_version: '2.1.3' }
 
@@ -22,7 +22,7 @@ function initQuery() {
 }
 
 const STAGE = {
-  tag: { agent: 'impl-agent' },
+  tag: { agent: 'impl', number: 1, kind: 'issue' },
   agent: { name: 'impl-agent', definition: { description: 'implements', prompt: 'body' }, selfContained: false },
   instructionsRoot: '/bundle',
   artifactsScript: '/bundle/artifacts.mjs',
@@ -40,7 +40,7 @@ describe('hosted store model reading', () => {
       createSdkMcpServer: ((options: { name: string }) => ({ type: 'sdk', name: options.name, instance: null })) as unknown as (options: { name: string }) => McpSdkServerConfigWithInstance,
     })
     const readings: ModelReading[] = []
-    const ctx = hostingCtx({ sdk })
+    const ctx = { ...hostingCtx({ sdk }), run: createFakePlatform().run }
     const store = createHostedStore(ctx, storeOptions({ onModelReading: (reading) => void readings.push(reading) }))
 
     const started = await store.start({
