@@ -43,7 +43,7 @@ describe('stages', () => {
     await app.consider(tickReport())
     expect(app.stage.launches).toHaveLength(1)
 
-    await app.consider(tickReport({ actionable: [actionable(8, 'review', 'pull-request')] }))
+    await app.consider(tickReport({ actionable: [{ ...actionable(8, 'review', 'pull-request'), cycle: { count: 0, cap: 5 } }] }))
     expect(app.stage.launches[1]).toMatchObject({ agent: 'review', operator: null })
   })
 
