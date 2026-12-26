@@ -34,12 +34,14 @@ const defaultSpawner: Spawner = (absPath, args, params) =>
         timeout: params.timeout,
         maxBuffer: params.maxBuffer,
         env: params.env,
-        encoding: 'utf8',
+        encoding: 'buffer',
         windowsHide: true,
         shell: false,
         windowsVerbatimArguments: params.verbatim,
       },
-      (error, stdout, stderr) => {
+      (error, out, err) => {
+        const stdout = out.toString(params.encoding)
+        const stderr = err.toString('utf8')
         if (error) {
           const failure = new Error(error.message)
           Object.assign(failure, { code: error.code, signal: error.signal, killed: error.killed, stdout, stderr })
@@ -94,6 +96,7 @@ export async function runExecutable(
       maxBuffer: maxBytes,
       env: options.env ?? process.env,
       verbatim: options.verbatim ?? false,
+      encoding: options.encoding ?? 'utf8',
     })
     return { ok: true, stdout, stderr }
   } catch (error) {

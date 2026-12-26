@@ -3,7 +3,7 @@ import type { AuditEntry, AuditRowView, AuditTarget, LabelAuditEntry, PurgeAudit
 import { TERMINAL_OWNS_COPY } from '@/utils/pipeline/terminal-owns'
 import type { ReleaseAuditEntry } from '@/types/release'
 import type { TicketAuditEntry } from '@/types/ticket-writes'
-import { isAdoptAuditEntry, isAllowAuditEntry, isAnalyzeAuditEntry, isChecksProposeAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLabelsCreateAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isTicketAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
+import { isAdoptAuditEntry, isAllowAuditEntry, isAnalyzeAuditEntry, isBranchPushAuditEntry, isChecksProposeAuditEntry, isLabelAuditEntry, isLabelMigrationAuditEntry, isLabelsCreateAuditEntry, isLinearConnectAuditEntry, isPurgeAuditEntry, isReleaseAuditEntry, isRerunAuditEntry, isRetargetAuditEntry, isStackLinkAuditEntry, isTicketAuditEntry, isUpgradeAuditEntry } from '@/types/writes'
 import type { ActionOutput, ReposListResponse } from '@/types/ipc'
 import { okDependency, optionalDependency } from '@/renderer/components/readiness'
 import type { Dependency, QueryLike } from '@/renderer/components/readiness'
@@ -16,7 +16,7 @@ export function auditDependencies(audit: QueryLike<ActionOutput<'audit.list'>>, 
 
 type Outcome = AuditRowView['outcome']
 
-const AUTOMATIC_ACTIONS: ReadonlySet<string> = new Set(['auto-approve-plan', 'budget-escalate', 'mirror-merged', 'mirror-retry'])
+const AUTOMATIC_ACTIONS: ReadonlySet<string> = new Set(['auto-approve-plan', 'branch-push', 'budget-escalate', 'mirror-merged', 'mirror-retry'])
 
 export function actorOf(action: string): AuditRowView['actor'] {
   return AUTOMATIC_ACTIONS.has(action) || action.startsWith('observe-') ? 'port' : 'you'
@@ -142,7 +142,7 @@ export function outcomeOf(entry: AuditEntry): Outcome {
   if (isTicketAuditEntry(entry)) return ticketOutcome(entry.result)
   if (isPurgeAuditEntry(entry)) return purgeOutcome(entry.result)
   if (isAnalyzeAuditEntry(entry)) return releaseOutcome(entry.result === 'failed' ? 'failed' : 'applied')
-  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isChecksProposeAuditEntry(entry) || isAdoptAuditEntry(entry) || isLabelsCreateAuditEntry(entry) || isUpgradeAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry)) return releaseOutcome(entry.result)
+  if (isAllowAuditEntry(entry) || isLinearConnectAuditEntry(entry) || isChecksProposeAuditEntry(entry) || isAdoptAuditEntry(entry) || isLabelsCreateAuditEntry(entry) || isUpgradeAuditEntry(entry) || isLabelMigrationAuditEntry(entry) || isRerunAuditEntry(entry) || isRetargetAuditEntry(entry) || isStackLinkAuditEntry(entry) || isBranchPushAuditEntry(entry)) return releaseOutcome(entry.result)
   return isReleaseAuditEntry(entry) ? releaseOutcome(entry.result) : reclaimOutcome(entry.result)
 }
 
@@ -217,6 +217,11 @@ export function detailOf(entry: AuditEntry): string | null {
     return entry.failure === null ? linked : `${linked} ${entry.failure}`
   }
   if (isReleaseAuditEntry(entry)) return entry.failure === null ? `Release v${entry.version}.` : `Release v${entry.version}. ${entry.failure}`
+  if (isBranchPushAuditEntry(entry)) {
+    if (entry.failure !== null) return `Push to ${entry.branch} failed. ${entry.failure}`
+    const pushed = `Pushed ${String(entry.commits)} ${entry.commits === 1 ? 'commit' : 'commits'} to ${entry.branch}`
+    return entry.forced ? `${pushed}, replacing its history.` : `${pushed}.`
+  }
   if (!isLabelAuditEntry(entry)) {
     const counts = `Removed ${String(entry.removed.length)}, failed ${String(entry.failed.length)}.`
     return entry.result === 'applied' ? null : entry.failure === null ? counts : `${counts} ${entry.failure}`

@@ -105,7 +105,7 @@ async function runOpen(ctx: RunContext, version: string): Promise<ReleaseRunResu
     if (plan.kind === 'refused' || plan.kind === 'failed') return plan
     outcome = plan.kind === 'push' ? plan.outcome : plan.kind === 'reuse' ? 'reused' : 'skipped'
     if (plan.kind === 'push') {
-      const pushed = await createBumpBranch(ctx.platform, ctx.write, { head: ctx.integrationHead, files: plan.files, integration, replace: plan.replace })
+      const pushed = await createBumpBranch(ctx.platform, ctx.write, { head: ctx.integrationHead, files: plan.files, replace: plan.replace })
       if (!pushed.ok && 'race' in pushed) return refused('state-changed', `${bumpBranchName(version)} changed on origin while this screen was open. Refresh and look again.`)
       const bump = failed('bump', pushed)
       if (bump !== null) return bump
@@ -162,7 +162,7 @@ export async function releaseRunOf(ctx: ReleaseContext, input: ReleaseRunRequest
     status: read.status,
     integrationHead: read.integrationHead,
     viewer: read.viewer,
-    write: { repo: entry.config.repo, repoId, version, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp, root: entry.path, git: (args, options) => ctx.run('git', args, options) },
+    write: { repo: entry.config.repo, repoId, version, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp },
   }
   return input.step === 'open' ? runOpen(run, version) : runPublish(run, version, input.notes)
 }

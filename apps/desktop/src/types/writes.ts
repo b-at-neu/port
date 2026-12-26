@@ -320,12 +320,27 @@ export interface AllowWriteContext {
 
 export type ConfigPrResult = { readonly ok: true; readonly number: number; readonly url: string } | { readonly ok: false; readonly step: 'commit' | 'pr'; readonly message: string }
 
-export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | ChecksProposeAuditEntry | AdoptAuditEntry | LabelsCreateAuditEntry | LabelMigrationAuditEntry | UpgradeAuditEntry | TicketAuditEntry | AnalyzeAuditEntry
+export interface BranchPushAuditEntry {
+  readonly at: string
+  readonly repo: string
+  readonly repoId: RepoId
+  readonly action: 'branch-push'
+  readonly branch: string
+  /** The commit the branch now points at; `null` when the push failed. */
+  readonly sha: string | null
+  readonly commits: number
+  readonly forced: boolean
+  readonly call: readonly string[] | null
+  readonly result: 'applied' | 'failed'
+  readonly failure: string | null
+}
+
+export type AuditEntry = LabelAuditEntry | ReclaimAuditEntry | PurgeAuditEntry | ReleaseAuditEntry | AllowAuditEntry | RerunAuditEntry | RetargetAuditEntry | StackLinkAuditEntry | LinearConnectAuditEntry | ChecksProposeAuditEntry | AdoptAuditEntry | LabelsCreateAuditEntry | LabelMigrationAuditEntry | UpgradeAuditEntry | TicketAuditEntry | AnalyzeAuditEntry | BranchPushAuditEntry
 
 const RELEASE_ACTIONS: readonly string[] = ['release-bump', 'release-pr', 'release-publish', 'release-hook']
 const TICKET_ACTIONS: readonly string[] = ['ticket-create', 'ticket-update', 'ticket-link-parent', 'ticket-block']
 
-// The worktree, release, allow, linear-connect, checks-propose, adopt, labels-create, upgrade, re-run, retarget and ticket actions are the only `action` values `LabelAuditEntry` never takes.
+// The worktree, release, allow, linear-connect, checks-propose, adopt, labels-create, upgrade, re-run, retarget, ticket and branch push actions are the only `action` values `LabelAuditEntry` never takes.
 export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
   return (
     entry.action !== 'worktree-reclaim' &&
@@ -342,9 +357,14 @@ export function isLabelAuditEntry(entry: AuditEntry): entry is LabelAuditEntry {
     entry.action !== 'observe-rerun-checks' &&
     entry.action !== 'observe-stack-retarget' &&
     entry.action !== 'observe-stack-link' &&
+    entry.action !== 'branch-push' &&
     !RELEASE_ACTIONS.includes(entry.action) &&
     !TICKET_ACTIONS.includes(entry.action)
   )
+}
+
+export function isBranchPushAuditEntry(entry: AuditEntry): entry is BranchPushAuditEntry {
+  return entry.action === 'branch-push'
 }
 
 export function isTicketAuditEntry(entry: AuditEntry): entry is TicketAuditEntry {

@@ -5,6 +5,7 @@ import { isReadyEntry, type Repos } from '@/main/repos'
 import type { Platform } from '@/main/platform'
 import type { GitHubRepoRef } from '@/types/github'
 import type { TokenBridge } from '@/types/token-bridge'
+import type { ReadyEntry } from '@/types/actions'
 import type { RepoId } from '@/utils/repos'
 
 export type SessionEnvCtx = Pick<Platform, 'fs' | 'secrets' | 'which' | 'env'> & {
@@ -13,12 +14,16 @@ export type SessionEnvCtx = Pick<Platform, 'fs' | 'secrets' | 'which' | 'env'> &
   readonly userData: string
 }
 
-/** The token's repository comes from the app's registry, never from the checkout: a branch can rewrite its own config. */
-async function registeredRepo(repos: Pick<Repos, 'list'>, repoId: RepoId): Promise<GitHubRepoRef | null> {
+/** From the app's registry, never from the checkout: a branch can rewrite its own config. */
+export async function registeredEntry(repos: Pick<Repos, 'list'>, repoId: RepoId): Promise<ReadyEntry | null> {
   const listed = await repos.list()
   if (!listed.ok) return null
-  const entry = listed.repositories.filter(isReadyEntry).find((candidate) => candidate.id === repoId)
-  return entry === undefined ? null : { owner: entry.config.owner, name: entry.config.name }
+  return listed.repositories.filter(isReadyEntry).find((candidate) => candidate.id === repoId) ?? null
+}
+
+async function registeredRepo(repos: Pick<Repos, 'list'>, repoId: RepoId): Promise<GitHubRepoRef | null> {
+  const entry = await registeredEntry(repos, repoId)
+  return entry === null ? null : { owner: entry.config.owner, name: entry.config.name }
 }
 
 /** The SDK `env` for a session in `cwd`, merging Linear and bridge deltas over `ctx.env`. Returns `null` to inherit the process environment. */

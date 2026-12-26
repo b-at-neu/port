@@ -3,6 +3,7 @@ import type { CanUseTool, HookCallback, McpSdkServerConfigWithInstance, Options 
 import { STAGE_MCP_SERVER } from '@/main/sessions/hosting/artifact-tool'
 import { ISSUE_BODY_GUARD_MESSAGE, LABEL_GUARD_MESSAGE, issueBodyWriteOf, labelWriteOf } from '@/main/sessions/hosting/label-guard'
 import { ESCALATION_BODY_GUARD_MESSAGE, escalationBodyProblem, prCommentBodyFileOf } from '@/main/sessions/hosting/escalation-guard'
+import { PUSH_GUARD_MESSAGE, gitPushOf } from '@/main/sessions/hosting/push-guard'
 import { readTextFile } from '@/main/platform/files'
 import { pathOps } from '@/main/platform/paths'
 import type { SessionDefaults, SessionStartMode } from '@/types/hosting'
@@ -35,13 +36,14 @@ function denyTool(reason: string) {
   return Promise.resolve({ hookSpecificOutput: { hookEventName: 'PreToolUse' as const, permissionDecision: 'deny' as const, permissionDecisionReason: reason } })
 }
 
-/** Denies a Bash call that writes a label or an issue body — the repository allowlist's `Bash(gh *)` would otherwise let a stray instruction through. */
+/** Denies a Bash call that writes a label or an issue body, or pushes with git — the repository allowlist's `Bash(gh *)` would otherwise let a stray instruction through. */
 const labelGuardHook = (cwd: string): HookCallback => async (input) => {
   if (input.hook_event_name !== 'PreToolUse' || input.tool_name !== 'Bash') return {}
   const command = typeof input.tool_input === 'object' && input.tool_input !== null && 'command' in input.tool_input ? input.tool_input.command : null
   if (typeof command !== 'string') return {}
   if (labelWriteOf(command) !== null) return denyTool(LABEL_GUARD_MESSAGE)
   if (issueBodyWriteOf(command)) return denyTool(ISSUE_BODY_GUARD_MESSAGE)
+  if (gitPushOf(command)) return denyTool(PUSH_GUARD_MESSAGE)
   const bodyFile = prCommentBodyFileOf(command)
   if (bodyFile === null) return {}
   const body = await readTextFile(pathOps.resolveFrom(cwd, bodyFile))

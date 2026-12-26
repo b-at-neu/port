@@ -88,11 +88,11 @@ describe('repairing a release from the app', () => {
     const state = leftover()
     state.files['tip'] = { 'Cargo.toml': cargo('1.4.0') }
     const app = rig(state, { versionFiles: ['Cargo.toml'] })
-    app.releaseGit.remote.set('bump/v1.4.0', 'tip')
+    app.github.refs.set('bump/v1.4.0', 'tip')
 
     expect(await app.phase()).toBe('waiting-bump')
     expect(await app.run('open')).toEqual({ kind: 'opened', bump: 'reused' })
-    expect(app.releaseGit.calls.some((call) => call.args[0] === 'push')).toBe(false)
+    expect(app.github.refs.get('bump/v1.4.0')).toBe('tip')
     expect(app.github.created.map((made) => made.kind)).toEqual(['pull-request', 'pull-request'])
 
     shipped(state)
@@ -100,16 +100,14 @@ describe('repairing a release from the app', () => {
     expect(await app.run('publish')).toMatchObject({ kind: 'published' })
   })
 
-  it('recreates a leftover bump branch whose files are stale, with a lease on its tip', async () => {
+  it('recreates a leftover bump branch whose files are stale', async () => {
     const state = leftover()
     state.files['tip'] = { 'Cargo.toml': cargo('1.2.0') }
     const app = rig(state, { versionFiles: ['Cargo.toml'] })
-    app.releaseGit.remote.set('bump/v1.4.0', 'tip')
+    app.github.refs.set('bump/v1.4.0', 'tip')
 
     expect(await app.run('open')).toEqual({ kind: 'opened', bump: 'recreated' })
-    const push = app.releaseGit.calls.find((call) => call.args[0] === 'push')
-    expect(push?.args).toContain('--force-with-lease=refs/heads/bump/v1.4.0:tip')
-    expect(app.releaseGit.staged.get('Cargo.toml')).toBe(cargo('1.4.0'))
+    expect(app.github.filesAt('bump/v1.4.0')).toEqual({ 'Cargo.toml': cargo('1.4.0') })
 
     shipped(state)
     expect(await app.run('publish')).toMatchObject({ kind: 'published' })
@@ -119,11 +117,11 @@ describe('repairing a release from the app', () => {
     const state = leftover()
     state.files['tip'] = { 'Cargo.toml': cargo('1.2.0') }
     const app = rig(state, { versionFiles: ['Cargo.toml'] })
-    app.releaseGit.remote.set('bump/v1.4.0', 'tip')
-    app.releaseGit.moveAfterLookup.set('bump/v1.4.0', 'someone-elses-tip')
+    app.github.refs.set('bump/v1.4.0', 'tip')
+    app.github.moveAfterLookup.set('bump/v1.4.0', 'someone-elses-tip')
 
     expect(await app.run('open')).toMatchObject({ kind: 'refused', reason: 'state-changed' })
-    expect(app.releaseGit.calls.some((call) => call.args[0] === 'push')).toBe(false)
+    expect(app.github.refs.get('bump/v1.4.0')).toBe('someone-elses-tip')
   })
 
   it('opens only the release pull request when the bump is merged but its branch was kept', async () => {
@@ -168,7 +166,7 @@ describe('repairing a release from the app', () => {
     const app = rig(state, { versionFiles: [file] })
 
     expect(await app.run('open')).toEqual({ kind: 'opened', bump: 'created' })
-    expect(app.releaseGit.staged.get(file)).toBe(after)
+    expect(app.github.filesAt('bump/v1.4.0')).toEqual({ [file]: after })
   })
 
   describe('release.versionCommand', () => {
@@ -186,7 +184,7 @@ describe('repairing a release from the app', () => {
       expect(await app.run('open')).toEqual({ kind: 'opened', bump: 'created' })
       const nodes = app.releaseGit.calls.filter((call) => call.command === 'node')
       expect(nodes.map((call) => call.args)).toEqual([['scripts/bump.mjs', '1.4.0']])
-      expect(app.releaseGit.staged.get('VERSION')).toBe('1.4.0\n')
+      expect(app.github.filesAt('bump/v1.4.0')).toEqual({ VERSION: '1.4.0\n' })
       expect(app.releaseGit.calls.some((call) => call.args[0] === 'worktree' && call.args[1] === 'remove')).toBe(true)
     })
 
@@ -201,8 +199,7 @@ describe('repairing a release from the app', () => {
       }
 
       expect(await app.run('open')).toEqual({ kind: 'opened', bump: 'created' })
-      expect(app.releaseGit.staged.get('VERSION')).toBe('1.4.0\n')
-      expect(app.releaseGit.staged.get('EXTRA.json')).toBe('{"pinned": true}\n')
+      expect(app.github.filesAt('bump/v1.4.0')).toEqual({ VERSION: '1.4.0\n', 'EXTRA.json': '{"pinned": true}\n' })
     })
 
     it('reports a non-zero exit with its stderr and still removes the worktree', async () => {

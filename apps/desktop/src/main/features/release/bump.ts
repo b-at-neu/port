@@ -2,6 +2,7 @@
 import type { AppContext } from '@/main/app/context'
 import { runVersionCommand } from '@/main/features/release/version-command'
 import { readFileAtRef } from '@/main/github/release'
+import { branchTip } from '@/main/github/writes/git-data'
 import type { BumpOutcome, ReleaseConfig, ReleaseRunResult, VersionFileWrite } from '@/types/release'
 import { bumpBranchName } from '@/utils/release/format'
 import { withMarketplaceRef } from '@/utils/release/marketplace'
@@ -9,7 +10,7 @@ import { MARKETPLACE_PATH } from '@/utils/release/prepublish'
 import { readVersionIn, writeVersionIn } from '@/utils/release/version-file'
 import type { GitHubRepoRef } from '@/types/github'
 
-type BumpContext = Pick<AppContext, 'githubHttp' | 'clock' | 'run' | 'fs' | 'paths' | 'operatorLogin'>
+type BumpContext = Pick<AppContext, 'githubHttp' | 'clock' | 'run' | 'fs' | 'paths' | 'operatorLogin' | 'ghWrite'>
 
 type Problem = Extract<ReleaseRunResult, { kind: 'refused' | 'failed' }>
 
@@ -72,10 +73,8 @@ async function changedFiles(ctx: BumpContext, params: BumpParams, files: readonl
 }
 
 async function remoteTip(ctx: BumpContext, params: BumpParams): Promise<string | null | Problem> {
-  const listed = await ctx.run('git', ['ls-remote', '--heads', 'origin', `refs/heads/${bumpBranchName(params.version)}`], { cwd: params.root })
-  if (!listed.ok) return { kind: 'failed', step: 'bump', stderr: 'stderr' in listed && listed.stderr.trim() !== '' ? listed.stderr.trim() : `git ls-remote ${listed.kind}` }
-  const tip = listed.stdout.trim().split(/\s+/)[0] ?? ''
-  return tip === '' ? null : tip
+  const read = await branchTip(ctx, `${params.repo.owner}/${params.repo.name}`, bumpBranchName(params.version))
+  return read.ok ? read.tip : { kind: 'failed', step: 'bump', stderr: read.stderr }
 }
 
 async function carriesVersion(ctx: BumpContext, params: BumpParams, ref: string): Promise<boolean> {

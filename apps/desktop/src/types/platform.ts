@@ -134,7 +134,11 @@ interface SpawnParams {
   readonly maxBuffer: number
   readonly env: NodeJS.ProcessEnv
   readonly verbatim: boolean
+  readonly encoding: OutputEncoding
 }
+
+/** How stdout is decoded; `base64` carries bytes that aren't text. */
+export type OutputEncoding = 'utf8' | 'base64'
 
 /** Rejects with a plain, duck-typed failure, so a fake spawner in a test needs no real
  *  spawn-error shape. */
@@ -147,8 +151,12 @@ export interface RunExecutableOptions {
   readonly env?: NodeJS.ProcessEnv
   /** Windows only: pass the arguments to the executable without re-quoting them. */
   readonly verbatim?: boolean
+  readonly encoding?: OutputEncoding
   readonly spawner?: Spawner
 }
+
+/** Unlike `GitRunner`, takes an env and a stdout encoding. */
+export type EnvGitRunner = (args: readonly string[], options: { readonly cwd: string; readonly env?: NodeJS.ProcessEnv; readonly encoding?: OutputEncoding; readonly timeoutMs?: number }) => Promise<CommandResult>
 
 export interface RunCommandOptions extends RunExecutableOptions {
   readonly whichEnv?: WhichEnv

@@ -41,6 +41,12 @@ export type FakeRoute = (request: GitHubRequest, graphql: { readonly query: stri
 export interface FakeGitHub {
   readonly platform: Pick<Platform, 'githubHttp' | 'ghWrite' | 'git'>
   readonly created: readonly CreatedOnGitHub[]
+  /** Branch name to tip sha, as the git data API reads and moves it. */
+  readonly refs: Map<string, string>
+  /** Branch to the tip it moves to right after its next ref read answers, as a push from someone else would. */
+  readonly moveAfterLookup: Map<string, string>
+  /** The files the commit at `branch`'s tip changed; empty for a tip this fake didn't make. */
+  readonly filesAt: (branch: string) => Readonly<Record<string, string>>
   readonly labels: (number: number) => readonly string[]
   readonly assignees: (number: number) => readonly string[]
   readonly comments: (number: number) => readonly string[]
@@ -114,7 +120,45 @@ export function createFakeGitHub({ viewer = 'viewer', items, routes }: { readonl
     return Promise.resolve<GitHubHttpResult>({ ok: true, status: 200, headers: {}, body: JSON.stringify({ data: { repository, viewer: { login: viewer } } }) })
   }
 
+  const refs = new Map<string, string>()
+  const moveAfterLookup = new Map<string, string>()
+  const trees = new Map<string, Readonly<Record<string, string>>>()
+  const commits = new Map<string, Readonly<Record<string, string>>>()
+  const answered = (stdout: string): Promise<GhResult> => Promise.resolve({ ok: true, stdout: `${stdout}\n`, stderr: '' })
+  const refused = (kind: 'http-not-found' | 'unknown', stderr: string): Promise<GhResult> => Promise.resolve({ ok: false, kind, stdout: '', stderr })
+
+  const gitData = (argv: readonly string[]): Promise<GhResult> => {
+    const flag = (name: string): string => argv[argv.indexOf(name) + 1] ?? ''
+    const endpoint = decodeURIComponent(argv.find((arg) => arg.startsWith('repos/'))?.replace(/^repos\/[^/]+\/[^/]+\//, '') ?? '')
+    if (!argv.includes('--input')) {
+      const branch = endpoint.replace('git/ref/heads/', '')
+      const tip = refs.get(branch)
+      const moved = moveAfterLookup.get(branch)
+      if (moved !== undefined) {
+        refs.set(branch, moved)
+        moveAfterLookup.delete(branch)
+      }
+      return tip === undefined ? refused('http-not-found', 'Not Found') : answered(tip)
+    }
+    const body = JSON.parse(readFileSync(flag('--input'), 'utf8')) as { tree: unknown; ref?: string; sha?: string }
+    if (endpoint === 'git/trees') {
+      const sha = `tree-${String(trees.size + 1)}`
+      trees.set(sha, Object.fromEntries((body.tree as { path: string; content: string }[]).map((entry) => [entry.path, entry.content])))
+      return answered(sha)
+    }
+    if (endpoint === 'git/commits') {
+      const sha = `commit-${String(commits.size + 1)}`
+      commits.set(sha, trees.get(body.tree as string) ?? {})
+      return answered(sha)
+    }
+    const branch = body.ref?.replace('refs/heads/', '') ?? endpoint.replace('git/refs/heads/', '')
+    if (body.ref !== undefined && refs.has(branch)) return refused('unknown', 'Reference already exists')
+    refs.set(branch, body.sha ?? '')
+    return answered(body.sha ?? '')
+  }
+
   const ghWrite: Platform['ghWrite'] = (_repo, argv) => {
+    if (argv[0] === 'api') return gitData(argv)
     const [subcommand, verb, rawNumber, ...flags] = argv
     if (verb === 'create' && (subcommand === 'pr' || subcommand === 'release')) {
       const flag = (name: string): string => argv[argv.indexOf(name) + 1] ?? ''
@@ -147,6 +191,9 @@ export function createFakeGitHub({ viewer = 'viewer', items, routes }: { readonl
   return {
     platform: { githubHttp, ghWrite, git: () => Promise.resolve(NOT_A_REPOSITORY) },
     created,
+    refs,
+    moveAfterLookup,
+    filesAt: (branch) => commits.get(refs.get(branch) ?? '') ?? {},
     labels: (number) => need(number).labels,
     assignees: (number) => need(number).assignees,
     comments: (number) => need(number).comments,
