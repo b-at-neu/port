@@ -8,7 +8,7 @@ const protectedPolicy = stagePolicy({ cwd: CWD, sessionRequiredPaths: ['CLAUDE.m
 const edit = { file_path: pathOps.join(CWD, 'CLAUDE.md') }
 
 describe('stagePolicy', () => {
-  it.each(['mcp__port__check_artifact', 'mcp__port__ask_human', 'mcp__port__explain_protected_edit', 'mcp__port__handback', 'mcp__port__report_blocked'])('allows %s', (tool) => {
+  it.each(['mcp__port__check_artifact', 'mcp__port__ask_human', 'mcp__port__explain_protected_edit', 'mcp__port__handback', 'mcp__port__report_blocked', 'mcp__port__push'])('allows %s', (tool) => {
     expect(policy(tool, {}, () => false)).toEqual({ kind: 'allow' })
   })
 

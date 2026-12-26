@@ -12,6 +12,7 @@ const purge: AuditEntry = { ...BASE, action: 'worktree-purge', path: '/tmp/x', r
 const rerun: AuditEntry = { ...BASE, action: 'observe-rerun-checks', number: 7, check: 'ci', runId: '1', result: 'applied', failure: null }
 const analyze = (number: number | null): AuditEntry => ({ ...BASE, action: 'analyze-pr', branch: 'b', number, paths: [], result: 'opened', failure: null })
 const allow: AuditEntry = { ...BASE, action: 'allow-propose', rule: 'Bash(git *)', result: 'applied', failure: null }
+const push: AuditEntry = { ...BASE, action: 'branch-push', branch: 'b', sha: 'abc', commits: 1, forced: false, result: 'applied', failure: null }
 
 describe('ticketOf', () => {
   it.each<[string, AuditEntry, string | null]>([
@@ -23,6 +24,7 @@ describe('ticketOf', () => {
     ['reclaim for an issue', reclaim(9), '#9'],
     ['reclaim for none', reclaim(null), null],
     ['rerun', rerun, null],
+    ['branch push', push, null],
   ])('%s', (_name, entry, expected) => {
     expect(ticketOf(entry)).toBe(expected)
   })
@@ -39,6 +41,7 @@ describe('targetOf', () => {
     ['analyze with a pull request', analyze(5), { kind: 'pull-request', number: 5 }],
     ['analyze without one', analyze(null), { kind: 'repository' }],
     ['allow', allow, { kind: 'repository' }],
+    ['branch push', push, { kind: 'repository' }],
   ])('%s', (_name, entry, expected) => {
     expect(targetOf(entry)).toEqual(expected)
   })

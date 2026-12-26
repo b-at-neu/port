@@ -40,6 +40,7 @@ import { electronCipher } from '@/main/platform/safe-storage'
 import { createRepos, type Repos } from '@/main/repos'
 import { createPipelineWatcher } from '@/main/pipeline/board/watcher'
 import { sessionEnvFor } from '@/main/app/session-env'
+import { pushSessionBranch } from '@/main/app/session-push'
 import { createTokenBridge } from '@/main/platform/token-bridge'
 import { createHostedStore } from '@/main/sessions/hosting/store'
 import { createHostingPersistence } from '@/main/sessions/hosting/persist'
@@ -247,6 +248,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
     },
     onEntries: (delta) => emit('session.entries', delta),
     sessionEnv: (cwd, repoId) => sessionEnvFor({ ...platform, repos, bin: bridgeBinDir(bundleInput), userData }, bridge, cwd, repoId),
+    push: (request) => pushSessionBranch({ ...platform, repos }, request),
     telemetry,
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
