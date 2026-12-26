@@ -100,7 +100,7 @@ const rest = {
   models: z
     .strictObject({
       plan: nonEmpty.default(CONFIG_DEFAULTS.models.plan).meta({ description: 'Stage 1. Defaults to the strongest model because planning quality amplifies through every later stage.' }),
-      planBug: nonEmpty.optional().meta({ description: 'Stage 1 for a ticket labelled `bug`, in the desktop app. The planner or the operator can move the ticket back to `plan` once. Absent means every ticket plans on `plan`.' }),
+      planLight:nonEmpty.optional().meta({ description: 'Stage 1 for a ticket labelled `bug`, in the desktop app. The planner or the operator can move the ticket back to `plan` once. Absent means every ticket plans on `plan`.' }),
       impl: nonEmpty.default(CONFIG_DEFAULTS.models.impl).meta({ description: 'Stage 2, which writes the bulk of the code.' }),
       review: nonEmpty.default(CONFIG_DEFAULTS.models.review).meta({ description: 'Stage 3, which must catch real problems reliably.' }),
       revise: nonEmpty.default(CONFIG_DEFAULTS.models.revise).meta({ description: 'Stage 4, which applies a structured list of findings.' }),

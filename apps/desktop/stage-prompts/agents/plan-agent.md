@@ -30,7 +30,7 @@ Everything repository-specific comes from it. Placeholders in this file are **no
 
 Also read from config: `docs.engineering` (the standards to plan against, if any), `docs.design` (the same, for a ticket that touches an interface), and `sessionRequiredPaths` (which paths force a session-required plan).
 
-Your **model** comes from `models.plan`, or `models.planBug` for a ticket labelled `bug`; the cockpit passes it at dispatch, overriding this file's frontmatter default. Nothing for you to do about it beyond "Hand back to a stronger model" below.
+Your **model** comes from `models.plan`, or `models.planLight` for a ticket labelled `bug`; the cockpit passes it at dispatch, overriding this file's frontmatter default. Nothing for you to do about it beyond "Hand back to a stronger model" below.
 
 ## Operating rules (read first)
 

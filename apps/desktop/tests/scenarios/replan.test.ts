@@ -7,7 +7,7 @@ import { ticketOf } from '../support/tickets'
 
 const AT = '2026-01-01T00:00:00.000Z'
 const PLAN = '## Plan\n\n- [ ] do the thing\n'
-const MODELS = { plan: 'opus', planBug: 'sonnet', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' }
+const MODELS = { plan: 'opus', planLight: 'sonnet', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' }
 const ITEMS = [{ number: 52, title: 'ticket', labels: ['port', 'bug'], assignees: ['op'] }]
 const handedUp: StageOutcome = { kind: 'completed', detail: null, costUsd: 1, resetsAt: null, worktree: 'removed', operatorJoined: false, handback: { token: 'needs-stronger-model', arg: 'needs a migration' } }
 

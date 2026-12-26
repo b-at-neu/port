@@ -4,7 +4,7 @@ import { createPlanReview, type PlanReviewContext } from '@/main/dispatch/plan-r
 const apply = vi.hoisted(() => ({ liveTicketOf: vi.fn(), writeMove: vi.fn() }))
 vi.mock('@/main/pipeline/operator/apply', () => apply)
 vi.mock('@/main/dispatch/context', () => ({ requestRead: vi.fn() }))
-vi.mock('@/main/repos', () => ({ readyOf: () => ({ ok: true, entry: { path: '/repo', config: { owner: 'o', name: 'n', repo: 'o/n', models: { plan: 'opus', planBug: 'sonnet' } } } }) }))
+vi.mock('@/main/repos', () => ({ readyOf: () => ({ ok: true, entry: { path: '/repo', config: { owner: 'o', name: 'n', repo: 'o/n', models: { plan: 'opus', planLight: 'sonnet' } } } }) }))
 const applied = vi.hoisted(() => ({ applyStageTransition: vi.fn() }))
 vi.mock('@/main/pipeline/operator/stage', () => ({ ...applied, refusalOf: () => ({ kind: 'refused', reason: 'moved', detail: null }) }))
 
@@ -50,12 +50,12 @@ describe('presentPlan', () => {
 })
 
 describe('replanPlan', () => {
-  const onBugModel = { ...waitingTicket, replan: null }
+  const onLightModel = { ...waitingTicket, replan: null }
 
   it.each([
-    { name: 'a bug-model plan', ticket: onBugModel, model: 'sonnet', offered: true },
-    { name: 'a plan already on the plan model', ticket: onBugModel, model: 'opus', offered: false },
-    { name: 'a ticket already replanned', ticket: { ...onBugModel, replan: { by: 'agent', reason: 'big', at: '2026-01-01T00:00:00Z' } }, model: 'sonnet', offered: false },
+    { name: 'a light-model plan', ticket: onLightModel, model: 'sonnet', offered: true },
+    { name: 'a plan already on the plan model', ticket: onLightModel, model: 'opus', offered: false },
+    { name: 'a ticket already replanned', ticket: { ...onLightModel,replan: { by: 'agent', reason: 'big', at: '2026-01-01T00:00:00Z' } }, model: 'sonnet', offered: false },
   ])('offers and accepts a replan for $name: $offered', async ({ ticket, model, offered }) => {
     apply.liveTicketOf.mockReturnValue({ ...ticket, autoPlan: false })
     const { review, postPlanBody } = context({ model })
@@ -66,7 +66,7 @@ describe('replanPlan', () => {
   })
 
   it('refuses once the ticket has left plan approval', async () => {
-    apply.liveTicketOf.mockReturnValue({ ...onBugModel, stage: 'implement' })
+    apply.liveTicketOf.mockReturnValue({ ...onLightModel, stage: 'implement' })
     const { review } = context({ model: 'sonnet' })
 
     expect(await review.replanPlan('repo' as never, 'r1', 'too big')).toEqual({ ok: false, message: 'the ticket is no longer waiting on plan approval' })

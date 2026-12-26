@@ -13,7 +13,7 @@ export const OVERRIDABLE = [
   'branches.integration',
   'branches.production',
   'models.plan',
-  'models.planBug',
+  'models.planLight',
   'models.impl',
   'models.review',
   'models.revise',
@@ -41,7 +41,7 @@ export interface EffectiveConfigShape {
   production: string | null
   labels: Record<string, string>
   states: Record<string, string>
-  models: { plan: string; planBug?: string; impl: string; review: string; revise: string }
+  models: { plan: string; planLight?: string; impl: string; review: string; revise: string }
   modules: { approvalGate: boolean; release: boolean; scope: boolean }
   reviewCycleCap: number
   concurrency: { sharedFiles: readonly string[]; overlapThreshold: number }
@@ -160,7 +160,7 @@ function readPath(cfg: EffectiveConfigShape, path: string): OverrideValue | read
     case 'branches.production':
       return cfg.production
     case 'models.plan':
-    case 'models.planBug':
+    case 'models.planLight':
     case 'models.impl':
     case 'models.review':
     case 'models.revise': {
@@ -199,7 +199,7 @@ function writePath(cfg: EffectiveConfigShape, path: string, value: OverrideValue
       if (typeof value === 'string' || value === null) cfg.production = value
       return
     case 'models.plan':
-    case 'models.planBug':
+    case 'models.planLight':
     case 'models.impl':
     case 'models.review':
     case 'models.revise':

@@ -19,7 +19,7 @@ const WIDGETS_CONFIG: ResolvedRepoConfig = {
   owner: 'acme',
   name: 'widgets',
   branches: CONFIG_DEFAULTS.branches,
-  models: { ...CONFIG_DEFAULTS.models, planBug: 'sonnet' },
+  models: { ...CONFIG_DEFAULTS.models, planLight: 'sonnet' },
   modules: CONFIG_DEFAULTS.modules,
   reviewCycleCap: CONFIG_DEFAULTS.reviewCycleCap,
   ticketPrefix: CONFIG_DEFAULTS.ticketPrefix,

@@ -2,7 +2,7 @@
   "repo": "port-ai-app/port",
   "models": {
     "plan": "opus",
-    "planBug": "",
+    "planLight": "sonnet",
     "impl": "sonnet",
     "review": "sonnet",
     "revise": "sonnet"

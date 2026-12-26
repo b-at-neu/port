@@ -76,7 +76,7 @@ export const ROW_PATHS: readonly string[] = [
   'branches.integration',
   'branches.production',
   'models.plan',
-  'models.planBug',
+  'models.planLight',
   'models.impl',
   'models.review',
   'models.revise',

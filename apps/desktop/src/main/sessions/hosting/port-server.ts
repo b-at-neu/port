@@ -17,7 +17,7 @@ export interface PortServerParams {
   readonly ask: AskHuman
   readonly explain: (path: string, reason: string) => void
   readonly push: PushBranch
-  /** A plan session on the bug plan model may hand the ticket to the stronger one. */
+  /** A plan session on the light plan model may hand the ticket to the stronger one. */
   readonly offerStrongerModel?: boolean
 }
 

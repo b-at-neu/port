@@ -146,7 +146,7 @@
           "type": "string",
           "minLength": 1
         },
-        "planBug": {
+        "planLight": {
           "description": "Stage 1 for a ticket labelled `bug`, in the desktop app. The planner or the operator can move the ticket back to `plan` once. Absent means every ticket plans on `plan`.",
           "type": "string",
           "minLength": 1

@@ -52,7 +52,7 @@ interface LooseConfig {
   readonly labels?: Readonly<Record<string, unknown>>
   readonly states?: Readonly<Record<string, unknown>>
   readonly branches?: { readonly integration?: unknown; readonly production?: unknown }
-  readonly models?: { readonly plan?: unknown; readonly planBug?: unknown; readonly impl?: unknown; readonly review?: unknown; readonly revise?: unknown }
+  readonly models?: { readonly plan?: unknown; readonly planLight?: unknown; readonly impl?: unknown; readonly review?: unknown; readonly revise?: unknown }
   readonly modules?: {
     readonly approvalGate?: unknown
     readonly release?: unknown
@@ -154,9 +154,9 @@ export async function inspectRepository(ctx: Pick<Platform, 'git' | 'fs' | 'clau
     integration: resolveField(cfg.branches?.integration, '/branches/integration', violatedPaths, CONFIG_DEFAULTS.branches.integration),
     production: resolveField(cfg.branches?.production, '/branches/production', violatedPaths, CONFIG_DEFAULTS.branches.production),
   }
-  const planBug = resolveField<unknown>(cfg.models?.planBug, '/models/planBug', violatedPaths, undefined)
+  const planLight = resolveField<unknown>(cfg.models?.planLight, '/models/planLight', violatedPaths, undefined)
   const models = {
-    ...(typeof planBug === 'string' ? { planBug } : {}),
+    ...(typeof planLight === 'string' ? { planLight } : {}),
     plan: resolveField(cfg.models?.plan, '/models/plan', violatedPaths, CONFIG_DEFAULTS.models.plan),
     impl: resolveField(cfg.models?.impl, '/models/impl', violatedPaths, CONFIG_DEFAULTS.models.impl),
     review: resolveField(cfg.models?.review, '/models/review', violatedPaths, CONFIG_DEFAULTS.models.review),
