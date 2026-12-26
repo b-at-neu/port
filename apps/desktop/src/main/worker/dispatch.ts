@@ -16,6 +16,8 @@ function run(engine: StateEngine, op: OffloadOp, params: unknown): Promise<unkno
       return engine.refreshDenials(params as OffloadParams['refreshDenials'])
     case 'refreshGithub':
       return engine.refreshGithub(params as OffloadParams['refreshGithub'])
+    case 'recordGithubFailure':
+      return engine.recordGithubFailure(params as OffloadParams['recordGithubFailure'])
     case 'recordItemStates':
       return engine.recordItemStates(params as OffloadParams['recordItemStates'])
     case 'precheckGithub':

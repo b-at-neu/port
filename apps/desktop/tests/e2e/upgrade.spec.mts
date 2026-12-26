@@ -17,8 +17,11 @@ async function goTo(hash: string): Promise<void> {
   }, hash)
 }
 
+// Held for the operator, so nothing launches. Seeded from the start: the board reads only tickets the store already tracks.
+const HELD = { number: 8, title: 'Waiting on the operator', labels: ['port', 'needs you'], assignees: ['octocat'] }
+
 test.beforeEach(async () => {
-  harness = await launchE2EApp({ state: sandboxState({ viewer: 'octocat', repo: 'acme/widgets' }) })
+  harness = await launchE2EApp({ state: sandboxState({ viewer: 'octocat', repo: 'acme/widgets', issues: [HELD] }) })
 })
 
 test.afterEach(async ({}) => {
@@ -34,7 +37,6 @@ test('stays paused until the operator signs in and installs the App', async () =
 
   await harness.update((state) => {
     state.auth.signedIn = false
-    state.issues = [{ number: 7, title: 'Queued while signed out', labels: ['port'] }]
   })
   let before = (await harness.calls()).length
   await harness.relaunch({ stayOnSetup: true })
@@ -54,14 +56,14 @@ test('stays paused until the operator signs in and installs the App', async () =
   await expect(harness.page.getByText('Needs app').first()).toBeVisible({ timeout: SETTLE_MS })
   expect(githubRequests((await harness.calls()).slice(before))).toEqual([])
 
-  // Held for the operator, so installing the App launches nothing.
+  // A new title, so the last assertion can only pass on a read made after the install.
   await harness.update((state) => {
-    state.issues = [{ number: 8, title: 'Waiting on the operator', labels: ['port', 'needs you'] }]
+    state.issues = [{ ...HELD, title: 'Read after the install' }]
     state.auth.installed = true
   })
   await goTo('#/settings?section=repositories')
   await harness.page.getByRole('button', { name: 'Check again' }).first().click()
   await expect(harness.page.getByText('Needs app')).toHaveCount(0, { timeout: SETTLE_MS })
   await goTo('#/board?view=board')
-  await expect(harness.page.getByText('Waiting on the operator').first()).toBeVisible({ timeout: SETTLE_MS })
+  await expect(harness.page.getByText('Read after the install').first()).toBeVisible({ timeout: SETTLE_MS })
 })
