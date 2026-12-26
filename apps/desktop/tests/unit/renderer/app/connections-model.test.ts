@@ -3,6 +3,8 @@ import { connectionOverview } from '@/renderer/app/connections-model'
 import { formatHourMinute } from '@/renderer/lib/time'
 import type { BoardSnapshot, RepositoryHealth, SourceHealth } from '@/types/board'
 import type { GhStatus } from '@/types/gh'
+import type { RuntimePreflight } from '@/types/runtime'
+import type { OlderModel } from '@/utils/runtime/models'
 import type { TokenServiceStatus } from '@/types/token'
 
 const NOW = new Date('2026-01-01T12:00:00.000Z')
@@ -30,8 +32,23 @@ function snapshotOf(health: readonly RepositoryHealth[]): BoardSnapshot {
 const pending = { status: 'pending', data: undefined } as const
 
 function lines(health: readonly RepositoryHealth[], displayNames: Record<string, string> = {}) {
-  return connectionOverview({ preflight: pending, gh: pending, tokenService: pending, snapshot: snapshotOf(health), displayNames, now: NOW })
+  return connectionOverview({ preflight: pending, olderModels: [], gh: pending, tokenService: pending, snapshot: snapshotOf(health), displayNames, now: NOW })
 }
+
+describe('connectionOverview claude line', () => {
+  const older: readonly OlderModel[] = [{ reported: { family: 'sonnet', major: 4, minor: 6 }, newest: { family: 'sonnet', major: 5, minor: 6 } }]
+
+  it.each([
+    { name: 'older model', diagnosis: 'unverified', olderModels: older, state: 'older model', tone: 'attention' },
+    { name: 'no older model', diagnosis: 'unverified', olderModels: [], state: 'ready', tone: 'success' },
+    { name: 'a missing CLI still wins', diagnosis: 'cli-missing', olderModels: older, state: undefined, tone: 'danger' },
+  ] as const)('$name', ({ diagnosis, olderModels, state, tone }) => {
+    const preflight = { status: 'success', data: { diagnosis, checkedAt: CHECKED } as RuntimePreflight } as const
+    const line = connectionOverview({ preflight, olderModels, gh: pending, tokenService: pending, snapshot: snapshotOf([]), displayNames: {}, now: NOW })[0]
+    expect(line?.tone).toBe(tone)
+    if (state !== undefined) expect(line?.state).toBe(state)
+  })
+})
 
 function ghQuery(data: GhStatus): { status: 'success'; data: GhStatus } {
   return { status: 'success', data }
@@ -82,7 +99,7 @@ describe('connectionOverview source lines', () => {
 
 describe('connectionOverview token-service line', () => {
   function tokenServiceLine(query: { status: 'pending'; data: undefined } | { status: 'success'; data: TokenServiceStatus } | { status: 'error'; data: undefined }) {
-    return connectionOverview({ preflight: pending, gh: pending, tokenService: query, snapshot: snapshotOf([]), displayNames: {}, now: NOW }).find((l) => l.key === 'token-service')
+    return connectionOverview({ preflight: pending, olderModels: [], gh: pending, tokenService: query, snapshot: snapshotOf([]), displayNames: {}, now: NOW }).find((l) => l.key === 'token-service')
   }
 
   it('shows checking while pending', () => {
@@ -105,7 +122,7 @@ describe('connectionOverview token-service line', () => {
 
 describe('connectionOverview gh line', () => {
   function ghLine(query: { status: 'success'; data: GhStatus } | { status: 'pending'; data: undefined }) {
-    return connectionOverview({ preflight: pending, gh: query, tokenService: pending, snapshot: snapshotOf([]), displayNames: {}, now: NOW }).find((l) => l.key === 'gh')
+    return connectionOverview({ preflight: pending, olderModels: [], gh: query, tokenService: pending, snapshot: snapshotOf([]), displayNames: {}, now: NOW }).find((l) => l.key === 'gh')
   }
 
   it.each([

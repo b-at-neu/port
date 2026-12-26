@@ -1,5 +1,6 @@
 // The runtime strip's operator-facing copy table — one entry per `RuntimeDiagnosis`, never a shared "error" catch-all. A new diagnosis is a compile error here, never a silently blank line.
 import type { RuntimeDiagnosis } from '@/types/runtime'
+import type { ModelVersion, OlderModel } from '@/utils/runtime/models'
 
 /** What kind of remedy a diagnosis implies — `retry` covers "try again"; `login`/`update` name a concrete external step; `account-owner` names one the app cannot offer as a button. Never an `'api-key'` member. */
 type RuntimeAction = 'install' | 'login' | 'update' | 'account-owner' | 'retry'
@@ -64,6 +65,26 @@ export const CLI_OUTDATED_COPY: RuntimeCopy = {
   title: 'Claude Code is older than the version this app expects.',
   body: 'It may still work — this is advisory only.',
   action: 'update',
+}
+
+export const CLI_UPDATE_COMMAND = 'claude update'
+export const OPEN_CONNECTIONS_LABEL = 'Open Connections'
+
+function modelName({ family, major, minor }: ModelVersion): string {
+  const version = minor === 0 ? String(major) : `${String(major)}.${String(minor)}`
+  return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${version}`
+}
+
+function listOf(names: readonly string[]): string {
+  if (names.length < 2) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`
+}
+
+/** The older-model warning up to the command, which the banner sets in mono. */
+export function olderModelSentence(older: readonly OlderModel[]): string {
+  const running = listOf(older.map((entry) => modelName(entry.reported)))
+  const available = listOf(older.map((entry) => modelName(entry.newest)))
+  return `Claude Code is running ${running}, but ${available} ${older.length > 1 ? 'are' : 'is'} available.`
 }
 
 /** Shared by the runtime strip and the Settings screen so there is one copy of each. Deliberately not entries on `RUNTIME_COPY`, since these strings are not per-diagnosis. */

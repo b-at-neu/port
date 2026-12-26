@@ -3,6 +3,7 @@
 // a read failure is a region-local fact, not an app-wide interruption.
 // The attention tone carries a warning that does not stop anything.
 import { CircleAlert, TriangleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { cn } from '@/renderer/lib/utils'
 import { Button } from '@/renderer/components/ui/button'
 
@@ -12,7 +13,7 @@ interface ErrorBannerAction {
 }
 
 interface ErrorBannerProps {
-  readonly message: string
+  readonly message: ReactNode
   readonly action?: ErrorBannerAction
   readonly tone?: 'danger' | 'attention'
   readonly className?: string

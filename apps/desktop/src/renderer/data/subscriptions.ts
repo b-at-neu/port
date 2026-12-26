@@ -6,7 +6,9 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { ReposListResponse } from '@/types/ipc'
 import type { BoardSnapshot } from '@/types/board'
 import type { HostedSessionSnapshot } from '@/types/hosting'
+import type { RuntimePreflight } from '@/types/runtime'
 import type { RepoId } from '@/utils/repos'
+import { NEWEST_MODELS, sameCliVersion, type ModelReadings } from '@/utils/runtime/models'
 import type { EventListener, SubscribableEvent, SubscriptionBridge, Subscriptions } from '@/types/data'
 import { ipcQueryOptions } from '@/renderer/data/query'
 import { invoke } from '@/renderer/data/invoke'
@@ -113,6 +115,24 @@ function refreshProbes(client: QueryClient, previous: BoardSnapshot | undefined,
   }
 }
 
+/** A CLI that updated itself shows up first in a session's reading, so a differing version rechecks the preflight. */
+function connectModelReadingsCache(client: QueryClient, subscriptions: Subscriptions): () => void {
+  const key = ipcQueryOptions('runtime.modelReadings').queryKey
+  const preflightKey = ipcQueryOptions('runtime.preflight').queryKey
+  return subscriptions.subscribe('runtime.modelReadings', (readings) => {
+    const previous = client.getQueryData<ModelReadings>(key)
+    void client.cancelQueries({ queryKey: key })
+    client.setQueryData(key, readings)
+    const installed = client.getQueryData<RuntimePreflight>(preflightKey)?.version?.raw ?? null
+    if (installed === null) return
+    const pushed = NEWEST_MODELS.flatMap(({ family }) => {
+      const reading = readings[family]
+      return reading === undefined || reading.startedAt === previous?.[family]?.startedAt ? [] : [reading]
+    })
+    if (pushed.some((reading) => !sameCliVersion(reading.cliVersion, installed))) void client.invalidateQueries({ queryKey: preflightKey })
+  })
+}
+
 export function connectQueryCache(client: QueryClient, subscriptions: Subscriptions = sharedSubscriptions()): () => void {
   const key = ipcQueryOptions('board.snapshot').queryKey
   const detachBoard = subscriptions.subscribe('board.update', (snapshot) => {
@@ -122,8 +142,10 @@ export function connectQueryCache(client: QueryClient, subscriptions: Subscripti
     if (reposListIsStale(client, snapshot)) void client.invalidateQueries({ queryKey: ipcQueryOptions('repos.list').queryKey })
   })
   const detachSessions = connectSessionListCache(client, subscriptions)
+  const detachModelReadings = connectModelReadingsCache(client, subscriptions)
   const detachTranscripts = connectTranscriptCache(client, subscriptions, invoke)
   return () => {
+    detachModelReadings()
     detachBoard()
     detachSessions()
     detachTranscripts()

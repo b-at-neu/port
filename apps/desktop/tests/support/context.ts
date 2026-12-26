@@ -7,6 +7,7 @@ import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
 import { createDenialLedger } from '@/main/pipeline/denials/store'
 import { createStackApprovals } from '@/main/pipeline/stack-approvals/store'
+import { createModelReadings } from '@/main/sessions/runtime/model-readings'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
 import { FILE_VERSION } from '@/main/pipeline/state/model'
 import { createPipelineStateStore, PIPELINE_STATE_FILE } from '@/main/pipeline/state/store'
@@ -138,6 +139,7 @@ export function createTestContext(options: TestContextOptions = {}): TestContext
     scopeSnapshots: createScopeSnapshots(platform),
     usageLedger: createUsageLedger({ path: path('usage-ledger.json'), readJson: platform.fs.readJson, writeJsonAtomic: platform.fs.writeJsonAtomic, now: platform.clock.now, bootId: 'test-boot' }),
     recents: createRecentsStore(platform, { dir: platform.paths.userData }),
+    modelReadings: createModelReadings(platform),
     ...options.stores,
   }
 
