@@ -13,6 +13,13 @@ How this repository writes and publishes a release.
 - No heading; the release title is the version.
 - If nothing is user-facing, that single bullet stands alone.
 
+## Repository variables
+
+The `desktop-release` build fails when one of these repository variables is empty. Both are public values, not secrets.
+
+- `POSTHOG_PROJECT_TOKEN`: the telemetry project token.
+- `PORT_GITHUB_CLIENT_ID`: the client ID of the port GitHub App, which sign-in needs.
+
 ## After publishing
 
 - The `desktop-release` workflow runs once the release is published.
