@@ -54,21 +54,32 @@ export const authOverrides: PlatformRoute['authOverrides'] = (real) => {
       mintInstallationToken: () => {
         const auth = sandboxAuth()
         if (!auth.serviceUp) return Promise.resolve({ ok: false, kind: 'service-unreachable', message: 'Token service error: 502.' })
-        if (!auth.installed) return Promise.resolve({ ok: false, kind: 'app-not-installed', message: 'port GitHub App is not installed.', installUrl: 'https://github.com/apps/port-e2e/installations/new' })
+        if (!auth.installed) return Promise.resolve({ ok: false, kind: 'app-not-installed', message: 'port GitHub App is not installed.', installUrl: INSTALL_URL })
         return Promise.resolve({ ok: true, token: 'e2e-installation-token', expiresAt: new Date(Date.now() + 3_600_000).toISOString() })
       },
     },
   }
 }
 
+const INSTALL_URL = 'https://github.com/apps/port-e2e/installations/new'
+
+/** The real client has no token in these states, so an authenticated request never leaves it. */
+function refusal(): Extract<Exchange, { ok: false }> | null {
+  const auth = sandboxAuth()
+  if (!auth.signedIn) return { ok: false, kind: 'unauthenticated', status: null, body: '', message: 'Not signed in.' }
+  if (!auth.installed) return { ok: false, kind: 'app-not-installed', status: null, body: '', message: 'port GitHub App is not installed.', installUrl: INSTALL_URL }
+  return null
+}
+
 export const githubClient: PlatformRoute['githubClient'] = (_real, run) => {
   const send = async (request: unknown): Promise<Exchange> => fromFake(await run('gh', ['e2e-http', JSON.stringify(request)]))
+  const authenticated = async (request: unknown): Promise<Exchange> => refusal() ?? send(request)
   return {
     request: async (request) => {
-      const reply = await send(request)
+      const reply = await authenticated(request)
       return reply.ok ? toResult(reply.status, reply.headers, reply.body) : reply
     },
-    conditional: async (request) => toConditionalResult(await send(request), request.ifNoneMatch !== undefined),
+    conditional: async (request) => toConditionalResult(await authenticated(request), request.ifNoneMatch !== undefined),
     public: async (request) => {
       const reply = await send(request)
       return reply.ok ? toResult(reply.status, reply.headers, reply.body) : reply

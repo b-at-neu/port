@@ -84,7 +84,7 @@ export function AppSection({ repoId }: AppSectionProps) {
     <SettingsSection
       title={PORT_APP_SECTION_TITLE}
       actions={
-        <Button variant="ghost" size="small" disabled={query.isFetching} onClick={checkAgain}>
+        <Button variant="ghost" size="small" disabled={query.isFetching || refresh.pending} onClick={checkAgain}>
           {PORT_APP_CHECK_AGAIN}
         </Button>
       }
