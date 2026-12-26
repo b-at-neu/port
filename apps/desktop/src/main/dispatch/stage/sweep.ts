@@ -148,8 +148,11 @@ export function createInterruptedSweeper(ctx: SweepContext): InterruptedSweeper 
     try {
       const marked = await markOrphans()
       const cleared = await clearStale(snapshot, status)
-      const resumed = await resumeDue(status)
-      const restarted = await restartGivenUp(status)
+      // A repository the snapshot couldn't read starts nothing: its entries stay due until a good read.
+      const readable = new Set(snapshot.state.repositories.filter((repo) => repo.ok).map((repo) => repo.repoId))
+      const readableStatus = status.filter((s) => readable.has(s.repoId))
+      const resumed = await resumeDue(readableStatus)
+      const restarted = await restartGivenUp(readableStatus)
       if (marked || cleared || resumed || restarted) ctx.live.watcher.republish()
     } catch (error) {
       console.error('[stage] the interrupted-entry sweep failed:', error)
