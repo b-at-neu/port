@@ -33,6 +33,8 @@ It warns you if the ticket has unmerged blockers, asks whether you want to revie
 
 When the plan is ready the cockpit summarizes it and asks: approve, request changes, or discuss. Requesting changes sends your feedback back for revision, so you can iterate without leaving the conversation.
 
+**A cheaper planner for bugs (desktop app).** Set `models.planBug` in `.claude/port.config.json` and tickets labelled `bug` plan on it. There is one way back to `models.plan` per ticket: the planner hands back by itself when the fix turns out large or risky, or you choose **Replan with …** on the plan review. Your feedback, if you typed any, goes to the new session as the reason. Without the key, every ticket plans on `models.plan`.
+
 From approval onward it runs on its own: implementation in an isolated worktree, then review, then revision, looping until the findings are at or under the bar for that cycle. What blocks rises as cycles go on, so the first pass polishes everything and later passes only stop for real problems.
 
 Then the pull request is labeled `approved` and the cockpit tells you which checks it's asserting are green — a pending check is announced as not merge-ready yet, never glossed over. **You merge on GitHub.** The pipeline never merges — that gate is absolute.

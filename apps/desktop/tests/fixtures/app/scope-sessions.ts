@@ -122,7 +122,7 @@ const CARDS: readonly { readonly key: SessionKey; readonly title: string; readon
     key: PLAN_REVIEW_KEY,
     title: 'Plan invoice export',
     toolName: 'mcp__port__present_plan',
-    interaction: { kind: 'plan-review', input: { plan: PLAN } },
+    interaction: { kind: 'plan-review', input: { plan: PLAN }, replanModel: 'opus' },
   },
   {
     key: PROPOSAL_KEY,

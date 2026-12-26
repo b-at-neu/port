@@ -1,0 +1,10 @@
+{
+  "repo": "port-ai-app/port",
+  "models": {
+    "plan": "opus",
+    "planBug": "sonnet",
+    "impl": "sonnet",
+    "review": "sonnet",
+    "revise": "sonnet"
+  }
+}

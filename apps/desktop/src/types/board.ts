@@ -310,6 +310,8 @@ export interface PhaseSegment {
 export interface PhaseDetail {
   readonly line: string
   readonly at: string | null
+  /** A second line under the plan phase: why it moved to a stronger model. */
+  readonly note?: string
 }
 
 /** One (number, kind) a ticket answers to — its issue or its pull request. */

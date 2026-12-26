@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { CARD_DECISIONS, CARD_KINDS, invalidCardMessage, parseCard } from '@/utils/flow/cards'
 
 describe('plan-review card', () => {
-  it('is registered with approve and keep-editing', () => {
+  it('is registered with approve, keep-editing and replan', () => {
     expect(CARD_KINDS).toContain('plan-review')
-    expect(CARD_DECISIONS['plan-review']).toEqual(['approve', 'keep-editing'])
+    expect(CARD_DECISIONS['plan-review']).toEqual(['approve', 'keep-editing', 'replan'])
   })
 
   it('parses a plan, trimmed', () => {

@@ -146,6 +146,11 @@
           "type": "string",
           "minLength": 1
         },
+        "planBug": {
+          "description": "Stage 1 for a ticket labelled `bug`, in the desktop app. The planner or the operator can move the ticket back to `plan` once. Absent means every ticket plans on `plan`.",
+          "type": "string",
+          "minLength": 1
+        },
         "impl": {
           "default": "sonnet",
           "description": "Stage 2, which writes the bulk of the code.",

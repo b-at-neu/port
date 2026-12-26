@@ -7,6 +7,7 @@ const GATED = [
   'src/main/pipeline/moves.ts',
   'src/main/pipeline/runs.ts',
   'src/main/pipeline/state/display.ts',
+  'src/utils/pipeline/plan-model.ts',
   'src/utils/pipeline/stages.ts',
   'src/utils/pipeline/stackability.ts',
   'src/utils/pipeline/stuck.ts',

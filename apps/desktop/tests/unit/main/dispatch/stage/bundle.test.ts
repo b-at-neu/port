@@ -25,7 +25,8 @@ describe('the bundled stage prompts', () => {
   it.each(Object.entries(AGENT_MODES))('%s-agent writes exactly its own hand-back tokens as tool calls and no text protocol', async (agent, modes) => {
     const text = await readFile(join(root, 'agents', `${agent}-agent.md`), 'utf8')
     const written = new Set([...text.matchAll(/token: "([a-z-]+)"/g)].map((match) => match[1]))
-    const expected = new Set(agent === 'plan' ? [] : modes.flatMap((mode) => HANDBACK_TOKENS[mode]))
+    // A written plan is handed off by present_plan, so the plan agent never writes `plan-written`.
+    const expected = new Set(modes.flatMap((mode): readonly string[] => HANDBACK_TOKENS[mode]).filter((token) => token !== 'plan-written'))
     expect(written).toEqual(expected)
     expect(text).not.toMatch(/HANDBACK:|QUESTIONS FOR HUMAN:|^BLOCKED:/m)
   })
@@ -35,10 +36,9 @@ describe('the bundled stage prompts', () => {
     expect(loaded.ok && loaded.definition.tools).toEqual(expect.arrayContaining([HANDBACK_TOOL, REPORT_BLOCKED_TOOL, ASK_HUMAN_TOOL]))
   })
 
-  it('gives the plan agent present_plan instead of a hand-back', async () => {
+  it('gives the plan agent present_plan, and the hand-back to a stronger model', async () => {
     const loaded = await loadStageAgentDefinition({ fs: { readText: readTextFile } } as never, { root, agent: 'plan', prompt: 'p' })
-    expect(loaded.ok && loaded.definition.tools).toEqual(expect.arrayContaining([PRESENT_PLAN_TOOL, REPORT_BLOCKED_TOOL, ASK_HUMAN_TOOL]))
-    expect(loaded.ok && loaded.definition.tools).not.toContain(HANDBACK_TOOL)
+    expect(loaded.ok && loaded.definition.tools).toEqual(expect.arrayContaining([PRESENT_PLAN_TOOL, HANDBACK_TOOL, REPORT_BLOCKED_TOOL, ASK_HUMAN_TOOL]))
   })
 
   it.each(STAGE_PIPELINE_SECTIONS)('injects a "%s" section of PIPELINE.md that names no retired label or command', async (title) => {

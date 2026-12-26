@@ -253,7 +253,7 @@ port moves the ticket's stage, and its GitHub labels follow; a stage session nev
 | --- | --- | --- | --- |
 | Cockpit | `skills/pipeline/` | haiku recommended (session) | Mechanical: one query, label swaps, dispatch, relaying — a skill cannot set the session model, so this is a recommendation the operator's own choice can override |
 | 0. Scope | `skills/scope/` | inherits session | Highest-leverage thinking; the human is in the conversation |
-| 1. Plan | `agents/plan-agent.md` | `models.plan` | Design-rich planning; quality amplifies downstream |
+| 1. Plan | `agents/plan-agent.md` | `models.plan`, or `models.planBug` for a `bug` ticket when set | Design-rich planning; quality amplifies downstream. The planner or the operator may move a `bug` ticket to `models.plan`, once |
 | 2. Implement | `agents/impl-agent.md` | `models.impl` | Bulk of the code volume |
 | 3. Review | `agents/review-agent.md` | `models.review` | Must catch real problems reliably |
 | 4. Revise | `agents/revise-agent.md` | `models.revise` | Targeted fixes from a structured list |
