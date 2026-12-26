@@ -3,7 +3,7 @@ import type { PhaseDetail, PhaseKey } from '@/types/board'
 import { phaseOf, phaseOfEvent } from '@/utils/pipeline/stages'
 import type { TicketView } from '@/utils/pipeline/stages'
 import type { Event } from '@/utils/pipeline/ticket'
-import { actorName, phaseEventVerb } from '@/renderer/pipeline/copy'
+import { actorName, agentSwitchNote, operatorSwitchNote, phaseEventVerb } from '@/renderer/pipeline/copy'
 import { formatAgo, formatDuration } from '@/renderer/lib/time'
 import { formatCost } from '@/utils/hosting/usage'
 
@@ -42,6 +42,12 @@ function currentLine(event: Event | null, viewer: string | null, now: Date, curr
   return `${phaseEventVerb(event)}${actorClause(event.actor, viewer)} · ${duration} so far${cost}`
 }
 
+/** Why the plan moved to the stronger model: only that switch writes a reason onto a history row. */
+function switchNote(event: Event, reason: string, viewer: string | null): string {
+  if (event.action !== 'stage-plan-replanned') return agentSwitchNote(reason)
+  return operatorSwitchNote(event.actor === null ? null : actorName(event.actor, viewer), reason)
+}
+
 /** One `PhaseDetail` per phase that has something to show: a finished phase with at least one history event, and the current phase (time and cost, or cost alone, or nothing). A pending phase, or one with no event, is absent from the result — `PhaseList` renders its name only. Merged drops the notion of "current" entirely, so every phase with an event keeps its finished line. */
 export function phaseDetailsFor(params: PhaseDetailsParams): Partial<Record<PhaseKey, PhaseDetail>> {
   const { history, view, viewer, now, currentCostUsd } = params
@@ -65,5 +71,8 @@ export function phaseDetailsFor(params: PhaseDetailsParams): Partial<Record<Phas
     if (event === null) continue
     result[phase] = { line: finishedLine(event, viewer, now), at: event.at }
   }
+
+  const switched = history.findLast((event) => event.reason !== undefined)
+  if (switched?.reason !== undefined && result.plan !== undefined) result.plan = { ...result.plan, note: switchNote(switched, switched.reason, viewer) }
   return result
 }

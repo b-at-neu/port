@@ -38,6 +38,7 @@ export function PhaseList({ view, details, extraCurrentLine, className }: PhaseL
                   <span className="text-meta text-muted-foreground tabular-nums">{detail.line}</span>
                 )
               ) : null}
+              {detail?.note !== undefined ? <span className="text-meta text-muted-foreground">{detail.note}</span> : null}
               {isCurrent && extraCurrentLine !== null ? <span className="text-meta text-muted-foreground">{extraCurrentLine}</span> : null}
             </div>
           </div>

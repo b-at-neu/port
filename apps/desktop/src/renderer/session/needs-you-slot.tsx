@@ -19,6 +19,7 @@ import { PLUGINS_DECLINED_MESSAGE, PLUGIN_INSTALL_DECLINED_MESSAGE } from '@/ren
 import { PermissionCard } from '@/renderer/session/permission/card'
 import { permissionsFor } from '@/renderer/session/permission/queue'
 import { needsYouOf } from '@/renderer/session/model'
+import { modelDisplayName } from '@/renderer/session/controls-model'
 import { cardAnswerError, QUESTION_SKIPPED_MESSAGE } from '@/renderer/session/copy'
 
 export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSnapshot }) {
@@ -114,7 +115,7 @@ export function NeedsYouSlot({ snapshot }: { readonly snapshot: HostedSessionSna
       return <ReleaseNotesCard key={permission.permissionId} input={interaction.input} subject={snapshot.flow?.subject ?? ''} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
     }
     if (interaction.kind === 'plan-review') {
-      return <PlanReviewCard key={permission.permissionId} plan={interaction.input.plan} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
+      return <PlanReviewCard key={permission.permissionId} plan={interaction.input.plan} {...(interaction.replanModel === undefined ? {} : { replanModel: modelDisplayName(snapshot.models, interaction.replanModel) })} sending={cardAnswer.pending} error={cardError} onDecide={(decision) => void answerCard(decision)} />
     }
     if (interaction.kind === 'plugins') {
       return <PluginsCard key={permission.permissionId} input={interaction.input} sending={permissionAnswer.pending} error={documentsError} onApprove={approve} onDecline={() => decline(PLUGINS_DECLINED_MESSAGE)} />

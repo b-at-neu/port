@@ -94,6 +94,43 @@ describe('presentHook', () => {
   })
 })
 
+describe('answerPlan with a replan', () => {
+  const replanCtx = (replanPlan: () => unknown) => {
+    const made = makeCtx()
+    const replan = vi.fn<(repoId: RepoId, runId: string, reason: string) => unknown>(replanPlan)
+    const refresh = vi.fn(() => Promise.resolve())
+    Object.assign(made.ctx.live.dispatcher, { replanPlan: replan })
+    Object.assign(made.ctx.live, { watcher: { refresh } })
+    return { ...made, replan, refresh }
+  }
+
+  it.each([
+    { typed: 'needs a migration', reason: 'needs a migration' },
+    { typed: undefined, reason: 'The operator asked for a replan.' },
+  ])('ends the session with the reason "$reason" and posts no plan', async ({ typed, reason }) => {
+    const { ctx, replan, approvePlan, refresh } = replanCtx(() => Promise.resolve({ ok: true }))
+    const finish = vi.fn(() => Promise.resolve())
+
+    await createPlanCards(ctx, heldMap(), finish).answerPlan(KEY, 'perm-1', { kind: 'replan', ...(typed === undefined ? {} : { reason: typed }) }, 'operator')
+
+    expect(replan).toHaveBeenCalledWith(REPO, 'run-1', reason)
+    expect(finish).toHaveBeenCalledWith(KEY, { token: 'needs-stronger-model', arg: reason })
+    expect(refresh).toHaveBeenCalled()
+    expect(approvePlan).not.toHaveBeenCalled()
+  })
+
+  it('leaves the card open when the replan is refused', async () => {
+    const { ctx, answerCard } = replanCtx(() => Promise.resolve({ ok: false, message: 'this ticket was already replanned' }))
+    const finish = vi.fn(() => Promise.resolve())
+
+    const result = await createPlanCards(ctx, heldMap(), finish).answerPlan(KEY, 'perm-1', { kind: 'replan' }, 'operator')
+
+    expect(result).toEqual({ ok: false, kind: 'plan-not-approved', message: 'this ticket was already replanned' })
+    expect(answerCard).not.toHaveBeenCalled()
+    expect(finish).not.toHaveBeenCalled()
+  })
+})
+
 describe('holdsPlanSession', () => {
   it('returns true when a live plan session holds the ticket', () => {
     const { ctx } = makeCtx()

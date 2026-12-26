@@ -6,7 +6,8 @@ import type { StageOutcome, StageOutcomeKind } from '@/types/stage-session'
 import type { StageAgent } from '@/types/tick'
 import type { RepoId } from '@/utils/repos'
 import type { AskQuestion } from '@/utils/hosting/controls'
-import type { StageResumeRequest } from '@/types/stage'
+import type { ResolvedStageRoot, StageResumeRequest } from '@/types/stage'
+import { canReplan } from '@/utils/pipeline/plan-model'
 import { isOpen, type InterruptedReason, type Run, type StagePlanFile } from '@/utils/pipeline/ticket'
 import { isRunningSession } from '@/utils/stage/live'
 import type { StageLaunchContext } from '@/main/dispatch/context'
@@ -104,6 +105,19 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     }
   }
 
+  function replanOf(repoId: RepoId, number: number) {
+    return ctx.stores.pipelineState.ticket(repoId, { kind: 'issue', number })?.replan ?? null
+  }
+
+  /** What only a plan session gets: its card, and the hand-back to a stronger model while the ticket may still take it. */
+  function planParams(params: { readonly repoId: RepoId; readonly runId: string; readonly number: number; readonly worktree: string; readonly models: ResolvedStageRoot['models']; readonly model: string }) {
+    const { repoId, runId, number, worktree, models, model } = params
+    return {
+      presentPlan: planCards.presentHook({ repoId, runId, number, worktree }),
+      offerStrongerModel: canReplan({ models, model, replan: replanOf(repoId, number) }),
+    }
+  }
+
   /** An operator's or the sweeper's resume: the kept worktree as a session again, its run open once more. */
   async function resume(request: StageResumeRequest): Promise<StageLaunchResult> {
     const { entry, root, prompt } = request
@@ -135,7 +149,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         sessionRequiredPaths: root.sessionRequiredPaths,
         onDeny: denialRecorder({ repoId: entry.repoId, agent: entry.agent, number: entry.number }),
         onAsk: askRecorder({ repoId: entry.repoId, runId: entry.id }),
-        ...(entry.agent === 'plan' ? { presentPlan: planCards.presentHook({ repoId: entry.repoId, runId: entry.id, number: entry.number, worktree: entry.worktree.path }) } : {}),
+        ...(entry.agent === 'plan' ? planParams({ repoId: entry.repoId, runId: entry.id, number: entry.number, worktree: entry.worktree.path, models: root.models, model: entry.model }) : {}),
       },
     })
     if (!startResult.ok) {
@@ -159,8 +173,10 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
   async function resumeInterrupted(request: StageLaunchRequest): Promise<StageLaunchResult | null> {
     const entry = runs.list(request.entry.id).find((e) => e.repoId === request.entry.id && e.number === request.number && e.agent === request.agent && e.stage === request.stage && !isLeftover(e) && e.claudeSessionId !== null && (e.resetsAt === null || Date.parse(e.resetsAt) <= ctx.clock.now().getTime()))
     if (entry === undefined || !(await ctx.fs.exists(entry.worktree.path))) return null
-    const { ticketPrefix } = request.entry.config
-    const result = await resume({ entry, root: { path: request.entry.path, sessionRequiredPaths: request.entry.config.sessionRequiredPaths, ticketPrefix }, prompt: resumePromptOf(ticketPrefix, entry.kind, entry.number) })
+    // A ticket moved to the stronger model never goes back to a run on the weaker one.
+    if (entry.agent === 'plan' && entry.model !== request.model && replanOf(entry.repoId, entry.number) !== null) return null
+    const { ticketPrefix, sessionRequiredPaths, models } = request.entry.config
+    const result = await resume({ entry, root: { path: request.entry.path, sessionRequiredPaths, ticketPrefix, models }, prompt: resumePromptOf(ticketPrefix, entry.kind, entry.number) })
     return result.ok ? result : null
   }
 
@@ -207,7 +223,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
         sessionRequiredPaths: request.entry.config.sessionRequiredPaths,
         onDeny,
         onAsk: askRecorder({ repoId: request.entry.id, runId }),
-        ...(request.agent === 'plan' ? { presentPlan: planCards.presentHook({ repoId: request.entry.id, runId, number: request.number, worktree: wt.path }) } : {}),
+        ...(request.agent === 'plan' ? planParams({ repoId: request.entry.id, runId, number: request.number, worktree: wt.path, models: request.entry.config.models, model: request.model }) : {}),
       },
     })
 
@@ -365,8 +381,8 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     return dismissResult
   }
 
-  /** Ends a plan session the operator approved: its ticket has already moved on, so the run ends without a hand-back write and `observe` ignores the session's last result. */
-  async function finishApprovedPlan(sessionKey: SessionKey): Promise<void> {
+  /** Ends a plan session the operator approved or replanned: its ticket has already moved on, so the run ends without a hand-back write and `observe` ignores the session's last result. */
+  async function finishApprovedPlan(sessionKey: SessionKey, handback: StageOutcome['handback'] = { token: 'plan-written', arg: null }): Promise<void> {
     const entry = tracked.get(sessionKey)
     if (entry === undefined) return
     entry.lastOutcome = 'completed'
@@ -375,7 +391,7 @@ export function createStageLauncher(ctx: StageLaunchContext, bundleRoot: string,
     const dismissResult = await dismissWorktree(sessionKey, true)
     tracked.delete(sessionKey)
     const worktree = dismissResult.ok ? 'removed' : dismissResult.kind === 'worktree-dirty' ? 'kept-dirty' : 'remove-failed'
-    const finished: StageOutcome = { kind: 'completed', detail: null, costUsd, resetsAt: null, worktree, operatorJoined: false, handback: { token: 'plan-written', arg: null } }
+    const finished: StageOutcome = { kind: 'completed', detail: null, costUsd, resetsAt: null, worktree, operatorJoined: false, handback }
     if (dismissResult.ok) await runs.ended(entry.repoId, entry.runId, finished)
     else await runs.interrupt(entry.repoId, entry.runId, { reason: 'cleanup-failed', detail: cleanupFailureDetail(dismissResult), resetsAt: null, costUsd, outcome: finished })
   }

@@ -14,6 +14,7 @@ import { stateMoved } from '@/types/writes'
 import type { RepoId } from '@/utils/repos'
 import { requestRead } from '@/main/dispatch/context'
 import { planApprovedBody } from '@/utils/actions/bodies'
+import { canReplan } from '@/utils/pipeline/plan-model'
 
 export type PlanReviewContext = StateWriteContext &
   Pick<Platform, 'paths'> & {
@@ -26,6 +27,7 @@ export interface PlanReview {
   presentPlan(repoId: RepoId, runId: string, plan: string): Promise<PlanWriteResult>
   reopenPlan(repoId: RepoId, runId: string): Promise<PlanWriteResult>
   approvePlan(repoId: RepoId, runId: string, plan: string, by: PlanApprover): Promise<PlanWriteResult>
+  replanPlan(repoId: RepoId, runId: string, reason: string): Promise<PlanWriteResult>
 }
 
 const fail = (message: string): PlanWriteResult => ({ ok: false, message })
@@ -37,6 +39,12 @@ export function createPlanReview(ctx: PlanReviewContext): PlanReview {
     const record = ctx.stores.runs.records(repoId).find((r) => r.runId === runId)
     if (record === undefined) return 'the plan run is no longer tracked'
     return { entry: found.entry, number: record.number }
+  }
+
+  /** Whether the ticket this run planned may still move to the stronger model. */
+  function mayReplan(entry: ReadyEntry, runId: string, number: number): boolean {
+    const model = ctx.stores.runs.runsOf(entry.id, 'issue', number).find((run) => run.id === runId)?.model
+    return model !== undefined && canReplan({ models: entry.config.models, model, replan: liveTicketOf(ctx, entry.id, 'issue', number)?.replan ?? null })
   }
 
   async function transition(repoId: RepoId, runId: string, event: StageEvent): Promise<PlanWriteResult> {
@@ -56,7 +64,22 @@ export function createPlanReview(ctx: PlanReviewContext): PlanReview {
     const result = await applyStageTransition(ctx, { entry: target.entry, record, event: { kind: 'plan-presented' }, auditDir: ctx.paths.userData, scratchDir: ctx.paths.temp })
     if (result.kind !== 'applied') return fail(result.detail ?? (result.reason === 'moved' ? 'the ticket is no longer at the plan stage' : `the ticket could not be updated (${result.reason})`))
     const ticket = liveTicketOf(ctx, repoId, 'issue', target.number)
-    return ticket?.autoPlan === true ? { ok: true, autoPlan: true } : { ok: true }
+    const offer = mayReplan(target.entry, runId, target.number) ? { replanModel: target.entry.config.models.plan } : {}
+    return ticket?.autoPlan === true ? { ok: true, autoPlan: true, ...offer } : { ok: true, ...offer }
+  }
+
+  async function replanPlan(repoId: RepoId, runId: string, reason: string): Promise<PlanWriteResult> {
+    const target = await resolve(repoId, runId)
+    if (typeof target === 'string') return fail(target)
+    const { entry, number } = target
+
+    const ticket = liveTicketOf(ctx, repoId, 'issue', number)
+    if (ticket === null || ticket.stage !== 'plan' || ticket.status.kind !== 'waiting-on-you' || ticket.status.gate !== 'plan-approval') return fail('the ticket is no longer waiting on plan approval')
+    if (!mayReplan(entry, runId, number)) return fail('this ticket was already replanned')
+
+    const fetch = await ctx.tracker.readGatePreflight({ repo: { owner: entry.config.owner, name: entry.config.name }, number })
+    if (!fetch.ok) return fail(fetch.message)
+    return transition(repoId, runId, { kind: 'plan-replanned', reason, actor: fetch.viewer })
   }
 
   function reopenPlan(repoId: RepoId, runId: string): Promise<PlanWriteResult> {
@@ -130,5 +153,5 @@ export function createPlanReview(ctx: PlanReviewContext): PlanReview {
     return { ok: true }
   }
 
-  return { presentPlan, reopenPlan, approvePlan }
+  return { presentPlan, reopenPlan, approvePlan, replanPlan }
 }

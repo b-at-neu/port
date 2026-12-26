@@ -51,6 +51,7 @@ export function ticketOf(overrides: Partial<Ticket> = {}): Ticket {
     stage: 'plan',
     status: { kind: 'queued', reason: 'new', since: NOW },
     autoPlan: false,
+    replan: null,
     reviewCycles: 0,
     runs: [],
     history: [],

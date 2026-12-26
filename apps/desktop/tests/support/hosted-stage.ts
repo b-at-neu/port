@@ -172,7 +172,7 @@ export async function resumedImplSession(options: ImplSessionOptions = {}) {
 
   const entry = ctx.stores.runs.list(REPO)[0]
   if (entry === undefined) throw new Error('the seeded run was not read as interrupted')
-  const started = await launcher.resume({ entry, root: { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#' }, prompt: 'continue' })
+  const started = await launcher.resume({ entry, root: { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#', models: { plan: 'opus', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' } }, prompt: 'continue' })
   if (!started.ok) throw new Error(`the resume failed: ${started.kind}`)
   const sessionKey: SessionKey = started.sessionKey
 

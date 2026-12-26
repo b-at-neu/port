@@ -90,6 +90,32 @@ describe('plan presented and reopened', () => {
   })
 })
 
+describe('the switch to the plan model', () => {
+  const agent = handback('plan', 'needs-stronger-model', 'needs a migration')
+  const operator: StateEvent = { kind: 'plan-replanned', reason: 'too big', actor: 'op' }
+  const switched = { by: 'agent' as const, reason: 'earlier', at: NOW }
+
+  it.each([
+    ['the agent hand-back', at('plan', running), agent, { by: 'agent', reason: 'needs a migration', at: LATER }, null],
+    ['the operator replan', at('plan', waiting('plan-approval')), operator, { by: 'operator', reason: 'too big', at: LATER }, 'op'],
+  ] as const)('%s queues the plan again and records why', (_name, ticket, event, replan, actor) => {
+    const next = ok(ticket, event).ticket
+
+    expect(next).toMatchObject({ stage: 'plan', status: { kind: 'queued', reason: 'new' }, replan })
+    expect(next.history.at(-1)).toMatchObject({ reason: replan.reason, actor })
+  })
+
+  it.each([
+    ['a second agent switch', at('plan', running, { replan: switched }), agent],
+    ['a second operator switch', at('plan', waiting('plan-approval'), { replan: switched }), operator],
+    ['an operator replan of a plan still being written', at('plan', running), operator],
+    ['an operator replan at implement', at('implement', running), operator],
+    ['an agent switch with no reason', at('plan', running), handback('plan', 'needs-stronger-model')],
+  ] as const)('refuses %s as moved', (_name, ticket, event) => {
+    expect(refusal(ticket, event)).toBe('moved')
+  })
+})
+
 describe('blocked and the next turn', () => {
   it('moves an implementation to blocked, and back on the next turn', () => {
     const blocked = ok(at('implement', running), { kind: 'blocked', stage: 'implement' }).ticket

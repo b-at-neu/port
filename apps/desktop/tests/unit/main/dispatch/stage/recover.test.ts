@@ -10,7 +10,7 @@ vi.mock('@/main/repos/worktree/worktree', () => ({ removeSessionWorktreeAt: vi.f
 vi.mock('@/main/pipeline/context', () => ({ readyEntryOf: vi.fn() }))
 vi.mock('@/main/pipeline/operator/apply', () => ({ applyRetry: vi.fn() }))
 
-const READY_ENTRY = { repoId: 'repo-1', config: { ticketPrefix: '#', sessionRequiredPaths: [] } }
+const READY_ENTRY = { repoId: 'repo-1', config: { ticketPrefix: '#', sessionRequiredPaths: [], models: { plan: 'opus' } } }
 
 function planEntry(overrides: Partial<InterruptedStage> = {}): InterruptedStage {
   return {
@@ -40,11 +40,12 @@ function contextOf(options: {
   readonly readText?: (path: string) => Promise<{ ok: true; value: string } | { ok: false; message: string }>
   readonly limit?: number
   readonly openSessions?: ReadonlyArray<{ readonly phase: string }>
+  readonly replan?: { readonly reason: string }
 }): { ctx: RecoverContext; launch: ReturnType<typeof vi.fn>; cleared: ReturnType<typeof vi.fn> } {
   const launch = vi.fn(() => Promise.resolve())
   const cleared = vi.fn(() => Promise.resolve(undefined))
   const ctx = {
-    stores: { runs: { list: () => options.entries, cleared } },
+    stores: { runs: { list: () => options.entries, cleared }, pipelineState: { ticket: () => ({ replan: options.replan ?? null }) } },
     fs: { readText: options.readText ?? (() => Promise.resolve({ ok: false as const, message: 'not found' })) },
     live: {
       hostedStore: {
@@ -74,6 +75,13 @@ describe('restartStage — plan-seed branch', () => {
     expect(result).toEqual({ kind: 'ok' })
     expect(launch).toHaveBeenCalledOnce()
     expect(launch).toHaveBeenCalledWith(expect.objectContaining({ seedPlan: '## Plan\nDo the thing.' }))
+  })
+
+  it('does not seed the weaker model’s draft into a replanned ticket', async () => {
+    const readText = () => Promise.resolve({ ok: true as const, value: '## Plan\nDo the thing.' })
+    const { ctx, launch } = contextOf({ entries: [planEntry()], readText, replan: { reason: 'too big' } })
+    await restartStage(ctx, 'run-1')
+    expect(launch).not.toHaveBeenCalled()
   })
 
   it('does not seed when no session slot is available', async () => {

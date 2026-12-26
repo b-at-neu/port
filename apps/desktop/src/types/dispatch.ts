@@ -242,10 +242,12 @@ export interface Dispatcher {
   reopenPlan(repoId: RepoId, runId: string): Promise<PlanWriteResult>
   /** Posts the plan as the issue body and approves it, in that order; any failure leaves the ticket at plan approval. */
   approvePlan(repoId: RepoId, runId: string, plan: string, by: PlanApprover): Promise<PlanWriteResult>
+  /** The operator discards the plan under review: the ticket queues for planning again on `models.plan`. */
+  replanPlan(repoId: RepoId, runId: string, reason: string): Promise<PlanWriteResult>
 }
 
-/** What a plan-review write came to; a failure's message is shown to the operator or the agent. `autoPlan` is set only on `presentPlan` when the ticket carries auto-plan, so the caller can approve immediately. */
-export type PlanWriteResult = { readonly ok: true; readonly autoPlan?: boolean } | { readonly ok: false; readonly message: string }
+/** What a plan-review write came to; a failure's message is shown to the operator or the agent. `autoPlan` and `replanModel` are set only on `presentPlan`: auto-plan approves at once, `replanModel` names the model the operator may switch to. */
+export type PlanWriteResult = { readonly ok: true; readonly autoPlan?: boolean; readonly replanModel?: string } | { readonly ok: false; readonly message: string }
 
 /** Who approves: the operator's click, or the ticket's own `auto plan`. */
 export type PlanApprover = 'operator' | 'auto'
@@ -310,6 +312,8 @@ export interface StageLaunchRequest {
   readonly stackUpstream: string | null
   /** Body of a plan file written by a previous session, seeded into `.temp/plan-<number>.md` before the new session starts so research is preserved on Restart. `undefined` for every agent and stage that is not a plan Restart. */
   readonly seedPlan?: string
+  /** Why an earlier plan session handed the ticket to this model; set only on a plan launch after the switch. */
+  readonly replanReason?: string
 }
 
 /** Every `TickObservation` kind this module writes — excludes the one report-only kind, `refresh-deferred`. */

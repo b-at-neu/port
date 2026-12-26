@@ -61,6 +61,8 @@ export function ticketEventOf(event: StageEvent, mode: StageMode): StateEvent | 
     case 'plan-presented':
     case 'plan-reopened':
       return { kind: event.kind }
+    case 'plan-replanned':
+      return { kind: event.kind, reason: event.reason, actor: event.actor }
     case 'adopt':
       return handbackEvent(stage, event.handback, 'adopt')
     case 'outcome':
@@ -97,6 +99,7 @@ interface Next {
   readonly stackedOn?: number | null
   readonly stackBaseOid?: null
   readonly stackDropOid?: null
+  readonly replan?: Ticket['replan']
 }
 
 const queued = (at: string, reason: 'new' | 'changes-requested' | 'retry' = 'new'): Status => ({ kind: 'queued', reason, since: at })
@@ -119,6 +122,8 @@ export function actionOf(event: StateEvent): string {
       return 'stage-plan-presented'
     case 'plan-reopened':
       return 'stage-plan-reopened'
+    case 'plan-replanned':
+      return 'stage-plan-replanned'
     case 'merged':
       return 'mirror-merged'
     case 'stack-base':
@@ -144,6 +149,8 @@ function handbackNext(ticket: Ticket, event: Extract<StateEvent, { kind: 'handba
   switch (`${event.stage}:${event.token}`) {
     case 'plan:plan-written':
       return { stage: 'plan', status: waiting('plan-approval') }
+    case 'plan:needs-stronger-model':
+      return ticket.replan !== null || event.arg === null ? MOVED : { stage: 'plan', status: queued(at), replan: { by: 'agent', reason: event.arg, at } }
     case 'implement:pr-opened':
       return event.pr === null ? UNKNOWN : { stage: 'review', status: queued(at), pr: { number: event.pr, approvedAt: null } }
     case 'review:approved':
@@ -207,6 +214,10 @@ function stageEventNext(ticket: Ticket, event: Exclude<StateEvent, { kind: 'trac
       if (status.kind === 'waiting-on-you' && status.gate === 'plan-approval') return { stage: 'plan', status: { kind: 'running', runId: null } }
       return status.kind === 'running' ? { ticket, changed: false, ok: true } : MOVED
     }
+    case 'plan-replanned': {
+      if (ticket.stage !== 'plan' || ticket.replan !== null || status.kind !== 'waiting-on-you' || status.gate !== 'plan-approval') return MOVED
+      return { stage: 'plan', status: queued(at), replan: { by: 'operator', reason: event.reason, at } }
+    }
     case 'handback': {
       if (!settles(ticket, event)) return MOVED
       const next = handbackNext(ticket, event, at)
@@ -220,10 +231,17 @@ function isVerdict(event: StateEvent): boolean {
   return event.kind === 'handback' && event.via === 'session' && event.stage === 'review' && HANDBACK_TOKENS.review.includes(event.token) && !NON_VERDICT_TOKENS.includes(event.token)
 }
 
+/** Why a plan moved to a stronger model, for the two events that move it. */
+function switchReason(event: StateEvent): string | undefined {
+  if (event.kind === 'plan-replanned') return event.reason
+  return event.kind === 'handback' && event.token === 'needs-stronger-model' ? (event.arg ?? undefined) : undefined
+}
+
 /** Records one change on the ticket: its `rev`, its history row, and a review verdict's cycle. A `null` ticket is a creation. */
 function commit(ticket: Ticket | null, next: Ticket, event: StateEvent, ctx: TableContext): TableResult {
-  const actor = event.kind === 'operator' ? event.actor : ctx.actor
-  const row: Event = { at: ctx.at, action: actionOf(event), actor, to: { stage: next.stage, status: next.status.kind }, legacy: null }
+  const actor = event.kind === 'operator' || event.kind === 'plan-replanned' ? event.actor : ctx.actor
+  const reason = switchReason(event)
+  const row: Event = { at: ctx.at, action: actionOf(event), actor, to: { stage: next.stage, status: next.status.kind }, legacy: null, ...(reason === undefined ? {} : { reason }) }
   return {
     ok: true,
     changed: true,
@@ -234,7 +252,7 @@ function commit(ticket: Ticket | null, next: Ticket, event: StateEvent, ctx: Tab
 /** A ticket's creation: only an untracked item takes it. */
 function creationResult(ticket: Ticket | null, event: Extract<StateEvent, { kind: 'track' | 'gate' }>, ctx: TableContext): TableResult {
   if (ticket !== null) return MOVED
-  const base = { repo: ctx.repo, rev: 0, stackedOn: null, stackBaseOid: null, stackDropOid: null, reviewCycles: 0, history: [], runs: [], mirror: { written: [], failure: null } }
+  const base = { repo: ctx.repo, rev: 0, stackedOn: null, stackBaseOid: null, stackDropOid: null, replan: null, reviewCycles: 0, history: [], runs: [], mirror: { written: [], failure: null } }
   const created: Ticket =
     event.kind === 'track'
       ? { ...base, ticket: ctx.ref.number, stage: 'plan', status: queued(ctx.at), pr: null, autoPlan: event.autoPlan }
@@ -274,5 +292,5 @@ export function applyEvent(ticket: Ticket | null, event: TicketEvent, ctx: Table
   }
   const next = stageEventNext(ticket, event, ctx.at)
   if ('ok' in next) return next
-  return commit(ticket, { ...ticket, stage: next.stage, status: next.status, pr: next.pr === undefined ? ticket.pr : next.pr, stackedOn: next.stackedOn === undefined ? ticket.stackedOn : next.stackedOn, stackBaseOid: next.stackBaseOid === undefined ? ticket.stackBaseOid : next.stackBaseOid, stackDropOid: next.stackDropOid === undefined ? ticket.stackDropOid : next.stackDropOid }, event, ctx)
+  return commit(ticket, { ...ticket, stage: next.stage, status: next.status, pr: next.pr === undefined ? ticket.pr : next.pr, stackedOn: next.stackedOn === undefined ? ticket.stackedOn : next.stackedOn, stackBaseOid: next.stackBaseOid === undefined ? ticket.stackBaseOid : next.stackBaseOid, stackDropOid: next.stackDropOid === undefined ? ticket.stackDropOid : next.stackDropOid, replan: next.replan === undefined ? ticket.replan : next.replan }, event, ctx)
 }

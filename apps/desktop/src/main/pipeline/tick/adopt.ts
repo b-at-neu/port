@@ -39,6 +39,8 @@ export function heldVerdictAdoption(item: ReconciledItem, repoId: RepoId): Adopt
 
 /** A plan the author queued fresh adopts; one queued by a request for changes goes back through the agent. */
 function planQueuedFresh(ticket: Ticket): boolean {
+  // After a switch any plan already in the body is from before it.
+  if (ticket.replan !== null) return false
   const queued = ticket.history.findLast((event) => event.to?.stage === 'plan' && event.to.status === 'queued')
   return queued !== undefined && queued.action !== 'request-plan-changes'
 }

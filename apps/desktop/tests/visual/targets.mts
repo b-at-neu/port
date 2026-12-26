@@ -241,6 +241,7 @@ export const SCREENSHOT_TARGETS: Readonly<Record<(typeof ROUTE_KEYS)[number], Ta
       { name: 'question-long', hash: '#/session?key=fixture-session-question-long', ready: '[data-slot="question-card"]' },
       { name: 'plan', hash: '#/session?key=fixture-session-plan', ready: '[data-slot="plan-card"]' },
       { name: 'plan-review', hash: '#/session?key=fixture-session-plan-review', ready: '[data-slot="plan-review-card"]' },
+      { name: 'plan-review-replan', hash: '#/session?key=fixture-session-plan-review', click: '[data-slot="plan-review-card"] button:has-text("Replan with")', ready: '[data-slot="alert-dialog-content"]' },
       { name: 'documents', hash: '#/session?key=fixture-session-documents', ready: '[data-slot="documents-card"]' },
       { name: 'plugins', hash: '#/session?key=fixture-session-plugins', ready: '[data-slot="plugins-card"]' },
       { name: 'plugin-install', hash: '#/session?key=fixture-session-plugin-install', ready: '[data-slot="plugin-install-card"]' },

@@ -114,6 +114,7 @@ function ticketOfSeeds(now: Date, issue: ItemSeed | null, pr: ItemSeed | null, m
     stage,
     status,
     autoPlan: false,
+    replan: null,
     reviewCycles: pr?.reviewCount ?? 0,
     runs: [],
     history: [...(issue === null ? [] : eventsOf(issue)), ...(pr === null ? [] : eventsOf(pr))],

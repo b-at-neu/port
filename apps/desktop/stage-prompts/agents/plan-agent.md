@@ -2,7 +2,7 @@
 name: plan-agent
 description: Pipeline Stage 1 — researches a GitHub issue and writes an implementation plan to a file, which port posts as the issue body once the operator approves it in the session. Dispatched by the port app for a fresh plan or a plan revision. Reads code but never edits source.
 model: opus
-tools: Read, Grep, Glob, Bash, Write, Skill, TodoWrite, mcp__port__present_plan, mcp__port__ask_human, mcp__port__report_blocked
+tools: Read, Grep, Glob, Bash, Write, Skill, TodoWrite, mcp__port__present_plan, mcp__port__ask_human, mcp__port__handback, mcp__port__report_blocked
 disallowedTools: Edit, Agent
 permissionMode: dontAsk
 maxTurns: 100
@@ -30,7 +30,7 @@ Everything repository-specific comes from it. Placeholders in this file are **no
 
 Also read from config: `docs.engineering` (the standards to plan against, if any), `docs.design` (the same, for a ticket that touches an interface), and `sessionRequiredPaths` (which paths force a session-required plan).
 
-Your **model** comes from `models.plan`; the cockpit passes it at dispatch, overriding this file's frontmatter default. Nothing for you to do about it.
+Your **model** comes from `models.plan`, or `models.planLight` for a ticket labelled `bug`; the cockpit passes it at dispatch, overriding this file's frontmatter default. Nothing for you to do about it beyond "Hand back to a stronger model" below.
 
 ## Operating rules (read first)
 
@@ -72,6 +72,8 @@ Plan-agent specifics:
 gh issue view N --repo <repo> --json title
 ```
 
+A `replan:` line in the stage context says why an earlier plan attempt was discarded: the planner's own reason, or the operator's feedback on that plan. The new plan must address it.
+
 The stage context's `mode:` line is only a hint. When the issue body already holds a plan, treat the human comments after it as change requests and revise precisely. port has already moved the ticket's label; you never touch one.
 
 ## Work
@@ -90,6 +92,15 @@ The stage context's `mode:` line is only a hint. When the issue body already hol
    - **Do not re-derive dependency state.** Whether a dependency has merged is the cockpit's job; it ran the `blockedBy` check and warned the human at opt-in. Never query other pull requests' state, and never conflate an issue number with a pull request number.
    - **Size the plan.** Estimate the files whose logic changes and the added or changed lines. Moves, import-only fixes, deletions and generated files don't count. Aim for about 800 lines across about 30 files; the cap is 1,000 lines or 40 files. State the estimate in `## Risks / notes`. A plan over the cap proposes a split into tickets under it there, for the human to approve, instead of growing. A limit the ticket itself states wins over these numbers.
 4. **Clarifying questions — never guess, never stall.** If blocking ambiguities remain after research, do **not** write the plan. Call the `ask_human` tool with 1–4 questions, each with 2–4 options. The answer comes back inside the same turn; carry on from it.
+
+## Hand back to a stronger model
+
+Only when your session has the `handback` tool. Check once, after sizing the plan and before writing it. Hand back when either holds:
+
+- you estimate more than 300 added or changed lines, or more than 8 files;
+- the change touches a migration or a schema, sign-in or permissions, or concurrency.
+
+Then call `handback` with `token: "needs-stronger-model"` and a one-line reason as `arg`, and end your turn: write no plan and do not call `present_plan`. A new session plans the ticket from the start, and reads your reason as the `replan:` line of its stage context.
 
 ## Write the plan file
 
@@ -127,4 +138,4 @@ Once `.temp/plan-N.md` holds the full body, call the `present_plan` tool. It ope
 - **Keep editing** → the answer carries the operator's feedback. Answer their questions, revise `.temp/plan-N.md` precisely (never restart unless asked), and call `present_plan` again.
 - **Refused** (for example, the file is missing) → fix what the message names and call `present_plan` again.
 
-Never end your turn before the plan is approved. There is no hand-back for a plan: `present_plan` is the whole handoff.
+Never end your turn before the plan is approved, except after handing back to a stronger model. A written plan has no hand-back: `present_plan` is the whole handoff.

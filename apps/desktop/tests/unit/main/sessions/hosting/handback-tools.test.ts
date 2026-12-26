@@ -50,8 +50,9 @@ describe('handback handler', () => {
 describe('handbackToolDefinitions', () => {
   const sdk = { tool: (name: string) => ({ name }) } as never
 
-  it('gives a plan session report_blocked only, and the other stages a hand-back too', () => {
+  it('gives a plan session a hand-back only when a stronger model is offered, and the other stages always', () => {
     expect(handbackToolDefinitions(sdk, 'plan', () => undefined)).toEqual([{ name: 'report_blocked' }])
+    expect(handbackToolDefinitions(sdk, 'plan', () => undefined, true)).toEqual([{ name: 'handback' }, { name: 'report_blocked' }])
     expect(handbackToolDefinitions(sdk, 'impl', () => undefined)).toEqual([{ name: 'handback' }, { name: 'report_blocked' }])
   })
 })

@@ -36,7 +36,7 @@ async function readyRootOf(ctx: Pick<RecoverContext, 'repos'>, repoId: RepoId): 
   const list = await ctx.repos.list()
   if (!list.ok) return null
   const entry = list.repositories.find((e) => e.id === repoId)
-  return entry !== undefined && 'config' in entry ? { path: entry.path, sessionRequiredPaths: entry.config.sessionRequiredPaths, ticketPrefix: entry.config.ticketPrefix } : null
+  return entry !== undefined && 'config' in entry ? { path: entry.path, sessionRequiredPaths: entry.config.sessionRequiredPaths, ticketPrefix: entry.config.ticketPrefix, models: entry.config.models } : null
 }
 
 /** The kept worktree, resumed through the launcher and sent `RESUME_PROMPT`. The launcher opens the run again in place. */
@@ -101,7 +101,10 @@ export async function restartStage(ctx: RecoverContext, id: string): Promise<Sta
 
   await ctx.stores.runs.cleared(entry.repoId, id)
 
-  if (planBody !== undefined) {
+  const replan = entry.agent === 'plan' ? (ctx.stores.pipelineState.ticket(entry.repoId, { kind: entry.kind, number: entry.number })?.replan ?? null) : null
+  const model = replan === null ? entry.model : ready.config.models.plan
+  // A draft from the weaker model is not seeded into the stronger one.
+  if (planBody !== undefined && model === entry.model) {
     const { limit } = await ctx.live.hostedStore.capacity()
     const open = ctx.live.hostedStore.list().filter((s) => s.phase !== 'ended').length
     if (freeSlotsOf(limit, open) > 0) {
@@ -113,7 +116,8 @@ export async function restartStage(ctx: RecoverContext, id: string): Promise<Sta
         number: entry.number,
         kind: entry.kind,
         mode: 'fresh',
-        model: entry.model,
+        model,
+        ...(replan === null ? {} : { replanReason: replan.reason }),
         prompt: restartPlanPromptOf(ready.config.ticketPrefix, entry.kind, entry.number),
         title,
         target: { kind: 'issue', title },

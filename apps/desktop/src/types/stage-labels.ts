@@ -27,6 +27,8 @@ export type StageEvent =
   | { readonly kind: 'plan-presented' }
   /** The operator kept editing on the card: the plan session carries on. */
   | { readonly kind: 'plan-reopened' }
+  /** The operator replaced the plan under review with a new session on `models.plan`. */
+  | { readonly kind: 'plan-replanned'; readonly reason: string; readonly actor: string | null }
   /** A hand-back the finished work already implies, read from GitHub rather than from a session. */
   | { readonly kind: 'adopt'; readonly handback: StageHandback }
   /** `plan` is `null` for every outcome except a completed `plan-written`. */
@@ -58,6 +60,7 @@ export type StateEvent =
   | { readonly kind: 'resumed-turn'; readonly stage: 'implement' }
   | { readonly kind: 'plan-presented' }
   | { readonly kind: 'plan-reopened' }
+  | { readonly kind: 'plan-replanned'; readonly reason: string; readonly actor: string | null }
   | { readonly kind: 'handback'; readonly stage: Stage; readonly token: string; readonly arg: string | null; readonly pr: number | null; readonly via: 'session' | 'adopt' }
   | { readonly kind: 'merged' }
   /** The newest base head the board saw inside the pull request's history; bookkeeping, so no history row. */

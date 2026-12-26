@@ -79,6 +79,9 @@ export function actorName(actor: string, viewer: string | null): string {
   return viewer !== null && actor.toLowerCase() === viewer.toLowerCase() ? 'you' : `@${actor}`
 }
 
+export const agentSwitchNote = (reason: string): string => `Moved to a stronger model: ${reason}`
+export const operatorSwitchNote = (who: string | null, reason: string): string => `Replanned${who === null ? '' : ` by ${who}`}: ${reason}`
+
 export const OPEN_PR_LABEL = 'Open PR'
 export const OPEN_TICKET_LABEL = 'Open ticket'
 

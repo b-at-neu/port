@@ -64,6 +64,11 @@ describe('adoptionsOf — claims no live session holds', () => {
     expect(adopt([planning], [claim('plan')])).toEqual([])
   })
 
+  it('plan: a ticket switched to the stronger model is never adopted from the body', () => {
+    const switched = { ...claimedTicket('plan'), replan: { by: 'agent' as const, reason: 'too big', at: BEFORE_CLAIM } }
+    expect(adopt([item({ ticket: switched, planPresent: true })], [claim('plan')])).toEqual([])
+  })
+
   it('plan: no plan in the body adopts nothing', () => {
     expect(adopt([item({ ticket: claimedTicket('plan'), planPresent: false })], [claim('plan')])).toEqual([])
   })

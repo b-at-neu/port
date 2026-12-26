@@ -36,7 +36,9 @@ interface StartRequest {
   readonly stage: { readonly onDeny: (toolName: string, input: Readonly<Record<string, unknown>>) => void }
 }
 
-const AGENT_FILE ='---\nname: impl-agent\ndescription: implements\n---\nbody'
+const ROOT = { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#', models: { plan: 'opus', impl: 'sonnet', review: 'sonnet', revise: 'sonnet' } }
+
+const AGENT_FILE = '---\nname: impl-agent\ndescription: implements\n---\nbody'
 
 async function resumedLauncher(status: { stdout: string } = { stdout: '' }) {
   const interrupt = vi.fn(() => Promise.resolve())
@@ -67,7 +69,7 @@ async function resumedLauncher(status: { stdout: string } = { stdout: '' }) {
     },
   } as unknown as StageLaunchContext
   const launcher = createStageLauncher(ctx, '/bundle', '/bundle/artifacts.mjs')
-  const started = await launcher.resume({ entry: ENTRY, root: { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#' }, prompt: 'continue' })
+  const started = await launcher.resume({ entry: ENTRY, root: ROOT, prompt: 'continue' })
   expect(started.ok).toBe(true)
   return { launcher, interrupt, close, recordOutcome, dismiss, record, start, send, track }
 }
@@ -278,7 +280,7 @@ describe('stage launcher — resume into emptied worktree', () => {
     } as unknown as StageLaunchContext
     const launcher = createStageLauncher(ctx, '/bundle', '/bundle/artifacts.mjs')
 
-    const result = await launcher.resume({ entry: ENTRY, root: { path: '/repo', sessionRequiredPaths: [], ticketPrefix: '#' }, prompt: 'continue' })
+    const result = await launcher.resume({ entry: ENTRY, root: ROOT, prompt: 'continue' })
 
     expect(result).toEqual({ ok: false, kind: 'failed', message: 'the worktree is no longer a git checkout', cause: 'resume' })
     expect(start).not.toHaveBeenCalled()
