@@ -11,7 +11,7 @@ Last updated: 2026-12-26
 
 ## Who this covers
 
-This policy covers the Port desktop app and the token service it signs in to. The Claude Code plugin sends no usage data. Port runs your own `claude` and `gh`, and Anthropic and GitHub handle that data under their own policies, which this one does not cover.
+This policy covers the Port desktop app, the Claude Code plugin and the token service they use. The plugin sends no usage data. Port runs your own `claude` and `gh`, and Anthropic and GitHub handle that data under their own policies, which this one does not cover.
 
 Every section from here to "Deleting your data" is about the desktop app's usage data. The [token service](#token-service) has its own section.
 
@@ -92,7 +92,7 @@ For usage data, email the contact below with your install ID, shown in Settings.
 
 **What it is.** port acts on GitHub as `port-agent[bot]`. A service we run gives port a one-hour token for one repository, after checking your access to it.
 
-**What the app sends.** To get a token, the app sends your GitHub access token to the service. To renew your sign-in, it sends your refresh token. The service uses both with GitHub and doesn't record either in audit events.
+**What the app sends.** To get a token, the app or the plugin sends your GitHub access token to the service. To renew your sign-in, it sends your refresh token. The plugin does this only after you run `/port:sign-in`. The service uses both with GitHub and doesn't record either in audit events.
 
 **What is recorded.** One audit event for each token request from an identified GitHub user that is granted or refused. It holds:
 
@@ -107,7 +107,7 @@ No token, code or ticket text is recorded.
 
 **Where it goes.** A PostHog project separate from usage data. These events are identified, not anonymous: PostHog groups them by your GitHub user ID. The service sends them, so they carry its IP address, not yours. The service runs on Vercel, which handles your requests under [its own policy](https://vercel.com/legal/privacy-policy).
 
-**Why you can't opt out.** The tokens can write to repositories, and these events are our record of who was given one. We use them to investigate misuse. The usage data switch doesn't affect them. To stop new events, sign out of port.
+**Why you can't opt out.** The tokens can write to repositories, and these events are our record of who was given one. We use them to investigate misuse. The usage data switch doesn't affect them. To stop new events, sign out of the app, and of the plugin with `/port:sign-in`.
 
 **Retention and deletion.** Audit events are kept until you ask for deletion. Email the contact below with your GitHub login. We confirm the account is yours, delete its events within 30 days and reply when it is done. You don't need an install ID. Using port again creates new events.
 

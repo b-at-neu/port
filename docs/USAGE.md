@@ -163,6 +163,16 @@ A separate problem accumulates in Claude Code's own plugin cache, not this repos
 /port:plugin-cache-clean
 ```
 
+## Signing in to GitHub
+
+```
+/port:sign-in
+```
+
+Shows a code to enter at `github.com/login/device`, then keeps the sign-in fresh across sessions. It covers every repository on the machine, and the same skill signs out.
+
+Uninstalling the plugin deletes the sign-in, so sign in again after a reinstall. That includes applying a new pin from `/port:init`, which removes the plugin first.
+
 ## Releasing
 
 ```

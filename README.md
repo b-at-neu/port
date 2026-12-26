@@ -77,7 +77,7 @@ The alternative — installing once at user scope — is fewer keystrokes and ma
 claude plugin details port
 ```
 
-You should see 7 skills, 4 agents, and 1 hook. A component that fails to parse is **silently absent** from that inventory rather than reported as an error, so check the counts rather than looking for a complaint.
+You should see 9 skills, 4 agents, and 1 hook. A component that fails to parse is **silently absent** from that inventory rather than reported as an error, so check the counts rather than looking for a complaint.
 
 `details` reads what the `port` marketplace name resolves to **right now** — its live source — not the install pinned for this repository, so the version it prints can differ from the one you are running. Three questions, three answers:
 
@@ -121,6 +121,9 @@ Port is used under the MIT licence and [docs/TERMS.md](docs/TERMS.md).
 | `/port:release` | Cut a release, integration to production |
 | `/port:worktree-clean` | Reclaim stale agent worktrees |
 | `/port:plugin-cache-clean` | Remove plugin cache versions pinned by deleted projects |
+| `/port:sign-in` | Sign this machine in to port's GitHub App, check the sign-in, or sign out |
+
+The sign-in is kept in the plugin's data folder, so uninstalling the plugin deletes it.
 
 ## Layout
 

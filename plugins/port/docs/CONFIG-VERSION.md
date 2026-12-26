@@ -1,6 +1,6 @@
 # Config version
 
-`portVersion` in the config is the `major.minor` of the port that last wrote it, and the plugin and the desktop app share it. **Before any skill acts, it runs `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check`** — `plugin-cache-clean` is the only exemption. The command prints one line:
+`portVersion` in the config is the `major.minor` of the port that last wrote it, and the plugin and the desktop app share it. **Before any skill acts, it runs `node "${CLAUDE_PLUGIN_ROOT}/tools/config.mjs" check`** — `plugin-cache-clean` and `sign-in` are exempt: both are per-machine and read no repository config. The command prints one line:
 
 - `OK <version>` — carry on.
 - `NEWER <repo> <plugin>` — stop: **"This repository's config is port `<repo>`, newer than this plugin (`<plugin>`). Update the plugin, then try again."**
