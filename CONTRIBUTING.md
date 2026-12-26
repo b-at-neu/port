@@ -75,6 +75,8 @@ claude plugin install port@port --scope project
 
 Then start a **new** session — an update never applies mid-session.
 
+The `uninstall` step deletes the plugin's data folder, and with it the `/port:sign-in` sign-in, so sign in again afterwards.
+
 ## Checking that a change parsed
 
 ```bash

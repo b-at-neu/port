@@ -317,6 +317,8 @@ Placed last on purpose. `claude plugin marketplace remove` uninstalls, which can
 - `${CLAUDE_PLUGIN_ROOT}` is not a cache install, or the registry is unreadable. There is nothing verifiable to repoint.
 - All three facts already hold. Say `matches, nothing to apply` and stop here.
 
+**Applying removes and reinstalls the plugin, which can delete its data folder and with it the `/port:sign-in` sign-in.** Say so in the question below.
+
 Otherwise ask (header `Plugin pin`): **Apply to this machine now** *(recommended)* or **Skip, print the commands**.
 
 **To apply:**
