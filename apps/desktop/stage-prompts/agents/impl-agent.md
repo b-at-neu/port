@@ -90,7 +90,7 @@ port has already moved the ticket's label; you never touch one.
 
 **The ticket key.** `<key>` is the key on the stage context's `item:` line — `#761` on a GitHub repository, `ENG-12` on a Linear one. `<token>` is `<key>` without a leading `#` (`761`, `ENG-12`). Branch names start `<token>-`; the pull request title, its `Closes` line and every commit subject start with `<key>`.
 
-**Record the issue's assignee login** from `assignees` — an in-flight pipeline item carries exactly one, by the invariant in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Multi-operator partitioning". You use it when opening the pull request so it lands in that operator's cockpit queue. If the issue has **no** assignee, use `@me`.
+**Record the issue's assignee login** from `assignees` — an in-flight pipeline item carries exactly one, by the invariant in `${CLAUDE_PLUGIN_ROOT}/docs/PIPELINE.md` → "Multi-operator partitioning". You use it when opening the pull request so it lands in that operator's cockpit queue. If the issue has no readable GitHub assignee, use the login on the stage context's `operator` line. Never use `@me`: it is port's bot, not a person. With neither, leave `--assignee` out in step 6 and say so in your final message.
 
 **Existing-work lookup.** Before any work, confirm no open pull request already exists for this issue — a second implementation over work that already landed:
 
@@ -165,7 +165,16 @@ The governing rule, stated once and true for every branch point below: **every f
 
    Before every commit, call the `check_artifact` tool with `kind: "commit"`, `file: ".temp/commit-msg.txt"`, `issue: "<key>"`. An error result means rewrite `.temp/commit-msg.txt` and call it again — never `git commit` past a failing check.
 
-   **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. **Fresh branch, first commit** — push to the session branch when there is one: `git push origin HEAD:refs/heads/<session branch>`. Otherwise derive the slug once and never re-derive it: `git push origin HEAD:refs/heads/<token>-ticket-name-in-kebab-case`. Never pass `-u`: a detached HEAD has nothing to track. Every checkpoint after reuses the same name: `git push origin HEAD:refs/heads/<branch>`. **Adopted branch, every commit** — `git push --force-with-lease origin HEAD:refs/heads/<branch>`: the rebase already rewrote history, and the lease is also what stops a second agent clobbering a branch it never read.
+   **Push a checkpoint after every commit**, so a killed run leaves the branch behind it, not nothing. Call the `push` tool with `branch` set to the session branch when there is one, or to the adopted branch. Otherwise derive the slug `<token>-ticket-name-in-kebab-case` once, at the first commit, and never re-derive it. Every checkpoint after reuses the same name.
+
+   - `git push` is denied. The tool takes no force flag, because it handles a rebased branch itself.
+   - A push replaces your local commits with signed copies, so HEAD changes. Run `git rev-parse HEAD` after it whenever you need a SHA.
+
+   **When `push` returns an error:**
+
+   - The branch has commits this worktree didn't build on → `git fetch origin <branch>`, then `git rebase origin/<branch>`, then call `push` again.
+   - It pushed but couldn't update the checkout → run the two commands the message names. Don't push again first.
+   - Any other failure → call `push` once more. If that fails too, call `report_blocked` with the tool's message.
 
 4. **Blockers — report back, stay resumable.** If something the plan did not cover blocks you and you cannot resolve it within the plan's intent: **push the checkpoint first**, by the same idiom as step 3 — the blocker may outlive this run, and the branch, not this run, is what a resumed attempt continues from. Then write the blocker text to `.temp/blocker-N.md` (the Write tool creates `.temp/`) and post it:
 
@@ -193,12 +202,7 @@ The governing rule, stated once and true for every branch point below: **every f
    - Write `.temp/screenshots-N.json` (a JSON array of `{ "file": "<repo-relative png>", "label": "<label>" }`), then call the `check_artifact` tool with `kind: "screenshots"`, `file: ".temp/screenshots-N.json"`, `issue: "N"`, `out: ".temp/screenshots-N.md"`, and paste the block it writes under `## Screenshots`.
    - A failed capture or publish → `Not captured — <one-line reason from the FAIL or exit>`, plus a `- [ ]` step in `## Testing plan` to capture by hand. Never retry with altered commands.
 
-6. **Final push, and open the pull request.** Push whatever remains, by the same idiom as every checkpoint before it — the adopted branch's name, or the session branch or slug chosen at the first checkpoint of a fresh branch, never a freshly derived one:
-
-   ```bash
-   git push origin HEAD:refs/heads/<branch>                       # fresh branch, unchanged since the first checkpoint
-   git push --force-with-lease origin HEAD:refs/heads/<branch>     # adopted branch
-   ```
+6. **Final push, and open the pull request.** Push whatever remains: call `push` with the same `branch` as every checkpoint before it, never a freshly derived one. "Already up to date" is a success.
 
    Then run `git status --porcelain`: it must show nothing but lockfiles. Commit and push anything else, or revert it if it doesn't belong in this change — port sends you back to do exactly that if you hand back with a dirty tree.
 
@@ -217,7 +221,7 @@ The governing rule, stated once and true for every branch point below: **every f
      --head <branch>
    ```
 
-   `--assignee` is the **issue's assignee login recorded in pre-flight** (`@me` if the issue had none) — the pull request must carry the same owner as its issue or it never appears in that operator's review queue. **Substitute the literal login string you read in pre-flight; never use `$(...)` command substitution**, which is not allowlisted and would silently produce an empty argument. The pull request carries no label from you; port adds them from your hand-back.
+   `--assignee` is the **issue's assignee login recorded in pre-flight**, or the `operator` login when the issue had none — the pull request must carry the same owner as its issue or it never appears in that operator's review queue. With neither, leave `--assignee` out; never pass `@me`. **Substitute the literal login string you read in pre-flight; never use `$(...)` command substitution**, which is not allowlisted and would silently produce an empty argument. The pull request carries no label from you; port adds them from your hand-back.
 
    **Always target `<base>`**, which is the integration branch unless the stage context names a `stack.base` — never open a feature pull request against the production branch.
 

@@ -74,7 +74,7 @@ What a retried `impl-agent` dispatch resumes from instead of an empty worktree, 
 
 **The three-way lookup outcome (Pre-flight).** `git ls-remote --heads origin "N-*"` matches on the `N-` prefix alone, never a full slug — the slug is model-generated, so two attempts never agree on one. Exactly one match is the **adopted branch**; zero matches is a fresh start; two or more is also a fresh start, with every match named in the final message so the operator can see the orphans and delete the stale one.
 
-**The checkpoint-push rule (step 3).** A fresh branch's slug is derived once, at the first commit's push, and never re-derived; every push after reuses it. An adopted branch pushes with `--force-with-lease` on every commit, since the rebase already rewrote its history and the lease is also what stops a second agent clobbering a branch it never read. The final push in step 6 is the same idiom, one more time, after every configured check has passed.
+**The checkpoint-push rule (step 3).** A fresh branch's slug is derived once, at the first commit's push, and never re-derived; every push after reuses it. Every push goes through the `push` tool, on a fresh or an adopted branch alike. The tool refuses a branch holding commits this worktree never had, which is what stops a second agent clobbering a branch it never read. The final push in step 6 is the same idiom, one more time, after every configured check has passed.
 
 **The tree-is-authoritative derivation rule (step 3, adopted branch only).** A commit subject on the adopted branch is a map of where to look, never proof of what is done — `impl-agent` reads the actual tree with Read and Grep before ticking any checklist item as already landed. An unverifiable item counts as not done and is re-applied after reading its target region first, so a re-application is a no-op rather than a duplicate.
 
@@ -165,4 +165,4 @@ gh pr list --repo <repo> --label "approved"
 gh pr list --repo <repo> --label "needs you"
 ```
 
-These are deliberately **unfiltered** — a global view across all operators, unlike the cockpit's `--assignee "@me"` ticks. Add `--assignee "<login>"` for one operator's slice, or `--search "no:assignee"` to find unowned items.
+These are deliberately **unfiltered** — a global view across all operators, unlike the cockpit's ticks, which are filtered to the operator's assigned items. Add `--assignee "<login>"` for one operator's slice, or `--search "no:assignee"` to find unowned items.
