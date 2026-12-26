@@ -102,7 +102,8 @@ export function githubUnavailableBanner(failure: PipelineFailureKind, message: s
 export function githubReadFailedCopy(failure: PipelineFailureKind, message: string): string {
   switch (failure) {
     case 'unauthenticated':
-      return 'port is signed out of GitHub — sign in from Settings.'
+    case 'forbidden':
+      return githubUnavailableBanner(failure, message).message
     case 'app-not-installed':
       return 'The port GitHub App is not installed on this repository.'
     case 'service-unreachable':

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { githubUnavailableBanner } from '@/renderer/pages/board/copy'
+import { githubReadFailedCopy, githubUnavailableBanner } from '@/renderer/pages/board/copy'
 import type { PipelineFailureKind } from '@/types/github'
+
+describe('githubReadFailedCopy', () => {
+  it.each<PipelineFailureKind>(['unauthenticated', 'forbidden'])('says the same as the banner for %s', (kind) => {
+    expect(githubReadFailedCopy(kind, 'boom')).toBe(githubUnavailableBanner(kind, 'boom').message)
+  })
+})
 
 describe('githubUnavailableBanner', () => {
   it.each<{ readonly kind: PipelineFailureKind; readonly expected: RegExp; readonly retry: boolean }>([
