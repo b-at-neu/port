@@ -233,7 +233,6 @@ export interface UnknownStreaks {
   readonly clear: (repoId: RepoId, number: number) => void
 }
 
-/** The Needs-you "Dispatch anyway" override — same per-process, restart-forgets lifetime as `UnknownStreaks`/`RefreshMemo`; `prune` drops an entry no longer among this tick's structured candidates. */
 /** The operator's "Stack on #N" approvals, one base per ticket. Unlike the memos beside it, this survives an app restart. */
 export interface StackApprovals {
   readonly ready: Promise<void>
@@ -243,6 +242,7 @@ export interface StackApprovals {
   readonly prune: (repoId: RepoId, keep: ReadonlySet<number>) => Promise<void>
 }
 
+/** The Needs-you "Dispatch anyway" override — same per-process, restart-forgets lifetime as `UnknownStreaks`/`RefreshMemo`; `prune` drops an entry no longer among this tick's structured candidates. */
 export interface ForceDispatch {
   readonly has: (repoId: RepoId, number: number) => boolean
   readonly set: (repoId: RepoId, number: number) => void

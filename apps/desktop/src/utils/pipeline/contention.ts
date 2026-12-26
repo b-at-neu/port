@@ -28,8 +28,14 @@ export interface GateHeld {
   readonly recommend: number | null
 }
 
+export interface GateStacked {
+  readonly item: number
+  readonly base: number
+}
+
 export interface GateResult {
   readonly dispatch: readonly number[]
+  readonly stacked: readonly GateStacked[]
   readonly held: readonly GateHeld[]
 }
 
@@ -155,7 +161,7 @@ function gateCandidate(
   return heldBy(nonShared, blockers, top, sharedFiles, top.item)
 }
 
-/** Survivors sort ascending by overlap count and dispatch in that order, growing the occupied set as each dispatches or stacks. */
+/** Approved stacks are decided first, then survivors sort ascending by overlap count and dispatch in that order, growing the occupied set as each stacks or dispatches. */
 export function gateCandidates(
   candidates: readonly ClaimedItem[],
   occupiedSet: readonly OccupiedEntry[],
@@ -163,11 +169,28 @@ export function gateCandidates(
   threshold: number,
   stacking: boolean,
   epicStacks: ReadonlyMap<number, number>,
+  approves: (item: number, base: number) => boolean = () => false,
 ): GateResult {
+  let growing = occupiedSet
+  const occupy = (c: ClaimedItem, stackedOn: number | null): void => {
+    growing = [...growing, { item: c.item, label: 'dispatching', paths: c.paths, stackedOn, stackable: false, openPullRequest: false }]
+  }
+
+  const stacked: GateStacked[] = []
+  const waiting: ClaimedItem[] = []
+  for (const c of candidates) {
+    const outcome = gateCandidate(c.item, c.paths, growing, sharedFiles, threshold, stacking, epicStacks)
+    const base = outcome.kind === 'hold' ? outcome.held.recommend : null
+    if (base !== null && approves(c.item, base)) {
+      stacked.push({ item: c.item, base })
+      occupy(c, base)
+    } else waiting.push(c)
+  }
+
   const held: GateHeld[] = []
   const survivors: ClaimedItem[] = []
-  for (const c of candidates) {
-    const outcome = gateCandidate(c.item, c.paths, occupiedSet, sharedFiles, threshold, stacking, epicStacks)
+  for (const c of waiting) {
+    const outcome = gateCandidate(c.item, c.paths, growing, sharedFiles, threshold, stacking, epicStacks)
     if (outcome.kind === 'hold') held.push({ item: c.item, ...outcome.held })
     else survivors.push(c)
   }
@@ -184,7 +207,6 @@ export function gateCandidates(
   const ordered = [...survivors].sort((a, b) => conflictCount(a) - conflictCount(b))
 
   const dispatch: number[] = []
-  let growing = occupiedSet
   for (const c of ordered) {
     const outcome = gateCandidate(c.item, c.paths, growing, sharedFiles, threshold, stacking, epicStacks)
     if (outcome.kind === 'hold') {
@@ -192,8 +214,8 @@ export function gateCandidates(
       continue
     }
     dispatch.push(c.item)
-    growing = [...growing, { item: c.item, label: 'dispatching', paths: c.paths, stackedOn: null, stackable: false, openPullRequest: false }]
+    occupy(c, null)
   }
 
-  return { dispatch, held }
+  return { dispatch, stacked, held }
 }

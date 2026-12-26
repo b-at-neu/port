@@ -15,6 +15,7 @@ import {
   stackApprovePending,
   stackApproveTitle,
   stackApprovedTitle,
+  stackBaseTakenTitle,
   stackNotHeldTitle,
   stackNotOwnedTitle,
 } from '@/renderer/pages/board/copy'
@@ -53,6 +54,8 @@ export function StackApprove({ repoId, number, held, owner }: StackApproveProps)
             return { tone: 'success' as const, title: stackApprovedTitle(number, input.base), description: null, action: null, cancel: null }
           case 'not-held':
             return { tone: 'info' as const, title: stackNotHeldTitle(number, input.base), description: null, action: null, cancel: null }
+          case 'base-taken':
+            return { tone: 'info' as const, title: stackBaseTakenTitle(number, input.base), description: null, action: null, cancel: null }
           case 'not-owned':
             return { tone: 'error' as const, title: stackNotOwnedTitle(number), description: null, action: null, cancel: null }
         }

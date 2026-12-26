@@ -29,6 +29,11 @@ export async function resolveApproveStack(ctx: ApproveStackContext, request: { r
   const held = report?.held.find((h) => h.number === number)
   if (held === undefined || held.reason !== 'stackable' || held.recommend?.base !== base) return { kind: 'not-held' }
 
+  // The report is only recomputed on the next poll, so a just-approved ticket still reads as held there.
+  const approvals = ctx.live.memos.stackApprovals
+  const taken = report?.actionable.some((a) => a.stackedOn === base) || report?.held.some((h) => h.number !== number && h.recommend?.base === base && approvals.get(repoId, h.number) === base)
+  if (taken) return { kind: 'base-taken' }
+
   await ctx.live.memos.stackApprovals.approve(repoId, number, base)
   ctx.live.watcher.republish()
   return { kind: 'ok' }

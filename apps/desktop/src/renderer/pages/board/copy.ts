@@ -180,6 +180,10 @@ export function stackNotHeldTitle(number: number, base: number): string {
   return `#${String(number)} isn't waiting to stack on #${String(base)} anymore. Nothing to approve.`
 }
 
+export function stackBaseTakenTitle(number: number, base: number): string {
+  return `Another ticket is already stacking on #${String(base)}, so #${String(number)} wasn't approved.`
+}
+
 export function stackNotOwnedTitle(number: number): string {
   return `This app doesn't run that repository, so it can't stack #${String(number)}.`
 }

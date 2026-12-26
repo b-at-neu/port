@@ -239,13 +239,14 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
   // Always `null` cycle: every structured candidate is an impl candidate over an issue.
   const forcedActionable: TickActionable[] = [...forcedNumbers].map((number) => ({ number, ...metaOf(number, 'forceDispatch'), agent: 'impl', unchecked: false, stackedOn: null, cycle: null }))
 
-  const gated = gateCandidates(gateInput, occupiedSet, concurrency.sharedFiles, concurrency.overlapThreshold, concurrency.stacking, epicStacks)
+  // An unchecked ticket already stacking claims no known paths, but its base is taken.
+  const unchecked: readonly OccupiedEntry[] = approvedStacks.map((a) => ({ item: a.number, label: 'dispatching', paths: [], stackedOn: a.stackedOn, stackable: false, openPullRequest: false }))
+  const gated = gateCandidates(gateInput, [...occupiedSet, ...unchecked], concurrency.sharedFiles, concurrency.overlapThreshold, concurrency.stacking, epicStacks, takeApproval)
   const gatedActionable: TickActionable[] = gated.dispatch.map((n) => ({ number: n, ...metaOf(n, 'gateCandidates dispatched'), agent: 'impl', unchecked: false, stackedOn: null, cycle: null }))
+  approvedStacks.push(...gated.stacked.map(({ item, base }): TickActionable => ({ number: item, ...metaOf(item, 'gateCandidates stacked'), agent: 'impl', unchecked: false, stackedOn: base, cycle: null })))
 
   for (const h of gated.held) {
-    if (h.recommend !== null && takeApproval(h.item, h.recommend)) {
-      approvedStacks.push({ number: h.item, ...metaOf(h.item, 'gateCandidates held'), agent: 'impl', unchecked: false, stackedOn: h.recommend, cycle: null })
-    } else if (h.recommend !== null) {
+    if (h.recommend !== null) {
       held.push({
         number: h.item,
         ...metaOf(h.item, 'gateCandidates held'),

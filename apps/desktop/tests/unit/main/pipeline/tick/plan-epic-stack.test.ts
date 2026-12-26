@@ -75,6 +75,13 @@ describe('planTick — epic stacking', () => {
     expect(report.actionable.filter((a) => a.stackedOn === 10)).toHaveLength(1)
   })
 
+  it('an approved stack occupies its files, so an overlapping queued ticket is contended', () => {
+    const queued = item({ number: 12, ticket: ticketAt('implement', queuedAt(), { ticket: 12 }), claimedFiles: ['b.ts'] })
+    const report = plan([base(), pullRequest, sibling({ claimedFiles: ['a.ts', 'b.ts'] }), queued], true, { 11: 10 })
+    expect(stackedOf(report)).toEqual([{ number: 11, stackedOn: 10 }])
+    expect(report.held.map((h) => ({ number: h.number, reason: h.reason, blockers: h.contention?.blockers }))).toEqual([{ number: 12, reason: 'contended', blockers: [11] }])
+  })
+
   it('stacking off does not recommend, and the file gate holds the overlapping sibling', () => {
     const report = plan([base(), pullRequest, sibling()], false)
     expect(report.actionable).toEqual([])
