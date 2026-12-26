@@ -48,7 +48,22 @@ async function rebasing(attempt: Attempt): Promise<boolean> {
 
 const contains = async (attempt: Attempt, commit: string, ancestor: string): Promise<boolean> => (await git(attempt, ['merge-base', '--is-ancestor', ancestor, commit])).ok
 
-/** Whether HEAD's own history rewrote `tip`; a visit by checkout, or a rebase that was aborted, is not that. */
+interface ReflogEntry {
+  readonly sha: string
+  readonly action: string
+}
+
+/** The earlier reset that moved HEAD from `entries[index]`'s sha onto `tip`, which that entry therefore undid, or -1. */
+async function undoneReset(attempt: Attempt, entries: readonly ReflogEntry[], index: number, tip: string): Promise<number> {
+  const returnedTo = entries[index]?.sha
+  for (let older = index + 1; older < entries.length - 1; older += 1) {
+    const entry = entries[older]
+    if (entry?.action.startsWith('reset:') && entries[older + 1]?.sha === returnedTo && (await contains(attempt, entry.sha, tip))) return older
+  }
+  return -1
+}
+
+/** Whether HEAD's own history rewrote `tip`; a visit by checkout or an undone reset, or a rebase that was aborted, is not that. */
 async function rewrote(attempt: Attempt, tip: string): Promise<boolean> {
   const reflog = await git(attempt, ['reflog', 'show', '--format=%H%x09%gs', 'HEAD'])
   if (!reflog.ok) return false
@@ -64,6 +79,11 @@ async function rewrote(attempt: Attempt, tip: string): Promise<boolean> {
       // HEAD went back to an older state, so what happened in between is not part of it.
       index = entries.findIndex((entry, older) => older > index && entry.sha === sha)
       if (index === -1) return false
+      continue
+    }
+    const undone = action.startsWith('reset:') ? await undoneReset(attempt, entries, index, tip) : -1
+    if (undone !== -1) {
+      index = undone + 1
       continue
     }
     const from = entries[index + 1]?.sha ?? ''

@@ -145,7 +145,7 @@ describe('pushing a session branch', { timeout: 30_000 }, () => {
   })
 
   /** Pushes `mine`, lets another clone add a commit, then commits locally on top of `mine`. */
-  async function movedBranch(file = 'theirs.txt') {
+  async function movedBranch(file = 'theirs.txt', unpushed = true) {
     const app = rig()
     app.commitIn(app.work, 'one.txt', '1\n')
     await app.push()
@@ -154,7 +154,7 @@ describe('pushing a session branch', { timeout: 30_000 }, () => {
     app.gitIn(other, 'checkout', '--quiet', BRANCH)
     app.commitIn(other, file, 'theirs\n')
     app.gitIn(other, 'push', '--quiet', 'origin', BRANCH)
-    app.commitIn(app.work, 'two.txt', 'mine\n')
+    if (unpushed) app.commitIn(app.work, 'two.txt', 'mine\n')
     app.git('fetch', '--quiet', 'origin')
     return { app, theirs: app.tip() }
   }
@@ -184,8 +184,18 @@ describe('pushing a session branch', { timeout: 30_000 }, () => {
         app.git('reset', '--quiet', '--hard', 'ORIG_HEAD')
       },
     },
-  ])("keeps someone else's commit after $case", async ({ file, visit }) => {
-    const { app, theirs } = await movedBranch(file)
+    {
+      case: 'a reset onto it that was undone with nothing unpushed',
+      file: 'theirs.txt',
+      unpushed: false,
+      visit: (app: ReturnType<typeof rig>) => {
+        app.git('reset', '--quiet', '--hard', `origin/${BRANCH}`)
+        app.git('reset', '--quiet', '--hard', 'ORIG_HEAD')
+        app.commitIn(app.work, 'two.txt', 'mine\n')
+      },
+    },
+  ])("keeps someone else's commit after $case", async ({ file, unpushed, visit }) => {
+    const { app, theirs } = await movedBranch(file, unpushed)
     visit(app)
 
     expect(await app.push()).toMatchObject({ kind: 'refused', reason: 'branch-moved' })
