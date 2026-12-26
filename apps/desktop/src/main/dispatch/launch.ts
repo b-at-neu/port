@@ -196,6 +196,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
             continue
           }
           ctx.live.memos.forceDispatch.clear(entry.id, candidate.number)
+          if (candidate.stackedOn !== null) await ctx.live.memos.stackApprovals.clear(entry.id, candidate.number)
         } else if (result.kind === 'at-capacity') {
           await rollback(ctx, entry, candidate)
           waiting += 1

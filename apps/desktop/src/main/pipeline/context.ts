@@ -12,7 +12,7 @@ import type { RunSearchParams, SearchResult } from '@/types/search'
 import type { ListSessionsResult, OpenTailParams, PollTailParams, CloseTailParams, SessionScan } from '@/types/sessions'
 import type { GithubPrecheckOutcome, PipelineState, RefreshOutcome } from '@/types/state'
 import type { RunStore, StageLauncherHandle } from '@/types/stage'
-import type { ForceDispatch, RefreshMemo, RerunMemo, StackLinkMemo, UnknownStreaks } from '@/types/tick'
+import type { ForceDispatch, RefreshMemo, RerunMemo, StackApprovals, StackLinkMemo, UnknownStreaks } from '@/types/tick'
 import type { DisplayVocabulary } from '@/utils/labels/display'
 import type { RepoId, RepositoryEntry } from '@/utils/repos'
 import type { TranscriptTailOpen, TranscriptTailPoll } from '@/utils/sessions/transcript'
@@ -90,8 +90,9 @@ export type StateWriteContext = GitHubWriteContext & TrackerContext & Pick<Platf
 
 export type OperatorContext = StateWriteContext & { readonly repos: Pick<Repos, 'list'> }
 
-/** The process-lifetime memos the tick, the dispatch loop and the Needs-you override share. */
+/** The memos the tick, the dispatch loop and the operator overrides share. All are process-lifetime except `stackApprovals`, which persists across restarts. */
 export interface PipelineMemos {
+  readonly stackApprovals: StackApprovals
   readonly unknownStreaks: UnknownStreaks
   readonly refreshMemo: RefreshMemo
   readonly rerunMemo: RerunMemo

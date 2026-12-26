@@ -5,6 +5,7 @@ import { DispatchAnyway } from '@/renderer/pages/board/dispatch-anyway'
 import { HELD_LABEL, PIPELINE_NOTES_LABEL, RECORD_HOLD_LINE, TICK_HOLD_LABEL, WAITING_ON_YOU_LABEL, waitingOnYouLine } from '@/renderer/pages/board/copy'
 import { holdReasonsOf } from '@/renderer/pages/board/model'
 import type { HoldReason } from '@/renderer/pages/board/model'
+import { StackApprove } from '@/renderer/pages/board/stack-approve'
 import { heldDetailCopy } from '@/renderer/pipeline/copy'
 
 interface HoldFooterProps {
@@ -44,6 +45,10 @@ export function HoldFooter({ row, notes }: HoldFooterProps) {
       reason.kind === 'tick' && reason.held.reason === 'contended' && reason.held.contention !== null,
   )
 
+  const stackableReasons = reasons.filter(
+    (reason): reason is Extract<HoldReason, { readonly kind: 'tick' }> => reason.kind === 'tick' && reason.held.reason === 'stackable' && reason.held.recommend !== null,
+  )
+
   return (
     <div className="flex flex-col gap-3 border-t pt-3">
       {reasons.map((reason) => {
@@ -59,6 +64,9 @@ export function HoldFooter({ row, notes }: HoldFooterProps) {
       })}
       {recordLines.length > 0 ? <Group label={HELD_LABEL} lines={recordLines} /> : null}
       {tickLines.length > 0 ? <Group label={TICK_HOLD_LABEL} lines={tickLines} /> : null}
+      {stackableReasons.map((reason) => (
+        <StackApprove key={reason.held.number} repoId={row.item.repoId} number={row.item.number} held={reason.held} owner={reason.owner} />
+      ))}
       {contendedReasons.map((reason) => (
         <DispatchAnyway key={reason.held.number} repoId={row.item.repoId} number={row.item.number} held={reason.held} owner={reason.owner} />
       ))}

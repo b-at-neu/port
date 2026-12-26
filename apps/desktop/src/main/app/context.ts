@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { EventMap, EventName } from '@/main/app/events'
 import { chooseDirectory, chooseFolder, chooseSavePath } from '@/main/app/shell/dialogs'
 import { createDenialLedger } from '@/main/pipeline/denials/store'
+import { createStackApprovals } from '@/main/pipeline/stack-approvals/store'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
@@ -249,7 +250,7 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
     telemetry,
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
-  const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch() }
+  const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch(), stackApprovals: createStackApprovals(platform) }
   const stageLauncher = createStageLauncher(ctx, ctx.stagePrompts, ctx.artifactsScript)
   const dispatcher = createDispatcher(ctx)
   const autoPlanner = createAutoPlanner(ctx)

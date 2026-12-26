@@ -6,6 +6,7 @@ import { runAction } from '@/main/app/run-action'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
 import { createDenialLedger } from '@/main/pipeline/denials/store'
+import { createStackApprovals } from '@/main/pipeline/stack-approvals/store'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
 import { FILE_VERSION } from '@/main/pipeline/state/model'
 import { createPipelineStateStore, PIPELINE_STATE_FILE } from '@/main/pipeline/state/store'
@@ -207,7 +208,7 @@ export interface WatcherContextOptions extends TestContextOptions {
 }
 
 export function freshMemos(): PipelineMemos {
-  return { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch() }
+  return { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch(), stackApprovals: createStackApprovals(createFakePlatform()) }
 }
 
 /** A test context whose `live` holds what the watcher reads: a scripted engine, an idle dispatcher, fresh memos. */

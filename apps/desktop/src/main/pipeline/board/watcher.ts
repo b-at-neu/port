@@ -194,8 +194,16 @@ export function createPipelineWatcher(ctx: WatcherContext, sinks: WatcherSinks):
           stageLiveness: ctx.live.dispatcher.stageLiveness(repository.repoId),
           endedStages: ctx.live.dispatcher.endedStages(repository.repoId),
           forceDispatch: ctx.live.memos.forceDispatch,
+          stackApprovals: ctx.live.memos.stackApprovals,
         })
       })
+
+    // Keyed by the issues the board lists, never by candidacy: a ticket that is planning again keeps its approval. A read that lists no issue prunes nothing.
+    for (const repository of state.repositories) {
+      if (!repository.ok || !readyIds.has(repository.repoId)) continue
+      const issues = new Set(repository.items.filter((item) => item.kind === 'issue').map((item) => item.number))
+      if (issues.size > 0) void ctx.live.memos.stackApprovals.prune(repository.repoId, issues)
+    }
 
     const nextWakeupAt = stopped ? null : earliestDueAt().toISOString()
     const dispatch = ctx.live.dispatcher.status()

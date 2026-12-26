@@ -148,6 +148,46 @@ export function notOwnedTitle(number: number): string {
   return `This app doesn't run that repository, so it can't dispatch #${String(number)}.`
 }
 
+// --- Stack on #N --------------------------------------------------------------
+
+export const INTEGRATION_BRANCH_FALLBACK = 'the integration branch'
+
+export function stackApproveLabel(base: number): string {
+  return `Stack on #${String(base)}`
+}
+
+export function stackApproveTitle(number: number, base: number): string {
+  return `Stack #${String(number)} on #${String(base)}?`
+}
+
+export function stackApproveLead(number: number, base: number, integration: string): string {
+  return `#${String(number)} will be implemented on #${String(base)}'s branch instead of ${integration}, so its pull request stacks on #${String(base)}'s.`
+}
+
+export function stackApproveNote(base: number): string {
+  return `If #${String(base)}'s pull request closes or another ticket stacks on it first, this ticket goes back to waiting — it never moves to a different base.`
+}
+
+export function stackApprovePending(number: number): string {
+  return `Approving #${String(number)}…`
+}
+
+export function stackApprovedTitle(number: number, base: number): string {
+  return `#${String(number)} will stack on #${String(base)} on the next tick.`
+}
+
+export function stackNotHeldTitle(number: number, base: number): string {
+  return `#${String(number)} isn't waiting to stack on #${String(base)} anymore. Nothing to approve.`
+}
+
+export function stackBaseTakenTitle(number: number, base: number): string {
+  return `Another ticket is already stacking on #${String(base)}, so #${String(number)} wasn't approved.`
+}
+
+export function stackNotOwnedTitle(number: number): string {
+  return `This app doesn't run that repository, so it can't stack #${String(number)}.`
+}
+
 // --- Blocked tickets ----------------------------------------------------------
 
 export const BLOCKED_SECTION_HEADING = 'Blocked on'

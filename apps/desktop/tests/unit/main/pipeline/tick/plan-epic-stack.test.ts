@@ -10,10 +10,12 @@ const NOW = new Date('2026-01-01T01:00:00.000Z')
 const EPIC = 1
 const NO_BLOCKERS = { ok: true, open: [], shown: 0, total: 0 } as const
 
-function plan(items: readonly ReconciledItem[], stacking = true) {
+function plan(items: readonly ReconciledItem[], stacking = true, approvals: Readonly<Record<number, number>> = {}) {
   const repository = repositoryState(items, { concurrency: { sharedFiles: [], overlapThreshold: 1, stacking } }, NOW.toISOString())
-  return planTick({ repository, unknownStreaks: createUnknownStreaks(), nextDecisionAt: new Date('2026-01-01T01:01:00.000Z'), now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: {}, holdSessionRequired: true })
+  return planTick({ repository, unknownStreaks: createUnknownStreaks(), nextDecisionAt: new Date('2026-01-01T01:01:00.000Z'), now: () => NOW, reviewCycleCap: 5, startedTasks: [], refreshMemo: createRefreshMemo(), checkDispositions: {}, holdSessionRequired: true, stackApprovals: { get: (_repoId, number) => approvals[number] } })
 }
+
+const stackedOf = (report: ReturnType<typeof plan>) => report.actionable.map((a) => ({ number: a.number, stackedOn: a.stackedOn }))
 
 const pullRequest = item({ kind: 'pull-request', number: 900, state: 'OPEN', ticket: null })
 
@@ -41,6 +43,43 @@ describe('planTick — epic stacking', () => {
     const report = plan([base(), pullRequest, sibling({ claimedFiles: null })])
     expect(report.actionable).toEqual([])
     expect(report.held.map((h) => ({ number: h.number, reason: h.reason, base: h.recommend?.base }))).toEqual([{ number: 11, reason: 'stackable', base: 10 }])
+  })
+
+  it.each([
+    ['structured', ['a.ts']],
+    ['unchecked', null],
+  ] as const)('a %s sibling approved on the recommended base dispatches stacked', (_shape, claimedFiles) => {
+    const report = plan([base(), pullRequest, sibling({ claimedFiles })], true, { 11: 10 })
+    expect(stackedOf(report)).toEqual([{ number: 11, stackedOn: 10 }])
+    expect(report.held).toEqual([])
+  })
+
+  it('an approval for another base never retargets', () => {
+    const report = plan([base(), pullRequest, sibling()], true, { 11: 9 })
+    expect(report.actionable).toEqual([])
+    expect(report.held.map((h) => ({ reason: h.reason, base: h.recommend?.base }))).toEqual([{ reason: 'stackable', base: 10 }])
+  })
+
+  it('an approval does not apply once another ticket has taken the base', () => {
+    const alreadyStacked = item({ number: 12, ticket: ticketOf({ ticket: 12, stage: 'review', status: queuedAt(), pr: { number: 901, approvedAt: null }, stackedOn: 10 }), claimedFiles: ['c.ts'] })
+    const pr901 = item({ kind: 'pull-request', number: 901, state: 'OPEN', ticket: null })
+    const report = plan([base(), pullRequest, pr901, alreadyStacked, sibling()], true, { 11: 10 })
+    expect(report.actionable.some((a) => a.number === 11)).toBe(false)
+    expect(report.held.find((h) => h.number === 11)?.reason).toBe('contended')
+  })
+
+  it('stacks only one of two siblings approved on the same base', () => {
+    const second = sibling({ number: 13, ticket: ticketAt('implement', queuedAt(), { ticket: 13 }), claimedFiles: null })
+    const third = sibling({ number: 14, ticket: ticketAt('implement', queuedAt(), { ticket: 14 }), claimedFiles: null })
+    const report = plan([base(), pullRequest, second, third], true, { 13: 10, 14: 10 })
+    expect(report.actionable.filter((a) => a.stackedOn === 10)).toHaveLength(1)
+  })
+
+  it('an approved stack occupies its files, so an overlapping queued ticket is contended', () => {
+    const queued = item({ number: 12, ticket: ticketAt('implement', queuedAt(), { ticket: 12 }), claimedFiles: ['b.ts'] })
+    const report = plan([base(), pullRequest, sibling({ claimedFiles: ['a.ts', 'b.ts'] }), queued], true, { 11: 10 })
+    expect(stackedOf(report)).toEqual([{ number: 11, stackedOn: 10 }])
+    expect(report.held.map((h) => ({ number: h.number, reason: h.reason, blockers: h.contention?.blockers }))).toEqual([{ number: 12, reason: 'contended', blockers: [11] }])
   })
 
   it('stacking off does not recommend, and the file gate holds the overlapping sibling', () => {

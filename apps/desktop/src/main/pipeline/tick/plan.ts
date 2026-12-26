@@ -1,4 +1,4 @@
-import type { UnknownStreaks, RefreshMemo, RerunMemo, StackLinkMemo, ForceDispatch } from '@/types/tick'
+import type { UnknownStreaks, RefreshMemo, RerunMemo, StackApprovals, StackLinkMemo, ForceDispatch } from '@/types/tick'
 
 // planTick — one RepositoryState to one TickReport. Pure: no gh, no timer, no write. This app
 // computes the decision and the report; it never writes the escalation itself.
@@ -55,6 +55,8 @@ interface PlanTickParams {
   readonly endedStages?: readonly EndedStage[]
   /** The Needs-you "Dispatch anyway" override. `undefined` behaves exactly as today: no candidate ever bypasses the contention gate. */
   readonly forceDispatch?: ForceDispatch
+  /** The operator's stack approvals. `undefined` stacks nothing: every recommendation stays a hold. */
+  readonly stackApprovals?: Pick<StackApprovals, 'get'>
   /** The head each pull request's failed checks were last re-run on. `undefined` never re-runs a check. */
   readonly rerunMemo?: RerunMemo
   /** The base pull request each stacked pull request was last linked above. `undefined` links no stack. */
@@ -101,6 +103,7 @@ interface TriggerParams {
   readonly unknownStreaks: UnknownStreaks
   readonly holdSessionRequired: boolean
   readonly forceDispatch: ForceDispatch | undefined
+  readonly stackApprovals: Pick<StackApprovals, 'get'> | undefined
   readonly checkDispositions: Readonly<Record<string, Disposition>>
   readonly now: Date
   readonly integrationChecks: IntegrationChecks | null
@@ -201,13 +204,23 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
   const implCandidates = [...structuredCandidates.map((c) => c.item), ...ungated.filter((a) => a.unchecked).map((a) => a.number)]
   const epicStacks = concurrency.stacking ? epicStacksOf(items, implCandidates, occupiedSet) : new Map<number, number>()
 
-  // Unchecked impl candidates with an epic base are held with a recommendation; all others pass through.
+  // A recommendation stacks only when the operator approved that same base, so an approval never moves to another one. One stack per base per tick.
+  const stackedBases = new Set<number>()
+  const approvedStacks: TickActionable[] = []
+  const takeApproval = (number: number, base: number): boolean => {
+    if (p.stackApprovals?.get(repoId, number) !== base || stackedBases.has(base)) return false
+    stackedBases.add(base)
+    return true
+  }
+
+  // Unchecked impl candidates with an epic base are held with a recommendation unless approved; all others pass through.
   const ungatedActionable: TickActionable[] = []
   for (const a of ungated) {
     if (a.unchecked) {
       const epicBase = epicStacks.get(a.number)
       if (epicBase !== undefined) {
-        held.push({ number: a.number, kind: a.kind, stage: a.stage, reason: 'stackable', recommend: { base: epicBase, paths: [] }, contention: null, escalation: null })
+        if (takeApproval(a.number, epicBase)) approvedStacks.push({ ...a, stackedOn: epicBase })
+        else held.push({ number: a.number, kind: a.kind, stage: a.stage, reason: 'stackable', recommend: { base: epicBase, paths: [] }, contention: null, escalation: null })
         continue
       }
     }
@@ -226,8 +239,11 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
   // Always `null` cycle: every structured candidate is an impl candidate over an issue.
   const forcedActionable: TickActionable[] = [...forcedNumbers].map((number) => ({ number, ...metaOf(number, 'forceDispatch'), agent: 'impl', unchecked: false, stackedOn: null, cycle: null }))
 
-  const gated = gateCandidates(gateInput, occupiedSet, concurrency.sharedFiles, concurrency.overlapThreshold, concurrency.stacking, epicStacks)
+  // An unchecked ticket already stacking claims no known paths, but its base is taken.
+  const unchecked: readonly OccupiedEntry[] = approvedStacks.map((a) => ({ item: a.number, label: 'dispatching', paths: [], stackedOn: a.stackedOn, stackable: false, openPullRequest: false }))
+  const gated = gateCandidates(gateInput, [...occupiedSet, ...unchecked], concurrency.sharedFiles, concurrency.overlapThreshold, concurrency.stacking, epicStacks, takeApproval)
   const gatedActionable: TickActionable[] = gated.dispatch.map((n) => ({ number: n, ...metaOf(n, 'gateCandidates dispatched'), agent: 'impl', unchecked: false, stackedOn: null, cycle: null }))
+  approvedStacks.push(...gated.stacked.map(({ item, base }): TickActionable => ({ number: item, ...metaOf(item, 'gateCandidates stacked'), agent: 'impl', unchecked: false, stackedOn: base, cycle: null })))
 
   for (const h of gated.held) {
     if (h.recommend !== null) {
@@ -253,7 +269,7 @@ function actionableAndHeld(p: TriggerParams): { readonly actionable: readonly Ti
 
   forceDispatch?.prune(repoId, new Set(structuredCandidates.map((c) => c.item)))
 
-  return { actionable: [...ungatedActionable, ...forcedActionable, ...gatedActionable], held, adoptions }
+  return { actionable: [...ungatedActionable, ...forcedActionable, ...gatedActionable, ...approvedStacks], held, adoptions }
 }
 
 export function planTick(params: PlanTickParams): TickReport {
@@ -291,6 +307,7 @@ export function planTick(params: PlanTickParams): TickReport {
     unknownStreaks,
     holdSessionRequired,
     forceDispatch: params.forceDispatch,
+    stackApprovals: params.stackApprovals,
     checkDispositions,
     now: now(),
     integrationChecks: repository.integrationChecks,

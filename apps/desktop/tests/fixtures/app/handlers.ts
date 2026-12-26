@@ -195,6 +195,7 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
     'stage.restart': () => ({ kind: 'unknown-stage' }),
     'stage.discard': () => ({ kind: 'unknown-stage' }),
     'held.forceDispatch': () => ({ kind: 'ok' }),
+    'held.approveStack': () => ({ kind: 'ok' }),
     'stack.retryLink': () => ({ kind: 'ok' }),
     'notify.needsYou': () => undefined,
     'notify.prefs': () => DEFAULT_NOTIFICATION_PREFS,
