@@ -2,6 +2,8 @@
 
 The single source of truth for what Port may send. The machine-readable copy is `apps/desktop/src/utils/telemetry/catalog.ts`; a unit test pins this file to it, so every event below exists in the table and the other way round.
 
+The catalog, its rules and consent cover the desktop app's usage events. The audit events of the service that issues GitHub tokens are described under [Token service](#token-service).
+
 ## Rules
 
 - **Naming:** `object_action` in snake_case, for example `command_denied`, `stage_finished`.
@@ -9,7 +11,7 @@ The single source of truth for what Port may send. The machine-readable copy is 
 - **No free text.** A property is an enum, a boolean, a number, a bucketed number, or an id from a known pattern. A string property needs an explicit enum or the `other` fallback.
 - **`other` fallback:** an enum built with `oneOfOrOther` turns an unknown value into `other`. It is never rejected and never passed through.
 - **Strict:** an event with an extra key, a missing key, or an out-of-pattern value fails validation and is dropped, never sent.
-- **Never sent:** paths, repository names, ticket titles or numbers, branch names, prompts, transcripts, error messages, stack traces, command arguments, usernames, hostnames, emails, tokens.
+- **Never sent in a usage event** (the [Token service](#token-service) differs): paths, repository names, ticket titles or numbers, branch names, prompts, transcripts, error messages, stack traces, command arguments, usernames, hostnames, emails, tokens.
 - **Buckets:** counts are `0`, `1`, `2-5`, `6-20`, `21-100`, `100+`. Durations (seconds) are `<10s`, `10s-1m`, `1-5m`, `5-15m`, `15-60m`, `1-4h`, `4h+`. Costs (USD) are `0`, `<0.10`, `0.10-1`, `1-5`, `5-20`, `20+`. Tokens are `0`, `<10k`, `10k-100k`, `100k-1M`, `1M-10M`, `10M+`.
 - **No-op builds send nothing.**
 
@@ -21,6 +23,8 @@ The single source of truth for what Port may send. The machine-readable copy is 
 - **Invalid events:** an event that fails validation is dropped, never sent.
 
 ## Consent
+
+Consent covers the desktop app's usage events only, not the [Token service](#token-service).
 
 - **Default and storage:** consent is on by default and stored in `telemetry-consent.json`. Until that file loads it is pending: events queue and nothing is sent.
 - **Off:** turning it off drops every queued event and stops sending at once, with no restart. The client is built with `flushAt: 1`, so it holds no batch. Only a request already in flight still completes.
@@ -265,6 +269,24 @@ Fires when navigation lands on a different screen. A change only to search param
 | Property | Type | Values |
 | --- | --- | --- |
 | `screen` | enum | `transcript`, `settings`, `search`, `setup`, `history`, `releases`, `backlog`, `repositories`, `needs-you`, `board`, `session` |
+
+## Token service
+
+The service in `apps/web` sends one `token_mint` event for each identified `/token` request that is granted or refused. It goes to a PostHog project separate from the usage events above, and there is no opt-out. `distinct_id` is the GitHub user ID. [PRIVACY.md](PRIVACY.md#token-service) covers retention and deletion.
+
+| Property | Type | Values |
+| --- | --- | --- |
+| `github_user_id` | number | the caller's GitHub user ID |
+| `github_login` | string | the caller's GitHub login |
+| `repo` | string | `owner/name` as requested |
+| `installation_id` | number, nullable | the GitHub App installation; `null` when rate-limited or not installed |
+| `permissions` | object, nullable | the token's permissions; `null` when refused |
+| `outcome` | enum | `granted`, `refused` |
+| `reason` | enum | refusals only: `rate_limited`, `not_installed`, `not_accessible`, `insufficient` |
+
+- **Not recorded:** malformed requests, invalid sign-ins, upstream or minting failures, and `/refresh` calls.
+- **Failed capture:** it doesn't block the token, and logs only the GitHub user ID.
+- **Source:** `apps/web/src/lib/audit.ts`. No test pins this section, so a change there must update this file and `PRIVACY.md`.
 
 ## Dashboards
 
