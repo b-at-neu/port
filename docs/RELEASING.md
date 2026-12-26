@@ -20,6 +20,10 @@ The `desktop-release` build fails when one of these repository variables is empt
 - `POSTHOG_PROJECT_TOKEN`: the telemetry project token.
 - `PORT_GITHUB_CLIENT_ID`: the client ID of the port GitHub App, which sign-in needs.
 
+## Before publishing
+
+- Check `NEWEST_MODELS` in `apps/desktop/src/utils/runtime/models.ts` against Anthropic's current models.
+
 ## After publishing
 
 - The `desktop-release` workflow runs once the release is published.

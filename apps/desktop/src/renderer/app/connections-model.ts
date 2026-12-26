@@ -7,6 +7,7 @@ import type { GhStatus } from '@/types/gh'
 import type { RuntimePreflight } from '@/types/runtime'
 import type { ConnectionLine } from '@/types/settings'
 import type { TokenServiceStatus } from '@/types/token'
+import type { OlderModel } from '@/utils/runtime/models'
 import { formatAgo, formatAgoSince, formatHourMinute } from '@/renderer/lib/time'
 import type { Freshness } from '@/renderer/app/freshness-model'
 import { freshnessTone, sourceFreshness, worstFreshness } from '@/renderer/app/freshness-model'
@@ -15,6 +16,7 @@ type QueryLike<T> = Pick<QueryObserverResult<T>, 'status' | 'data'>
 
 interface ConnectionOverviewParams {
   readonly preflight: QueryLike<RuntimePreflight>
+  readonly olderModels: readonly OlderModel[]
   readonly gh: QueryLike<GhStatus>
   readonly tokenService: QueryLike<TokenServiceStatus>
   readonly snapshot: BoardSnapshot | undefined
@@ -26,14 +28,17 @@ function checkedAgo(checkedAt: string, now: Date): string {
   return `checked ${formatAgoSince(checkedAt, now)}`
 }
 
-function claudeLine(query: QueryLike<RuntimePreflight>, now: Date): ConnectionLine {
+function claudeLine(query: QueryLike<RuntimePreflight>, olderModels: readonly OlderModel[], now: Date): ConnectionLine {
   const key = 'claude-code'
   const label = 'Claude Code'
   if (query.status === 'pending') return { key, label, state: 'checking…', age: null, tone: 'idle' }
   if (query.status === 'error' || query.data === undefined) return { key, label, state: "couldn't check", age: null, tone: 'idle' }
   const { diagnosis, checkedAt } = query.data
   const age = checkedAgo(checkedAt, now)
-  if (diagnosis === 'unverified' || diagnosis === 'verified') return { key, label, state: 'ready', age, tone: 'success' }
+  if (diagnosis === 'unverified' || diagnosis === 'verified') {
+    if (olderModels.length > 0) return { key, label, state: 'older model', age, tone: 'attention' }
+    return { key, label, state: 'ready', age, tone: 'success' }
+  }
   if (diagnosis === 'cli-missing' || diagnosis === 'bundled-fallback') return { key, label, state: 'not installed', age, tone: 'danger' }
   return { key, label, state: 'not ready', age, tone: 'danger' }
 }
@@ -129,8 +134,8 @@ function sourceLines(snapshot: BoardSnapshot | undefined, now: Date): readonly C
 }
 
 export function connectionOverview(params: ConnectionOverviewParams): readonly ConnectionLine[] {
-  const { preflight, gh, tokenService, snapshot, displayNames, now } = params
-  return [claudeLine(preflight, now), ghLine(gh, now), tokenServiceLine(tokenService, now), rateLimitLine(snapshot), ...repositoryLines(snapshot, displayNames, now), ...sourceLines(snapshot, now)]
+  const { preflight, olderModels, gh, tokenService, snapshot, displayNames, now } = params
+  return [claudeLine(preflight, olderModels, now),ghLine(gh, now), tokenServiceLine(tokenService, now), rateLimitLine(snapshot), ...repositoryLines(snapshot, displayNames, now), ...sourceLines(snapshot, now)]
 }
 
 /** `Claude Code · ready · checked 2m ago` — the popover's and the tab's one line shape. */

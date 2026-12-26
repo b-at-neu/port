@@ -2,6 +2,7 @@
 import { useIpcQuery } from '@/renderer/data/query'
 import { useNow } from '@/renderer/lib/clock'
 import { connectionOverview } from '@/renderer/app/connections-model'
+import { useOlderModels } from '@/renderer/app/use-older-models'
 import type { BoardSnapshot } from '@/types/board'
 import type { ConnectionLine } from '@/types/settings'
 
@@ -26,6 +27,7 @@ export function useConnectionOverview(): ConnectionOverviewView {
     for (const entry of repos.data.repositories) displayNames[entry.id] = 'config' in entry ? entry.config.repo : entry.displayName
   }
   const now = useNow()
-  const lines = connectionOverview({ preflight, gh, tokenService, snapshot: board.data, displayNames, now })
+  const olderModels = useOlderModels()
+  const lines = connectionOverview({ preflight, olderModels, gh, tokenService, snapshot: board.data, displayNames, now })
   return { lines, snapshot: board.data, preflight, gh, tokenService, board, repos }
 }

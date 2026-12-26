@@ -5,6 +5,7 @@ import type { EventMap, EventName } from '@/main/app/events'
 import { chooseDirectory, chooseFolder, chooseSavePath } from '@/main/app/shell/dialogs'
 import { createDenialLedger } from '@/main/pipeline/denials/store'
 import { createStackApprovals } from '@/main/pipeline/stack-approvals/store'
+import { createModelReadings, type ModelReadingStore } from '@/main/sessions/runtime/model-readings'
 import { createIncidentLog } from '@/main/pipeline/incidents/log'
 import { createRunStateStore } from '@/main/pipeline/state/run-state'
 import { createRunStore } from '@/main/pipeline/state/run-store'
@@ -112,6 +113,7 @@ export type AppContext = Platform & {
     readonly pipelineState: PipelineStateStore
     readonly incidentLog: IncidentLog
     readonly telemetryConsent: ReturnType<typeof createTelemetryConsent>
+    readonly modelReadings: ModelReadingStore
   }
   readonly live: {
     readonly watcher: PipelineWatcher
@@ -207,7 +209,8 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
   // `live` is assigned once every service exists; a read before then is a construction-order bug.
   let live: AppContext['live'] | null = null
   const telemetryConsent = createTelemetryConsent(platform, telemetry)
-  const stores: AppContext['stores'] = { runStates, sessionIndex, scopeSnapshots: createScopeSnapshots(platform), usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent }
+  const modelReadings = createModelReadings(platform)
+  const stores: AppContext['stores'] = { runStates, sessionIndex, scopeSnapshots: createScopeSnapshots(platform), usageLedger, runs, denialLedger, recents, pipelineState, incidentLog, telemetryConsent, modelReadings }
   const tools = probeTools(platform, telemetry.enabled)
   const bundleInput = { isPackaged: app.isPackaged, mainDir: __dirname, resourcesPath: process.resourcesPath }
   const ctx: AppContext = {
@@ -251,6 +254,14 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
     sessionEnv: (cwd, repoId) => sessionEnvFor({ ...platform, repos, bin: bridgeBinDir(bundleInput), userData }, bridge, cwd, repoId),
     push: (request) => pushSessionBranch({ ...platform, repos }, request),
     telemetry,
+    onModelReading: (reading) => {
+      void modelReadings.record(reading).then(
+        (changed) => {
+          if (changed) emit('runtime.modelReadings', modelReadings.list())
+        },
+        (error: unknown) => console.error('[model-readings] could not record a reading', error),
+      )
+    },
   })
   const sessionMenu = createSessionMenuRefresher({ emit }, hostedStore)
   const memos: PipelineMemos = { unknownStreaks: createUnknownStreaks(), refreshMemo: createRefreshMemo(), rerunMemo: createRerunMemo(), stackLinkMemo: createStackLinkMemo(), forceDispatch: createForceDispatch(), stackApprovals: createStackApprovals(platform) }

@@ -2,6 +2,7 @@
 import { Outlet } from '@tanstack/react-router'
 import { Sidebar } from '@/renderer/app/sidebar'
 import { HeldGate } from '@/renderer/app/held-gate'
+import { OlderModelNotice } from '@/renderer/app/older-model-notice'
 import { TelemetryNotice } from '@/renderer/app/telemetry-notice'
 import { CommandPalette } from '@/renderer/app/palette'
 import { Toaster } from '@/renderer/components/ui/sonner'
@@ -13,9 +14,13 @@ export function ShellLayout() {
     <>
       <Sidebar />
       <main id="main-area" className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
-        <HeldGate>
-          <Outlet />
-        </HeldGate>
+        <OlderModelNotice />
+        {/* The held card centres on this box, so it never covers the banner. */}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <HeldGate>
+            <Outlet />
+          </HeldGate>
+        </div>
       </main>
       <CommandPalette />
       <DecisionDialog />

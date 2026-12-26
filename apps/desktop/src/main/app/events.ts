@@ -1,6 +1,7 @@
 import { defineEvent } from '@/main/app/define'
 import type { BoardSnapshot } from '@/types/board'
 import type { HostedSessionSnapshot, SessionEntriesDelta } from '@/types/hosting'
+import type { ModelReadings } from '@/utils/runtime/models'
 import type { AppCommand } from '@/utils/shell/commands'
 
 export const boardUpdate = defineEvent<BoardSnapshot>()('board.update')
@@ -11,7 +12,10 @@ export const sessionEntries = defineEvent<SessionEntriesDelta>()('session.entrie
 /** The app menu's own click, and a notification's own `click`. */
 export const appCommand = defineEvent<AppCommand>()('app.command')
 
-export const events = [boardUpdate, sessionStatus, sessionEntries, appCommand] as const
+/** The stored model readings, only when a session's reading changed them. */
+export const runtimeModelReadings = defineEvent<ModelReadings>()('runtime.modelReadings')
+
+export const events = [boardUpdate, sessionStatus, sessionEntries, appCommand, runtimeModelReadings] as const
 
 type AnyEvent = (typeof events)[number]
 

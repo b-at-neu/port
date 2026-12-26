@@ -74,6 +74,8 @@ export function fixtureHandlers(now: Date, scenario: FixtureScenario = 'populate
       diagnosis: scenario === 'nothing-set-up' ? 'cli-missing' : 'unverified',
       detail: null,
     }),
+    'runtime.modelReadings': () =>
+      scenario === 'older-model' ? { sonnet: { requested: 'sonnet', reported: 'claude-sonnet-4-6', cliVersion: '2.1.3', startedAt: now.toISOString() } } : {},
     'worktrees.count': () => ({ count: 3, unreadable: [] }),
 
     'history.scan': () => {

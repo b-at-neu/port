@@ -79,7 +79,7 @@ interface CreateHostedHandleParams {
   /** Non-null replaces the SDK's inherited environment; see `buildSessionOptions`. */
   readonly env: Readonly<Record<string, string | undefined>> | null
   /** Fired exactly once, the first time `init` reports the real `claudeSessionId`. */
-  readonly onSessionId?: (claudeSessionId: string) => void
+  readonly onSessionId?: (claudeSessionId: string, reported: { readonly model?: string; readonly cliVersion?: string }) => void
   /** One delta per message that produced a visible change, plus one per `send()`. */
   readonly onEntries?: (delta: SessionEntriesDelta) => void
   /** Read before spawn and kept frozen on the handle for its whole life. */
@@ -276,7 +276,7 @@ export function createHostedHandle(params: CreateHostedHandleParams, query: Host
       }
       emitStatus()
       if (firstInit) {
-        params.onSessionId?.(message.session_id)
+        params.onSessionId?.(message.session_id, { model: message.model, cliVersion: message.claude_code_version })
         void refreshContextWindow()
       }
       return

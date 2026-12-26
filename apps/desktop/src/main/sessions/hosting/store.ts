@@ -36,6 +36,7 @@ import type {
 } from '@/types/hosting'
 import type { SessionEditResendResult, SessionRenameResult } from '@/types/session-results'
 import type { Telemetry } from '@/types/telemetry'
+import type { ModelReading } from '@/utils/runtime/models'
 import { DURATION_BUCKETS, bucketOf } from '@/utils/telemetry/properties'
 import { sessionKindOf, sessionOutcomeOf } from '@/main/sessions/hosting/session-telemetry'
 import { createHostedHandle } from '@/main/sessions/hosting/handle'
@@ -72,6 +73,8 @@ export interface HostedStoreOptions {
   /** A stage session's `push` tool. */
   readonly push: (request: PushRequest) => Promise<PushResult>
   readonly telemetry: Pick<Telemetry, 'track'>
+  /** What a session's first `init` says the requested model resolved to. */
+  readonly onModelReading?: (reading: ModelReading) => void
 }
 
 function toSessionKey(bootToken: string, n: number): SessionKey {
@@ -161,7 +164,12 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
           }
     const flow = flowParams === null ? null : { ...flowParams, mcpServer: createFlowServer(sdk, flowParams.tools) }
 
-    function onSessionId(claudeSessionId: string): void {
+    const defaults = settings.sessionDefaults()
+    function onSessionId(claudeSessionId: string, reported: { readonly model?: string; readonly cliVersion?: string }): void {
+      const requested = stageParams?.model ?? defaults.model
+      if (requested !== null && reported.model !== undefined && reported.cliVersion !== undefined) {
+        options.onModelReading?.({ requested, reported: reported.model, cliVersion: reported.cliVersion, startedAt: handle.snapshot().startedAt })
+      }
       settings.dropAdopted(claudeSessionId)
       flowParams?.onSessionId?.(claudeSessionId)
       if (stage?.agent.selfContained === true && mode.kind === 'fresh') {
@@ -201,7 +209,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
         onSessionId,
         onEntries,
         initialTitle,
-        defaults: settings.sessionDefaults(),
+        defaults,
         env,
         history,
         stage,
