@@ -285,7 +285,7 @@ The service in `apps/web` sends one `token_mint` event for each identified `/tok
 | `reason` | enum | refusals only: `rate_limited`, `not_installed`, `not_accessible`, `insufficient` |
 
 - **Not recorded:** malformed requests, invalid sign-ins, upstream or minting failures, and `/refresh` calls.
-- **Failed capture:** it doesn't block the token, and logs only the GitHub user ID.
+- **Failed capture:** it doesn't block the token. Only a network failure is logged, with the GitHub user ID. An error response from PostHog or a configuration error loses the event silently.
 - **Source:** `apps/web/src/lib/audit.ts`. No test pins this section, so a change there must update this file and `PRIVACY.md`.
 
 ## Dashboards

@@ -304,7 +304,7 @@ export interface StageLaunchRequest {
   readonly review: ReviewDispatchFacts | null
   /** The operator's GitHub login, an implement stage's assignee of last resort; `null` for every other stage. */
   readonly operator: string | null
-  /** The head branch of the stacked-on pull request;`null` starts from the integration branch. */
+  /** The head branch of the stacked-on pull request; `null` starts from the integration branch. */
   readonly stackBase: string | null
   /** The old base tip a stack refresh rebases past with `--onto`; `null` for every other stage and when none is recorded. */
   readonly stackUpstream: string | null

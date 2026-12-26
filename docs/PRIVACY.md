@@ -92,6 +92,8 @@ For usage data, email the contact below with your install ID, shown in Settings.
 
 **What it is.** port acts on GitHub as `port-agent[bot]`. A service we run gives port a one-hour token for one repository, after checking your access to it.
 
+**What the app sends.** To get a token, the app sends your GitHub access token to the service. To renew your sign-in, it sends your refresh token. The service uses both with GitHub and doesn't record either in audit events.
+
 **What is recorded.** One audit event for each token request from an identified GitHub user that is granted or refused. It holds:
 
 - your GitHub user ID and login

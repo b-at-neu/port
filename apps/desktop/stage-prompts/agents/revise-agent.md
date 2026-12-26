@@ -187,7 +187,7 @@ The mode comes from your prompt: when it says "refresh mode", skip everything be
 
    Then call the `push` tool with `branch: "<branch>"`. `git push` is denied, and there is no force flag: the tool handles a rebased branch. It replaces your local commits with signed copies, so HEAD changes. When it returns an error:
 
-   - The branch has commits this worktree didn't build on → `git fetch origin <branch>`, then `git rebase origin/<branch>`, then call `push` again.
+   - The branch has commits this worktree didn't build on → `git fetch origin <branch>`, then `git rebase origin/<branch>`, then `git fetch origin <base>` and `git rebase origin/<base>`, then call `push` again. Without the second rebase, the push publishes copies of the base's newer commits.
    - It pushed but couldn't update the checkout → run the two commands the message names. Don't push again first.
    - Any other failure → call `push` once more. If that fails too, call `report_blocked` with the tool's message.
 
