@@ -113,15 +113,15 @@ export function Composer({
       {attachments.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {attachments.map((attachment) => (
-            <span key={attachment.key} className="flex items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-1 text-meta">
+            <span key={attachment.key} className="flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-1 text-meta">
               {attachmentIcon(attachment.kind)}
-              <span className="max-w-40 truncate">{attachment.name}</span>
-              <span className="text-muted-foreground">{attachment.sizeLabel}</span>
+              <span title={attachment.name} className="max-w-40 min-w-0 truncate">{attachment.name}</span>
+              <span className="shrink-0 text-muted-foreground">{attachment.sizeLabel}</span>
               <button
                 type="button"
                 aria-label={removeAttachmentLabel(attachment.name)}
                 onClick={() => onRemoveAttachment?.(attachment.key)}
-                className="rounded outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                className="shrink-0 rounded outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X aria-hidden="true" className="size-3" />
               </button>
@@ -175,7 +175,7 @@ export function Composer({
           aria-expanded={combobox?.expanded}
           aria-controls={combobox?.listId}
           aria-activedescendant={combobox?.activeDescendantId ?? undefined}
-          className="field-sizing-content max-h-60 min-h-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-1"
+          className="field-sizing-content max-h-60 min-h-0 min-w-0 flex-1 resize-none wrap-anywhere overflow-y-auto border-0 bg-transparent px-2 py-1"
         />
         {sendLabel !== null ? (
           <Button type="submit" size="small" disabled={!canSend} aria-label={sendLabel}>

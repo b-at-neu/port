@@ -80,9 +80,9 @@ function ReadyBody({ entry, onAction, onOpenConfig, openingConfig }: ReadyBodyPr
 
   return (
     <>
-      <div data-slot="read-only-bar" className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 text-small text-muted-foreground">
-        <span>{READ_ONLY_BAR}</span>
-        <div className="flex shrink-0 items-center gap-2">
+      <div data-slot="read-only-bar" className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-muted px-3 py-2 text-small text-muted-foreground">
+        <span className="min-w-40 flex-1">{READ_ONLY_BAR}</span>
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="small" disabled={openingConfig} onClick={onOpenConfig}>
             {OPEN_CONFIG_FILE}
           </Button>
@@ -141,10 +141,10 @@ export function RepoEntry({ entry, runPill, collapsed, onToggle }: RepoEntryProp
   return (
     <section data-slot="repo-entry" id={`repo-${entry.id}`} className="flex flex-col gap-4">
       <h2 className="flex items-center">
-        <button type="button" onClick={onToggle} aria-expanded={!collapsed} aria-label={entryToggleLabel(name, collapsed)} className="flex flex-1 items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <button type="button" onClick={onToggle} aria-expanded={!collapsed} aria-label={entryToggleLabel(name, collapsed)} className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {collapsed ? <ChevronRight aria-hidden="true" className="size-4 shrink-0" /> : <ChevronDown aria-hidden="true" className="size-4 shrink-0" />}
-          <span className="text-title font-semibold text-foreground">{name}</span>
-          <StatusPill status={pill.status} label={pill.label} />
+          <span title={name} className="min-w-0 truncate text-title font-semibold text-foreground">{name}</span>
+          <StatusPill status={pill.status} label={pill.label} className="shrink-0" />
         </button>
       </h2>
       {collapsed ? null : isReadyRepo(entry) ? <ReadyBody entry={entry} onAction={onAction} onOpenConfig={() => openConfig.request({ id: entry.id })} openingConfig={openConfig.pending} /> : <ProblemBody entry={entry} onAction={onAction} />}

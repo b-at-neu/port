@@ -94,9 +94,9 @@ export function NeedsYouScreen() {
       ref={navigatorRef}
       onMouseDown={selection.surfaceProps().onMouseDown}
       header={
-        <ScreenHeader className="justify-between">
+        <ScreenHeader className="h-auto min-h-11 flex-wrap justify-between gap-x-3 gap-y-1 py-1">
           <span>{NEEDS_YOU_TITLE}</span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {staleMs === null ? null : <span className="text-meta font-normal text-attention-dot">{staleCopy(staleMs)}</span>}
             {dismissedList.length > 0 ? (
               <Button variant="ghost" size="small" onClick={() => setShowDismissed((open) => !open)}>

@@ -32,7 +32,7 @@ function LiveRow({ block }: { readonly block: LiveBlock }) {
           Thinking…
         </CollapsibleTrigger>
         <CollapsibleContent className="px-1 py-1 text-small text-muted-foreground">
-          <pre className="break-words font-sans whitespace-pre-wrap">{block.text}</pre>
+          <pre className="wrap-anywhere font-sans whitespace-pre-wrap">{block.text}</pre>
         </CollapsibleContent>
       </Collapsible>
     )
@@ -215,7 +215,7 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, reveal 
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={containerRefCallback} onScroll={handleScroll} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+      <div ref={containerRefCallback} onScroll={handleScroll} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto wrap-anywhere">
         <HistorySection history={history} dividerLabel={historyDividerLabel} />
         {items.map((item) => {
           const key = item.kind === 'entry' ? item.node.entry.uuid : item.key
@@ -240,7 +240,7 @@ export function ConversationList({ entries, baseIndex, live, focusIndex, reveal 
         <button
           type="button"
           onClick={jumpToLatest}
-          className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-card px-3 py-1 text-small shadow-sm hover:bg-accent"
+          className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card px-3 py-1 text-small shadow-sm hover:bg-accent"
         >
           {pendingBelow} new below <ChevronDown aria-hidden="true" className="size-3.5" />
         </button>

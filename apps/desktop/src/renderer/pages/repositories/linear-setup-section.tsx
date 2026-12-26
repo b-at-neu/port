@@ -76,7 +76,7 @@ export function LinearSetupSection({ repoId, team, offerCreate = true }: { reado
                 {result.kind === 'passed' ? <span className="text-small text-muted-foreground">{checkedAgo(formatAgoSince(result.checkedAt, new Date()))}</span> : null}
               </div>
               {model.problems.length === 0 ? null : (
-                <ul className="flex flex-col gap-1 text-small text-foreground">
+                <ul className="flex flex-col gap-1 wrap-anywhere text-small text-foreground">
                   {model.problems.map((problem) => (
                     <li key={problem}>{problem}</li>
                   ))}

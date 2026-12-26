@@ -17,7 +17,7 @@ export function UsageMeter({ meter, now, refresh }: { readonly meter: UsageMeter
   const meterProps = bar !== null ? { role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': bar.percent, 'aria-label': usageLabel(meter.window) } : {}
   return (
     <div data-slot="usage-meter" data-status={meter.status} className="flex flex-col gap-1" {...meterProps}>
-      <div className="flex items-center justify-between gap-2 text-meta">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 text-meta">
         <span className="flex items-center gap-1">
           <span className="text-muted-foreground">{usageLabel(meter.window)}</span>
           {refresh}
@@ -30,7 +30,7 @@ export function UsageMeter({ meter, now, refresh }: { readonly meter: UsageMeter
           <div className="min-w-0 flex-1">
             <MeterBar size="full" segments={[{ percent: bar.percent, fill: fillOf(meter) }]} />
           </div>
-          <span className="tabular-nums text-foreground-secondary text-meta">{bar.percent}%</span>
+          <span className="shrink-0 tabular-nums text-foreground-secondary text-meta">{bar.percent}%</span>
         </div>
       ) : null}
     </div>

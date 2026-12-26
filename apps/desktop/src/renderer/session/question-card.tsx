@@ -23,8 +23,8 @@ function OptionRow({ question, questionIndex, option, state, onToggle }: { reado
   const inputId = `question-${String(questionIndex)}-${option.label}`
   return (
     <label htmlFor={inputId} className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-accent">
-      <input id={inputId} type={question.multiSelect ? 'checkbox' : 'radio'} name={`question-${String(questionIndex)}`} checked={checked} onChange={() => onToggle(option.label)} className="mt-0.5" />
-      <span className="flex flex-col">
+      <input id={inputId} type={question.multiSelect ? 'checkbox' : 'radio'} name={`question-${String(questionIndex)}`} checked={checked} onChange={() => onToggle(option.label)} className="mt-0.5 shrink-0" />
+      <span className="flex min-w-0 flex-col">
         <span className="text-small text-foreground">{option.label}</span>
         {option.description !== null ? <span className="text-meta text-muted-foreground">{option.description}</span> : null}
       </span>
@@ -37,7 +37,7 @@ function QuestionSection({ question, questionIndex, state, onToggle, onOther }: 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
-        <span className="rounded-full bg-muted px-2 py-0.5 text-meta font-medium text-muted-foreground">{question.header}</span>
+        <span className="min-w-0 rounded-full bg-muted px-2 py-0.5 text-meta font-medium text-muted-foreground">{question.header}</span>
       </div>
       <p className="text-body text-foreground">{question.question}</p>
       <div className="flex flex-col">
@@ -45,7 +45,7 @@ function QuestionSection({ question, questionIndex, state, onToggle, onOther }: 
           <OptionRow key={option.label} question={question} questionIndex={questionIndex} option={option} state={state} onToggle={onToggle} />
         ))}
         <div className="flex items-center gap-2 px-2 py-1.5">
-          <span className="text-small text-muted-foreground">{QUESTION_OTHER_LABEL}:</span>
+          <span className="shrink-0 text-small text-muted-foreground">{QUESTION_OTHER_LABEL}:</span>
           <Input value={other} onChange={(event) => onOther(event.target.value)} className="h-7 flex-1 text-small" />
         </div>
       </div>
@@ -58,10 +58,10 @@ export function QuestionCard({ questions, sending, error, onSend, onSkip }: Ques
   const complete = isComplete(questions, state)
 
   return (
-    <div data-slot="question-card" className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
+    <div data-slot="question-card" className="flex flex-col gap-3 min-w-0 wrap-break-word rounded-[10px] border border-border bg-card p-3">
       <div className="flex items-center gap-2">
-        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2" />
-        <h3 className="text-body font-semibold">{questionProgress(questions.length)}</h3>
+        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2 shrink-0" />
+        <h3 className="min-w-0 text-body font-semibold">{questionProgress(questions.length)}</h3>
       </div>
       <div className="flex flex-col gap-4">
         {questions.map((question, index) => (
@@ -76,7 +76,7 @@ export function QuestionCard({ questions, sending, error, onSend, onSkip }: Ques
         ))}
       </div>
       {error !== null ? <p className="text-meta text-destructive">{questionAnswerFailed(error)}</p> : null}
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" size="small" disabled={sending} onClick={onSkip}>
           {QUESTION_SKIP}
         </Button>

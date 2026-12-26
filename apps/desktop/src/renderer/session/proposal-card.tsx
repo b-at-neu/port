@@ -44,14 +44,14 @@ function NewTicketRow({ ticket }: { readonly ticket: ProposedTicket }) {
   return (
     <li className="flex flex-col gap-1 rounded-md bg-muted p-2">
       <div className="flex items-center gap-2">
-        <span className="text-meta text-foreground-secondary">{ticket.ref}</span>
-        <span className="text-body font-medium">{ticket.title}</span>
-        {ticket.epic ? <span className="rounded-full border border-border px-2 text-meta">{PROPOSAL_EPIC_TAG}</span> : null}
+        <span className="shrink-0 text-meta text-foreground-secondary">{ticket.ref}</span>
+        <span className="min-w-0 text-body font-medium">{ticket.title}</span>
+        {ticket.epic ? <span className="shrink-0 rounded-full border border-border px-2 text-meta">{PROPOSAL_EPIC_TAG}</span> : null}
       </div>
       <p className="text-small text-foreground-secondary">{ticket.summary}</p>
       {ticket.ui ? <p className="text-small text-foreground-secondary">{proposalMockups(ticket.mockups)}</p> : null}
       {ticket.estimate === null ? null : (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <p className="text-meta tabular-nums text-foreground-secondary">{proposalEstimate(ticket.estimate)}</p>
           {overCap(ticket.estimate) ? (
             <Tooltip>
@@ -94,10 +94,10 @@ export function ProposalCard({ proposal, sending, error, onDecide }: ProposalCar
   const otherShape = proposal.shape === 'epic' ? 'one-ticket' : 'epic'
 
   return (
-    <div data-slot="proposal-card" className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
+    <div data-slot="proposal-card" className="flex flex-col gap-3 min-w-0 wrap-break-word rounded-[10px] border border-border bg-card p-3">
       <div className="flex items-center gap-2">
-        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2" />
-        <h3 className="text-body font-semibold">{PROPOSAL_HEADING}</h3>
+        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2 shrink-0" />
+        <h3 className="min-w-0 text-body font-semibold">{PROPOSAL_HEADING}</h3>
       </div>
       <p className="text-small text-foreground-secondary">{proposal.why}</p>
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">

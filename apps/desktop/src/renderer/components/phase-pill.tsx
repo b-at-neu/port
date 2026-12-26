@@ -12,9 +12,11 @@ interface PhasePillProps {
 
 export function PhasePill({ tone, label, className }: PhasePillProps) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-meta font-medium', PHASE_PILL_CLASS[tone.palette], className)}>
+    <span className={cn('inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-meta font-medium', PHASE_PILL_CLASS[tone.palette], className)}>
       <PhaseDot tone={tone} onPill />
-      {label}
+      <span title={label} className="truncate">
+        {label}
+      </span>
     </span>
   )
 }

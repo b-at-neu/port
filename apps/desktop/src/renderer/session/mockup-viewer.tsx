@@ -72,14 +72,14 @@ export function MockupViewer({ set, theme, index, open, onIndexChange, onOpenCha
       <DialogContent
         data-slot="mockup-viewer"
         onKeyDown={onKeyDown}
-        className="h-screen w-screen max-w-none grid-rows-[auto_1fr] gap-0 rounded-none border-0 p-0 sm:max-w-none"
+        className="h-screen w-screen max-h-none max-w-none overflow-hidden grid-rows-[auto_1fr] gap-0 rounded-none border-0 p-0 sm:max-w-none"
       >
         <div aria-live="polite" className="flex h-12 items-center gap-2 px-4 pr-12">
-          <span className="text-body">
+          <span className="min-w-0 truncate text-body" title={shown.label}>
             <DialogTitle className="inline text-body leading-normal">{shown.label}</DialogTitle>
             {count > 1 ? <span className="tabular-nums text-foreground-secondary"> · {position}</span> : null}
           </span>
-          <DialogDescription className={shown.refs.length > 0 ? 'text-small text-foreground-secondary' : 'sr-only'}>
+          <DialogDescription className={shown.refs.length > 0 ? 'min-w-0 truncate text-small text-foreground-secondary' : 'sr-only'}>
             {shown.refs.length > 0 ? mockupCovers(shown.refs) : position}
           </DialogDescription>
         </div>

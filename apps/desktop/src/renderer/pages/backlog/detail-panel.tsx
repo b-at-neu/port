@@ -248,10 +248,10 @@ export function BacklogDetailPane({ row, epic, now, onClose }: BacklogDetailPane
   const response = query.data
   const isFailed = failed(query)
   return (
-    <DetailPane onClose={onClose} data-slot="backlog-detail" data-ticket={row.number} aria-label={backlogDetailRegionAria(row.number)}>
+    <DetailPane onClose={onClose} data-slot="backlog-detail" data-ticket={row.number} aria-label={backlogDetailRegionAria(row.number)} className="wrap-anywhere">
       <div className="flex flex-col gap-1">
         <div className="flex items-start justify-between gap-2">
-          <h2 title={row.title} className="text-title font-semibold text-foreground"><InlineMarkdown source={row.title} /></h2>
+          <h2 title={row.title} className="min-w-0 text-title font-semibold text-foreground"><InlineMarkdown source={row.title} /></h2>
           <PaneCloseButton label={BACKLOG_DETAIL_CLOSE} onClick={onClose} />
         </div>
         <div className="flex flex-wrap items-center gap-2 text-small text-muted-foreground">
@@ -259,7 +259,7 @@ export function BacklogDetailPane({ row, epic, now, onClose }: BacklogDetailPane
           <span>{row.repo}</span>
           {epic !== null ? <span>{BACKLOG_EPIC_TAG}</span> : null}
         </div>
-        <div className="flex items-center gap-3 text-small">
+        <div className="flex flex-wrap items-center gap-3 text-small">
           <a href={row.url} target="_blank" rel="noreferrer" className="text-primary-text hover:underline">
             {OPEN_TICKET_LABEL}
           </a>

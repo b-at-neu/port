@@ -13,7 +13,7 @@ interface PrePublishBlockedProps {
 
 export function PrePublishBlocked({ version, production, commit, failures }: PrePublishBlockedProps) {
   return (
-    <div data-slot="prepublish-blocked" className="flex flex-col gap-2 px-4 py-2">
+    <div data-slot="prepublish-blocked" className="flex flex-col gap-2 px-4 py-2 wrap-anywhere">
       <ErrorBanner message={prePublishBlockedCopy(version, production, commit)} />
       <ul className="flex list-disc flex-col gap-1 pl-9">
         {failures.map((failure) => {

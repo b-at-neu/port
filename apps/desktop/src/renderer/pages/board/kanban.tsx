@@ -47,7 +47,7 @@ function ColumnCells({ columns, selection, operatorJoined }: BoardKanbanProps) {
   return (
     <>
       {columns.map((column) => (
-        <section key={column.key} aria-label={column.name} className="flex flex-col gap-2">
+        <section key={column.key} aria-label={column.name} className="flex min-w-0 flex-col gap-2">
           {column.cards.length === 0 ? <span className="text-meta text-muted-foreground">{EMPTY_COLUMN_LABEL}</span> : null}
           {column.cards.map((card) => (
             <TicketCard key={rowKey(card.row)} row={card.row} operatorJoined={operatorJoined(card.row)} rowProps={selection.rowProps(rowKey(card.row))} />

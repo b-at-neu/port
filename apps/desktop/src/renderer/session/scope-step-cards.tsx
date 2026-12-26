@@ -55,10 +55,10 @@ interface StepCardProps {
 
 function CardShell({ slot, heading, aside, children }: { readonly slot: string; readonly heading: string; readonly aside?: string; readonly children: ReactNode }) {
   return (
-    <div data-slot={slot} className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-3">
-      <div className="flex items-center gap-2">
-        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2" />
-        <h3 className="text-body font-semibold">{heading}</h3>
+    <div data-slot={slot} className="flex flex-col gap-3 min-w-0 wrap-break-word rounded-[10px] border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <PhaseDot tone={NEEDS_YOU_TONE} className="size-2 shrink-0" />
+        <h3 className="min-w-0 text-body font-semibold">{heading}</h3>
         {aside === undefined ? null : <span className="text-small text-foreground-secondary">{aside}</span>}
       </div>
       {children}

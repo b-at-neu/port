@@ -138,7 +138,7 @@ function SessionLive({ snapshot, repoLabel, paneTab }: { readonly snapshot: Host
       aside={<SessionPane snapshot={snapshot} tab={paneTab} entries={entries.entries} live={entries.live} firstIndex={entries.firstIndex} onReveal={(uuid) => setReveal((prev) => ({ uuid, nonce: (prev?.nonce ?? 0) + 1 }))} />}
     >
       {closeFlow !== 'immediate' ? <CloseDialog snapshot={snapshot} flow={closeFlow} open={closing} onOpenChange={setClosing} /> : null}
-      {sendError !== null ? <ErrorBanner message={sendError} /> : null}
+      {sendError !== null ? <ErrorBanner message={sendError} className="shrink-0 wrap-anywhere" /> : null}
       {entries.firstIndex > 0 ? <p className="text-meta text-muted-foreground">{WINDOW_NOTE}</p> : null}
       <ConversationList
         entries={entries.entries}

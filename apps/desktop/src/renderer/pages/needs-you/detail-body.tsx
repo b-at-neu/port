@@ -34,7 +34,7 @@ function StageQuestionCard({ item }: { readonly item: Extract<NeedsYouItem, { re
 export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
   if (item.kind === 'usage-limit') {
     return (
-      <ul className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
+      <ul className="border-t border-border px-4 py-2 wrap-anywhere text-meta text-muted-foreground">
         {item.entries.map((entry) => (
           <li key={entry.id}>{usageLimitEntryLine(item, entry)}</li>
         ))}
@@ -43,14 +43,14 @@ export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
   }
   if (item.kind === 'stage-question') {
     return (
-      <div className="border-t border-border px-4 py-2">
+      <div className="border-t border-border px-4 py-2 wrap-anywhere">
         <StageQuestionCard item={item} />
       </div>
     )
   }
   if (item.kind === 'dispatch-failed') {
     return (
-      <div className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
+      <div className="border-t border-border px-4 py-2 wrap-anywhere text-meta text-muted-foreground">
         <p className="whitespace-pre-wrap break-words font-mono">{item.record.detail ?? LAUNCH_FAILED_NO_DETAIL}</p>
         <p>{item.record.leftover === null ? LAUNCH_FAILED_HELP : LEFTOVER_HELP}</p>
       </div>
@@ -58,7 +58,7 @@ export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
   }
   if (item.kind === 'stack-unlinked') {
     return (
-      <div className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
+      <div className="border-t border-border px-4 py-2 wrap-anywhere text-meta text-muted-foreground">
         <p className="whitespace-pre-wrap break-words font-mono">{item.failure.message}</p>
         <p>{STACK_LINK_HELP}</p>
       </div>
@@ -66,7 +66,7 @@ export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
   }
   if (item.kind === 'worktree-leftover') {
     return (
-      <div className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
+      <div className="border-t border-border px-4 py-2 wrap-anywhere text-meta text-muted-foreground">
         <p className="whitespace-pre-wrap break-words font-mono">{item.interrupted.worktree.path}</p>
         <p>{CLEANUP_FAILED_HELP}</p>
       </div>
@@ -74,7 +74,7 @@ export function DetailBody({ item }: { readonly item: NeedsYouItem }) {
   }
   if (item.kind === 'session-permission') {
     return (
-      <div className="border-t border-border px-4 py-2 text-meta text-muted-foreground">
+      <div className="border-t border-border px-4 py-2 wrap-anywhere text-meta text-muted-foreground">
         <p className="font-mono">
           {item.permission.toolName}: {primaryLine(item.permission.toolName, item.permission.input, item.root)}
         </p>

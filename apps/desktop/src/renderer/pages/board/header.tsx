@@ -16,9 +16,9 @@ interface BoardHeaderProps {
 
 export function BoardHeader({ refreshing, onRefresh, view, onViewChange }: BoardHeaderProps) {
   return (
-    <ScreenHeader className="justify-between gap-2">
+    <ScreenHeader className="h-auto min-h-11 flex-wrap justify-between gap-x-2 gap-y-1 py-1">
       <span className="shrink-0">{BOARD_TITLE}</span>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Tabs value={view} onValueChange={(value) => onViewChange(value as BoardView)}>
           <TabsList aria-label={BOARD_LAYOUT_LABEL} className="text-foreground-secondary">
             <TabsTrigger value="list">

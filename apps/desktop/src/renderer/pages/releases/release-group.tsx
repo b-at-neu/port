@@ -83,7 +83,7 @@ function Waiting({ copy, children }: { readonly copy: string; readonly children?
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-body">
       <StatusPill status="attention" label={WAITING_ON_YOU} />
-      <span className="text-foreground">{copy}</span>
+      <span className="min-w-0 wrap-anywhere text-foreground">{copy}</span>
       {children}
     </div>
   )
@@ -112,8 +112,8 @@ function Upcoming({ repoId, status, now, pending, onCut, onRun }: UpcomingProps)
 
     case 'bumped':
       return (
-        <div className="flex items-center gap-3 px-4 py-2 text-body">
-          <span className="text-foreground">{bumpedCopy(status.integration, phase.version)}</span>
+        <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-body">
+          <span className="min-w-0 wrap-anywhere text-foreground">{bumpedCopy(status.integration, phase.version)}</span>
           <PendingButton pending={pending} onClick={() => onRun({ step: 'open', version: phase.version })}>
             {OPEN_RELEASE_PR}
           </PendingButton>
@@ -168,9 +168,9 @@ function Upcoming({ repoId, status, now, pending, onCut, onRun }: UpcomingProps)
 
 function ReleaseRow({ release, repoId, now, rowProps }: { readonly release: ReleaseInfo; readonly repoId: RepoId; readonly now: Date; readonly rowProps: RowProps }) {
   return (
-    <div data-slot="release-row" data-release={releaseKey(repoId, release.tagName)} {...rowProps} className={`flex h-9 items-center gap-2 px-4 text-body ${rowProps.className}`}>
-      <span className="w-20 shrink-0 font-mono text-foreground">{release.tagName}</span>
-      <span className="min-w-24 flex-1 truncate text-foreground-secondary">{release.name}</span>
+    <div data-slot="release-row" data-release={releaseKey(repoId, release.tagName)} {...rowProps} className={`flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1 text-body ${rowProps.className}`}>
+      <span title={release.tagName} className="min-w-20 max-w-48 shrink-0 truncate font-mono text-foreground">{release.tagName}</span>
+      <span title={release.name ?? undefined} className="min-w-24 flex-1 truncate text-foreground-secondary">{release.name}</span>
       {release.isLatest ? <span className="shrink-0 rounded-full bg-muted px-1.5 text-meta font-medium text-foreground-secondary">{LATEST_TAG}</span> : null}
       {release.isPrerelease ? <span className="shrink-0 rounded-full bg-muted px-1.5 text-meta font-medium text-foreground-secondary">{PRERELEASE_TAG}</span> : null}
       {release.publishedAt !== null ? (

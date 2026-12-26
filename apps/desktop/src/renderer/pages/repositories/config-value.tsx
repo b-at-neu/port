@@ -4,7 +4,7 @@ import { cn } from '@/renderer/lib/utils'
 
 export function ConfigValue({ value, mono = false }: { readonly value: string; readonly mono?: boolean }) {
   return (
-    <span aria-readonly="true" className={cn('rounded-md border border-border px-2 py-0.5 text-small text-muted-foreground', mono && 'font-mono')}>
+    <span aria-readonly="true" className={cn('min-w-0 max-w-80 wrap-anywhere rounded-md border border-border px-2 py-0.5 text-small text-muted-foreground', mono && 'font-mono')}>
       {value}
     </span>
   )

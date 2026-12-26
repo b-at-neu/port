@@ -137,14 +137,14 @@ function Field({ caption, slot, reason, children }: { readonly caption: string; 
   return (
     <Tooltip>
       <TooltipTrigger asChild>{body}</TooltipTrigger>
-      <TooltipContent>{reason}</TooltipContent>
+      <TooltipContent className="wrap-anywhere">{reason}</TooltipContent>
     </Tooltip>
   )
 }
 
 function Reading({ caption, value }: { readonly caption: string; readonly value: string }) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col gap-0.5 wrap-anywhere">
       <span className="text-meta text-muted-foreground">{caption}</span>
       <span className="text-small tabular-nums">{value}</span>
     </div>

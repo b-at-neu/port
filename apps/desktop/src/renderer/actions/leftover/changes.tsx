@@ -26,7 +26,7 @@ export function LeftoverChanges({ repoId, path }: { readonly repoId: RepoId; rea
   return (
     <>
       <p>{changesLead(folder)}</p>
-      <ul className="list-inside list-disc">
+      <ul className="list-inside list-disc wrap-anywhere">
         {changes.data.paths.map((changed) => (
           <li key={changed} className="font-mono">
             {changed}

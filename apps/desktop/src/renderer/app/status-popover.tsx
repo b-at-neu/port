@@ -73,7 +73,7 @@ export function StatusPopover() {
           {lines.map((line) => (
             <li key={line.key} className="flex items-start gap-2 text-small text-foreground">
               <span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', DOT_CLASS[line.tone])} />
-              <span className="min-w-0">{connectionText(line)}</span>
+              <span className="min-w-0 wrap-anywhere">{connectionText(line)}</span>
             </li>
           ))}
         </ul>

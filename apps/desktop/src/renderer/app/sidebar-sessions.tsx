@@ -48,7 +48,7 @@ export function LiveSessionEntry({ session, marks, selected, meta }: { readonly 
             if (event.key === 'Enter') void commitRename()
             else if (event.key === 'Escape') setRenaming(null)
           }}
-          className="h-6 text-body"
+          className="h-6 min-w-0 text-body"
         />
       </div>
     )

@@ -35,12 +35,12 @@ function CheckRowView({ row, onReveal }: { readonly row: CheckRow; readonly onRe
   return (
     <li data-slot="check-row" data-status={row.status} className="flex flex-col gap-2">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="truncate font-mono text-small">{row.run}</span>
             </TooltipTrigger>
-            <TooltipContent>{row.run}</TooltipContent>
+            <TooltipContent className="wrap-anywhere">{row.run}</TooltipContent>
           </Tooltip>
           {meta !== null ? <span className="text-meta text-muted-foreground">{meta}</span> : null}
         </div>
@@ -48,7 +48,7 @@ function CheckRowView({ row, onReveal }: { readonly row: CheckRow; readonly onRe
       </div>
       {row.status === 'failed' ? (
         <div className="flex flex-col gap-1.5 rounded-md border border-danger-pill p-2">
-          {row.error !== null && row.error !== '' ? <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono text-meta">{row.error}</pre> : null}
+          {row.error !== null && row.error !== '' ? <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono text-meta wrap-anywhere">{row.error}</pre> : null}
           {entryUuid !== null ? (
             <button
               type="button"

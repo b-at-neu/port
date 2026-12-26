@@ -91,10 +91,10 @@ function AdoptFormView({ inspection, problem, name, repoId, seedTeam, onRetry }:
   const reason = prefill.repo === null ? NO_GITHUB_ORIGIN : gate.kind === 'blocked' ? gateReason(gate.reason, team) : FIX_FIELDS_FIRST
 
   return (
-    <div data-slot="adopt-page" className="flex flex-col gap-4">
+    <div data-slot="adopt-page" className="flex min-w-0 flex-col gap-4 wrap-anywhere">
       {prefill.repo === null ? <ErrorBanner message={NO_GITHUB_ORIGIN} /> : null}
       <div className="flex items-center justify-between gap-4">
-        <p className="text-body text-foreground">{introOf(repo)}</p>
+        <p className="min-w-0 text-body text-foreground">{introOf(repo)}</p>
         <Tooltip>
           <TooltipTrigger asChild>
             <span>
@@ -109,14 +109,14 @@ function AdoptFormView({ inspection, problem, name, repoId, seedTeam, onRetry }:
       </div>
       {inspection.githubProblem === null ? null : (
         <div className="flex items-center gap-2">
-          <p className="text-small text-attention-dot">{inspection.githubProblem}</p>
+          <p className="min-w-0 text-small text-attention-dot">{inspection.githubProblem}</p>
           <Button variant="ghost" size="small" onClick={onRetry}>
             {TRY_AGAIN}
           </Button>
         </div>
       )}
       {problem.kind === 'not-port-managed' && problem.carriedBy.length > 0 ? <p className="text-small text-attention-dot">{problemCopy(problem)}</p> : null}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <BranchesCard {...cards} />
         <FeaturesCard {...cards} />
         <TicketsCard {...cards} />
@@ -131,7 +131,7 @@ function LoadingView() {
   return (
     <div className="flex flex-col gap-4">
       <Skeleton className="h-5 w-96" />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {[0, 1, 2, 3].map((index) => (
           <Skeleton key={index} className="h-32 w-full" />
         ))}

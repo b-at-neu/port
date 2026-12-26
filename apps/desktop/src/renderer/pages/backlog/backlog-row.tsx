@@ -79,41 +79,43 @@ export function BacklogRow({ row, rowProps, menuOpen, pending, onMenuOpenChange,
         event.preventDefault()
         onOpenDetail()
       }}
-      className={`flex h-9 items-center gap-2 px-4 text-body ${rowProps.className}`}
+      className={`flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1 text-body ${rowProps.className}`}
     >
       {leading}
       <span className="w-12 shrink-0 font-mono tabular-nums text-muted-foreground">#{row.number}</span>
       <span title={row.title} className="min-w-24 flex-1 truncate text-foreground"><InlineMarkdown source={row.title} /></span>
       {afterTitle}
-      <BlockedTag row={row} />
-      {row.labels.length > 0 ? (
-        <div className="flex min-w-0 max-w-48 gap-1">
-          {row.labels.slice(0, MAX_CHIPS).map((label) => (
-            <LabelChip key={label.name} label={label} />
-          ))}
-          {row.labels.length > MAX_CHIPS ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span tabIndex={0} className={`shrink-0 rounded-full bg-muted px-1.5 text-meta font-medium text-foreground-secondary ${FOCUS_RING}`}>+{row.labels.length - MAX_CHIPS}</span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {row.labels
-                  .slice(MAX_CHIPS)
-                  .map((label) => label.name)
-                  .join(', ')}
-              </TooltipContent>
-            </Tooltip>
-          ) : null}
-        </div>
-      ) : null}
-      {row.assignee !== null ? <span className="shrink-0 text-meta text-muted-foreground">{row.assignee}</span> : null}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span data-slot="backlog-age" className="shrink-0 text-meta text-muted-foreground">{formatAgoSince(row.createdAt, now)}</span>
-        </TooltipTrigger>
-        <TooltipContent>{exactTime(row.createdAt)}</TooltipContent>
-      </Tooltip>
-      {isEpic(row) ? null : <WorkOnMenu open={menuOpen} pending={pending} onOpenChange={onMenuOpenChange} onPick={onPick} />}
+      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+        <BlockedTag row={row} />
+        {row.labels.length > 0 ? (
+          <div className="flex min-w-0 max-w-48 gap-1">
+            {row.labels.slice(0, MAX_CHIPS).map((label) => (
+              <LabelChip key={label.name} label={label} />
+            ))}
+            {row.labels.length > MAX_CHIPS ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span tabIndex={0} className={`shrink-0 rounded-full bg-muted px-1.5 text-meta font-medium text-foreground-secondary ${FOCUS_RING}`}>+{row.labels.length - MAX_CHIPS}</span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {row.labels
+                    .slice(MAX_CHIPS)
+                    .map((label) => label.name)
+                    .join(', ')}
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
+          </div>
+        ) : null}
+        {row.assignee !== null ? <span title={row.assignee} className="max-w-32 truncate text-meta text-muted-foreground">{row.assignee}</span> : null}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span data-slot="backlog-age" className="shrink-0 text-meta text-muted-foreground">{formatAgoSince(row.createdAt, now)}</span>
+          </TooltipTrigger>
+          <TooltipContent>{exactTime(row.createdAt)}</TooltipContent>
+        </Tooltip>
+        {isEpic(row) ? null : <WorkOnMenu open={menuOpen} pending={pending} onOpenChange={onMenuOpenChange} onPick={onPick} />}
+      </div>
     </div>
   )
 }

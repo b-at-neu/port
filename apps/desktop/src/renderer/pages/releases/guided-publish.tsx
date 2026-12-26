@@ -41,11 +41,11 @@ export function GuidedPublish({ repoId, status, version, notesGuide, fallback }:
   }
 
   return (
-    <div data-slot="guided-publish" className="flex flex-col gap-2 px-4 py-2">
+    <div data-slot="guided-publish" className="flex flex-col gap-2 px-4 py-2 wrap-anywhere">
       <p className="text-body text-foreground">{readyToPublishCopy(version, status.production ?? 'the production branch')}</p>
       <p className="text-small text-muted-foreground">{notesGuideLine(notesGuide)}</p>
       {failure !== null ? <p className="text-meta text-destructive">{failure}</p> : null}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button size="small" disabled={start.pending} onClick={() => void handleDraft()}>
           {start.pending ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : null}
           {start.pending ? DRAFT_NOTES_STARTING : DRAFT_NOTES}

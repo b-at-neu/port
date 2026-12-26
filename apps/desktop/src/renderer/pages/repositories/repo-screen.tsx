@@ -26,7 +26,7 @@ export function RepoScreen() {
       <ScreenHeader>Settings › Repositories</ScreenHeader>
     ) : (
       <ScreenHeader>
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1">
           <button type="button" onClick={() => void navigate({ to: ROUTE_IDS.settings, search: { section: 'general' } })} className="text-muted-foreground hover:underline">
             Settings
           </button>
@@ -35,7 +35,7 @@ export function RepoScreen() {
             Repositories
           </button>
           <span className="text-muted-foreground">›</span>
-          <span>{name}</span>
+          <span title={name} className="min-w-0 truncate">{name}</span>
         </div>
       </ScreenHeader>
     )

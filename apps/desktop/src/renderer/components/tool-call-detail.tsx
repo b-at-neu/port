@@ -11,7 +11,7 @@ export function BashBody({ row }: { readonly row: Extract<RowView, { readonly ki
       <CodeBlock code={row.detail?.kind === 'bash' ? row.detail.command : row.input.text} language="bash" />
       {row.result.kind !== 'none' ? (
         <div className="flex flex-col gap-1">
-          <pre className="break-words rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
+          <pre className="wrap-anywhere rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
           {row.result.payload.omittedChars > 0 ? <p className="text-meta text-muted-foreground">{row.result.payload.omittedChars} characters not shown</p> : null}
         </div>
       ) : null}
@@ -33,7 +33,7 @@ export function TodoBody({ row }: { readonly row: Extract<RowView, { readonly ki
       {detail.items.map((item, index) => (
         <li key={index} className={`flex items-start gap-1.5 text-small ${item.status === 'completed' ? 'text-foreground-secondary' : 'text-foreground'}`}>
           <TodoIcon status={item.status} />
-          <span>
+          <span className="min-w-0 wrap-anywhere">
             {item.content}
             {item.status === 'in_progress' ? <span className="ml-1 text-meta text-muted-foreground">In progress</span> : null}
           </span>
@@ -59,7 +59,7 @@ export function TaskItemBody({ row }: { readonly row: Extract<RowView, { readonl
   const { detail } = row
   if (detail.status === 'deleted') {
     return (
-      <p className="text-small text-muted-foreground">
+      <p className="text-small wrap-anywhere text-muted-foreground">
         Removed{detail.subject !== null ? ` · ${detail.subject}` : ''}
       </p>
     )
@@ -67,12 +67,12 @@ export function TaskItemBody({ row }: { readonly row: Extract<RowView, { readonl
   return (
     <div className="flex items-start gap-1.5 text-small">
       <TodoIcon status={detail.status ?? 'pending'} />
-      <span>{detail.subject ?? ''}</span>
+      <span className="min-w-0 wrap-anywhere">{detail.subject ?? ''}</span>
     </div>
   )
 }
 
 export function LookupBody({ row }: { readonly row: Extract<RowView, { readonly kind: 'tool-call' }> }) {
   if (row.result.kind === 'none') return null
-  return <pre className="break-words rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
+  return <pre className="wrap-anywhere rounded-md bg-muted p-2 font-mono text-meta whitespace-pre-wrap">{row.result.payload.text}</pre>
 }

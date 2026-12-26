@@ -34,7 +34,7 @@ export function DecisionDialog() {
   return (
     <Dialog open={target !== null} onOpenChange={(next) => !next && closeDecisionDialog()}>
       {target !== null ? (
-        <DialogContent className="max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DecisionForm target={target} />
         </DialogContent>
       ) : null}

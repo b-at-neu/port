@@ -43,7 +43,7 @@ interface StatusPillMenuProps {
 function MenuRow({ item }: { readonly item: StatusPillMenuItem }) {
   const row = (
     <DropdownMenuItem disabled={item.disabledReason !== null} onSelect={item.onSelect}>
-      <span className="flex-1">{item.label}</span>
+      <span className="min-w-0 flex-1">{item.label}</span>
       <span className="text-meta text-muted-foreground">{item.current ? '●' : item.hint}</span>
     </DropdownMenuItem>
   )
@@ -63,10 +63,12 @@ export function StatusPillMenu({ status, label, pending, items, tooltip }: Statu
     <DropdownMenuTrigger asChild>
       <button
         type="button"
-        className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-meta font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2', PILL_CLASS[status])}
+        className={cn('inline-flex min-w-0 max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-meta font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2', PILL_CLASS[status])}
       >
         {pending ? <Loader2 aria-hidden="true" className="size-3 shrink-0 animate-spin" /> : <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', DOT_CLASS[status])} />}
-        {label}
+        <span title={label} className="truncate">
+          {label}
+        </span>
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
       </button>
     </DropdownMenuTrigger>

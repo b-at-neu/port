@@ -18,7 +18,7 @@ function PrRow({ entry, now }: { readonly entry: ReleaseEntry; readonly now: Dat
         #{entry.number}
       </a>
       <span title={entry.title} className="min-w-24 flex-1 truncate text-foreground"><InlineMarkdown source={entry.title} /></span>
-      <div className="flex min-w-0 max-w-48 shrink gap-1">
+      <div className="flex min-w-0 max-w-48 shrink gap-1 overflow-hidden">
         {entry.labels.slice(0, MAX_CHIPS).map((label) => (
           <LabelChip key={label.name} label={label} />
         ))}
@@ -45,8 +45,8 @@ export function MergedPrs({ status, pending, onCut, now }: MergedPrsProps) {
   const { shown, hidden } = visibleIssues(status.entries, expanded)
   return (
     <div data-slot="release-upcoming">
-      <div data-slot="merged-prs-bar" className="flex h-9 items-center justify-between bg-muted/50 px-4 text-body font-medium text-foreground">
-        <span>{mergedSinceCopy(status.entries.length, status.sinceTag)}</span>
+      <div data-slot="merged-prs-bar" className="flex min-h-9 items-center justify-between gap-2 bg-muted/50 px-4 py-1 text-body font-medium text-foreground">
+        <span className="min-w-0 wrap-anywhere">{mergedSinceCopy(status.entries.length, status.sinceTag)}</span>
         <Button size="small" disabled={pending} onClick={onCut}>
           {CUT_RELEASE}
         </Button>

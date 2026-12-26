@@ -9,7 +9,7 @@ export function Toaster(props: ToasterProps) {
   return (
     <Sonner
       theme={theme}
-      className="toaster group"
+      className="toaster group wrap-anywhere"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

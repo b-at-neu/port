@@ -50,7 +50,7 @@ export function PromptEditor({ initialText, withAttachments, onSubmit, onCancel 
       <p className="text-meta text-foreground-secondary">{EDIT_HELPER}</p>
       {withAttachments ? <p className="text-meta text-foreground-secondary">{EDIT_ATTACHMENTS_NOTE}</p> : null}
       {error !== null ? <ErrorBanner message={error} /> : null}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" size="small" onClick={onCancel} disabled={pending}>
           {EDIT_CANCEL}
         </Button>

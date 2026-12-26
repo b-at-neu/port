@@ -50,14 +50,14 @@ function TicketAside({ repoId, number }: { readonly repoId: RepoId; readonly num
 
   if (ticket === null) {
     return (
-      <div className="w-64 shrink-0 border-l border-border p-4">
+      <div className="w-64 shrink-0 border-l border-border p-4 wrap-anywhere">
         <p className="text-small text-muted-foreground">{TICKET_GONE}</p>
       </div>
     )
   }
 
   return (
-    <div className="w-64 shrink-0 overflow-y-auto border-l border-border p-4">
+    <div className="w-64 shrink-0 overflow-y-auto border-l border-border p-4 wrap-anywhere">
       <p className="mb-3 text-small font-medium">
         #{ticket.number} {ticket.title}
       </p>
@@ -85,12 +85,12 @@ export function TranscriptScreen() {
     <Page
       variant="conversation"
       header={
-        <ScreenHeader className="justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
+        <ScreenHeader className="h-auto min-h-11 flex-wrap justify-between gap-x-3 gap-y-1 py-1">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <Button variant="ghost" size="small" onClick={back} aria-label={BACK_LABEL}>
               <ChevronLeft aria-hidden="true" className="size-4" />
             </Button>
-            <span className="truncate">{search.title !== '' ? search.title : sessionId}</span>
+            <span title={search.title !== '' ? search.title : sessionId} className="min-w-0 truncate">{search.title !== '' ? search.title : sessionId}</span>
           </div>
           {tail.status === 'ready' ? (
             <div className="flex shrink-0 items-center gap-2">

@@ -20,17 +20,17 @@ export function FlowSummaryCard({ summary }: { readonly summary: ScopeSummary })
   return (
     <div data-slot="flow-summary-card" className="flex flex-col gap-2 rounded-[10px] border border-border bg-card p-3">
       <h3 className="text-body font-semibold">{summary.stopped === null ? FLOW_SUMMARY_HEADING : FLOW_SUMMARY_STOPPED_HEADING}</h3>
-      {summary.stopped !== null ? <p className="text-small text-muted-foreground">{flowSummaryStopped(summary.stopped.reason)}</p> : null}
+      {summary.stopped !== null ? <p className="text-small wrap-anywhere text-muted-foreground">{flowSummaryStopped(summary.stopped.reason)}</p> : null}
       <ul className="flex flex-col gap-1">
         {summary.created.map((ticket) => (
           <li key={ticket.key} className="flex items-center gap-2 text-small">
-            <span className="font-mono text-meta text-muted-foreground">{ticket.key}</span>
-            <span>{ticket.title}</span>
-            {ticket.epic ? <span className="rounded-full border border-border px-2 text-meta">{FLOW_SUMMARY_EPIC_TAG}</span> : null}
+            <span className="shrink-0 font-mono text-meta text-muted-foreground">{ticket.key}</span>
+            <span className="min-w-0 wrap-anywhere">{ticket.title}</span>
+            {ticket.epic ? <span className="shrink-0 rounded-full border border-border px-2 text-meta">{FLOW_SUMMARY_EPIC_TAG}</span> : null}
           </li>
         ))}
       </ul>
-      {summary.updated.length > 0 ? <p className="text-small text-muted-foreground">{flowSummaryUpdated(summary.updated)}</p> : null}
+      {summary.updated.length > 0 ? <p className="text-small wrap-anywhere text-muted-foreground">{flowSummaryUpdated(summary.updated)}</p> : null}
       <div className="flex justify-end">
         <Button size="small" onClick={openBacklog}>
           {FLOW_SUMMARY_OPEN_BACKLOG}

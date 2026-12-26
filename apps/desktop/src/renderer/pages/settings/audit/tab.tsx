@@ -93,7 +93,7 @@ export function AuditTab() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
+        <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-1.5">
           <Select value={repoId ?? 'all'} onValueChange={(value) => setFilters({ repo: value === 'all' ? null : (value as RepoId), number: null })}>
             <SelectTrigger className="w-48" aria-label={REPOSITORY_FILTER_LABEL}>
               <SelectValue />
@@ -125,7 +125,7 @@ export function AuditTab() {
               ))}
             </SelectContent>
           </Select>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {audit.data?.ok === true ? <span className="text-small text-muted-foreground">{writesCount(Math.min(shown, rows.length), rows.length)}</span> : null}
             <Button variant="ghost" size="small" onClick={() => void audit.refetch()} disabled={audit.isFetching}>
               <RefreshCw aria-hidden="true" className={audit.isFetching ? 'size-3.5 animate-spin' : 'size-3.5'} />

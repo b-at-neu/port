@@ -37,7 +37,7 @@ export function ReleaseNotesCard({ input, subject, sending, error, onDecide }: R
   const revising = feedbackPrimary(feedback) === 'revise'
 
   return (
-    <div data-slot="release-notes-card" className="flex flex-col gap-2 px-4 py-2">
+    <div data-slot="release-notes-card" className="flex min-w-0 flex-col gap-2 px-4 py-2 wrap-break-word">
       <h3 className="text-body font-semibold text-foreground">{releaseNotesHeading(subject)}</h3>
       <Textarea aria-label={RELEASE_NOTES_LABEL} value={notes} onChange={(event) => setNotes(event.target.value)} disabled={sending} rows={12} className="font-mono text-small" />
       <Textarea value={feedback} onChange={(event) => setFeedback(event.target.value)} placeholder={RELEASE_NOTES_FEEDBACK_PLACEHOLDER} disabled={sending} rows={2} className="resize-none" />

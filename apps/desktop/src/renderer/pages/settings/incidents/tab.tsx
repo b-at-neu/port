@@ -88,7 +88,7 @@ export function IncidentsTab() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
+        <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-1.5">
           <Select value={repoId ?? 'all'} onValueChange={(value) => setRepo(value === 'all' ? null : (value as RepoId))}>
             <SelectTrigger className="w-48" aria-label={REPOSITORY_FILTER_LABEL}>
               <SelectValue />
@@ -102,9 +102,9 @@ export function IncidentsTab() {
               ))}
             </SelectContent>
           </Select>
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
             {incidents.data?.ok === true ? (
-              <span className="min-w-0 truncate text-small text-muted-foreground">
+              <span title={`${incidentCounts(rows.length, rows.reduce((total, row) => total + row.count, 0))} · ${INCIDENTS_EXPLAINER}`} className="min-w-40 flex-1 truncate text-small text-muted-foreground">
                 {incidentCounts(rows.length, rows.reduce((total, row) => total + row.count, 0))} · {INCIDENTS_EXPLAINER}
               </span>
             ) : null}

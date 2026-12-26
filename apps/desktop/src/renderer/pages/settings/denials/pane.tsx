@@ -12,9 +12,9 @@ export function DenialPane({ row, now, onClose }: { readonly row: DenialRowView;
   const { entry } = row
   const hits = hitLines(entry)
   return (
-    <DetailPane aria-label={entry.rule} onClose={onClose}>
+    <DetailPane aria-label={entry.rule} onClose={onClose} className="wrap-anywhere">
       <div className="flex items-start justify-between gap-2">
-        <h2 className="break-all font-mono text-title font-semibold text-foreground">{entry.rule}</h2>
+        <h2 className="min-w-0 break-all font-mono text-title font-semibold text-foreground">{entry.rule}</h2>
         <PaneCloseButton label={CLOSE_PANE_LABEL} onClick={onClose} />
       </div>
       <DetailFields

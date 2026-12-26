@@ -39,9 +39,9 @@ export function AnswerButtons({ permission, inputRenderable, armed, sending, aut
         <>
           <AllowButton armed={armed} busy={busy} onClick={() => onAnswer('allow-once')} label={sending === 'allow-once' ? SENDING_LABEL : ALLOW_ONCE_LABEL} variant="outline" />
           {permission.sessionGrant !== null ? (
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 max-w-full flex-col gap-1">
               <AllowButton armed={armed} busy={busy} onClick={() => onAnswer('allow-session')} label={sending === 'allow-session' ? SENDING_LABEL : ALLOW_SESSION_LABEL} variant="default" />
-              <p className="text-meta text-muted-foreground">{grantSummaryLine(permission.sessionGrant)}</p>
+              <p className="text-meta wrap-anywhere text-muted-foreground">{grantSummaryLine(permission.sessionGrant)}</p>
             </div>
           ) : null}
         </>

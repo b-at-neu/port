@@ -33,20 +33,24 @@ interface DataTableProps<Row> {
   readonly footnotes?: readonly string[]
 }
 
+// Fixed widths can't shrink, so a narrow table drops the lower-priority columns, then shares the width evenly.
+const WIDE_FIT = '@max-5xl:hidden'
+const COLUMN_FIT = '@max-xl:w-auto'
+
+/** A truncated text cell keeps its full text reachable on hover. */
+function cellTitle(content: ReactNode): string | undefined {
+  return typeof content === 'string' ? content : undefined
+}
+
 export function DataTable<Row>({ columns, rows, rowKey, selection, selectedKey, compact, rowSlot, remaining, onLoadMore, footnotes = [] }: DataTableProps<Row>) {
   const visible = compact ? columns.filter((column) => column.wide !== true) : columns
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto" {...selection.surfaceProps()}>
+    <div className="@container min-h-0 flex-1 overflow-y-auto" {...selection.surfaceProps()}>
       <table className="w-full table-fixed">
-        <colgroup>
-          {visible.map((column) => (
-            <col key={column.id} className={column.width ?? undefined} />
-          ))}
-        </colgroup>
         <thead className="sticky top-0 z-10 h-8 bg-sidebar">
           <tr>
             {visible.map((column) => (
-              <th key={column.id} scope="col" className="truncate px-3 text-left text-meta font-medium text-muted-foreground">
+              <th key={column.id} scope="col" className={cn('truncate px-3 text-left text-meta font-medium text-muted-foreground', column.width, COLUMN_FIT, column.wide === true && WIDE_FIT)}>
                 {column.header}
               </th>
             ))}
@@ -59,7 +63,7 @@ export function DataTable<Row>({ columns, rows, rowKey, selection, selectedKey, 
             return (
               <tr key={key} data-slot={rowSlot} aria-selected={key === selectedKey} {...props} className={cn('h-9 cursor-pointer border-b border-border', props.className)}>
                 {visible.map((column) => (
-                  <td key={column.id} className={cn('truncate whitespace-nowrap px-3 text-small', column.cellClassName?.(row))}>
+                  <td key={column.id} title={cellTitle(column.cell(row))} className={cn('truncate whitespace-nowrap px-3 text-small', column.wide === true && WIDE_FIT, column.cellClassName?.(row))}>
                     {column.cell(row)}
                   </td>
                 ))}
@@ -90,7 +94,7 @@ export function DetailFields({ fields }: { readonly fields: readonly { readonly 
       {fields.map((field) => (
         <div key={field.label} className="contents">
           <dt className="text-muted-foreground">{field.label}</dt>
-          <dd className="min-w-0 break-words text-foreground">{field.value}</dd>
+          <dd className="min-w-0 wrap-anywhere text-foreground">{field.value}</dd>
         </div>
       ))}
     </dl>

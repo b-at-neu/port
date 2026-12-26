@@ -107,10 +107,10 @@ function NewSessionDialogContent({ preselect }: { readonly preselect: Parameters
         <p className="text-small text-muted-foreground">{NEW_SESSION_EMPTY_LINE}</p>
       ) : (
         <Select value={selectedId ?? undefined} onValueChange={(value) => selectFolder(value as FolderId)}>
-          <SelectTrigger className="w-full">
+          <SelectTrigger className="min-h-8 w-full min-w-0 py-1 text-left data-[size=default]:h-auto [&>span]:min-w-0">
             <SelectValue placeholder="Choose a folder" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="max-w-(--radix-select-content-available-width)">
             {repoFolders.map((folder) => (
               <FolderOption key={folder.id} folder={folder} label={slugFor(repos.data?.ok === true ? repos.data.repositories : undefined, folder)} />
             ))}
@@ -127,7 +127,7 @@ function NewSessionDialogContent({ preselect }: { readonly preselect: Parameters
         <div className="flex flex-col gap-1">
           <Tooltip>
             <TooltipTrigger asChild>
-              <label className="flex items-center gap-2 text-small">
+              <label className="flex min-w-0 items-center gap-2 text-small">
                 <Checkbox checked={checked} disabled={control.kind !== 'free'} onCheckedChange={(value) => setUserChecked(value === true)} />
                 {NEW_SESSION_WORKTREE_LABEL}
               </label>
@@ -158,10 +158,10 @@ function NewSessionDialogContent({ preselect }: { readonly preselect: Parameters
 
 function FolderOption({ folder, label }: { readonly folder: FolderEntry; readonly label: string }) {
   return (
-    <SelectItem value={folder.id}>
-      <div className="flex flex-col">
-        <span>{label}</span>
-        <span className="font-mono text-meta text-muted-foreground">{folder.path}</span>
+    <SelectItem value={folder.id} className="[&>span:last-child]:min-w-0">
+      <div className="flex min-w-0 flex-col" title={folder.path}>
+        <span className="truncate">{label}</span>
+        <span className="truncate font-mono text-meta text-muted-foreground">{folder.path}</span>
       </div>
     </SelectItem>
   )

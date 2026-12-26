@@ -29,7 +29,7 @@ export function TelemetryNotice() {
           <DialogDescription>{NOTICE_BODY}</DialogDescription>
         </DialogHeader>
         {query.data === undefined ? null : (
-          <div className="flex items-center gap-3 text-small">
+          <div className="flex flex-wrap items-center gap-3 text-small">
             <a href={query.data.privacyUrl} target="_blank" rel="noreferrer" className="text-foreground underline">
               {PRIVACY_LINK}
             </a>

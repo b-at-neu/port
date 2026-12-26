@@ -34,7 +34,7 @@ export function DownloadControls({ view, release }: { readonly view: UpdateDownl
     <div data-slot="update-download" data-state={view.kind} className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <StateIcon kind={view.kind} />
-        <span className="text-small tabular-nums text-foreground">{view.title}</span>
+        <span className="min-w-0 text-small tabular-nums text-foreground">{view.title}</span>
       </div>
       {view.kind === 'downloading' ? <ProgressBar percent={view.percent} /> : null}
       {view.progressText !== null ? <span className="text-meta tabular-nums text-muted-foreground">{view.progressText}</span> : null}

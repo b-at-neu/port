@@ -39,7 +39,7 @@ function CheckControlBody({ state }: { readonly state: UpdateState }) {
   const showButton = (view.canCheck || view.kind === 'checking') && view.kind !== 'error'
 
   return (
-    <div data-slot="update-check" data-state={view.kind} className="flex items-center gap-2">
+    <div data-slot="update-check" data-state={view.kind} className="flex min-w-0 flex-wrap items-center gap-2 wrap-anywhere">
       {showText ? view.checkedAgo !== null ? <CheckedAgo state={state} ago={view.checkedAgo} /> : <span className="text-small tabular-nums text-foreground">{view.text}</span> : null}
       {showButton ? (
         <Button variant="outline" size="small" disabled={busy} onClick={() => void checkForUpdates(client)}>
@@ -74,7 +74,7 @@ export function UpdateErrorSlot() {
   const [now] = useState(() => Date.now())
   if (state?.kind !== 'error') return null
   return (
-    <div data-slot="update-error" className="pt-2">
+    <div data-slot="update-error" className="min-w-0 pt-2 wrap-anywhere">
       <ErrorBanner message={statusOf(state, now).text} action={{ label: UPDATE_RETRY_LABEL, onClick: () => void checkForUpdates(client) }} />
     </div>
   )

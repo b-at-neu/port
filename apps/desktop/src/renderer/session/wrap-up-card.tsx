@@ -52,7 +52,7 @@ export function WrapUpCard({ input, sending, error, onAnswer }: WrapUpCardProps)
         <div key={item.id} className="flex flex-col gap-1">
           <label className="flex items-start gap-2">
             <Checkbox checked={picked.includes(item.id)} disabled={sending} onCheckedChange={(state) => toggle(item.id, state === true)} className="mt-0.5" />
-            <span className="flex flex-col gap-0.5">
+            <span className="flex min-w-0 flex-col gap-0.5">
               <span className="text-small font-medium">{item.title}</span>
               <span className="text-meta text-muted-foreground">
                 {item.rule} · {item.paths.join(', ')}

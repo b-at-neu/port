@@ -22,11 +22,12 @@ function RowFrame({ icon, description, tag, children }: { readonly icon: ReactNo
       {icon}
       <Tooltip>
         <TooltipTrigger asChild>
-          <span className="flex-1 truncate">{description}</span>
+          <span className="min-w-0 flex-1 truncate">{description}</span>
         </TooltipTrigger>
-        <TooltipContent>{description}</TooltipContent>
+        <TooltipContent className="wrap-anywhere">{description}</TooltipContent>
       </Tooltip>
-      <span className="shrink-0 rounded bg-muted px-1 font-mono text-meta text-muted-foreground">{tag}</span>
+      <span className="max-w-[40%] shrink-0 truncate rounded bg-muted px-1 font-mono text-meta text-muted-foreground" title={tag}>
+        {tag}</span>
       {children}
     </div>
   )
@@ -40,7 +41,7 @@ function TaskRow({ sessionKey, task }: { readonly sessionKey: SessionKey; readon
 
   return (
     <RowFrame icon={<TaskIcon type={task.type} className="size-3.5 shrink-0 text-muted-foreground" />} description={task.description} tag={task.type}>
-      <Button variant="ghost" size="small" disabled={pending} onClick={() => request({ sessionKey, taskId: task.taskId })} aria-busy={pending}>
+      <Button variant="ghost" size="small" disabled={pending} onClick={() => request({ sessionKey, taskId: task.taskId })} aria-busy={pending} className="shrink-0">
         Stop
       </Button>
       {confirmDialog}

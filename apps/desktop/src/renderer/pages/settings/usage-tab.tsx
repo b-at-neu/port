@@ -75,10 +75,10 @@ function SpendCard() {
             <tbody>
               {summary.rows.map((row) => (
                 <tr key={row.repoId ?? 'other'} data-slot="usage-row" className="border-t border-border">
-                  <td className="py-1.5 text-foreground">{row.repoId === null ? OTHER_FOLDERS : (names[row.repoId] ?? row.repoId)}</td>
-                  <td className="py-1.5 tabular-nums text-foreground-secondary">{usageCell(row.today)}</td>
-                  <td className="py-1.5 tabular-nums text-foreground-secondary">{usageCell(row.week)}</td>
-                  <td className="py-1.5 tabular-nums text-foreground-secondary">{usageCell(row.month)}</td>
+                  <td className="py-1.5 pr-2 wrap-anywhere text-foreground">{row.repoId === null ? OTHER_FOLDERS : (names[row.repoId] ?? row.repoId)}</td>
+                  <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums text-foreground-secondary">{usageCell(row.today)}</td>
+                  <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums text-foreground-secondary">{usageCell(row.week)}</td>
+                  <td className="py-1.5 pr-2 whitespace-nowrap tabular-nums text-foreground-secondary">{usageCell(row.month)}</td>
                 </tr>
               ))}
             </tbody>
@@ -112,12 +112,12 @@ function StorageCard() {
       {(report) => (
         <>
           {[...report.appData, report.pluginCache].map((entry) => (
-            <SettingsRow key={entry.path} label={entry.label} helper={<span className="block max-w-96 truncate font-mono">{entry.path}</span>}>
+            <SettingsRow key={entry.path} label={entry.label} helper={<span title={entry.path} className="block max-w-96 truncate font-mono">{entry.path}</span>}>
               <SizeCell entry={entry} />
             </SettingsRow>
           ))}
           {report.worktrees.map((entry) => (
-            <SettingsRow key={entry.path} label={entry.label} helper={<span className="block max-w-96 truncate font-mono">{entry.path}</span>}>
+            <SettingsRow key={entry.path} label={entry.label} helper={<span title={entry.path} className="block max-w-96 truncate font-mono">{entry.path}</span>}>
               <SizeCell entry={entry} />
               <Button variant="outline" size="small" onClick={() => void navigate({ to: ROUTE_IDS.settings, search: { section: 'logs', log: 'worktrees', repo: entry.repoId } })}>
                 {CLEAN_UP_LABEL}
