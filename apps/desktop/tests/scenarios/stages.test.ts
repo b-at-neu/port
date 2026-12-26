@@ -34,6 +34,7 @@ describe('stages', () => {
 
     await app.consider(tickReport({ actionable: [actionable(52, 'impl')] }))
     expect(app.stage.launches).toHaveLength(1)
+    expect(app.stage.launches[0]).toMatchObject({ agent: 'impl', operator: 'op' })
     expect(app.ticket(52)).toMatchObject({ stage: 'implement', status: { kind: 'running' } })
 
     await app.finish('hosted-1' as SessionKey, handback('pr-opened', '#8'))
@@ -41,6 +42,9 @@ describe('stages', () => {
 
     await app.consider(tickReport())
     expect(app.stage.launches).toHaveLength(1)
+
+    await app.consider(tickReport({ actionable: [actionable(8, 'review', 'pull-request')] }))
+    expect(app.stage.launches[1]).toMatchObject({ agent: 'review', operator: null })
   })
 
   it('a ticket stacked on another is implemented from the base pull request head', async () => {

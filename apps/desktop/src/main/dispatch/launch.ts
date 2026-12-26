@@ -187,6 +187,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
           title: ticketLabelFor(index, ticketPrefix, candidate.number, candidate.kind),
           target: targetOf(candidate.kind, resolvedByRef.get(refKey(candidate))),
           review,
+          operator: candidate.agent === 'impl' ? pass.viewer : null,
           stackBase,
           stackUpstream,
         })

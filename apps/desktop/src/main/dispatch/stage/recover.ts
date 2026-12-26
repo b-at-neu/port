@@ -118,6 +118,7 @@ export async function restartStage(ctx: RecoverContext, id: string): Promise<Sta
         title,
         target: { kind: 'issue', title },
         review: null,
+        operator: null,
         stackBase: null,
         stackUpstream: null,
         seedPlan: planBody,
