@@ -9,7 +9,7 @@ import type { RepoId } from '@/utils/repos'
 import { reconcileRepository } from '@/main/pipeline/board/reconcile'
 import { createRefreshMemo, createUnknownStreaks } from '@/main/pipeline/tick/ledger'
 import { planTick } from '@/main/pipeline/tick/plan'
-import { fixtureBoardSnapshot, gadgetsRepositoryState,notReadyRepositoryState, repositoryHealth, widgetsEntry } from './board'
+import { fixtureBoardSnapshot, gadgetsRepositoryState, notReadyRepositoryState, repositoryHealth, widgetsEntry } from './board'
 import { fixtureEmptySessionScan } from './unregistered'
 import { GADGETS_ID, WIDGETS_ID } from './repos'
 

@@ -31,8 +31,20 @@ import { QuerySection } from '@/renderer/pages/settings/query-section'
 import { PORT_BOT_LOGIN } from '@/utils/github-app'
 import type { useConnectionOverview } from '@/renderer/app/use-connection-overview'
 import type { PillStatus } from '@/types/components'
+import type { GhStatus } from '@/types/gh'
 
 const TONE_PILL: Readonly<Record<'success' | 'attention' | 'danger' | 'idle', PillStatus>> = { success: 'success', attention: 'attention', danger: 'danger', idle: 'idle' }
+
+function sentenceCase(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+function CliVersion({ status }: { readonly status: GhStatus }) {
+  if (status.kind === 'missing') return <StatusPill status="danger" label="Not installed" />
+  if (status.kind === 'unknown') return <StatusPill status="idle" label="Couldn't check" />
+  if (status.version === null) return <StatusPill status="success" label="Installed" />
+  return <span className="font-mono text-small text-muted-foreground">gh {status.version}</span>
+}
 
 interface GhSectionProps {
   readonly overview: ReturnType<typeof useConnectionOverview>
@@ -76,17 +88,13 @@ export function GhSection({ overview }: GhSectionProps) {
               <span className="font-mono text-small text-muted-foreground">{writer ?? PORT_BOT_LOGIN}</span>
             </SettingsRow>
             <SettingsRow label={TOKEN_SERVICE_ROW_LABEL} helper={tokenServiceLine?.tone === 'danger' ? TOKEN_SERVICE_UNREACHABLE_HELPER : undefined}>
-              {tokenServiceLine !== undefined ? <StatusPill status={TONE_PILL[tokenServiceLine.tone]} label={tokenServiceLine.state} /> : null}
+              {tokenServiceLine !== undefined ? <StatusPill status={TONE_PILL[tokenServiceLine.tone]} label={sentenceCase(tokenServiceLine.state)} /> : null}
               <Button variant="ghost" size="small" disabled={tokenService.isFetching} onClick={() => void tokenService.refetch()}>
                 {RECHECK_LABEL}
               </Button>
             </SettingsRow>
             <SettingsRow label={CLI_ROW_LABEL} helper={checkedAgoLine(formatAgoSince(ghStatus.checkedAt, new Date()))}>
-              {ghStatus.kind === 'present' && ghStatus.version !== null ? (
-                <span className="font-mono text-small text-muted-foreground">gh {ghStatus.version}</span>
-              ) : (
-                <StatusPill status={TONE_PILL[ghStatus.kind === 'missing' ? 'danger' : 'idle']} label={ghStatus.kind === 'missing' ? 'Not installed' : "Couldn't check"} />
-              )}
+              <CliVersion status={ghStatus} />
             </SettingsRow>
             <ReadinessStates deps={dependencies} retries={retries} isEmpty={false} empty={null}>
               <SettingsRow label={RATE_LIMIT_ROW_LABEL} helper={GITHUB_API_NOTE}>

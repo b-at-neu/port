@@ -153,7 +153,7 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
     // The click scrolls the GitHub section into view; `:hover` keeps `ready` false until it has happened.
     variant: { name: 'github', click: 'text=API rate limit', ready: '[data-slot="settings-row"]:has-text("API rate limit"):hover' },
   },
-  { name: 'telemetry-notice',scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: '[data-slot="telemetry-notice"]' } },
+  { name: 'telemetry-notice', scenario: 'first-run', target: { hash: '#/board', container: '#app', ready: '[data-slot="telemetry-notice"]' } },
   { name: 'session-crashed', scenario: 'attention', target: { hash: '#/session?key=fixture-session-ended', container: '#app', ready: 'text=Crashed' } },
   { name: 'session-usage-reached', scenario: 'attention', target: { hash: '#/session?key=fixture-session-streaming', container: '#app', ready: '[data-slot="usage-meter"][data-status="rejected"]' } },
   { name: 'sidebar-usage-critical', scenario: 'failing', target: { hash: '#/board', container: '#app', ready: 'aside [data-slot="usage-meter"][role="meter"]' } },
