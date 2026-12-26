@@ -144,6 +144,95 @@ describe('pushing a session branch', { timeout: 30_000 }, () => {
     expect(app.git('rev-parse', 'HEAD')).toBe(local)
   })
 
+  /** Pushes `mine`, lets another clone add a commit, then commits locally on top of `mine`. */
+  async function movedBranch(file = 'theirs.txt') {
+    const app = rig()
+    app.commitIn(app.work, 'one.txt', '1\n')
+    await app.push()
+    const other = join(app.dir, 'other')
+    app.clone(other)
+    app.gitIn(other, 'checkout', '--quiet', BRANCH)
+    app.commitIn(other, file, 'theirs\n')
+    app.gitIn(other, 'push', '--quiet', 'origin', BRANCH)
+    app.commitIn(app.work, 'two.txt', 'mine\n')
+    app.git('fetch', '--quiet', 'origin')
+    return { app, theirs: app.tip() }
+  }
+
+  it.each([
+    {
+      case: 'a rebase onto it that was aborted',
+      file: 'two.txt',
+      visit: (app: ReturnType<typeof rig>) => {
+        expect(() => app.git('rebase', `origin/${BRANCH}`)).toThrow()
+        app.git('rebase', '--abort')
+      },
+    },
+    {
+      case: 'a checkout to look at it',
+      file: 'theirs.txt',
+      visit: (app: ReturnType<typeof rig>) => {
+        app.git('checkout', '--quiet', `origin/${BRANCH}`)
+        app.git('checkout', '--quiet', '-')
+      },
+    },
+    {
+      case: 'a reset onto it that was undone',
+      file: 'theirs.txt',
+      visit: (app: ReturnType<typeof rig>) => {
+        app.git('reset', '--quiet', '--hard', `origin/${BRANCH}`)
+        app.git('reset', '--quiet', '--hard', 'ORIG_HEAD')
+      },
+    },
+  ])("keeps someone else's commit after $case", async ({ file, visit }) => {
+    const { app, theirs } = await movedBranch(file)
+    visit(app)
+
+    expect(await app.push()).toMatchObject({ kind: 'refused', reason: 'branch-moved' })
+    expect(app.tip()).toBe(theirs)
+  })
+
+  it.each([
+    {
+      case: 'rebased from a checkout of it',
+      rewrite: (app: ReturnType<typeof rig>) => {
+        app.git('rebase', '--quiet', '--force-rebase', 'origin/dev')
+      },
+    },
+    {
+      case: 'squashed',
+      rewrite: (app: ReturnType<typeof rig>) => {
+        app.git('reset', '--quiet', '--soft', 'origin/dev')
+        app.git('commit', '--quiet', '-m', 'one commit')
+      },
+    },
+    {
+      case: 'amended, then left and returned to',
+      rewrite: (app: ReturnType<typeof rig>) => {
+        app.git('commit', '--quiet', '--amend', '-m', 'reworded')
+        const amended = app.git('rev-parse', 'HEAD')
+        app.git('checkout', '--quiet', 'origin/dev')
+        app.git('checkout', '--quiet', amended)
+      },
+    },
+  ])('replaces a branch tip this worktree $case', async ({ rewrite }) => {
+    const { app } = await movedBranch()
+    app.git('checkout', '--quiet', '--detach', `origin/${BRANCH}`)
+    rewrite(app)
+
+    expect(await app.push()).toMatchObject({ kind: 'pushed', forced: true })
+  })
+
+  it('counts a move GitHub applied but never answered as pushed', async () => {
+    const app = rig()
+    app.commitIn(app.work, 'one.txt', '1\n')
+    app.github.dropRefResponses = true
+
+    expect(await app.push()).toMatchObject({ kind: 'pushed', commits: 1 })
+    expect(app.git('rev-parse', 'HEAD')).toBe(app.tip())
+    expect(app.audit()).toMatchObject([{ sha: app.tip(), result: 'applied' }])
+  })
+
   it('leaves the branch and the checkout alone when GitHub refuses the move', async () => {
     const app = rig()
     app.commitIn(app.work, 'one.txt', '1\n')

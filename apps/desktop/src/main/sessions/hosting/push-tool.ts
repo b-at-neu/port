@@ -18,7 +18,7 @@ const REFUSALS: Record<PushRefusal, (branch: string) => string> = {
   protected: (branch) => `port never pushes to \`${branch}\`. Push to the ticket's branch.`,
   'no-commit': () => 'HEAD has no commit to push.',
   'rebase-in-progress': () => 'A rebase is in progress. Finish or abort it, then push again.',
-  'branch-moved': (branch) => `\`${branch}\` has commits this worktree never had. Fetch it, rebase onto it, then push again.`,
+  'branch-moved': (branch) => `\`${branch}\` has commits this worktree didn't build on. Fetch it, rebase onto it, then push again.`,
 }
 
 function messageOf(result: PushResult): string {

@@ -1,6 +1,6 @@
 // Pure: recognises a Bash command that pushes with git. No imports, like `label-guard.ts`.
 
-export const PUSH_GUARD_MESSAGE = 'port pushes for you, so GitHub signs the commits as the bot. Call the `push` tool with the branch name. It handles a rebased branch, so no force flag is needed.'
+export const PUSH_GUARD_MESSAGE = 'port pushes for you, so GitHub signs the commits as the bot. Call the `push` tool with the branch name. It handles a rebased branch, so no force flag is needed. If this session has no `push` tool, it does not push.'
 
 // One quoted run, escape, command separator, blank or plain run at a time.
 const LEXEME = /'[^']*'|"(?:\\.|[^"\\])*"|\\\r?\n|\\.|[;&|()`\r\n]+|[ \t]+|[^'"\\;&|()` \t\r\n]+|./gs

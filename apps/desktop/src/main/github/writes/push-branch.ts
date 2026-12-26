@@ -46,12 +46,39 @@ async function rebasing(attempt: Attempt): Promise<boolean> {
   return false
 }
 
-/** A branch that has moved on is only replaced when this worktree's HEAD has been at its tip. */
+const contains = async (attempt: Attempt, commit: string, ancestor: string): Promise<boolean> => (await git(attempt, ['merge-base', '--is-ancestor', ancestor, commit])).ok
+
+/** Whether HEAD's own history rewrote `tip`; a visit by checkout, or a rebase that was aborted, is not that. */
+async function rewrote(attempt: Attempt, tip: string): Promise<boolean> {
+  const reflog = await git(attempt, ['reflog', 'show', '--format=%H%x09%gs', 'HEAD'])
+  if (!reflog.ok) return false
+  const entries = reflog.stdout.split('\n').map((line) => {
+    const [sha = '', action = ''] = line.trim().split('\t')
+    return { sha, action }
+  }).filter((entry) => entry.sha !== '')
+  // Newest first; each entry moved HEAD from the sha of the one after it.
+  let index = 0
+  while (index < entries.length - 1) {
+    const { sha, action } = entries[index] ?? { sha: '', action: '' }
+    if (/^checkout:|\(abort\):/.test(action)) {
+      // HEAD went back to an older state, so what happened in between is not part of it.
+      index = entries.findIndex((entry, older) => older > index && entry.sha === sha)
+      if (index === -1) return false
+      continue
+    }
+    const from = entries[index + 1]?.sha ?? ''
+    const rewrites = /\(start\):|^commit \(amend\):/.test(action) || (action.startsWith('reset:') && (await contains(attempt, tip, sha)))
+    if (rewrites && (await contains(attempt, from, tip))) return true
+    index += 1
+  }
+  return false
+}
+
+/** A branch that has moved on is only replaced when this worktree rewrote the history at its tip. */
 async function moveFor(attempt: Attempt, tip: string | null): Promise<Move | null> {
   if (tip === null) return 'create'
-  if ((await git(attempt, ['merge-base', '--is-ancestor', tip, 'HEAD'])).ok) return 'update'
-  const reflog = await git(attempt, ['reflog', 'show', '--format=%H', 'HEAD'])
-  return reflog.ok && reflog.stdout.split(/\s+/).includes(tip) ? 'force' : null
+  if (await contains(attempt, 'HEAD', tip)) return 'update'
+  return (await rewrote(attempt, tip)) ? 'force' : null
 }
 
 async function treeEntry(attempt: Attempt, meta: string, path: string): Promise<{ readonly ok: true; readonly entry: TreeEntry } | { readonly ok: false; readonly stderr: string }> {
@@ -125,7 +152,7 @@ async function failed(attempt: Attempt, message: string, forced = false): Promis
 }
 
 async function moved(attempt: Attempt, forced: boolean): Promise<PushResult> {
-  await record(attempt, { sha: null, commits: 0, forced, failure: `${attempt.branch} has commits this worktree never had.` })
+  await record(attempt, { sha: null, commits: 0, forced, failure: `${attempt.branch} has commits this worktree didn't build on.` })
   return { kind: 'refused', reason: 'branch-moved', branch: attempt.branch }
 }
 
@@ -145,7 +172,11 @@ async function send(attempt: Attempt, head: string): Promise<PushResult> {
   if (!current.ok) return failed(attempt, current.stderr, forced)
   if (current.tip !== before.tip) return moved(attempt, forced)
   const ref = move === 'create' ? await createRef(ctx, target, branch, replayed.sha, calls) : await updateRef(ctx, target, branch, replayed.sha, forced, calls)
-  if (!ref.ok) return failed(attempt, ref.stderr, forced)
+  if (!ref.ok) {
+    // A dropped response can follow a move GitHub applied, so the branch is read before calling it failed.
+    const after = await branchTip(ctx, target.repo, branch, [])
+    if (!after.ok || after.tip !== replayed.sha) return failed(attempt, ref.stderr, forced)
+  }
 
   const pushed = { branch, sha: replayed.sha, commits: replayed.commits, forced }
   await record(attempt, { sha: replayed.sha, commits: replayed.commits, forced, failure: null })

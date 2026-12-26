@@ -10,6 +10,8 @@ export interface FakeGitData {
   readonly ghWrite: Platform['ghWrite']
   /** While set, every ref create or move fails with it. */
   refuseRefs: string | null
+  /** While set, a ref move is applied but its response is lost. */
+  dropRefResponses: boolean
 }
 
 interface Body {
@@ -85,11 +87,12 @@ export function createFakeGitData(bare: string, env: NodeJS.ProcessEnv): FakeGit
     if (create && tip !== null) return failed('Reference already exists')
     if (!create && body.force !== true && tip !== null && git(['merge-base', tip, sha]) !== tip) return failed('Update is not a fast forward')
     git(['update-ref', `refs/heads/${branch}`, sha])
-    return ok(sha)
+    return fake.dropRefResponses ? failed('timeout') : ok(sha)
   }
 
   const fake: FakeGitData = {
     refuseRefs: null,
+    dropRefResponses: false,
     ghWrite: (_repo, argv) => Promise.resolve(answer(argv)),
   }
   return fake
