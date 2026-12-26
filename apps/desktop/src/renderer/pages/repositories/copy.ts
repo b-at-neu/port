@@ -235,6 +235,7 @@ export const ROW_LABEL = {
   integration: 'Integration branch',
   production: 'Production branch',
   plan: 'Plan',
+  planBug: 'Bug plan',
   impl: 'Implementation',
   review: 'Review',
   revise: 'Revision',

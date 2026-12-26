@@ -190,6 +190,7 @@ export function ticketOfKeys(params: TicketOfKeysParams): { readonly ticket: Tic
     stackedOn: null,
     stackBaseOid: null,
     stackDropOid: null,
+    replan: null,
     reviewCycles: params.reviewCycles,
     runs: [],
     history: params.history.slice(-HISTORY_CAP),

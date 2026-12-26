@@ -10,7 +10,7 @@ import type { BranchHead } from '@/types/release'
 // Renderer-safe types for stage-session "needs you" attention: a stage session interrupted before it reached a hand-back.
 import type { PipelineItemKind } from '@/types/github'
 import type { StageAgent } from '@/types/tick'
-import type { RepoId } from '@/utils/repos'
+import type { RepoId, ResolvedRepoConfig } from '@/utils/repos'
 
 export type { InterruptedReason }
 
@@ -125,6 +125,7 @@ export interface ResolvedStageRoot {
   readonly path: string
   readonly sessionRequiredPaths: readonly string[]
   readonly ticketPrefix: string
+  readonly models: ResolvedRepoConfig['models']
 }
 
 /** An ended run whose ticket still runs it: its hand-back never settled. */

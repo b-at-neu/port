@@ -121,6 +121,7 @@ export function buildStageContext(request: StageLaunchRequest, pluginRoot: strin
     ['branches.integration', config.branches.integration],
     ['branches.production', config.branches.production ?? 'null'],
   ]
+  if (request.replanReason !== undefined) context.push(['replan', oneLine(request.replanReason)])
   if (branch !== null) context.push(['branch', branch])
   if (request.operator !== null) context.push(['operator', request.operator])
   if (request.stackBase !== null) context.push(['stack.base', request.stackBase])

@@ -10,7 +10,7 @@ export const PRESENT_PLAN_TOOL = 'mcp__port__present_plan'
 export const STAGE_CARDS: Readonly<Record<string, FlowCardSpec>> = { [PRESENT_PLAN_TOOL]: { kind: 'plan-review' } }
 
 /** The card tools of a stage session. With `presentPlan` the plan card is prepared first: a refusal denies the call and no card opens. An `allowed` result skips the card and resolves allow immediately (auto-plan tickets). */
-export function stageCardsOf(stage: { readonly presentPlan?: () => Promise<{ readonly ok: true; readonly allowed?: true } | { readonly ok: false; readonly message: string }> }): Readonly<Record<string, FlowCardSpec>> {
+export function stageCardsOf(stage: { readonly presentPlan?: () => Promise<{ readonly ok: true; readonly allowed?: true; readonly replanModel?: string } | { readonly ok: false; readonly message: string }> }): Readonly<Record<string, FlowCardSpec>> {
   const { presentPlan } = stage
   if (presentPlan === undefined) return STAGE_CARDS
   return {
@@ -18,7 +18,9 @@ export function stageCardsOf(stage: { readonly presentPlan?: () => Promise<{ rea
       kind: 'plan-review',
       prepare: async (input) => {
         const result = await presentPlan()
-        return result.ok ? { ok: true, card: { kind: 'plan-review', input: input as PlanReviewInput }, ...(result.allowed === true ? { allowed: true as const } : {}) } : result
+        if (!result.ok) return result
+        const card = { kind: 'plan-review', input: input as PlanReviewInput, ...(result.replanModel === undefined ? {} : { replanModel: result.replanModel }) } as const
+        return { ok: true, card, ...(result.allowed === true ? { allowed: true as const } : {}) }
       },
     },
   }

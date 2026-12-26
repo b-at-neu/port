@@ -9,6 +9,7 @@ import type { StageWorktreeTarget } from '@/types/workspace'
 import type { Ticket } from '@/utils/pipeline/ticket'
 import { reviewDispatchFacts } from '@/utils/pipeline/gates'
 import { refKey } from '@/utils/pipeline/item-ref'
+import { planModelOf } from '@/utils/pipeline/plan-model'
 import type { ReviewDispatchFacts } from '@/utils/pipeline/gates'
 import { KIND_PROMPT_NAMES, STAGE_PROMPT_NAMES } from '@/utils/stage/prompt'
 import { descriptionOf, itemKey } from '@/utils/tickets/key'
@@ -68,9 +69,18 @@ export interface LaunchPass {
   readonly items: readonly ReconciledItem[]
 }
 
+function storedTicket(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable): Ticket | null {
+  return ctx.stores.pipelineState.ticket(entry.id, { kind: candidate.kind, number: candidate.number })
+}
+
+function modelFor(ctx: DispatchContext, pass: LaunchPass, candidate: TickActionable): string {
+  const labels = pass.resolvedByRef.get(refKey(candidate))?.labels ?? []
+  return planModelOf({ models: pass.entry.config.models, agent: candidate.agent, labels, replan: storedTicket(ctx, pass.entry, candidate)?.replan ?? null })
+}
+
 /** A launch that never produced a session still shows as a run, ended the instant it started. */
-async function recordFailure(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable, message: string, leftover: string | null): Promise<void> {
-  await ctx.stores.runs.launchFailed(entry.id, { stage: candidate.stage, kind: candidate.kind, number: candidate.number, agent: candidate.agent, model: entry.config.models[candidate.agent], title: null, message, leftover })
+async function recordFailure(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable, model: string, message: string, leftover: string | null): Promise<void> {
+  await ctx.stores.runs.launchFailed(entry.id, { stage: candidate.stage, kind: candidate.kind, number: candidate.number, agent: candidate.agent, model, title: null, message, leftover })
 }
 
 /** Undoes a claim whose launch failed; a refused rollback is left to the stall ladder. */
@@ -79,18 +89,18 @@ async function rollback(ctx: DispatchContext, entry: ReadyEntry, candidate: Tick
 }
 
 /** A launch that never produced a session: undoes the claim when it made one, records the failure and raises its incident. */
-async function launchFailed(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable, cause: StageLaunchFailureCause | `claim-${string}`, message: string, undo: boolean, leftover: string | null = null): Promise<void> {
+async function launchFailed(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable, model: string, cause: StageLaunchFailureCause | `claim-${string}`, message: string, undo: boolean, leftover: string | null = null): Promise<void> {
   if (undo) await rollback(ctx, entry, candidate)
-  await recordFailure(ctx, entry, candidate, message, leftover)
+  await recordFailure(ctx, entry, candidate, model, message, leftover)
   createRaiser(ctx.stores.incidentLog.record, () => entry.config.repo)(entry.id, candidate, launchFailedIntent(candidate, cause), { kind: 'failed' })
 }
 
 /** Trigger → in-flight before the session exists. `moved` skips silently, since the next read shows the truth; any other refusal is a launch failure. */
-async function claim(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable, resolved: ResolvedItem | undefined): Promise<boolean> {
+async function claim(ctx: DispatchContext, entry: ReadyEntry, candidate: TickActionable, model: string, resolved: ResolvedItem | undefined): Promise<boolean> {
   if (resolved === undefined) return false
   const result = await applyStageClaim(ctx, { entry, candidate, resolved, auditDir: ctx.paths.userData })
   if (result.kind === 'applied') return true
-  if (result.reason !== 'moved') await launchFailed(ctx, entry, candidate, `claim-${result.reason}`, `port couldn't move the label before starting: ${result.reason}${result.detail === null ? '' : ` (${result.detail})`}`, false)
+  if (result.reason !== 'moved') await launchFailed(ctx, entry, candidate, model, `claim-${result.reason}`,`port couldn't move the label before starting: ${result.reason}${result.detail === null ? '' : ` (${result.detail})`}`, false)
   return false
 }
 
@@ -100,7 +110,7 @@ export async function budgetGated(ctx: DispatchContext, pass: LaunchPass): Promi
   const notes: BudgetNote[] = []
   const kept: TickActionable[] = []
   for (const candidate of survivors) {
-    const result = await budgetCheck(ctx, entry, candidate, entry.config.models[candidate.agent])
+    const result = await budgetCheck(ctx, entry, candidate, modelFor(ctx, pass, candidate))
     if (!result.ok) {
       notes.push({ kind: 'gate-failed', number: candidate.number, message: result.message })
       continue
@@ -146,11 +156,13 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
       waiting += 1
       continue
     }
+    const model = modelFor(ctx, pass, candidate)
+    const replan = storedTicket(ctx, entry, candidate)?.replan ?? null
     let review: ReviewDispatchFacts | null = null
     if (candidate.agent === 'review') {
       if (candidate.cycle === null) {
         const message = `Couldn't count the earlier reviews on pull request #${candidate.number}, so the review wasn't started.`
-        await recordFailure(ctx, entry, candidate, message, null)
+        await recordFailure(ctx, entry, candidate, model, message, null)
         continue
       }
       review = reviewDispatchFacts({ priorReviews: candidate.cycle.count, author: resolvedByRef.get(refKey(candidate))?.author ?? null, writer: pass.writer ?? pass.viewer })
@@ -162,7 +174,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
       const baseKey = basePr === undefined ? null : refKey({ kind: 'pull-request', number: basePr })
       const stacked = stackBaseOf({ number: candidate.number, ticket: { stackedOn: candidate.stackedOn }, base, resolved: baseKey === null ? undefined : resolvedByRef.get(baseKey), unavailable: baseKey !== null && pass.unavailable.has(baseKey), integration: entry.config.branches.integration })
       if (stacked.kind === 'missing') {
-        await launchFailed(ctx, entry, candidate, 'stack-base', stacked.message, false)
+        await launchFailed(ctx, entry, candidate, model, 'stack-base', stacked.message, false)
         continue
       }
       if (stacked.kind === 'stacked') stackBase = stacked.branch
@@ -173,7 +185,7 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
     pass.state.launching.set(description, candidate.number)
     try {
       try {
-        const claimed = await claim(ctx, entry, candidate, resolvedByRef.get(refKey(candidate)))
+        const claimed = await claim(ctx, entry, candidate, model, resolvedByRef.get(refKey(candidate)))
         if (!claimed) continue
         const result = await stageLauncher.launch({
           entry,
@@ -182,7 +194,8 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
           number: candidate.number,
           kind: candidate.kind,
           mode: candidate.mode,
-          model: entry.config.models[candidate.agent],
+          model,
+          ...(candidate.agent === 'plan' && replan !== null ? { replanReason: replan.reason } : {}),
           prompt: promptFor(candidate, ticketPrefix),
           title: ticketLabelFor(index, ticketPrefix, candidate.number, candidate.kind),
           target: targetOf(candidate.kind, resolvedByRef.get(refKey(candidate))),
@@ -202,10 +215,10 @@ export async function launchGated(ctx: DispatchContext, pass: LaunchPass, gated:
           await rollback(ctx, entry, candidate)
           waiting += 1
         } else {
-          await launchFailed(ctx, entry, candidate, result.cause, result.message, true, result.leftover ?? null)
+          await launchFailed(ctx, entry, candidate, model, result.cause, result.message, true, result.leftover ?? null)
         }
       } catch (error) {
-        await launchFailed(ctx, entry, candidate, 'threw', error instanceof Error ? error.message : String(error), true)
+        await launchFailed(ctx, entry, candidate, model, 'threw',error instanceof Error ? error.message : String(error), true)
       }
     } finally {
       pass.state.launching.delete(description)

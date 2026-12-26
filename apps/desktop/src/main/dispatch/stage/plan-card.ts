@@ -5,7 +5,8 @@ import type { StageLauncherHandle } from '@/types/stage'
 import type { StageAgent } from '@/types/tick'
 import type { CardDecision } from '@/utils/flow/cards'
 import type { RepoId } from '@/utils/repos'
-import type { StageLaunchContext } from '@/main/dispatch/context'
+import type { StageOutcome } from '@/types/stage-session'
+import { requestRead, type StageLaunchContext } from '@/main/dispatch/context'
 import { pathOps } from '@/main/platform/paths'
 
 export const PLAN_FILE_MISSING_MESSAGE = (number: number): string => `Write the full issue body to .temp/plan-${String(number)}.md before calling present_plan.`
@@ -32,7 +33,7 @@ export type PlanCards = Pick<StageLauncherHandle, 'answerPlan' | 'planCardOf' | 
 }
 
 /** `finish` ends an approved session and releases its worktree; the ticket has already moved on, so it records no outcome. */
-export function createPlanCards(ctx: StageLaunchContext, held: ReadonlyMap<SessionKey, HeldStage>, finish: (sessionKey: SessionKey) => Promise<void>): PlanCards {
+export function createPlanCards(ctx: StageLaunchContext, held: ReadonlyMap<SessionKey, HeldStage>, finish: (sessionKey: SessionKey, handback?: StageOutcome['handback']) => Promise<void>): PlanCards {
   // What each run's card last showed, so an approval posts exactly that.
   const presented = new Map<string, string>()
 
@@ -78,8 +79,20 @@ export function createPlanCards(ctx: StageLaunchContext, held: ReadonlyMap<Sessi
   async function answerPlan(sessionKey: SessionKey, permissionId: string, decision: CardDecision, by: PlanApprover) {
     const entry = held.get(sessionKey)
     if (entry === undefined || entry.agent !== 'plan' || ctx.live.hostedStore.pendingCardOf(sessionKey, 'plan-review') !== permissionId) return null
-    if (decision.kind !== 'approve' && decision.kind !== 'keep-editing') return null
+    if (decision.kind !== 'approve' && decision.kind !== 'keep-editing' && decision.kind !== 'replan') return null
     const refused = (message: string) => ({ ok: false, kind: 'plan-not-approved', message }) as const
+
+    if (decision.kind === 'replan') {
+      const reason = decision.reason ?? 'The operator asked for a replan.'
+      const replanned = await ctx.live.dispatcher.replanPlan(entry.repoId, entry.runId, reason)
+      if (!replanned.ok) return refused(replanned.message)
+      const answered = ctx.live.hostedStore.answerCard(sessionKey, permissionId, decision)
+      presented.delete(entry.runId)
+      await finish(sessionKey, { token: 'needs-stronger-model', arg: reason })
+      // Read only once the old session is gone, so the next one never runs beside it.
+      requestRead(ctx, entry.repoId)
+      return answered
+    }
 
     if (decision.kind === 'keep-editing') {
       const reopened = await ctx.live.dispatcher.reopenPlan(entry.repoId, entry.runId)

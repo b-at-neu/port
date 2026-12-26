@@ -5,7 +5,7 @@ type Tokens = readonly [string, ...string[]]
 
 /** The closed vocabulary of tokens each mode may end with — pinned both directions against the bundled agents by `desktop-stage-labels`. */
 export const HANDBACK_TOKENS: Readonly<Record<StageMode, Tokens>> = {
-  plan: ['plan-written'],
+  plan: ['plan-written', 'needs-stronger-model'],
   impl: ['pr-opened'],
   review: ['approved', 'needs-revision', 'checks-pending', 'rebase-required', 'head-moved'],
   revise: ['revised', 'escalated'],
@@ -23,6 +23,7 @@ export function pullRequestNumberOf(arg: string | null): number | null {
 
 /** Why `arg` cannot go with `token` in `mode`, or `null` when it can; every other arg is free. */
 export function handbackArgProblem(mode: StageMode, token: string, arg: string | null): string | null {
+  if (mode === 'plan' && token === 'needs-stronger-model' && (arg === null || arg.trim() === '')) return 'needs-stronger-model needs a one-line reason as arg'
   if (mode === 'impl' && pullRequestNumberOf(arg) === null) return 'pr-opened needs the pull request number as arg, for example #123'
   if (mode === 'refresh' && token === 'refreshed' && arg !== 'clean' && arg !== 'resolved') return 'refreshed needs arg clean or resolved'
   return null

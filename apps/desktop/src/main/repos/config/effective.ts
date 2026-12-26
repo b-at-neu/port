@@ -1,14 +1,14 @@
 // Resolves a repository's *effective* config: the port-resolved values `inspect.ts` built, with the default branch's `CLAUDE.md` `port-overrides` block folded on top. Composition only — `overrides.ts` does the actual parsing and validation.
 import { DISPLAY_DEFAULTS, DISPLAY_KEYS } from '@/utils/labels/display'
 import type { DisplayKey } from '@/utils/labels/display'
-import type { AppliedOverride, CheckDisposition, RepoProblem } from '@/utils/repos'
+import type { AppliedOverride, CheckDisposition, RepoProblem, ResolvedRepoConfig } from '@/utils/repos'
 import { applyOverrides, parseOverrides } from '@/utils/pipeline/overrides'
 import type { EffectiveConfigShape } from '@/utils/pipeline/overrides'
 
 /** Values `inspect.ts` has already defaulted off the schema, before any `CLAUDE.md` override applies. */
 export interface PortResolved {
   readonly branches: { readonly integration: string; readonly production: string | null }
-  readonly models: { readonly plan: string; readonly impl: string; readonly review: string; readonly revise: string }
+  readonly models: ResolvedRepoConfig['models']
   readonly modules: { readonly approvalGate: boolean; readonly release: boolean; readonly scope: boolean }
   readonly reviewCycleCap: number
   readonly concurrency: { readonly sharedFiles: readonly string[]; readonly overlapThreshold: number }
@@ -27,7 +27,7 @@ type EffectiveConfigResult =
   | {
       readonly ok: true
       readonly branches: { readonly integration: string; readonly production: string | null }
-      readonly models: { readonly plan: string; readonly impl: string; readonly review: string; readonly revise: string }
+      readonly models: ResolvedRepoConfig['models']
       readonly modules: { readonly approvalGate: boolean; readonly release: boolean; readonly scope: boolean }
       readonly reviewCycleCap: number
       readonly concurrency: { readonly sharedFiles: readonly string[]; readonly overlapThreshold: number }

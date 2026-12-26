@@ -45,10 +45,11 @@ export type HaltContext = StateWriteContext &
 
 export type StageLaunchContext = Pick<Platform, 'git' | 'fs' | 'clock' | 'paths'> & {
   readonly telemetry: Pick<Telemetry, 'track'>
-  readonly stores: { readonly runs: RunStore; readonly denialLedger: Pick<DenialLedgerStore, 'record'> }
+  readonly stores: { readonly runs: RunStore; readonly denialLedger: Pick<DenialLedgerStore, 'record'>; readonly pipelineState: Pick<StateWriteContext['stores']['pipelineState'], 'ticket'> }
   readonly live: {
+    readonly watcher: Pick<PipelineWatcher, 'refresh'>
     readonly hostedStore: Pick<HostedStore, 'list' | 'close' | 'start' | 'send' | 'dismiss' | 'snapshotOf' | 'answerCard' | 'pendingCardOf'>
-    readonly dispatcher: Pick<Dispatcher, 'recordOutcome' | 'recordResumedTurn' | 'presentPlan' | 'reopenPlan' | 'approvePlan'>
+    readonly dispatcher: Pick<Dispatcher, 'recordOutcome' | 'recordResumedTurn' | 'presentPlan' | 'reopenPlan' | 'approvePlan' | 'replanPlan'>
   }
 }
 

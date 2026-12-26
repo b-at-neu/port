@@ -54,11 +54,18 @@ export function reportBlockedHandler(record: RecordHandback): (input: { reason: 
   }
 }
 
-export function handbackToolDefinitions(sdk: Pick<SdkModule, 'tool'>, mode: StageMode, record: RecordHandback) {
+/** A plan session's only hand-back, so `plan-written` stays out of its reach. */
+export const strongerModelShape = {
+  token: z.enum(['needs-stronger-model']).describe('The plan needs a stronger model than this one.'),
+  arg: z.string().trim().min(1).describe('One line saying why, shown to the operator and to the next planner.'),
+}
+
+export function handbackToolDefinitions(sdk: Pick<SdkModule, 'tool'>, mode: StageMode, record: RecordHandback, offerStrongerModel = false) {
   const onHandback = handbackHandler(mode, record)
   const onBlocked = reportBlockedHandler(record)
   const blocked = sdk.tool('report_blocked', 'Reports that something outside the plan blocks this stage and a human must decide. Call it last, then end your turn.', reportBlockedShape, (args) => Promise.resolve(onBlocked(args)), { alwaysLoad: true })
-  // A plan session leaves only through `present_plan` and the operator's approval.
-  if (mode === 'plan') return [blocked]
-  return [sdk.tool('handback', `Reports that this stage is finished. Call it last, then end your turn. Tokens for this stage: ${HANDBACK_TOKENS[mode].join(', ')}.`, handbackShape(mode), (args) => Promise.resolve(onHandback(args)), { alwaysLoad: true }), blocked]
+  const handback = (description: string, shape: ReturnType<typeof handbackShape> | typeof strongerModelShape) => sdk.tool('handback', description, shape, (args) => Promise.resolve(onHandback(args)), { alwaysLoad: true })
+  // A plan session otherwise leaves only through `present_plan` and the operator's approval.
+  if (mode === 'plan') return offerStrongerModel ? [handback('Hands this ticket to a stronger model before the plan is written. Call it last, then end your turn.', strongerModelShape), blocked] : [blocked]
+  return [handback(`Reports that this stage is finished. Call it last, then end your turn. Tokens for this stage: ${HANDBACK_TOKENS[mode].join(', ')}.`, handbackShape(mode)), blocked]
 }

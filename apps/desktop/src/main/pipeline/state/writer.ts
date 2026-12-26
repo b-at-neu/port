@@ -56,7 +56,7 @@ function plannedOf(request: EventWriteRequest): { readonly add: readonly string[
   if (event.kind === 'operator') return { add: [event.move.kind], remove: [], action: request.action }
   if (event.kind === 'track' || event.kind === 'gate') return { add: [event.kind], remove: [], action: request.action }
   if (event.kind === 'stack-base' || event.kind === 'restacked') return { add: [event.kind], remove: [], action: request.action }
-  if (event.kind === 'plan-presented' || event.kind === 'plan-reopened') return { add: ['plan'], remove: [], action: request.action }
+  if (event.kind === 'plan-presented' || event.kind === 'plan-reopened' || event.kind === 'plan-replanned') return { add: ['plan'], remove: [], action: request.action }
   return { add: [event.kind === 'merged' ? 'merge' : event.stage], remove: [], action: request.action }
 }
 

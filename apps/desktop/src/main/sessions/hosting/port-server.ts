@@ -17,6 +17,8 @@ export interface PortServerParams {
   readonly ask: AskHuman
   readonly explain: (path: string, reason: string) => void
   readonly push: PushBranch
+  /** A plan session on the bug plan model may hand the ticket to the stronger one. */
+  readonly offerStrongerModel?: boolean
 }
 
 // A refresh is the revise agent pushing a rebased branch.
@@ -27,7 +29,7 @@ export function createPortServer(sdk: Pick<SdkModule, 'createSdkMcpServer' | 'to
     artifactToolDefinition(sdk, params.artifact),
     askHumanToolDefinition(sdk, params.ask),
     explainToolDefinition(sdk, { relPathOf: (rawPath) => worktreeRelPath(params.artifact.cwd, rawPath, params.artifact.pathOps), record: params.explain }),
-    ...handbackToolDefinitions(sdk, params.mode, params.record),
+    ...handbackToolDefinitions(sdk, params.mode, params.record, params.offerStrongerModel),
     ...(params.mode === 'plan' ? [presentPlanToolDefinition(sdk)] : []),
     ...(PUSHING_MODES.has(params.mode) ? [pushToolDefinition(sdk, params.push)] : []),
   ]

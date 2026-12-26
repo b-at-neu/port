@@ -160,7 +160,7 @@ export function createHostedStore(ctx: Pick<Platform, 'sdk' | 'run' | 'which' | 
             editAllow,
             disabledPlugins,
             skills,
-            portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman; readonly explain: (path: string, reason: string) => void }) => createPortServer(sdk, { artifact: { run: ctx.run, cwd, script: stageParams.artifactsScript, pathOps }, mode: stageParams.tag.stage === undefined ? stageParams.tag.agent : modeOfStage(stageParams.tag.agent, stageParams.tag.stage), record: hooks.record, ask: hooks.ask, explain: hooks.explain, push: (branch) => options.push({ cwd, repoId: params.repoId, env, branch }) }),
+            portServer: (hooks: { readonly record: RecordHandback; readonly ask: AskHuman; readonly explain: (path: string, reason: string) => void }) => createPortServer(sdk, { artifact: { run: ctx.run, cwd, script: stageParams.artifactsScript, pathOps }, mode: stageParams.tag.stage === undefined ? stageParams.tag.agent : modeOfStage(stageParams.tag.agent, stageParams.tag.stage), record: hooks.record, ask: hooks.ask, explain: hooks.explain, push: (branch) => options.push({ cwd, repoId: params.repoId, env, branch }), offerStrongerModel: stageParams.offerStrongerModel }),
           }
     const flow = flowParams === null ? null : { ...flowParams, mcpServer: createFlowServer(sdk, flowParams.tools) }
 

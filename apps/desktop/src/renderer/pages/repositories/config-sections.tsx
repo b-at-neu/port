@@ -42,6 +42,11 @@ export function ConfigSections({ config, repoId }: { readonly config: ResolvedRe
         <ConfigRow config={config} path="models.plan" label={ROW_LABEL.plan}>
           <ConfigValue value={config.models.plan} mono />
         </ConfigRow>
+        {config.models.planBug === undefined ? null : (
+          <ConfigRow config={config} path="models.planBug" label={ROW_LABEL.planBug}>
+            <ConfigValue value={config.models.planBug} mono />
+          </ConfigRow>
+        )}
         <ConfigRow config={config} path="models.impl" label={ROW_LABEL.impl}>
           <ConfigValue value={config.models.impl} mono />
         </ConfigRow>

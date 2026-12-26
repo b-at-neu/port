@@ -122,8 +122,12 @@ export const eventSchema = z.object({
   actor: z.string().nullable(),
   to: z.object({ stage: stageSchema, status: z.enum(STATUS_KINDS) }).nullable(),
   legacy: z.object({ add: z.array(z.string()), remove: z.array(z.string()) }).nullable(),
+  reason: z.string().optional(),
 })
 export type Event = z.infer<typeof eventSchema>
+
+/** Set once: the ticket plans on `models.plan` from here on and is never offered the switch again. */
+export const replanSchema = z.object({ by: z.enum(['agent', 'operator']), reason: z.string(), at: timestamp })
 
 export const ticketSchema = z.object({
   rev: z.int().min(0),
@@ -139,6 +143,7 @@ export const ticketSchema = z.object({
   stage: stageSchema,
   status: statusSchema,
   autoPlan: z.boolean(),
+  replan: replanSchema.nullable().default(null),
   reviewCycles: z.int().min(0),
   runs: z.array(runSchema),
   history: z.array(eventSchema),

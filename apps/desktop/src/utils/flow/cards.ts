@@ -16,7 +16,8 @@ export type FlowCard =
   | { readonly kind: 'proposal'; readonly input: TicketProposal }
   | { readonly kind: 'mockups'; readonly input: MockupSet }
   | { readonly kind: 'release-notes'; readonly input: ReleaseNotesInput }
-  | { readonly kind: 'plan-review'; readonly input: PlanReviewInput }
+  /** `replanModel` names the model the operator may switch to; absent offers no switch. */
+  | { readonly kind: 'plan-review'; readonly input: PlanReviewInput; readonly replanModel?: string }
 
 export type CardDecision =
   | { readonly kind: 'approve' }
@@ -24,6 +25,7 @@ export type CardDecision =
   | { readonly kind: 'keep-editing'; readonly feedback: string }
   | { readonly kind: 'recut'; readonly shape: 'one-ticket' | 'epic' }
   | { readonly kind: 'overrule' }
+  | { readonly kind: 'replan'; readonly reason?: string }
 
 export const CARD_DECISIONS: Readonly<Record<CardKind, readonly CardDecision['kind'][]>> = {
   reading: ['approve', 'keep-editing'],
@@ -31,7 +33,7 @@ export const CARD_DECISIONS: Readonly<Record<CardKind, readonly CardDecision['ki
   proposal: ['approve', 'keep-editing', 'recut'],
   mockups: ['approve', 'keep-editing'],
   'release-notes': ['publish', 'keep-editing'],
-  'plan-review': ['approve', 'keep-editing'],
+  'plan-review': ['approve', 'keep-editing', 'replan'],
 }
 
 /** What the agent sends for each kind. For `mockups` it is the HTML to capture, not the card the operator sees. */

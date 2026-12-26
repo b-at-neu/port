@@ -85,7 +85,8 @@ export interface ResolvedRepoConfig {
   readonly name: string
   /** `production` is `string | null` — a `CLAUDE.md` override can set `branches.production = null`, the same single-branch-mode meaning `port.config.json` itself carries. */
   readonly branches: { readonly integration: string; readonly production: string | null }
-  readonly models: { readonly plan: string; readonly impl: string; readonly review: string; readonly revise: string }
+  /** `planBug` is absent when unset: a `bug` ticket then plans on `plan`. */
+  readonly models: { readonly plan: string; readonly planBug?: string; readonly impl: string; readonly review: string; readonly revise: string }
   readonly modules: {
     readonly approvalGate: boolean
     readonly release: boolean
