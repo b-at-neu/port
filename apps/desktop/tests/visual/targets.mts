@@ -85,7 +85,7 @@ export const VARIANT_TARGETS: readonly VariantTarget[] = [
   { name: 'needs-you-empty', scenario: 'empty', target: { hash: '#/needs-you', container: '#app', ready: '[data-slot="needs-you-empty"]' } },
   { name: 'board-older-model', scenario: 'older-model', target: { hash: '#/board', container: '#app', ready: '[data-slot="older-model-banner"]' } },
   { name: 'connections-older-model', scenario: 'older-model', target: { hash: '#/settings?section=connections', container: '#app', ready: '[data-slot="settings-section"] [data-slot="older-model-banner"]' } },
-  { name: 'releases-empty',scenario: 'empty', target: { hash: '#/releases', container: '#app', ready: '[data-slot="releases-empty"]' } },
+  { name: 'releases-empty', scenario: 'empty', target: { hash: '#/releases', container: '#app', ready: '[data-slot="releases-empty"]' } },
   { name: 'audit-empty', scenario: 'empty', target: { hash: '#/settings?section=logs&log=audit', container: '#app', ready: '[data-slot="audit-empty"]' } },
   { name: 'incidents-empty', scenario: 'empty', target: { hash: '#/settings?section=logs&log=incidents', container: '#app', ready: '[data-slot="incidents-empty"]' } },
   { name: 'incidents-error', scenario: 'failing', target: { hash: '#/settings?section=logs&log=incidents', container: '#app', ready: "text=Couldn't read the incident log" } },

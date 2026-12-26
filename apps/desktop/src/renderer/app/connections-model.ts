@@ -135,7 +135,7 @@ function sourceLines(snapshot: BoardSnapshot | undefined, now: Date): readonly C
 
 export function connectionOverview(params: ConnectionOverviewParams): readonly ConnectionLine[] {
   const { preflight, olderModels, gh, tokenService, snapshot, displayNames, now } = params
-  return [claudeLine(preflight, olderModels, now),ghLine(gh, now), tokenServiceLine(tokenService, now), rateLimitLine(snapshot), ...repositoryLines(snapshot, displayNames, now), ...sourceLines(snapshot, now)]
+  return [claudeLine(preflight, olderModels, now), ghLine(gh, now), tokenServiceLine(tokenService, now), rateLimitLine(snapshot), ...repositoryLines(snapshot, displayNames, now), ...sourceLines(snapshot, now)]
 }
 
 /** `Claude Code · ready · checked 2m ago` — the popover's and the tab's one line shape. */

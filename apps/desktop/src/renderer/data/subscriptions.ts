@@ -8,7 +8,7 @@ import type { BoardSnapshot } from '@/types/board'
 import type { HostedSessionSnapshot } from '@/types/hosting'
 import type { RuntimePreflight } from '@/types/runtime'
 import type { RepoId } from '@/utils/repos'
-import { sameCliVersion, type ModelReadings } from '@/utils/runtime/models'
+import { NEWEST_MODELS, sameCliVersion, type ModelReadings } from '@/utils/runtime/models'
 import type { EventListener, SubscribableEvent, SubscriptionBridge, Subscriptions } from '@/types/data'
 import { ipcQueryOptions } from '@/renderer/data/query'
 import { invoke } from '@/renderer/data/invoke'
@@ -125,7 +125,7 @@ function connectModelReadingsCache(client: QueryClient, subscriptions: Subscript
     client.setQueryData(key, readings)
     const installed = client.getQueryData<RuntimePreflight>(preflightKey)?.version?.raw ?? null
     if (installed === null) return
-    const pushed = (['opus', 'sonnet', 'haiku'] as const).flatMap((family) => {
+    const pushed = NEWEST_MODELS.flatMap(({ family }) => {
       const reading = readings[family]
       return reading === undefined || reading.startedAt === previous?.[family]?.startedAt ? [] : [reading]
     })

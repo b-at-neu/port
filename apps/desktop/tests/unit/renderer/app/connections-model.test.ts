@@ -99,7 +99,7 @@ describe('connectionOverview source lines', () => {
 
 describe('connectionOverview token-service line', () => {
   function tokenServiceLine(query: { status: 'pending'; data: undefined } | { status: 'success'; data: TokenServiceStatus } | { status: 'error'; data: undefined }) {
-    return connectionOverview({ preflight: pending, olderModels: [], gh: pending, tokenService: query,snapshot: snapshotOf([]), displayNames: {}, now: NOW }).find((l) => l.key === 'token-service')
+    return connectionOverview({ preflight: pending, olderModels: [], gh: pending, tokenService: query, snapshot: snapshotOf([]), displayNames: {}, now: NOW }).find((l) => l.key === 'token-service')
   }
 
   it('shows checking while pending', () => {
@@ -122,7 +122,7 @@ describe('connectionOverview token-service line', () => {
 
 describe('connectionOverview gh line', () => {
   function ghLine(query: { status: 'success'; data: GhStatus } | { status: 'pending'; data: undefined }) {
-    return connectionOverview({ preflight: pending, olderModels: [], gh: query,tokenService: pending, snapshot: snapshotOf([]), displayNames: {}, now: NOW }).find((l) => l.key === 'gh')
+    return connectionOverview({ preflight: pending, olderModels: [], gh: query, tokenService: pending, snapshot: snapshotOf([]), displayNames: {}, now: NOW }).find((l) => l.key === 'gh')
   }
 
   it.each([

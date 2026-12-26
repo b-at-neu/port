@@ -56,6 +56,10 @@ function newestOf(family: string): NewestModel | undefined {
   return NEWEST_MODELS.find((model) => model.family === family)
 }
 
+function sameReading(a: ModelReading, b: ModelReading): boolean {
+  return a.requested === b.requested && a.reported === b.reported && a.cliVersion === b.cliVersion && a.startedAt === b.startedAt
+}
+
 /** Returns `readings` itself when `reading` must not replace anything: the most recently started session of a family decides. */
 export function withReading(readings: ModelReadings, reading: ModelReading): ModelReadings {
   if (!isNickname(reading.requested)) return readings
@@ -63,7 +67,7 @@ export function withReading(readings: ModelReadings, reading: ModelReading): Mod
   const newest = parsed === null ? undefined : newestOf(parsed.family)
   if (newest === undefined) return readings
   const stored = readings[newest.family]
-  if (stored !== undefined && Date.parse(stored.startedAt) > Date.parse(reading.startedAt)) return readings
+  if (stored !== undefined && (Date.parse(stored.startedAt) > Date.parse(reading.startedAt) || sameReading(stored, reading))) return readings
   return { ...readings, [newest.family]: reading }
 }
 

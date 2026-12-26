@@ -19,7 +19,7 @@ describe('model readings store', () => {
     const reloaded = createModelReadings(platform)
     await reloaded.ready
     expect(reloaded.list()).toEqual({ sonnet: READING })
-    expect(await reloaded.record(READING)).toBe(true)
+    expect(await reloaded.record(READING)).toBe(false)
   })
 
   it('starts empty from a malformed file', async () => {
