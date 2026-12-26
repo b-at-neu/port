@@ -147,7 +147,8 @@ export function createAppContext(restart: RestartSeams, options?: { readonly ide
   const clock = { now: () => new Date() }
   const secrets = createSecretStore({ fs: hostFs, file: pathOps.join(userData, 'secrets.json'), cipher: electronCipher })
   const githubAuth = options?.githubAuth ?? defaultGithubAuth
-  const identity = options?.identity ?? createIdentityService({ githubAuth, secrets, clock })
+  // A sign-in re-reads GitHub at once, instead of waiting out a failed repository's backoff.
+  const identity = options?.identity ?? createIdentityService({ githubAuth, secrets, clock, onSignedIn: () => void ctx.live.watcher.refresh({ source: 'github' }) })
   const tokenCache = createInstallationTokenCache({ identity, githubAuth, clock })
   const bridge = createTokenBridge({ mint: (repo) => tokenCache.get(repo) })
   const binding = createGithubBinding(tokenCache, identity)
